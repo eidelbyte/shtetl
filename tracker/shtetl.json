@@ -2,7 +2,7 @@
   "_meta": {
     "project": "shtetl",
     "created": "2026-10-12",
-    "note": "The backlog of shtetl, the ZFS-only successor to mishkan and parasa, built on zfs_rebase. One file for the whole project rather than one per sprint: milestones are planning.md section 12, plus \"future\" for work kept out of every milestone. Drive it with: python3 tools/tracker.py <cmd> (list, show, status, note). STATE 2026-10-12: M0 done; M1 and M2 built and passing on the box; M3 next.",
+    "note": "The backlog of shtetl, the ZFS-only successor to mishkan and parasa, built on zfs_rebase. One file for the whole project rather than one per sprint: milestones are planning.md section 12, plus \"future\" for work kept out of every milestone. Drive it with: python3 tools/tracker.py <cmd> (list, show, status, note). STATE 2026-11-14: M0 - M5 done and verified on the box (2026-10-15); the rework before M6 (planning.md 12.1) half built, m6-build-root, m6-cutover and m6-gate-merge awaiting the box; the review of 2026-11-14 added the fix-* issues and m6-rebase-quiet (docs/worklogs/review-2026-11-14.md).",
     "planning_docs": [
       "docs/planning.md"
     ],
@@ -494,5 +494,197 @@
     "provides": "Updates that stop only for a real conflict.",
     "estimated_size": "medium",
     "completed": "testing"
+  },
+  "fix-signals": {
+    "description": "A stopping signal between steps is a failure that puts things back (planning.md 7: a command that fails part way puts back what it changed). Today SIGINT, SIGTERM, SIGQUIT and SIGHUP are handled only while sh_run has a child (src/core/run.c); anywhere else they keep their default, so shtetl dies where it stands: between a cutover's two renames, during a send into zlake (src/fbsd/zfs.c sh_zfs_send, which can run for minutes), in a create after its datasets are cloned, in a build between make's runs. Nothing is put back, and a cutover is no longer carried on when run again (m6-cutover), so a dropped ssh session mid cutover leaves X renamed aside and no command that mends it. To build: one module (src/core/sig.c) that holds the four signals for the length of a run of steps, noting the first one; each run (sh_cutover_run, sh_update_run, sh_create_run, sh_build_run, sh_pkg_run, sh_beam_run, sh_save_run, sh_boot_apply) asks between its steps and takes a signal noted as that step's failure, so its own put-back runs and it says 'interrupted by SIGINT'; sh_run keeps its own handling inside and hands the signal it caught to the module; the sender child of sh_zfs_send dies with the signal and the receive fails, which is a failure like any. A put-back is not itself interrupted. Verify: MATRIX cells for a signal at each changing step of cutover, abandon, create and update (the fake ZFS raising one from a hook), before the tests; the box for a real Ctrl-C during a send.",
+    "requires": [],
+    "epic": "lifecycle",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/sig.c",
+      "src/core/sig.h",
+      "src/core/run.c",
+      "src/core/cutover.c",
+      "src/core/update.c",
+      "src/core/create.c",
+      "src/core/build.c",
+      "src/core/beam.c",
+      "src/core/save.c",
+      "src/core/boot.c",
+      "src/main.c",
+      "Makefile",
+      "tests/zfake.c",
+      "tests/check_update.c",
+      "tests/check_create.c",
+      "tests/MATRIX.md",
+      "docs/planning.md"
+    ],
+    "provides": "A Ctrl-C or a dropped session anywhere in a command puts back what the command changed, as any other failure does.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). PROPOSAL, for the author to rule: that a signal is put back rather than carried on, and that a put-back under way ignores a second signal."
+  },
+  "fix-gate-document": {
+    "description": "A resolution a person mis-edited pauses the update instead of giving it up. Today (src/core/update.c uq_gate) sh_res_read failing, as it does for a choice misspelled, a line dropped or an #unanswered that no longer matches the lines, returns -1, which sh_update_run takes for a failure: uq_undo aborts every rebase and destroys the staging tree, every step replayed so far and every answer already given with it. The document is the one a pause tells the person to edit ('answer PATH, then shtetl update --continue'), so a typo in it is not a failure of the update. To build: a document that cannot be read at the gate pauses (exit 3), saying the file, the line and what is wrong with it, nothing changed; the same after the picker leaves one that cannot be read. A document that is missing stays a failure. Verify: MATRIX cells in family G (a misspelled choice, a wrong #unanswered, a tree that does not close; on --continue and at a start's gate; then mended and carried on) before the tests in tests/check_update.c.",
+    "requires": [],
+    "epic": "lifecycle",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/update.c",
+      "tests/check_update.c",
+      "tests/MATRIX.md",
+      "docs/planning.md"
+    ],
+    "provides": "An update that survives a typo in its resolution.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). PROPOSAL, for the author to rule: it sets a pause where 7's rule (a failure puts everything back) is what the code does today. tests/MATRIX.md has no cell for it: W covers the parser, G not the update's answer to a document it cannot read."
+  },
+  "fix-build-untracked": {
+    "description": "A build root with files git does not track is refused. Today (src/core/build.c fb_checkout) the check that the build root has 'no changes of its own' is git diff --quiet HEAD, which sees tracked files only, and the build ends with fb_reset's git clean -fd, as do --skip and --abort and every failure: a file a person left in the checkout (a patch being written, a kernel config) passes the check and is deleted. To build: the check also refuses untracked files that are not ignored (git status --porcelain --untracked-files=normal empty), naming the first few, so that clean only ever removes what the build's own patches added. Verify: MATRIX cells in family F or P (an untracked file refused before anything is done, an ignored one let be, a tracked change refused as before); a mutation that drops the check caught.",
+    "requires": [],
+    "epic": "build",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/build.c",
+      "tests/check_build.c",
+      "tests/MATRIX.md",
+      "docs/planning.md"
+    ],
+    "provides": "A build that never deletes a file it did not put in the checkout.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). Found by reading; the fake git of tests/check_build.c needs the new call."
+  },
+  "fix-build-stale": {
+    "description": "A build whose process is gone can be given up. Today the build root's shtetl:build is set for the length of a build and taken off by its undo (src/core/build.c fb_begin, FU_UNLOCK). A build that is killed (SIGKILL, a panic, the power) leaves it set with no pause record: every later build and pkg-upgrade is refused 'build of F in progress' (sh_build_plan, sh_pkg_plan), and build --abort F says 'no build of F paused', so nothing but zfs inherit by hand clears it, and a new F's half-installed datasets, or an update's half-installed files, stay. Two builds started in the same moment also both pass the plan, the mark being read and then set. To build: a lock file in the build's run directory held (flock) for the life of the process, taken before the mark is set, which makes the test and the set one step; a mark with no pause record and nobody holding the lock is a dead build, said as 'build of F was cut short', which build --abort F takes as it takes a paused one (the checkout put back, a new F destroyed or an update rolled back to its last version, the mark off). Verify: MATRIX cells in family F (the lock held: in progress, refused; not held and no record: cut short, --abort undoes it for a new F and for an update; a second build while the first holds the lock); the box, a build killed with SIGKILL.",
+    "requires": [
+      "fix-build-untracked"
+    ],
+    "epic": "build",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/build.c",
+      "src/core/build.h",
+      "src/main.c",
+      "tests/check_build.c",
+      "tests/MATRIX.md",
+      "docs/planning.md"
+    ],
+    "provides": "A build host that a crash mid build does not leave locked.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). PROPOSAL, for the author to rule: the lock file, and --abort as the verb that takes a dead build (rather than the next build taking it up by itself)."
+  },
+  "fix-caps": {
+    "description": "Every fixed-size list refuses what does not fit, in the plan, as the datasets do ('more than N datasets'). Today these drop the rest and say nothing: a container's command pieces past 64 are never run and the create succeeds (src/core/create.c cr_pieces, 'if (*n == SH_CREATE_DS) continue'); a dataset's properties past 32 or 33 are not set (create.c cr_zprops, update.c uq_clone, build.c fb_zprops); derivations past 32 are not run (update.c uq_derivs, uq_derive's done list); an update with update.depth 0, 'every save zrun holds', replays the newest 63 and loses the older from the new X's history (update.c uq_saves; uq_marked's 'last' also goes stale when the list shifts); a cutover's promote list past SH_CUT_DS is cut (cutover.c kp_owns, kp_written); a build's undo list drops a note when full (build.c fb_push). To build: each counted in the plan and refused with its number, or the list made to grow; nothing dropped silently. Verify: MATRIX cells, one a list, at the limit and one past it, before the tests.",
+    "requires": [],
+    "epic": "lifecycle",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/create.c",
+      "src/core/update.c",
+      "src/core/cutover.c",
+      "src/core/build.c",
+      "tests/check_create.c",
+      "tests/check_update.c",
+      "tests/check_build.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "No recipe so large that part of it is silently left out.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). The worst of them is cr_pieces: a container made without commands its recipe gives, and nothing said."
+  },
+  "fix-staging-name": {
+    "description": "A container's name and its update's staging tree cannot collide. The staging tree of X is containers/X-<update.suffix>, 'staging' by default (src/core/update.c sh_update_plan), and sh_save_target takes any name of letters, digits, - and _: so a container can be created as x-staging beside x. sh_update_state then reads it as x's staging tree: shtetl update x is refused 'an update of x is under way' (or 'is done', once x-staging has itself been updated and carries a version snapshot), and neither --abort, cutover nor abandon will take it, so x can no longer be updated. To build: create refuses a name that ends -<suffix> when the container before the suffix is there, and a name X when X-<suffix> is a container; update refuses, in its own words, a tree at the staging name that is not its own (no save of X marked shtetl:update). Verify: MATRIX cells in families X and U before the tests.",
+    "requires": [],
+    "epic": "zrun",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/create.c",
+      "src/core/update.c",
+      "tests/check_create.c",
+      "tests/check_update.c",
+      "tests/MATRIX.md",
+      "docs/configuration.md"
+    ],
+    "provides": "Containers named anything, none of them mistaken for an update.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). No data is lost by the collision today; the container is stuck."
+  },
+  "fix-patch-ref": {
+    "description": "A patch source's ref that begins with - is refused. Today (src/core/schema.c, the patches collection) a ref is any string without a space or a control character, and fb_gitsrc (src/core/build.c) puts it after the URL in git fetch -q --depth 1 URL REF: a ref of --upload-pack=... is read by git as an option. A recipe already runs commands as root, so this is no boundary crossed, but a ref is data and should not be read as an option; an empty ref is also taken and fails in git with no good message. To build: the schema refuses an empty ref and one beginning with -, at the file and key. Verify: MATRIX cells in family CK before tests/check_schema.c.",
+    "requires": [],
+    "epic": "config",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/schema.c",
+      "tests/check_schema.c",
+      "tests/MATRIX.md",
+      "docs/configuration.md"
+    ],
+    "provides": "A ref that is only ever a ref.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). pkg names already refuse a leading - (sh_syn_pkg) and are passed after --."
+  },
+  "fix-update-log": {
+    "description": "A new update begins a log of its own. Today (src/core/update.c sh_update_run) update.log is opened O_APPEND by every verb and never emptied, so the log of X's update holds every update X has had, and 'log PATH' in a failure's message points at all of them; create.log, build.log and pkg.log are emptied at each start. To build: SH_UV_NEW empties it (or moves the last aside as update.log.1), --continue and --abort append, and cutover and abandon, which write the jails' output to the same file, append. Verify: a cell in family U; check_update.c reads the log after a second update.",
+    "requires": [],
+    "epic": "lifecycle",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/update.c",
+      "tests/check_update.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A log that is one update long.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). Found by reading."
+  },
+  "m6-rebase-quiet": {
+    "description": "zfs_rebase silenced as shtetl runs it: -qq. Ruled by the author 2026-11-14: '-qq should silence even the ending tooltip messages'. The tool's -q (--quiet) is latched in the record at the start and silences the final check's report and nothing else; the closing hints stay (src/run.c kept_hint: 'DS is kept; zfs_rebase --continue DS resumes it; zfs_rebase --abort DS removes it', and the like), and they tell shtetl's person to run zfs_rebase by hand, where shtetl's own pause message says shtetl update --continue X: after the picker (--continue -i, on the terminal, src/core/rebase.c rb_tty) they are what the person reads last. Two halves. The tool (zfs_rebase_tool, its own repository and tracker): -q given twice, -qq, a second level latched in the record like the first (zfs_rebase:quiet), silencing the hints as well as the report; errors, the verdict and the exit status stay; usage, zfs_rebase.8, README and its MATRIX. shtetl: the rebaser's start passes -qq (struct sh_rbstart, zr_start), the update asks for it always, the fake rebaser (tests/rbfake.c) takes it. Verify: the tool's make check and gate; shtetl's MATRIX W8 and the argv checks of tests/check_rebase.c, the fake's logs in tests/check_update.c; the box for the picker's last lines.",
+    "requires": [],
+    "epic": "lifecycle",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/rebase.c",
+      "src/core/rebase.h",
+      "src/core/update.c",
+      "tests/rbfake.c",
+      "tests/check_rebase.c",
+      "tests/check_update.c",
+      "tests/MATRIX.md",
+      "docs/planning.md"
+    ],
+    "provides": "An update whose only instructions to a person are shtetl's.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). The tool's half is a branch of zfs_rebase_tool; the box needs that version installed, as m6-gate-merge needs 69d8223."
+  },
+  "refactor-exec": {
+    "description": "One way to run a program into a log, and one mkdir -p. Today five functions copy words into an argv and call sh_run (build.c fb_run, create.c cr_exec, update.c uq_exec, jail.c jl_run, rebase.c rb_run), three make a directory and its parents (fb_mkdirs, cr_mkdirs, uq_mkdirs), build.c walks and lists datasets with its own fb_kid, fb_walk and fb_snapname beside zwalk.c's, and update.c asks jls and jail itself (uq_running, uq_jail) beside jail.c's sh_jail_running and sh_jail_do. To build: sh_run_words (words, environment, log, capture, quiet) and sh_mkdirs in run.c or beside it, the copies gone, build.c on zwalk.c, update.c on jail.c; no change in what any command does or prints. Verify: make check with no recorded output changed, gate, xcheck.",
+    "requires": [
+      "fix-signals",
+      "fix-caps"
+    ],
+    "epic": "housekeeping",
+    "milestone": "future",
+    "expected_changed_files": [
+      "src/core/run.c",
+      "src/core/run.h",
+      "src/core/build.c",
+      "src/core/create.c",
+      "src/core/update.c",
+      "src/core/jail.c",
+      "src/core/rebase.c"
+    ],
+    "provides": "Less to read, and one place for fix-signals to hook.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "Raised by the code review of 2026-11-14 (docs/worklogs/review-2026-11-14.md). Not started on purpose: it touches every file the fixes touch, so it goes after they are merged."
   }
 }

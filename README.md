@@ -8,7 +8,8 @@ onto a newer foundation with
 mishkan and parasa, without their git layer: ZFS snapshots are the
 record, and git is used only to share recipes.
 
-Built so far (M1 and M2, planning.md 12):
+Built so far (M1 to M5, planning.md 12; `shtetl -h` lists every
+command):
 
 - `shtetl bootstrap --lake ds --run ds --config ds --build ds`:
   datasets you have made the roots of the four spaces and laid out,
@@ -16,9 +17,21 @@ Built so far (M1 and M2, planning.md 12):
 - `shtetl spaces`: the roots found, by the property `shtetl:space`;
 - `shtetl config show [recipe]`: a recipe with its layers merged, or
   the site's settings, each value naming the file it came from (`-C
-  dir` reads a configuration that is not the config root).
+  dir` reads a configuration that is not the config root);
+- `shtetl build F`: a foundation built from its recipe into zlake, or
+  its next version; a patch that does not apply pauses the build
+  (`--continue`, `--skip`, `--abort`); `shtetl pkg-upgrade F`;
+- `shtetl beam F`: a foundation's version sent to zrun;
+- `shtetl create X --on F`: a container cloned from a version, its
+  jail started; `shtetl save X`: a snapshot with a message, mirrored
+  into zlake;
+- `shtetl update X`: X replayed onto its foundation's newer version
+  with zfs_rebase, into a staging tree; a conflict pauses it
+  (`--continue`, `--abort`); `shtetl cutover X` and `shtetl abandon X`
+  finish it or give it up.
 
-Everything else is still design:
+Systems (M6), restore and prune (M7) and the TUI (M8) are still
+design. The documents:
 
 - `docs/planning.md`: the plan, the rulings so far, and the probes
   that come before any code.

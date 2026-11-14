@@ -715,9 +715,10 @@ snapshot zlake also has (the next incremental's base).
 
 A command that fails part way puts back what it changed, to the last
 stable state before it ran (ruled 2026-10-15: "this is just generally
-true"). Two are carried on instead: a cutover or abandon stopped part
-way, by running it again (7.9), and a save whose zlake mirror failed,
-by the next save (7.5).
+true"). One is carried on instead: a save whose zlake mirror failed,
+by the next save (7.5). A cutover or abandon was carried on by running
+it again until 2026-10-15, and is now put back like the rest (7.9,
+12.1 m6-cutover).
 
 ### 7.1 Build a new foundation F
 
