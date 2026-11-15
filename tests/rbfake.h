@@ -41,6 +41,12 @@ void rbfake_exit(const char *result, int step, int rc);
 /* What the picker does with the resolution at PATH, for -i. */
 void rbfake_picker(int (*fn)(const char *path, void *arg), void *arg);
 
+/*
+ * What becomes of the resolution at PATH once a start has stopped at
+ * the gate with it: a tool's document that shtetl may not read.
+ */
+void rbfake_document(int (*fn)(const char *path, void *arg), void *arg);
+
 /* The calls, a line each: "start ...", "continue ...", "abort ...". */
 const char *rbfake_log(void);
 

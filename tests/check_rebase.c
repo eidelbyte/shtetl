@@ -206,7 +206,7 @@ static const char answered[] =
 	"    k drift keep\n"
 	"    ..\n";
 
-/* TEXT read as a resolution: 0, or -1 with the reason in c. */
+/* TEXT read as a resolution: 0, or 1 no resolution, the reason in c. */
 static int
 res(const char *text, struct sh_resolution *r)
 {
@@ -216,7 +216,7 @@ res(const char *text, struct sh_resolution *r)
 	return (sh_res_read(scratch_path("res"), r, &c.c_err));
 }
 
-/* W4, W5: the resolution read, answered, written whole. */
+/* W4, W5, W9: the resolution read, answered, written whole. */
 static void
 test_resolution(void)
 {
@@ -245,22 +245,29 @@ test_resolution(void)
 	CHECK(access(scratch_path("res.shtetl"), F_OK) != 0);
 	CHECK(res(slurp(scratch_path("res")), &r) == 0);
 	CHECK(sh_res_unanswered(&r) == 2);
-	/* W4: refused */
+	/* W4, W9: refused, no resolution (1) */
 	CHECK(res("#names 1\n#unanswered 2\n/\n    a conflict 1 -\n..\n",
-	    &r) == -1);
+	    &r) == 1);
 	CHECK(cap_has(&c, "#unanswered says 2 but 1 of the lines are"));
-	CHECK(res("#unanswered 0\n/\n    a frob\n..\n", &r) == -1);
+	CHECK(res("#unanswered 0\n/\n    a frob\n..\n", &r) == 1);
 	CHECK(cap_has(&c, "res:3: not a resolution's line"));
 	CHECK(res("#unanswered 0\n/\n    a conflict 1 maybe\n..\n", &r) ==
-	    -1);
+	    1);
 	CHECK(res("#unanswered 0\n/\n    a\\09 conflict 1 keep\n..\n", &r) ==
-	    -1);
+	    1);
 	CHECK(res("#unanswered 0\n/\n    d/\n    a conflict 1 keep\n..\n",
-	    &r) == -1);
+	    &r) == 1);
 	CHECK(cap_has(&c, "the tree does not close"));
-	CHECK(res("/\n..\n", &r) == -1);
+	CHECK(res("/\n..\n", &r) == 1);
 	CHECK(cap_has(&c, "no #unanswered"));
-	CHECK(res("#unanswered 0\n..\n", &r) == -1);
+	CHECK(res("#unanswered 0\n..\n", &r) == 1);
+	CHECK(res("#unanswered 0\n/\n..", &r) == 1);
+	CHECK(cap_has(&c, "res: its last line has no end"));
+	/* W9: no such file, not read (-1) */
+	cap_reset(&c);
+	sh_res_free(&r);
+	CHECK(sh_res_read(scratch_path("nope"), &r, &c.c_err) == -1);
+	CHECK(cap_has(&c, "nope: No such file or directory"));
 	sh_res_free(&r);
 }
 

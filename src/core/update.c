@@ -911,9 +911,48 @@ uq_owed(struct uq *c, size_t i, size_t k, char *buf, size_t len)
 }
 
 /*
+ * The resolution at PATH, of IDENT's step K, read into RES (7.7). One
+ * that is there but no resolution is what a hand's slip makes in the
+ * document a pause asks a person to edit (PROPOSAL, fix-gate-document):
+ * the update pauses on it, the reader's words in the pause and none
+ * counted an error, nothing changed, so that mended it goes on. One not
+ * read (not there, no memory) is a failure. 0; 1 paused; -1, said.
+ */
+static int
+uq_resread(struct uq *c, const char *ident, size_t k, const char *path,
+    struct sh_resolution *res)
+{
+	struct sh_err q;
+	char *said;
+	size_t len;
+	FILE *f;
+	int r;
+
+	said = NULL;
+	if ((f = open_memstream(&said, &len)) == NULL) {
+		sh_err_nomem(c->c_err);
+		return (-1);
+	}
+	sh_err_init(&q, f, "");
+	r = sh_res_read(path, res, &q);
+	(void) fclose(f);
+	if (r != 0 && said != NULL && len > 0 && said[len - 1] == '\n')
+		said[len - 1] = '\0';
+	if (r == 1)
+		(void) snprintf(c->c_pause, sizeof (c->c_pause), "%s, step "
+		    "%zu of %zu: %s: mend it, then shtetl update --continue %s",
+		    ident, k, c->c_p->up_nsaves, said != NULL ? said : path,
+		    c->c_p->up_name);
+	else if (r != 0)
+		sh_errf(c->c_err, "%s", said != NULL ? said : "out of memory");
+	free(said);
+	return (r);
+}
+
+/*
  * The derivations of a source answered from (7.7 step 5), owed by
  * dataset I's step K once done, run in a chroot of DS where it is
- * placed; the marker removed. 0, or 1 paused.
+ * placed; the marker removed. 0; 1 paused; -1.
  */
 static int
 uq_owing(struct uq *c, size_t i, size_t k, const char *ds)
@@ -930,11 +969,12 @@ uq_owing(struct uq *c, size_t i, size_t k, const char *ds)
 	uq_manifest(c, i, k, man, sizeof (man));
 	(void) snprintf(path, sizeof (path), "%s.resolution", man);
 	(void) memset(&res, 0, sizeof (res));
+	r = -1;
 	if (uq_place(c, ds) != 0 || sh_zfs_get(c->c_z, ds, "mountpoint", mp,
 	    sizeof (mp), NULL, c->c_err) != 0 ||
-	    sh_res_read(path, &res, c->c_err) != 0) {
+	    (r = uq_resread(c, ds, k, path, &res)) != 0) {
 		sh_res_free(&res);
-		return (-1);
+		return (r);
 	}
 	n = uq_derivs(c, i, d, 32);
 	r = uq_derive(c, &res, d, n, 1, mp);
@@ -968,9 +1008,9 @@ uq_gate(struct uq *c, size_t i, size_t k, const char *ident)
 	uq_manifest(c, i, k, man, sizeof (man));
 	(void) snprintf(path, sizeof (path), "%s.resolution", man);
 	(void) memset(&res, 0, sizeof (res));
-	if (sh_res_read(path, &res, c->c_err) != 0) {
+	if ((rc = uq_resread(c, ident, k, path, &res)) != 0) {
 		sh_res_free(&res);
-		return (-1);
+		return (rc);
 	}
 	/* the text first: a derived file kept, made again from it */
 	n = uq_derivs(c, i, d, 32);
@@ -988,9 +1028,9 @@ uq_gate(struct uq *c, size_t i, size_t k, const char *ident)
 		if (c->c_rb->rb_continue(c->c_rb, ident, SH_RB_MERGE |
 		    SH_RB_NOMERGE | SH_RB_PICK, c->c_logfd, c->c_err) < 0)
 			return (-1);
-		if (sh_res_read(path, &res, c->c_err) != 0) {
+		if ((rc = uq_resread(c, ident, k, path, &res)) != 0) {
 			sh_res_free(&res);
-			return (-1);
+			return (rc);
 		}
 		left = sh_res_unanswered(&res);
 		sh_res_free(&res);
@@ -1003,9 +1043,9 @@ uq_gate(struct uq *c, size_t i, size_t k, const char *ident)
 		    left, left == 1 ? "" : "s", path, p->up_name);
 		return (1);
 	}
-	if (sh_res_read(path, &res, c->c_err) != 0) {
+	if ((rc = uq_resread(c, ident, k, path, &res)) != 0) {
 		sh_res_free(&res);
-		return (-1);
+		return (rc);
 	}
 	sh_rb_privmnt(ident, priv, sizeof (priv));
 	rc = uq_derive(c, &res, d, n, 0, priv);

@@ -39,6 +39,8 @@ static int rf_nsets;
 static int (*rf_pick)(const char *, void *);
 static const char *const *rf_merges;
 static void *rf_pickarg;
+static int (*rf_doc)(const char *, void *);
+static void *rf_docarg;
 static char *rf_log;
 static size_t rf_loglen;
 
@@ -69,6 +71,8 @@ rbfake_reset(void)
 	rf_nsets = 0;
 	rf_pick = NULL;
 	rf_pickarg = NULL;
+	rf_doc = NULL;
+	rf_docarg = NULL;
 	rf_merges = NULL;
 	free(rf_log);
 	rf_log = NULL;
@@ -138,6 +142,13 @@ rbfake_picker(int (*fn)(const char *path, void *arg), void *arg)
 	rf_pickarg = arg;
 }
 
+void
+rbfake_document(int (*fn)(const char *path, void *arg), void *arg)
+{
+	rf_doc = fn;
+	rf_docarg = arg;
+}
+
 const char *
 rbfake_log(void)
 {
@@ -175,6 +186,19 @@ rf_setting(const char *result, int step)
 			return (&rf_sets[i]);
 	}
 	return (NULL);
+}
+
+/* Where the tool's own words on a document go: its output, not E. */
+static struct sh_err *
+rf_out(void)
+{
+	static struct sh_err q;
+	static FILE *null;
+
+	if (null == NULL)
+		null = fopen("/dev/null", "w");
+	sh_err_init(&q, null != NULL ? null : stderr, "rbfake: ");
+	return (&q);
 }
 
 static struct sh_zfs *
@@ -340,6 +364,8 @@ rf_start(const struct sh_rebaser *self, const struct sh_rbstart *s, int log,
 		(void) sh_zfs_inherit(z, ds, RF_PHASE, e);
 		return (SH_RB_DONE);
 	}
+	if (rf_doc != NULL)
+		(void) rf_doc(r->rr_res, rf_docarg);
 	return (SH_RB_GATE);
 }
 
@@ -369,7 +395,7 @@ rf_continue(const struct sh_rebaser *self, const char *ident,
 		return (SH_RB_GATE);
 	if ((flags & SH_RB_PICK) && rf_pick != NULL)
 		(void) rf_pick(r->rr_res, rf_pickarg);
-	if (sh_res_read(r->rr_res, &res, e) != 0) {
+	if (sh_res_read(r->rr_res, &res, rf_out()) != 0) {
 		sh_res_free(&res);
 		return (SH_RB_GATE);
 	}

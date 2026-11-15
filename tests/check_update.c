@@ -795,6 +795,213 @@ test_derivations(void)
 	CHECK(is(prop(RXS, "zfs_rebase:phase"), "-"));
 }
 
+/* A slip of the hand in a resolution: FROM's first place made TO. */
+struct slip {
+	const char	*sl_from;
+	const char	*sl_to;
+	const char	*sl_said;	/* the reader's words, after the file */
+};
+
+/* TEXT written to PATH whole. */
+static void
+put(const char *path, const char *text)
+{
+	FILE *f;
+
+	CHECK((f = fopen(path, "w")) != NULL);
+	CHECK(fputs(text, f) >= 0 && fclose(f) == 0);
+}
+
+/* The resolution at PATH given the slip ARG, by an editor or a picker. */
+static int
+slip(const char *path, void *arg)
+{
+	const struct slip *sl = arg;
+	char text[16384], out[16384];
+	const char *at;
+
+	(void) snprintf(text, sizeof (text), "%s", slurp(path));
+	if ((at = strstr(text, sl->sl_from)) == NULL)
+		return (-1);
+	(void) snprintf(out, sizeof (out), "%.*s%s%s", (int)(at - text), text,
+	    sl->sl_to, at + strlen(sl->sl_from));
+	put(path, out);
+	return (0);
+}
+
+/* x-staging's tree as text: each dataset, its record, mount, snapshots. */
+static const char *
+staging(void)
+{
+	static char buf[8192];
+	char **all, **snaps;
+	size_t i, j, n;
+
+	n = 0;
+	buf[0] = '\0';
+	CHECK((all = sh_zw_new(&wc.c_err)) != NULL);
+	CHECK(sh_zw_add(&all, RXS) == 0);
+	CHECK(sh_zw_walk(z, RXS, &all, &wc.c_err) == 0);
+	for (i = 0; all[i] != NULL; i++) {
+		n += (size_t)snprintf(buf + n, sizeof (buf) - n, "%s %s %s:",
+		    all[i], prop(all[i], "zfs_rebase:phase"),
+		    prop(all[i], "mounted"));
+		CHECK((snaps = sh_zw_snaps(z, all[i], &wc.c_err)) != NULL);
+		for (j = 0; snaps[j] != NULL; j++)
+			n += (size_t)snprintf(buf + n, sizeof (buf) - n, " %s",
+			    snaps[j]);
+		sh_zw_free(snaps);
+		n += (size_t)snprintf(buf + n, sizeof (buf) - n, "\n");
+		CHECK(n < sizeof (buf));
+	}
+	sh_zw_free(all);
+	return (buf);
+}
+
+/* What the update said as paused on IDENT's step K, its PATH and SAID. */
+static int
+paused(const char *ident, int k, const char *path, const char *said)
+{
+	char want[2048];
+
+	(void) snprintf(want, sizeof (want), "paused: %s, step %d of 3: "
+	    "%s%s: mend it, then shtetl update --continue x\n", ident, k,
+	    path, said);
+	if (strstr(ran, want) == NULL) {
+		printf("wanted \"%s\", got:\n%s", want, ran);
+		return (0);
+	}
+	return (1);
+}
+
+/*
+ * G7 - G9 (PROPOSAL, fix-gate-document): a resolution there but no
+ * resolution pauses the update wherever it is read, the reader's words
+ * in the pause, nothing changed; mended, it goes on. One not there
+ * fails it, given up.
+ */
+static void
+test_gate_document(void)
+{
+	static const char *const gate[] = { "/etc/rc.conf", NULL };
+	static const char *const bad[] = { "/etc/bad", "/etc/bad.db", NULL };
+	static struct slip slips[] = {
+		{ "conflict 1 -", "conflict 1 kepe",
+		    ":10: not a resolution's line" },
+		{ "conflict 1 -", "conflict 1 keep",
+		    ": #unanswered says 1 but 0 of the lines are" },
+		{ "    ..\n..\n", "    ..\n", ": the tree does not close" },
+		{ "\n..\n", "\n..", ": its last line has no end" }
+	};
+	static struct slip mend = { "conflict 1 kepe", "conflict 1 -", "" };
+	static struct slip frm = { "conflict 1 from", "conflict 1 frm",
+	    ":10: not a resolution's line" };
+	static struct slip unfrm = { "conflict 1 frm", "conflict 1 from", "" };
+	char was[16384], doc[16384], tree[8192], want[1400];
+	const char *res;
+	size_t i, nlog;
+
+	settings(NULL);
+	/* G7: each slip, on --continue: paused, nothing changed */
+	world(1);
+	rbfake_conflicts(RXS "/var", 2, gate);
+	CHECK(update(SH_UV_NEW, 0) == 1);
+	CHECK((res = rbfake_resolution(RXS "/var")) != NULL);
+	(void) snprintf(was, sizeof (was), "%s", slurp(res));
+	for (i = 0; i < sizeof (slips) / sizeof (slips[0]); i++) {
+		CHECK(slip(res, &slips[i]) == 0);
+		(void) snprintf(doc, sizeof (doc), "%s", slurp(res));
+		(void) snprintf(tree, sizeof (tree), "%s", staging());
+		nlog = strlen(rbfake_log());
+		CHECK(update(SH_UV_CONTINUE, 0) == 1);
+		CHECK(paused(RXS "/var", 2, res, slips[i].sl_said));
+		CHECK(c.c_err.se_count == 0);
+		CHECK(is(slurp(res), doc));
+		CHECK(is(staging(), tree));
+		CHECK(strlen(rbfake_log()) == nlog);
+		CHECK(!runs("x") && !runs("x-staging"));
+		CHECK(is(prop(RX "@" S3, SH_UPDATE_MARK), V2));
+		put(res, was);
+	}
+	/* mended: on to the end */
+	CHECK(answer(res, NULL) == 0);
+	CHECK(update(SH_UV_CONTINUE, 0) == 0);
+	CHECK(c.c_err.se_count == 0);
+	CHECK(there(RXS "/var@" S3) && runs("x-staging"));
+	/* G8: the tool's own document, at a start's gate */
+	world(1);
+	rbfake_conflicts(RXS "/var", 2, gate);
+	rbfake_document(slip, &slips[0]);
+	CHECK(update(SH_UV_NEW, 0) == 1);
+	CHECK((res = rbfake_resolution(RXS "/var")) != NULL);
+	CHECK(paused(RXS "/var", 2, res, slips[0].sl_said));
+	CHECK(c.c_err.se_count == 0);
+	CHECK(is(prop(RXS "/var", "zfs_rebase:phase"), "conflicts"));
+	CHECK(strstr(rbfake_log(), "continue ") == NULL);
+	CHECK(!runs("x") && !runs("x-staging"));
+	rbfake_document(NULL, NULL);
+	CHECK(slip(res, &mend) == 0 && answer(res, NULL) == 0);
+	CHECK(update(SH_UV_CONTINUE, 0) == 0);
+	CHECK(runs("x-staging"));
+	/* G8: the one the picker leaves, on a terminal */
+	world(1);
+	rbfake_conflicts(RXS, 1, gate);
+	rbfake_picker(slip, &slips[0]);
+	CHECK(update(SH_UV_NEW, 1) == 1);
+	CHECK((res = rbfake_resolution(RXS)) != NULL);
+	CHECK(paused(RXS, 1, res, slips[0].sl_said));
+	CHECK(c.c_err.se_count == 0);
+	CHECK(strstr(rbfake_log(), "continue " RXS " -m --no-merge -i\n") !=
+	    NULL);
+	CHECK(strstr(rbfake_log(), "continue " RXS " -m\n") == NULL);
+	CHECK(is(prop(RXS, "zfs_rebase:phase"), "conflicts"));
+	rbfake_picker(answer, NULL);
+	CHECK(slip(res, &mend) == 0);
+	CHECK(update(SH_UV_CONTINUE, 1) == 0);
+	CHECK(runs("x-staging"));
+	/* G8: a done step's, where a derivation is owed */
+	world(1);
+	(void) scratch_write("failing", "");
+	rbfake_conflicts(RXS, 1, bad);
+	CHECK(update(SH_UV_NEW, 0) == 1);
+	CHECK((res = rbfake_resolution(RXS)) != NULL);
+	choose(res, "/etc/bad", "from");
+	CHECK(update(SH_UV_CONTINUE, 0) == 1);
+	CHECK(strstr(ran, "paused: the derivation of /etc/bad.db failed") !=
+	    NULL);
+	(void) unlink(scratch_path("failing"));
+	CHECK(slip(res, &frm) == 0);
+	(void) snprintf(tree, sizeof (tree), "%s", staging());
+	nlog = strlen(rbfake_log());
+	(void) unlink(toollog);
+	CHECK(update(SH_UV_CONTINUE, 0) == 1);
+	CHECK(paused(RXS, 1, res, frm.sl_said));
+	CHECK(c.c_err.se_count == 0);
+	CHECK(!asked("chroot "));
+	CHECK(is(staging(), tree));
+	CHECK(strlen(rbfake_log()) == nlog);
+	CHECK(access(scratch_path("update/x/rebase/d0.1.derive"), F_OK) == 0);
+	CHECK(slip(res, &unfrm) == 0);
+	CHECK(update(SH_UV_CONTINUE, 0) == 0);
+	(void) snprintf(want, sizeof (want), "chroot %s/x-staging /bin/sh "
+	    "-e -c fail me\n", mnt);
+	CHECK(asked(want));
+	CHECK(access(scratch_path("update/x/rebase/d0.1.derive"), F_OK) != 0);
+	/* G9: not there: nothing to mend, a failure, given up */
+	world(1);
+	rbfake_conflicts(RXS "/var", 2, gate);
+	CHECK(update(SH_UV_NEW, 0) == 1);
+	CHECK((res = rbfake_resolution(RXS "/var")) != NULL);
+	(void) snprintf(want, sizeof (want), "%s: No such file or directory",
+	    res);
+	CHECK(unlink(res) == 0);
+	CHECK(update(SH_UV_CONTINUE, 0) == -1);
+	CHECK(cap_has(&c, want));
+	CHECK(cap_has(&c, "update of x failed and was given up"));
+	CHECK(strstr(ran, "paused") == NULL);
+	CHECK(!zfake_exists(RXS) && runs("x"));
+}
+
 #define	ARCH	"tank/shtetl/archive/containers/x-" V1
 #define	S5	"save-2026-10-08-120000-3"
 #define	S6	"save-2026-10-08-120000-4"
@@ -1286,6 +1493,7 @@ main(void)
 	test_gate();
 	test_gate_merge();
 	test_derivations();
+	test_gate_document();
 	test_failures();
 	test_cutover();
 	sh_update_free(&p);

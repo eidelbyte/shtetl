@@ -1464,6 +1464,15 @@ As built (M5, `src/core/update.c`):
 - A derivation failing pauses the update at its gate (the step's
   rebase still open), and `--continue` runs it again (ruled
   2026-10-14).
+- A resolution that is there but does not read as one (a choice
+  misspelled, `#unanswered` not the lines', a tree that does not close,
+  a last line with no end) pauses the update instead of failing it,
+  wherever the update reads it: on `--continue`, at a start's gate,
+  after the picker, before a derivation owed. The pause says the file,
+  the line and what is wrong; nothing is changed, and mended, `--continue`
+  goes on. One that is not there still fails the update, which is put
+  back (7): there is nothing to mend, and the tool cannot go on without
+  it either (PROPOSAL, fix-gate-document).
 - A conflict whose three-way merge has no conflict goes on by itself
   (ruled 2026-10-15, 14): zfs_rebase's `-m` (`--merge-non-conflict`,
   tool 69d8223), which shtetl passes at every start and `--continue`,

@@ -329,7 +329,7 @@ rs_count(const char *w, size_t len, unsigned *v)
 	return (0);
 }
 
-/* The file at PATH as lines, no newlines, into R. */
+/* The file at PATH as lines, no newlines, into R: 0; 1 no end; -1. */
 static int
 rs_lines(const char *path, struct sh_resolution *r, struct sh_err *e)
 {
@@ -371,7 +371,7 @@ rs_lines(const char *path, struct sh_resolution *r, struct sh_err *e)
 	if (line != NULL) {
 		sh_errf(e, "%s: its last line has no end", path);
 		free(line);
-		return (-1);
+		return (1);
 	}
 	return (0);
 nomem:
@@ -390,11 +390,11 @@ sh_res_read(const char *path, struct sh_resolution *r, struct sh_err *e)
 	struct sh_resline *nl, *l;
 	unsigned declared;
 	char *name, *full;
-	int intree, haveun, root;
+	int intree, haveun, root, rc;
 
 	(void) memset(r, 0, sizeof (*r));
-	if (rs_lines(path, r, e) != 0)
-		return (-1);
+	if ((rc = rs_lines(path, r, e)) != 0)
+		return (rc);
 	intree = haveun = root = 0;
 	depth = 0;
 	declared = 0;
@@ -493,23 +493,23 @@ sh_res_read(const char *path, struct sh_resolution *r, struct sh_err *e)
 		while (depth > 0)
 			free(dirs[--depth]);
 		sh_errf(e, "%s: the tree does not close", path);
-		return (-1);
+		return (1);
 	}
 	if (!haveun) {
 		sh_errf(e, "%s: no #unanswered", path);
-		return (-1);
+		return (1);
 	}
 	if (sh_res_unanswered(r) != declared) {
 		sh_errf(e, "%s: #unanswered says %u but %u of the lines are",
 		    path, declared, sh_res_unanswered(r));
-		return (-1);
+		return (1);
 	}
 	return (0);
 bad:
 	while (depth > 0)
 		free(dirs[--depth]);
 	sh_errf(e, "%s:%zu: not a resolution's line", path, i + 1);
-	return (-1);
+	return (1);
 nomem:
 	while (depth > 0)
 		free(dirs[--depth]);

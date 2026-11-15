@@ -87,9 +87,11 @@ struct sh_resolution {
 /*
  * The resolution at PATH read into R: the header's #names and
  * #unanswered, every conflict and drift line with its full path and
- * choice. Refused: no such file, a line out of the grammar, a choice
- * that is none, #unanswered not the lines'. sh_res_free cleans up R
- * either way.
+ * choice. 0; 1 the file there but no resolution, said in E with the
+ * file (and the line, for a line): a line out of the grammar, a choice
+ * that is none, #unanswered missing or not the lines', a tree that does
+ * not close, a last line with no end; -1 not read (no such file, no
+ * memory), said in E. sh_res_free cleans up R either way.
  */
 int sh_res_read(const char *path, struct sh_resolution *r,
     struct sh_err *e);
