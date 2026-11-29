@@ -814,8 +814,8 @@
     ],
     "provides": "shtetl restore H VERSION: a kept house version and its foundation version beamed from zlake back to zrun and made active.",
     "estimated_size": "small",
-    "completed": "not-started",
-    "note": "2026-11-03 (m4-prune): a restore pulls the foundation from the restored version's origin on, into a run that holds none of it; the prune's gap as m5-create's."
+    "completed": "testing",
+    "note": "2026-11-03 (m4-prune): a restore pulls the foundation from the restored version's origin on, into a run that holds none of it; the prune's gap as m5-create's. 2026-11-29 (m5-restore): built, testing (box down): shtetl restore H VERSION, the beam bringing the lake's copy back by guid (sh_beam_restore), the version born shtetl:house H and not complete until the house's update snapshot (the issue's PROPOSAL; versions ordered by their newest create or update snapshot, O7). The run's copy keeps the foundation versions the lake's copies are clones of (O8, PROPOSAL, Q-R2); a house rolls only past every foundation version it has a version on (O14, PROPOSAL, Q-R1). The active version and a VERSION not one name refused. Owed to m5-box: O16, O12's box half (a cut stream's receive properties, see the worklog), Z24 over libzfs. Commits 2b6e26a a5867c1 e137fae 112ff7a 349ca32. Worklog issue-docs/m5-restore.md."
   },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",

@@ -295,7 +295,11 @@ the house takes the next only when it is idle and not stalled, so it
 rolls through every foundation version that reaches zrun, in order
 (ruled). What waits is read from ZFS, the foundation versions on zrun
 newer than the active version's origin that the house's ver allows,
-so the queue survives any restart.
+so the queue survives any restart. As built (m5-restore, PROPOSAL,
+open question Q-R1): newer than every foundation version a version of
+the house in either space is a clone of, by guid, which is the active
+version's origin but after a restore, so that a roll never makes a
+version whose name is taken.
 
 `shtetl freeze H` pins a house to the version it is on: it takes no
 foundation versions until the person rolls it (ruled). PROPOSAL: a
@@ -500,6 +504,37 @@ Every copy is canmount=noauto, set by the receive that makes it (4).
 Restore is a beam the other way, by hand: a house version and its
 foundation version from zlake to zrun.
 
+As built (m5-restore): `shtetl restore H VERSION`, VERSION a version
+of H the lake keeps, one dataset's name below lake/containers, as
+status and beam.log name it, H's by its shtetl:house; H's active
+version is refused. The house asks the beam (sh_beam_restore), which
+plans the lake's copy's tree to run/containers by the rule above, the
+other way, found by guid in the run: a dataset from the foundation a
+clone stream onto the run's copy's version (which O8 of 8.2 keeps
+there, PROPOSAL, Q-R2), the house's own data, every snapshot of which
+the run holds in the newer version it was promoted into, a clone of
+the run's snapshot of its newest. The top is born H's, shtetl:house
+set by the receive itself, and nothing else of the lake's is copied,
+so the version is not complete on the run; a house version on the run
+that is not complete is its restore's or its roll's, and the beam
+sends nothing of it and leaves its copy's properties as they are. A
+version the run holds still is restored by the same path, the beam
+having nothing to send. Told, before the convergence's prune, the
+house runs one job: the version's placeholders canmount=off, as the
+active version's datasets of the same place are; it mounted at its
+own path; the jail stopped; the final save on the active version;
+H's stall, if any, set on the restored version, since only `shtetl
+roll` lifts one; then its update snapshot, -r, which makes it complete
+and the newest (PROPOSAL, the issue's: a house version is ordered by
+its newest create or update snapshot, 8.2); the swap (7.3); the start.
+A failure before the update snapshot, the beam's among them, starts
+the old version again and destroys what there is of the restored one
+where it is not complete, unstalled; after it, the next start finishes
+the swap. A crash before the update snapshot leaves a version that is
+not complete, which the next start destroys, a receive to resume on it
+taken away first. The old active version stays a previous one, and the
+prune counts it as any.
+
 ### 8.2 Prune
 
 Counts, not ages:
@@ -526,7 +561,10 @@ when the other space no longer needs it there. What each keeps:
   one a filesystem on zrun is a clone of, since a house rolls through
   each in order (7.2); with none, the copy goes whole. So a house
   needing an old version pulls it into a run that holds nothing of
-  the foundation, and rolls forward from it.
+  the foundation, and rolls forward from it. As built (m5-restore,
+  PROPOSAL, open question Q-R2): the clones in either space counted,
+  as on zlake, so that every version a copy on zlake is a clone of
+  stays on zrun for its restore, a copy taking no older snapshot.
 - zlake, a foundation's versions: required and forward, as zrun's
   copy, the clones in either space counted, by guid (ruled
   2026-11-03); the base of zrun's copy's next stream is among them.
@@ -539,7 +577,10 @@ that is a clone of one of its snapshots (the newer version's own
 datasets, 7.1) and destroying it, children first; a foundation's
 version is its snapshot on every dataset of the foundation. Versions
 are ordered by createtxg, a house version by its origin's, never by
-name. Saves on an active version are not pruned; they go with the
+name. As built (m5-restore, PROPOSAL): a house version by its newest
+create or update snapshot's, in its space, which a roll's agrees with
+and a restore's update snapshot makes the newest; the house's start
+picks its active version by it too. Saves on an active version are not pruned; they go with the
 version, and a roll carries roll.depth of them forward.
 
 The beam prunes, at the end of each convergence, with both spaces
