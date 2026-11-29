@@ -321,8 +321,17 @@ One sequence for both kinds of house:
    first step leaves its result read-only, unmounted, its mountpoint
    none; it is placed before the second, readonly off and mounted at
    its own path. A canmount=off placeholder is cloned, not replayed.
-   Derivations: derived files answered keep and regenerated at the
-   gate, as on main (probe P6, box run 3);
+   Derivations (PROPOSAL, open question Q-D1; m5-derivations): at a
+   step's conflicts gate a derived file's conflict is answered keep in
+   the resolution and its derivation noted, and the run is taken on
+   where nothing else is left; once every dataset is replayed and the
+   house's own are cloned (step 6), each distinct command noted runs
+   once, in a chroot of the new version's tree, as the recipe's
+   commands do, before step 4. So a derived file in a dataset of its
+   own, a source in another dataset and a source answered from need
+   nothing of their own, and a crash, which starts the roll again,
+   loses nothing. The roll's recipe is resolved before the replay, for
+   its derivations;
 4. what the house's recipe gained since the active version was made:
    packages installed, command pieces that never ran run once. A
    changed recipe is picked up by the next roll, automatic or by hand
