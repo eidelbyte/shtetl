@@ -708,7 +708,7 @@ beam_send(struct sh_job *j, void *arg, struct sh_err *e)
 
 	(void) j;
 	return (sh_zfs_send(t->bt_beam->b_env->be_z, t->bt_snap, t->bt_from,
-	    t->bt_to, t->bt_origin, e));
+	    t->bt_to, t->bt_origin, NULL, 0, e));
 }
 
 static int

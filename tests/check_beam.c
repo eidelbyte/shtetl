@@ -263,7 +263,8 @@ pull(const char *f, const char *snap)
 		(void) snprintf(from, sizeof (from), "%s@%s", t.v[i], snap);
 		(void) snprintf(to, sizeof (to), "%s%s@%s", RF,
 		    t.v[i] + strlen(LF), snap);
-		CHECK(sh_zfs_send(z, from, NULL, to, NULL, &c.c_err) == 0);
+		CHECK(sh_zfs_send(z, from, NULL, to, NULL, NULL, 0,
+		    &c.c_err) == 0);
 	}
 	names_free(&t);
 }
@@ -849,7 +850,7 @@ main(void)
 	beamed();
 	zfake_cut();
 	CHECK(sh_zfs_send(z, LF "/g@v1", NULL, RUN "/elsewhere@v1", NULL,
-	    &c.c_err) == -1);
+	    NULL, 0, &c.c_err) == -1);
 	CHECK(sh_zfs_resumable(z, RUN "/elsewhere", &c.c_err) == 1);
 	mark();
 	CHECK(is(again(), "beam converged\n") && is(since(), ""));

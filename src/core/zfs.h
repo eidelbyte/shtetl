@@ -201,16 +201,18 @@ int sh_zfs_promote(struct sh_zfs *z, const char *ds, struct sh_err *e);
  * FROM's counterpart. Nothing but the data travels (no -p), and
  * nothing is mounted: TO's filesystem is canmount=noauto, set there
  * locally before the data lands, so that only sh_zfs_mount mounts a
- * copy (plan 8.1). A stream broken off leaves a receive to resume
- * on TO's filesystem (sh_zfs_resumable), and while it stands no other
- * stream is taken there. Refused: "no such snapshot" (SNAP, FROM or
- * ORIGIN); TO's filesystem "exists", or "no such filesystem" for an
- * incremental; "a receive to resume"; its "newest snapshot is not
- * FROM's counterpart", or ORIGIN "not FROM's counterpart"; the
- * system's words.
+ * copy (plan 8.1), and so is each of the NPROPS of PROPS, a version a
+ * restore brings back born its house's (m5-restore). A stream broken
+ * off leaves a receive to resume on TO's filesystem
+ * (sh_zfs_resumable), and while it stands no other stream is taken
+ * there. Refused: "no such snapshot" (SNAP, FROM or ORIGIN); TO's
+ * filesystem "exists", or "no such filesystem" for an incremental; "a
+ * receive to resume"; its "newest snapshot is not FROM's counterpart",
+ * or ORIGIN "not FROM's counterpart"; the system's words.
  */
 int sh_zfs_send(struct sh_zfs *z, const char *snap, const char *from,
-    const char *to, const char *origin, struct sh_err *e);
+    const char *to, const char *origin, const struct sh_zprop *props,
+    size_t nprops, struct sh_err *e);
 
 /*
  * Whether a broken receive stands on DS to be resumed: 1, or 0.

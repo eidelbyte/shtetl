@@ -752,23 +752,24 @@ sh_zfs_resumable(struct sh_zfs *z, const char *ds, struct sh_err *e)
  * SNAP sent from FROM by lzc_send, or with RESUME by lzc_send_resume
  * from OBJ and OFF, in a child into a pipe; received as TO here,
  * resumably, so a stream broken off leaves its token, and as receive
- * -o canmount=noauto, set locally on TO's filesystem before the data
- * lands (zfs_ioctl.c). Local, not received: the first received
- * properties of a filesystem take its local ones for received ones
- * and clear them (dsl_prop_get_received), the beam's shtetl:* among
- * them. The kernel takes an index in its own type, and a wrong one is
- * no refusal of the receive. The receiver's errno names the refusal
- * (dmu_recv.c: ENODEV the base not FROM's counterpart, EEXIST the
- * target there, ETXTBSY changed since its newest snapshot), else the
- * sender's (EXDEV: FROM no ancestor).
+ * -o canmount=noauto and -o each of the NPROPS of PROPS, set locally
+ * on TO's filesystem before the data lands (zfs_ioctl.c). Local, not
+ * received: the first received properties of a filesystem take its
+ * local ones for received ones and clear them (dsl_prop_get_received),
+ * the beam's shtetl:* among them. The kernel takes an index in its
+ * own type, and a wrong one is no refusal of the receive. The
+ * receiver's errno names the refusal (dmu_recv.c: ENODEV the base not
+ * FROM's counterpart, EEXIST the target there, ETXTBSY changed since
+ * its newest snapshot), else the sender's (EXDEV: FROM no ancestor).
  */
 static int
 zz_stream(struct sh_zfs *z, const char *snap, const char *from,
-    const char *to, const char *origin, enum lzc_send_flags flags,
-    int resume, uint64_t obj, uint64_t off, struct sh_err *e)
+    const char *to, const char *origin, const struct sh_zprop *props,
+    size_t nprops, enum lzc_send_flags flags, int resume, uint64_t obj,
+    uint64_t off, struct sh_err *e)
 {
 	int fds[2], st, rr, sr;
-	size_t n = strcspn(to, "@");
+	size_t i, n = strcspn(to, "@");
 	nvlist_t *lp;
 	pid_t pid;
 
@@ -795,6 +796,8 @@ zz_stream(struct sh_zfs *z, const char *snap, const char *from,
 	lp = fnvlist_alloc();
 	fnvlist_add_uint64(lp, zfs_prop_to_name(ZFS_PROP_CANMOUNT),
 	    ZFS_CANMOUNT_NOAUTO);
+	for (i = 0; i < nprops; i++)
+		fnvlist_add_string(lp, props[i].zp_name, props[i].zp_value);
 	rr = lzc_receive_with_cmdprops(to, NULL, lp, NULL, 0, origin, B_FALSE,
 	    B_TRUE, B_FALSE, fds[0], NULL, -1, NULL, NULL, NULL, NULL);
 	fnvlist_free(lp);
@@ -859,7 +862,8 @@ zz_base(struct sh_zfs *z, const char *fs, const char *from,
 
 int
 sh_zfs_send(struct sh_zfs *z, const char *snap, const char *from,
-    const char *to, const char *origin, struct sh_err *e)
+    const char *to, const char *origin, const struct sh_zprop *props,
+    size_t nprops, struct sh_err *e)
 {
 	const char *const named[] = { snap, from, origin };
 	char fs[ZFS_MAX_DATASET_NAME_LEN], token[ZFS_MAXPROPLEN];
@@ -902,7 +906,7 @@ sh_zfs_send(struct sh_zfs *z, const char *snap, const char *from,
 			    "counterpart", fs, from);
 		return (-1);
 	}
-	return (zz_stream(z, snap, from, to, origin,
+	return (zz_stream(z, snap, from, to, origin, props, nprops,
 	    LZC_SEND_FLAG_LARGE_BLOCK | LZC_SEND_FLAG_EMBED_DATA |
 	    LZC_SEND_FLAG_COMPRESS, 0, 0, 0, e));
 }
@@ -1009,7 +1013,7 @@ sh_zfs_resume(struct sh_zfs *z, const char *ds, struct sh_err *e)
 		(void) snprintf(to, sizeof (to), "%s%s", ds,
 		    strchr(toname, '@'));
 		r = zz_stream(z, toname, fromguid != 0 ? f.zf_name : NULL, to,
-		    NULL, flags, 1, obj, off, e);
+		    NULL, NULL, 0, flags, 1, obj, off, e);
 	}
 	nvlist_free(nv);
 	return (r);

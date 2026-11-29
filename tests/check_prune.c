@@ -159,7 +159,7 @@ send(const char *top, int arrive)
 				    t.v[i], s.v[k]);
 				CHECK(sh_zfs_send(z, snap, from[0] != '\0' ?
 				    from : NULL, to, k == 0 && from[0] !=
-				    '\0' ? org : NULL, &c.c_err) == 0);
+				    '\0' ? org : NULL, NULL, 0, &c.c_err) == 0);
 			}
 			(void) snprintf(from, sizeof (from), "%s@%s", t.v[i],
 			    s.v[k]);

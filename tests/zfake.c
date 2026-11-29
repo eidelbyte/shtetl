@@ -1214,7 +1214,8 @@ zf_take(struct zf_obj *d, const char *snap, const char *from,
 /* As the libzfs layer looks, in its order and its words. */
 int
 sh_zfs_send(struct sh_zfs *z, const char *snap, const char *from,
-    const char *to, const char *origin, struct sh_err *e)
+    const char *to, const char *origin, const struct sh_zprop *props,
+    size_t nprops, struct sh_err *e)
 {
 	const char *const named[] = { snap, from, origin };
 	const char *at = strchr(to, '@');
@@ -1272,6 +1273,9 @@ sh_zfs_send(struct sh_zfs *z, const char *snap, const char *from,
 		if (origin != NULL)
 			(void) snprintf(d->zo_origin, ZF_NAME, "%s", origin);
 	}
+	/* set before the data lands, as canmount is */
+	for (i = 0; i < nprops; i++)
+		zf_put(d, props[i].zp_name, props[i].zp_value);
 	return (zf_take(d, snap, from, to, e));
 }
 

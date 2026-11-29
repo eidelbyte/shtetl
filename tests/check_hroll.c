@@ -293,8 +293,8 @@ beam(const char *ver, const char *prev)
 		(void) snprintf(had, sizeof (had), RF "%s@%s", rel,
 		    prev != NULL ? prev : "");
 		incr = prev != NULL && there(had);
-		CHECK(sh_zfs_send(z, from, incr ? base : NULL, to, NULL,
-		    &c.c_err) == 0);
+		CHECK(sh_zfs_send(z, from, incr ? base : NULL, to, NULL, NULL,
+		    0, &c.c_err) == 0);
 	}
 	names_free(&t);
 	(void) snprintf(to, sizeof (to), RF "/g@%s", ver);

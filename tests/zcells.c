@@ -632,6 +632,8 @@ cells_send(void)
 	static const struct sh_zprop cp[] = {
 		{ "shtetl:zcheck", "c" }, { "mountpoint", "/zc-c" }
 	};
+	static const struct sh_zprop dp = { "shtetl:zcheck", "d" };
+	static const struct sh_zprop np = { "shtetl:zcheck", "n" };
 	char why[600], buf[512];
 	uint64_t g1, t1, g2, t2;
 	int64_t c1, c2;
@@ -657,29 +659,29 @@ cells_send(void)
 	    "no such snapshot");
 
 	cell("Z14", "whole: t made, its @1 the source's guid",
-	    sh_zfs_send(z, at("s@1"), NULL, at("t@1"), NULL, &e) == 0 &&
-	    same("t@1", "s@1"));
+	    sh_zfs_send(z, at("s@1"), NULL, at("t@1"), NULL, NULL, 0,
+	    &e) == 0 && same("t@1", "s@1"));
 	cell("Z19", "whole: t canmount noauto, set there", noauto("t") &&
 	    sh_zfs_set(z, at("t"), "shtetl:zcheck", "t", &e) == 0);
 	refused("Z14", "whole onto a filesystem there: refused",
-	    sh_zfs_send(z, at("s@2"), NULL, at("t@2"), NULL, &e), "t",
-	    "exists");
+	    sh_zfs_send(z, at("s@2"), NULL, at("t@2"), NULL, NULL, 0,
+	    &e), "t", "exists");
 	cell("Z14", "incremental: t@2 the source's",
-	    sh_zfs_send(z, at("s@2"), at("s@1"), at("t@2"), NULL, &e) == 0 &&
-	    same("t@2", "s@2"));
+	    sh_zfs_send(z, at("s@2"), at("s@1"), at("t@2"), NULL, NULL, 0,
+	    &e) == 0 && same("t@2", "s@2"));
 	cell("Z19", "incremental: t's own user property kept",
 	    strcmp(user("t", "shtetl:zcheck"), "t") == 0);
 	(void) snprintf(why, sizeof (why), "newest snapshot is not %s's "
 	    "counterpart", at("s@1"));
 	refused("Z14", "onto a newest snapshot that is no counterpart",
-	    sh_zfs_send(z, at("s@2"), at("s@1"), at("t@3"), NULL, &e), "t",
-	    why);
+	    sh_zfs_send(z, at("s@2"), at("s@1"), at("t@3"), NULL, NULL, 0,
+	    &e), "t", why);
 	refused("Z14", "incremental onto no filesystem: refused",
-	    sh_zfs_send(z, at("s@2"), at("s@1"), at("u@2"), NULL, &e), "u",
-	    "no such filesystem");
+	    sh_zfs_send(z, at("s@2"), at("s@1"), at("u@2"), NULL, NULL, 0,
+	    &e), "u", "no such filesystem");
 	refused("Z14", "a source not there: refused",
-	    sh_zfs_send(z, at("s@9"), NULL, at("u@9"), NULL, &e), "s@9",
-	    "no such snapshot");
+	    sh_zfs_send(z, at("s@9"), NULL, at("u@9"), NULL, NULL, 0,
+	    &e), "s@9", "no such snapshot");
 
 	cell("Z15", "a cut incremental: a receive to resume, t still at @2",
 	    zc_fill(at("s")) == 0 && snap("s@3", NULL, NULL) == 0 &&
@@ -687,8 +689,8 @@ cells_send(void)
 	    sh_zfs_resumable(z, at("t"), &e) == 1 &&
 	    strcmp(snaps("t"), "1 2") == 0);
 	refused("Z15", "a fresh stream while it stands: refused",
-	    sh_zfs_send(z, at("s@3"), at("s@2"), at("t@3"), NULL, &e), "t",
-	    "a receive to resume");
+	    sh_zfs_send(z, at("s@3"), at("s@2"), at("t@3"), NULL, NULL, 0,
+	    &e), "t", "a receive to resume");
 	cell("Z15", "resumed: t@3 the source's, nothing to resume",
 	    sh_zfs_resume(z, at("t"), &e) == 0 && same("t@3", "s@3") &&
 	    sh_zfs_resumable(z, at("t"), &e) == 0);
@@ -720,8 +722,8 @@ cells_send(void)
 	hush();
 	cell("Z15", "the next stream lands",
 	    zc_fill(at("s")) == 0 && snap("s@5", NULL, NULL) == 0 &&
-	    sh_zfs_send(z, at("s@5"), at("s@3"), at("t@5"), NULL, &e) == 0 &&
-	    same("t@5", "s@5"));
+	    sh_zfs_send(z, at("s@5"), at("s@3"), at("t@5"), NULL, NULL, 0,
+	    &e) == 0 && same("t@5", "s@5"));
 
 	cell("Z12", "c a clone of s@5, a property from its birth",
 	    sh_zfs_clone(z, at("s@5"), at("c"), cp, 2, &e) == 0 &&
@@ -744,12 +746,18 @@ cells_send(void)
 	    sh_zfs_mount(z, at("c"), &e) == 0 && zc_fill(at("c")) == 0 &&
 	    snap("c@x1", NULL, NULL) == 0 &&
 	    sh_zfs_send(z, at("c@x1"), at("s@5"), at("d@x1"), at("t@5"),
-	    &e) == 0 && origin_is("d", "t@5") && same("d@x1", "c@x1"));
+	    &dp, 1, &e) == 0 && origin_is("d", "t@5") && same("d@x1", "c@x1"));
 	cell("Z19", "a clone stream: d canmount noauto", noauto("d"));
+	cell("Z24", "a clone stream with a property: d born with it",
+	    strcmp(user("d", "shtetl:zcheck"), "d") == 0);
+	cell("Z24", "a whole with a property: n born with it, noauto",
+	    sh_zfs_send(z, at("s@5"), NULL, at("n@5"), NULL, &np, 1,
+	    &e) == 0 && strcmp(user("n", "shtetl:zcheck"), "n") == 0 &&
+	    noauto("n"));
 	(void) snprintf(why, sizeof (why), "not %s's counterpart", at("s@5"));
 	refused("Z14", "onto an origin no counterpart: refused",
-	    sh_zfs_send(z, at("c@x1"), at("s@5"), at("v@x1"), at("t@3"), &e),
-	    "t@3", why);
+	    sh_zfs_send(z, at("c@x1"), at("s@5"), at("v@x1"), at("t@3"),
+	    NULL, 0, &e), "t@3", why);
 
 	cell("Z13", "c promoted: s's snapshots to @5 c's, s a clone of c@5",
 	    sh_zfs_promote(z, at("c"), &e) == 0 &&

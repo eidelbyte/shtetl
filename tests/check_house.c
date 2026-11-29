@@ -178,7 +178,7 @@ deliver(const char *why)
 		(void) snprintf(to, sizeof (to), "%s%s@%s", RF,
 		    t.v[i] + strlen(LF), V);
 		if (sh_zfs_snapinfo(z, to, &g, &x, &c.c_err) != 0)
-			CHECK(sh_zfs_send(z, from, NULL, to, NULL,
+			CHECK(sh_zfs_send(z, from, NULL, to, NULL, NULL, 0,
 			    &c.c_err) == 0);
 	}
 	names_free(&t);

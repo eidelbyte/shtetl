@@ -25,7 +25,7 @@ static int
 cut(const char *snap, const char *from, const char *to, const char *origin)
 {
 	zfake_cut();
-	(void) sh_zfs_send(z, snap, from, to, origin, &c.c_err);
+	(void) sh_zfs_send(z, snap, from, to, origin, NULL, 0, &c.c_err);
 	return (0);
 }
 
