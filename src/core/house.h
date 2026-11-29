@@ -8,7 +8,8 @@
  * m5-jail starts a container's jail from its active version;
  * m5-save-pkg takes its saves and upgrades its packages; m5-roll rolls
  * it onto the next version of its foundation; m5-queue rolls it so
- * whenever one waits and it is idle.
+ * whenever one waits and it is idle; m5-restore brings a version the
+ * lake keeps back to the run and makes it active.
  */
 
 #ifndef	SH_HOUSE_H
@@ -27,11 +28,13 @@ enum sh_hstate {
 	SH_H_STARTING,
 	SH_H_FAILED,		/* left out at the start, ZFS refusing */
 	SH_H_UPGRADING,
-	SH_H_ROLLING
+	SH_H_ROLLING,
+	SH_H_RESTORING
 };
 
 struct sh_hmake;
 struct sh_hroll;
+struct sh_hrestore;
 struct sh_houseenv;
 
 /*
@@ -57,6 +60,7 @@ struct sh_house {
 	const struct sh_houseenv	*h_env;
 	struct sh_hmake			*h_make;	/* a create */
 	struct sh_hroll			*h_roll;	/* a roll */
+	struct sh_hrestore		*h_restore;	/* a restore */
 	char				**h_clean;	/* incomplete, */
 	size_t				h_nclean;	/* to destroy */
 	struct sh_job			h_job;		/* the act's */
@@ -79,6 +83,10 @@ struct sh_houseenv {
 	void		(*he_pull)(void *, const char *,
 			    void (*)(void *, const char *, const char *),
 			    void *);
+	/* sh_beam_restore, with HE_PARG for the beam: the daemon's */
+	void		(*he_restore)(void *, const char *, const char *,
+			    void (*)(void *, const char *, const char *),
+			    void *);
 	/* the beam told a version or a snapshot is made, HE_PARG's */
 	void		(*he_beam)(void *);
 	/*
@@ -94,7 +102,8 @@ struct sh_houseenv {
  * The houses among ENV's run's containers, sorted by name into *HP and
  * *NP, each started from ZFS. First every copy of a foundation on the
  * run is unmounted, a roll a crash cut short having left it mounted.
- * The newest complete version, by its origin's createtxg, is active:
+ * The newest complete version, by the createtxg of its newest create
+ * or update snapshot (m5-restore, PROPOSAL), is active:
  * every other version placed at <containers>/<house>, a swap a crash
  * left undone, unmounted and given back its own path (m5-roll), and
  * the active one mounted at <containers>/<house> where it is not; its
@@ -153,7 +162,8 @@ int sh_house_pkg(struct sh_house *h, struct sh_err *e);
 /*
  * H rolled onto the next version of its foundation the run's copy
  * holds (plan 7.2, tests/MATRIX.md families W and Q): the oldest newer
- * than its active version's origin that has arrived, the copy's top
+ * than every one a version of H in either space is a clone of, by guid
+ * (m5-restore, PROPOSAL), that has arrived, the copy's top
  * snapshot holding shtetl:kind, and whose shtetl:branch H's ver allows,
  * its recipe resolved from CONFIG as it is now. Its stall lifted first,
  * a freeze among them, whether one waits or not; then a job of the
@@ -212,13 +222,36 @@ void sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
  */
 int sh_house_freeze(struct sh_house *h, struct sh_err *e);
 
+/*
+ * H made to run again on a version the lake keeps, TOP, the lake's copy
+ * of it (m5-restore, plan 8.1, tests/MATRIX.md family O), as shtetl
+ * restore H VERSION asks: the beam asked to bring it back to the run,
+ * "house H restoring beam" meanwhile; then a job of the steps: its
+ * placeholders made canmount=off, as the active version's datasets of
+ * the same place are, since a copy is noauto; the version mounted at
+ * its own path, as a roll's new one is while it is made; the jail
+ * stopped; the
+ * final save on the active version; H's stall, if any, set on the
+ * restored version; its update snapshot, -r, kind update, which makes
+ * it complete and the newest (PROPOSAL); the swap; the start; the beam
+ * told. A version the run holds still is restored as one the beam has
+ * nothing to send of. A failure before the update snapshot, the beam's
+ * among them, destroys what is there of the restored version where it
+ * is not complete and starts the old version again, unstalled, said
+ * once to ENV's sink, "house H: STEP: why"; after it, the next start
+ * finishes the swap. Refused, said to E: as a save is; "VERSION: not
+ * H's", the lake's copy no version of H; "VERSION: active", H's active
+ * version; what ZFS says of TOP.
+ */
+int sh_house_restore(struct sh_house *h, const char *top, struct sh_err *e);
+
 /* H's line of shtetl status. */
 void sh_house_status(const struct sh_house *h, FILE *out);
 
 /*
  * H's act stopped where it stands, as when the daemon stops: its child
  * killed. A create's version, not complete, is destroyed by the next
- * start, and a pull it waits for is the beam's to drop; a start's
+ * start, and a pull or a restore it waits for is the beam's to drop; a start's
  * jail, by -cm, is made or left at the next; an upgrade's packages
  * stay as far as pkg took them, with no snapshot of them.
  */

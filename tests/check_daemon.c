@@ -29,6 +29,7 @@ static const char usage[] =
 	"       shtetl create CONTAINER --on FOUNDATION\n"
 	"       shtetl freeze CONTAINER\n"
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
+	"       shtetl restore CONTAINER VERSION\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
@@ -312,6 +313,11 @@ main(void)
 	char *freeze[] = { "freeze" };
 	char *freezegen[] = { "freeze", "generic" };
 	char *freezeweb[] = { "freeze", "web" };
+	char *restoreweb[] = { "restore", "web" };
+	char *restoregen[] = { "restore", "generic", "v" };
+	char *restorenope[] = { "restore", "web", "nope" };
+	char *restorechild[] = { "restore", "web", "15.1-releng-T-web/var" };
+	char *restoreat[] = { "restore", "web", "v@x" };
 	static const struct sh_zprop house[] = {
 		{ "shtetl:house", "web" }, { "canmount", "noauto" }
 	};
@@ -640,6 +646,22 @@ main(void)
 	    strstr(obuf, "house web stalled frozen\n") != NULL);
 	CHECK(sht(2, rollweb) == 1 &&
 	    strcmp(ebuf, "shtetl: web: up to date\n") == 0);
+	CHECK(status() == 0 && strcmp(obuf, want) == 0);
+
+	/*
+	 * O15, O10: restore's words; a name no house's; a version the lake
+	 * does not hold, ZFS's words, the house as it was; a VERSION not
+	 * one name, a child's, whose parent's shtetl:house would pass for
+	 * web's, or one with a character ZFS takes in no name
+	 */
+	CHECK(sht(2, restoreweb) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(3, restoregen) == 1 &&
+	    strcmp(ebuf, "shtetl: generic: no such house\n") == 0);
+	CHECK(sht(3, restorenope) == 1 && strstr(ebuf, "nope") != NULL);
+	CHECK(sht(3, restorechild) == 1 && strcmp(ebuf, "shtetl: "
+	    "15.1-releng-T-web/var: invalid name: not one name\n") == 0);
+	CHECK(sht(3, restoreat) == 1 && strcmp(ebuf, "shtetl: v@x: invalid "
+	    "name: invalid character\n") == 0);
 	CHECK(status() == 0 && strcmp(obuf, want) == 0);
 
 	/* D10: SIGTERM: exit 0, the socket gone */

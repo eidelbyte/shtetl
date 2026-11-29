@@ -84,6 +84,7 @@ static const char usage[] =
 	"       shtetl create CONTAINER --on FOUNDATION\n"
 	"       shtetl freeze CONTAINER\n"
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
+	"       shtetl restore CONTAINER VERSION\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
@@ -348,6 +349,45 @@ act_freeze(struct daemon *d, int argc, char **argv, FILE *out,
 	return (sh_house_freeze(h, e) != 0);
 }
 
+/*
+ * shtetl restore CONTAINER VERSION: a version of the house the lake
+ * keeps, <lake>/containers/VERSION, as status and beam.log name it,
+ * brought back to the run and made active (m5-restore); the reply at
+ * once, and status shows it. VERSION is one dataset's name, of the
+ * characters ZFS takes: a child's would read its parent's shtetl:house,
+ * inherited, as its own.
+ */
+static int
+act_restore(struct daemon *d, int argc, char **argv, FILE *out,
+    struct sh_err *e)
+{
+	struct sh_house *h;
+	char top[1024];
+	const char *why;
+
+	(void) out;
+	if (argc != 3) {
+		(void) fputs(usage, e->se_out);
+		return (2);
+	}
+	if ((why = strchr(argv[2], '/') != NULL ? "not one name" :
+	    sh_syn_dataset(argv[2])) != NULL) {
+		sh_errf(e, "%s: invalid name: %s", argv[2], why);
+		return (1);
+	}
+	if ((h = house_named(d, argv[1])) == NULL) {
+		sh_errf(e, "%s: no such house", argv[1]);
+		return (1);
+	}
+	if (d->d_beam == NULL) {
+		sh_errf(e, "no lake space");
+		return (1);
+	}
+	(void) snprintf(top, sizeof (top), "%s/containers/%s",
+	    d->d_benv.be_lake, argv[2]);
+	return (sh_house_restore(h, top, e) != 0);
+}
+
 /* shtetl save CONTAINER: the house's active version saved */
 static int
 act_save(struct daemon *d, int argc, char **argv, FILE *out,
@@ -391,6 +431,7 @@ static const struct {
 	{ "create", act_create },
 	{ "freeze", act_freeze },
 	{ "pkg", act_pkg },
+	{ "restore", act_restore },
 	{ "roll", act_roll },
 	{ "save", act_save },
 	{ "show", act_show },
@@ -516,6 +557,16 @@ pull(void *arg, const char *snap,
 	struct daemon *d = arg;
 
 	sh_beam_pull(d->d_beam, snap, done, darg);
+}
+
+/* A house's restore: the beam's (m5-restore). */
+static void
+restore(void *arg, const char *top, const char *house,
+    void (*done)(void *, const char *, const char *), void *darg)
+{
+	struct daemon *d = arg;
+
+	sh_beam_restore(d->d_beam, top, house, done, darg);
 }
 
 /* A foundation's version made: the beam carries it to the run. */
@@ -809,6 +860,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_henv.he_err = e;
 		d.d_henv.he_flags = SF_IMMUTABLE;
 		d.d_henv.he_pull = pull;
+		d.d_henv.he_restore = restore;
 		d.d_henv.he_beam = made;
 		d.d_henv.he_idle = house_idle;
 		d.d_henv.he_parg = &d;

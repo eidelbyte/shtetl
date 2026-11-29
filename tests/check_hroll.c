@@ -1,13 +1,15 @@
 /*
  * Family W of tests/MATRIX.md: a container's roll onto the next version
  * of its foundation the run holds (src/core/house.h, sh_house_roll),
- * over the fake ZFS, the fake zfs_rebase (tests/rbfake.h), and the
- * chroot's programs and jail(8) tests/bin's, which log their words. The
- * house is made as tests/check_house.c makes one, the beam's sends the
- * test's. The fake keeps no files in a clone or a receive, so what the
- * roll reads is laid where it reads it: the next version's
- * foundation.conf in the copy's snapshot view, and the tree the replay
- * makes where the new version mounts at its own path.
+ * and the house's side of family O, a restore (sh_house_restore), over
+ * the fake ZFS, the fake zfs_rebase (tests/rbfake.h), and the chroot's
+ * programs and jail(8) tests/bin's, which log their words. The house
+ * is made as tests/check_house.c makes one, the beam's sends the
+ * test's, and so is a restore's bringing a version back. The fake
+ * keeps no files in a clone or a receive, so what the roll reads is
+ * laid where it reads it: the next version's foundation.conf in the
+ * copy's snapshot view, and the tree the replay makes where the new
+ * version mounts at its own path.
  */
 
 #include <sys/types.h>
@@ -33,6 +35,7 @@
 #define	LF	LAKE "/foundations"
 #define	RF	RUN "/foundations"
 #define	RC	RUN "/containers"
+#define	LC	LAKE "/containers"
 #define	V	"15.1-releng-T-create"
 #define	V2	"15.1-releng-U-create"
 #define	V3	"15.1-releng-W-create"
@@ -137,6 +140,25 @@ asked(void *arg, const char *snap,
 	(void) snap;
 	pull.done = done;
 	pull.arg = darg;
+}
+
+/* The restore a house asks of the beam, for the test to deliver. */
+static struct {
+	char	top[300];
+	char	house[64];
+	void	(*done)(void *, const char *, const char *);
+	void	*arg;
+} rest;
+
+static void
+restore_asked(void *arg, const char *top, const char *house,
+    void (*done)(void *, const char *, const char *), void *darg)
+{
+	(void) arg;
+	(void) snprintf(rest.top, sizeof (rest.top), "%s", top);
+	(void) snprintf(rest.house, sizeof (rest.house), "%s", house);
+	rest.done = done;
+	rest.arg = darg;
 }
 
 /* The scratch file NAME whole, until the next call; NULL if none. */
@@ -339,7 +361,8 @@ settle(void)
 	while (strstr(status(), " creating ") != NULL ||
 	    strstr(status(), " starting ") != NULL ||
 	    strstr(status(), " upgrading ") != NULL ||
-	    strstr(status(), " rolling ") != NULL)
+	    strstr(status(), " rolling ") != NULL ||
+	    strstr(status(), " restoring ") != NULL)
 		CHECK(one(20000));
 	return (status());
 }
@@ -514,6 +537,7 @@ fresh(void)
 	(void) unlink(scratch_path("config/shtetl.conf"));
 	(void) unlink(scratch_path("fake.log"));
 	memset(&pull, 0, sizeof (pull));
+	memset(&rest, 0, sizeof (rest));
 	beamed = 0;
 }
 
@@ -706,6 +730,141 @@ until_open(const char *ds)
 	CHECK(zfake_local(ds, SH_REBASE_TAG) != NULL);
 }
 
+/* The shtetl:kind of DS's newest snapshot. */
+static const char *
+newest_kind(const char *ds)
+{
+	char list[1024], snap[1300], *at;
+
+	(void) snprintf(list, sizeof (list), "%s", snaps(ds));
+	CHECK(strlen(list) > 0);
+	list[strlen(list) - 1] = '\0';
+	at = strrchr(list, ' ') != NULL ? strrchr(list, ' ') + 1 : list;
+	(void) snprintf(snap, sizeof (snap), "%s@%s", ds, at);
+	return (user(snap, "shtetl:kind"));
+}
+
+/*
+ * Family O: web made, its jailconf allow.raw_sockets, then rolled onto
+ * V2 with its recipe's jailconf allow.mlock: OLD the previous version,
+ * NEW the active; OLD's copy on the lake as the beam leaves it, a
+ * stand-in holding its shtetl:house, which is all the house reads.
+ */
+static void
+rolled(void)
+{
+	static const struct sh_zprop h = { "shtetl:house", "web" };
+
+	made();
+	next();
+	relay("config/containers/web.conf", "ver = \"<16\";\n"
+	    "pkg = [ \"nginx\" ];\n"
+	    "datasets { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
+	    "commands { site = \"echo web\"; }\n"
+	    "jailconf = \"allow.mlock;\";\n");
+	CHECK(roll() == 0);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));
+	CHECK(sh_zfs_create(z, LC "/15.1-releng-T-web", &h, 1, &c.c_err) ==
+	    0);
+	(void) unlink(scratch_path("fake.log"));
+	cap_reset(&c);
+	cap_reset(&sys);
+	beamed = 0;
+}
+
+/* sh_house_restore of web's version VN on the lake: 0, or -1. */
+static int
+restore(const char *vn)
+{
+	char top[300];
+
+	(void) snprintf(top, sizeof (top), LC "/%s", vn);
+	cap_reset(&c);
+	return (sh_house_restore(house("web"), top, &c.c_err));
+}
+
+/* TOP's tree destroyed by hand, children first, snapshots first. */
+static void
+gone(const char *top)
+{
+	char snap[600];
+	struct names t, s;
+	size_t i, k;
+
+	tree(top, &t);
+	for (i = t.n; i > 0; i--) {
+		s.n = 0;
+		CHECK(sh_zfs_snapshots(z, t.v[i - 1], name_add, &s,
+		    &c.c_err) == 0);
+		for (k = 0; k < s.n; k++) {
+			(void) snprintf(snap, sizeof (snap), "%s@%s",
+			    t.v[i - 1], s.v[k]);
+			CHECK(sh_zfs_destroy(z, snap, &c.c_err) == 0);
+		}
+		names_free(&s);
+		CHECK(sh_zfs_destroy(z, t.v[i - 1], &c.c_err) == 0);
+	}
+	names_free(&t);
+}
+
+/*
+ * OLD pruned from the run as the prune leaves it, NEW's own data
+ * promoted; then laid again as sh_beam_restore leaves it before it
+ * tells the house: the copy's datasets clones of g's at V, the own
+ * data clones of NEW's at OLD's final save FIN, each canmount=noauto,
+ * the top web's, one snapshot of no kind; OLD's house.conf laid where
+ * its var mounts at its own path, the fake keeping no files in a clone.
+ */
+static void
+lake_only(const char *fin)
+{
+	static const struct sh_zprop born[2] = {
+		{ "canmount", "noauto" }, { "shtetl:house", "web" }
+	};
+	static const struct sh_zprop noauto = { "canmount", "noauto" };
+	static const char *const own[] = { "/www", "/srv/db" };
+	static const char *const cp[] = { "", "/usr", "/usr/local", "/var" };
+	static char snap[16][300];
+	char a[600], b[600], conf[8192];
+	const char *v[16], *text;
+	struct names t;
+	size_t i;
+
+	CHECK(sh_zfs_mount(z, OLD, &c.c_err) == 0 &&
+	    sh_zfs_mount(z, OLD "/var", &c.c_err) == 0);
+	CHECK((text = slurp("containers/15.1-releng-T-web/var/db/shtetl/"
+	    "house.conf")) != NULL);
+	(void) snprintf(conf, sizeof (conf), "%s", text);
+	CHECK(sh_zfs_unmount(z, OLD "/var", &c.c_err) == 0 &&
+	    sh_zfs_unmount(z, OLD, &c.c_err) == 0);
+	for (i = 0; i < 2; i++) {
+		(void) snprintf(a, sizeof (a), NEW "%s", own[i]);
+		CHECK(sh_zfs_promote(z, a, &c.c_err) == 0);
+	}
+	gone(OLD);
+	for (i = 0; i < 4; i++) {
+		(void) snprintf(a, sizeof (a), RF "/g%s@" V, cp[i]);
+		(void) snprintf(b, sizeof (b), OLD "%s", cp[i]);
+		CHECK(sh_zfs_clone(z, a, b, i == 0 ? born : &noauto,
+		    i == 0 ? 2 : 1, &c.c_err) == 0);
+	}
+	(void) snprintf(a, sizeof (a), NEW "/www@%s", fin);
+	CHECK(sh_zfs_clone(z, a, OLD "/www", &noauto, 1, &c.c_err) == 0);
+	CHECK(sh_zfs_create(z, OLD "/srv", &noauto, 1, &c.c_err) == 0);
+	(void) snprintf(a, sizeof (a), NEW "/srv/db@%s", fin);
+	CHECK(sh_zfs_clone(z, a, OLD "/srv/db", &noauto, 1, &c.c_err) == 0);
+	tree(OLD, &t);
+	for (i = 0; i < t.n; i++) {
+		(void) snprintf(snap[i], sizeof (snap[i]), "%s@r1", t.v[i]);
+		v[i] = snap[i];
+	}
+	CHECK(sh_zfs_snapshot(z, v, t.n, NULL, 0, &c.c_err) == 0);
+	names_free(&t);
+	relay("containers/15.1-releng-T-web/var/db/shtetl/house.conf", conf);
+	/* NEW's www holds OLD's final save, named by the second, as is NEW's */
+	(void) sleep(1);
+}
+
 int
 main(void)
 {
@@ -740,6 +899,7 @@ main(void)
 	env.he_jails = jails;
 	env.he_err = &sys.c_err;
 	env.he_pull = asked;
+	env.he_restore = restore_asked;
 	env.he_beam = told;
 	env.he_idle = idle_ask;
 	(void) snprintf(store, sizeof (store), "%s", scratch_path("zfake"));
@@ -1566,6 +1726,229 @@ main(void)
 	CHECK(strstr(status(), "house app active 15.1-releng-T-app\n") != NULL);
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
 	    "house web active 15.1-releng-U-web\n") && is(cap_text(&sys), ""));
+
+	/*
+	 * O2, O9, O15: OLD restored, the run holding it still: "restoring
+	 * beam" until the beam tells; O10: refused meanwhile, and a version
+	 * of another house, and one the lake does not hold
+	 */
+	rolled();
+	CHECK(restore("15.1-releng-T-web") == 0 &&
+	    is(status(), "house web restoring beam\n") &&
+	    is(rest.top, LC "/15.1-releng-T-web") && is(rest.house, "web"));
+	CHECK(restore("15.1-releng-T-web") == -1 &&
+	    is(cap_text(&c), "web: restoring\n"));
+	cap_reset(&c);
+	CHECK(sh_house_save(house("web"), &c.c_err) == -1 &&
+	    is(cap_text(&c), "web: restoring\n"));
+	/*
+	 * then the placeholders as NEW's, the jail stopped, NEW's final
+	 * save, OLD's update snapshot, the swap, the start: active on OLD,
+	 * its block from its update snapshot's house.conf, not NEW's; NEW
+	 * kept, unmounted, at its own path; the beam told once
+	 */
+	snap_at(NEW, 0, up, sizeof (up));
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), "") && beamed == 1);
+	(void) snprintf(want, sizeof (want), "%s/15.1-releng-U-web", conts);
+	CHECK(is(where(OLD), "/web") && is(where(OLD "/www"), "/web/www") &&
+	    is(where(OLD "/usr"), "") && is(where(NEW), "") &&
+	    is(native(NEW, "mountpoint"), want));
+	CHECK(is(newest_kind(OLD), "update") && is(newest_kind(NEW), "save") &&
+	    is(newest_kind(OLD "/srv/db"), "update"));
+	CHECK((text = slurp("jails/web.conf")) != NULL &&
+	    strstr(text, "allow.raw_sockets;") != NULL &&
+	    strstr(text, "allow.mlock;") == NULL);
+	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/web.conf -r web\n",
+	    jails);
+	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/web.conf -cm web\n",
+	    jails);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
+	/* O7: the next start keeps OLD, its update snapshot the newest */
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(where(OLD), "/web") && is(where(NEW), ""));
+	/*
+	 * O14: the queue rolls OLD onto no version web has had, V2 among
+	 * them: NEW on the run, and then NEW gone from the run, as a run
+	 * keeping 1 prunes it, its copy on the lake a clone of g's V2; V3
+	 * arriving, it rolls from OLD onto V3
+	 */
+	asking = 1;
+	converged();
+	CHECK(is(status(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), ""));
+	{
+		static const struct sh_zprop web = { "shtetl:house", "web" };
+
+		CHECK(sh_zfs_clone(z, LF "/g@" V2, LC "/15.1-releng-U-web",
+		    &web, 1, &c.c_err) == 0);
+	}
+	gone(NEW);
+	converged();
+	CHECK(is(status(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), "") && !there(NEW));
+	third("releng/15.1");
+	(void) unlink(scratch_path("fake.log"));
+	/* a final save named by the second, as OLD's first one is */
+	(void) sleep(1);
+	converged();
+	CHECK(is(settle(), "house web active 15.1-releng-W-web\n") &&
+	    is(cap_text(&sys), ""));
+	snap_at(OLD, 0, cr, sizeof (cr));
+	(void) snprintf(l[0], sizeof (l[0]), "zfs_rebase -m -qq --from " OLD
+	    "@%s --onto " RF "/g@" V3 " --result " RC "/15.1-releng-W-web\n",
+	    cr);
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, l[0]) != NULL);
+	asking = 0;
+	/*
+	 * O10: another house's version; one the lake does not hold; the
+	 * active version, its copy on the lake: refused, nothing asked of
+	 * the beam, the jail not touched
+	 */
+	rolled();
+	{
+		static const struct sh_zprop app = { "shtetl:house", "app" };
+		static const struct sh_zprop web = { "shtetl:house", "web" };
+
+		CHECK(sh_zfs_create(z, LC "/x", &app, 1, &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, LC "/15.1-releng-U-web", &web, 1,
+		    &c.c_err) == 0);
+	}
+	CHECK(restore("x") == -1 && is(cap_text(&c), "x: not web's\n"));
+	CHECK(restore("nope") == -1 && strstr(cap_text(&c), LC "/nope") !=
+	    NULL && is(status(), "house web active 15.1-releng-U-web\n"));
+	CHECK(restore("15.1-releng-U-web") == -1 &&
+	    is(cap_text(&c), "15.1-releng-U-web: active\n") &&
+	    is(status(), "house web active 15.1-releng-U-web\n") &&
+	    rest.done == NULL && slurp("fake.log") == NULL);
+
+	/*
+	 * O1, O9: OLD gone from the run, its copy brought back as the beam
+	 * brings it: usr, a placeholder, made canmount=off as NEW's is, not
+	 * mounted; active on OLD, its block from its update snapshot
+	 */
+	rolled();
+	snap_at(OLD, 1, fin, sizeof (fin));
+	lake_only(fin);
+	CHECK(is(native(OLD "/usr", "canmount"), "noauto") &&
+	    is(user(OLD, "shtetl:kind"), "(unset)"));
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), ""));
+	CHECK(is(native(OLD "/usr", "canmount"), "off") &&
+	    is(native(OLD "/srv", "canmount"), "off") &&
+	    is(native(OLD "/usr/local", "canmount"), "noauto") &&
+	    is(where(OLD "/usr"), "") &&
+	    is(where(OLD "/usr/local"), "/web/usr/local") &&
+	    is(where(OLD "/srv/db"), "/web/srv/db"));
+	CHECK(is(newest_kind(OLD), "update") &&
+	    (text = slurp("jails/web.conf")) != NULL &&
+	    strstr(text, "allow.raw_sockets;") != NULL);
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n"));
+
+	/*
+	 * O12: the daemon stopped after the transfer, the jail stopping:
+	 * at the next start OLD, not complete, destroyed, NEW started
+	 */
+	rolled();
+	snap_at(OLD, 1, fin, sizeof (fin));
+	lake_only(fin);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(strncmp(status(), "house web restoring ", 20) == 0);
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "") && !there(OLD) && is(where(NEW), "/web"));
+	/*
+	 * O12: and in a stream, a receive to resume left on OLD, made
+	 * web's by the receive: taken away, OLD gone
+	 */
+	{
+		static const struct sh_zprop born = { "shtetl:house", "web" };
+
+		zfake_cut();
+		CHECK(sh_zfs_send(z, RF "/g@" V, NULL, OLD "@" V, NULL, &born,
+		    1, &c.c_err) == -1);
+		CHECK(sh_zfs_resumable(z, OLD, &c.c_err) == 1);
+	}
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "") && !there(OLD));
+
+	/*
+	 * O3: the beam's failure: said once, OLD as far as it came
+	 * destroyed, the jail never stopped
+	 */
+	rolled();
+	snap_at(OLD, 1, fin, sizeof (fin));
+	lake_only(fin);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, NULL, "send x: broken");
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house web: restore: send x: broken\n") &&
+	    !there(OLD) && is(where(NEW), "/web"));
+	CHECK((text = slurp("fake.log")) == NULL ||
+	    strstr(text, " -r web") == NULL);
+
+	/*
+	 * O13: the final save refused: said once, OLD destroyed, NEW
+	 * started again, not stalled; a version the run holds, complete,
+	 * kept
+	 */
+	rolled();
+	snap_at(OLD, 1, fin, sizeof (fin));
+	lake_only(fin);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("snapshot");
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house web: save: zfake: snapshot failed as "
+	    "asked\n") && !there(OLD) && is(where(NEW), "/web") &&
+	    is(user(NEW, "shtetl:stall"), "(unset)"));
+	rolled();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("snapshot");
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    there(OLD) && is(where(OLD), ""));
+
+	/*
+	 * O13: the swap refused after the update snapshot: failed; the
+	 * next start finishes it, OLD active
+	 */
+	rolled();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail_nth("unmount", 1);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web failed\n") &&
+	    strncmp(cap_text(&sys), "house web: swap: ", 17) == 0);
+	cap_reset(&sys);
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), "") && is(where(OLD), "/web") &&
+	    is(where(NEW), ""));
+
+	/*
+	 * O11: a frozen house restored, not refused: frozen on OLD, after
+	 * the switch and after a restart
+	 */
+	rolled();
+	cap_reset(&c);
+	CHECK(sh_house_freeze(house("web"), &c.c_err) == 0);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(user(OLD, "shtetl:stall"), "frozen"));
+	restart();
+	CHECK(is(settle(), "house web stalled frozen\n"));
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);
