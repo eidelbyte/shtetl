@@ -49,6 +49,13 @@ later is built and installed in it. Then an attended roll's terminal
 (the tmux session's capture) should end with shtetl's own lines, no
 zfs_rebase advice above them; and build.sh's rolls as before.
 
+2026-11-29: the tool at 1cbda8e built and installed in the dev VM
+(its make check-freebsd there: 126 fixtures passed, 12 skipped), the
+copy of 69d8223 kept beside it. run.sh 146 ok, 0 failed at fea28de
+(69c47da); build.sh 95 ok, 0 failed at f77015d (dc12e6d): W16's,
+H20's and Q19's rolls by the real zfs_rebase, -qq on every start.
+Still owed: the attended roll's terminal, by hand in the tmux session.
+
 ## Gotchas
 
 - -qq goes on a start only. zfs_rebase refuses --quiet on --continue
