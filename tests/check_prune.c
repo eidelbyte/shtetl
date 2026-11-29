@@ -563,6 +563,26 @@ main(void)
 	    !there(RC "/V1/www@u2") && !there(RC "/V1/www@s2"));
 
 	/*
+	 * O23: the lake's createtxgs are not the run's: g's v1, v2 and v3
+	 * made on the lake before the run's copy holds any, so that every
+	 * one of the lake's is older than the run's v1. V1 restored: V3's
+	 * copy, placed by the run's copy's createtxg of its origin's guid,
+	 * past the end, pruned with V3
+	 */
+	fresh();
+	foundation();
+	take(LF "/g", "v2", "update");
+	take(LF "/g", "v3", "update");
+	send(LF "/g", 0);
+	version(RC, "V1", "v1", "h", NULL, 1);
+	send(RC "/V1", 1);
+	version(RC, "V3", "v3", "h", RC "/V1/www@s1", 3);
+	send(RC "/V3", 1);
+	take(RC "/V1", "r", "update");
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") && !there(RC "/V3") &&
+	    !there(LC "/V3") && there(LC "/V1"));
+
+	/*
 	 * O24: a promote refused part way: V3 pruned, V2, whose snapshot
 	 * V1's www is a clone of, kept whole, and its copy on the lake with
 	 * it, so the beam has nothing to send back; V3's copy pruned, the
