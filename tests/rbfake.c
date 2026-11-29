@@ -404,6 +404,10 @@ rf_run(struct sh_job *j, void *arg, struct sh_err *e)
 		rf_exit(2);
 	if ((rc = rf_rc(ident)) == 2)
 		rf_exit(2);
+	if (rc == -3) {
+		for (;;)
+			(void) pause();
+	}
 	if (clone) {
 		if (sh_zfs_clone(z, onto, result, none, 2, e) != 0)
 			rf_exit(3);

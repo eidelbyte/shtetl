@@ -4,7 +4,9 @@
  * clone of a foundation version on the run with its own datasets
  * beside. The active version, the newest complete one, is mounted at
  * <containers>/<house>; one being made, at its own path,
- * <containers>/<version>. m5-create makes a house's first version;
+ * <containers>/<version>, and named on the active version's root,
+ * shtetl:making, from before it exists until the swap or its undoing
+ * (m5-owned). m5-create makes a house's first version;
  * m5-jail starts a container's jail from its active version;
  * m5-save-pkg takes its saves and upgrades its packages; m5-roll rolls
  * it onto the next version of its foundation; m5-queue rolls it so
@@ -101,22 +103,28 @@ struct sh_houseenv {
 /*
  * The houses among ENV's run's containers, sorted by name into *HP and
  * *NP, each started from ZFS. First every copy of a foundation on the
- * run is unmounted, a roll a crash cut short having left it mounted.
- * The newest complete version, by the createtxg of its newest create
- * or update snapshot (m5-restore, PROPOSAL), is active:
- * every other version placed at <containers>/<house>, a swap a crash
- * left undone, unmounted and given back its own path (m5-roll), and
- * the active one mounted at <containers>/<house> where it is not; its
- * shtetl:stall read; then its jail started (sh_house_create's last
- * steps), the house starting until it is, and a start that fails said
- * to ENV's sink, "house H: why". A version that is not complete is
- * destroyed: a house's, after its start, by its job, every open
- * zfs_rebase run on it aborted first, a roll a crash cut short; one of
- * a house with no complete version, a create cut short, at once. A
- * house ZFS refuses a step of is said to the sink once, "house H:
- * why", and left out, failed, until the next start; the rest go on
- * (ruled 2026-11-05, Q-H1). -1 when ZFS refuses the run's containers
- * themselves, said to E. ENV outlives the houses.
+ * run is unmounted, a roll a crash cut short having left it mounted. A
+ * version is its house's by its shtetl:house, or, whatever its own
+ * properties say, by the marker on the root of a version of the house,
+ * shtetl:making as that root itself holds it, naming the version a roll
+ * or a restore was making (m5-owned). The newest complete version, by
+ * the createtxg of its newest create or update snapshot (m5-restore,
+ * PROPOSAL), is active: every other version placed at
+ * <containers>/<house>, a swap a crash left undone, unmounted and given
+ * back its own path (m5-roll), and the active one mounted at
+ * <containers>/<house> where it is not; its shtetl:stall read; a marker
+ * naming no version, or a complete one, a swap a crash cut short, let
+ * go; then its jail started (sh_house_create's last steps), the house
+ * starting until it is, and a start that fails said to ENV's sink,
+ * "house H: why". A version that is not complete is destroyed: a
+ * house's, after its start, by its job, every open zfs_rebase run on it
+ * aborted first, a roll or a restore a crash cut short, and the marker
+ * naming it let go once it is gone; one of a house with no complete
+ * version, a create cut short, at once. A house ZFS refuses a step of
+ * is said to the sink once, "house H: why", and left out, failed,
+ * until the next start; the rest go on (ruled 2026-11-05, Q-H1). -1
+ * when ZFS refuses the run's containers themselves, said to E. ENV
+ * outlives the houses.
  */
 int sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
     size_t *np, struct sh_err *e);
@@ -168,15 +176,18 @@ int sh_house_pkg(struct sh_house *h, struct sh_err *e);
  * its recipe resolved from CONFIG as it is now. Its stall lifted first,
  * a freeze among them, whether one waits or not; then a job of the
  * steps: the jail stopped; the final save; the copy mounted; the
- * replay into the new version, named as a create names one; its own
- * datasets cloned from the final save; what its recipe gained, read
+ * replay into the new version, named as a create names one, and named
+ * first on the active version's root, shtetl:making (m5-owned); its
+ * own datasets cloned from the final save; what its recipe gained, read
  * against the old version's house.conf; house.conf; the update
- * snapshot; the swap; the start; the copy unmounted where no other
- * house's roll is on it; the beam told. "house H rolling STEP"
- * meanwhile. A failure before the update snapshot aborts the open
- * zfs_rebase runs on the new version, destroys it, starts the old
- * version again and stalls H: shtetl:stall on it, the step and why,
- * said once to ENV's sink. CONFIG is where zconfig is mounted; *HP the
+ * snapshot; the swap, which lets the marker go; the start; the copy
+ * unmounted where no other house's roll is on it; the beam told.
+ * "house H rolling STEP" meanwhile. A failure before the update
+ * snapshot aborts the open zfs_rebase runs on the new version, destroys
+ * it and lets the marker go, starts the old version again and stalls
+ * H: shtetl:stall on it, the step and why, said once to ENV's sink;
+ * where the destroy is refused the marker stays, for the next start.
+ * CONFIG is where zconfig is mounted; *HP the
  * houses, to see that no other is on the same copy. Refused, said to
  * E: "H: up to date"; "H: G is rolling on F", or "H: G is starting",
  * cleaning up after a crash, while another house is on the copy, one
@@ -225,23 +236,24 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
 /*
  * H made to run again on a version the lake keeps, TOP, the lake's copy
  * of it (m5-restore, plan 8.1, tests/MATRIX.md family O), as shtetl
- * restore H VERSION asks: the beam asked to bring it back to the run,
- * "house H restoring beam" meanwhile; then a job of the steps: its
- * placeholders made canmount=off, as the active version's datasets of
- * the same place are, since a copy is noauto; the version mounted at
- * its own path, as a roll's new one is while it is made; the jail
- * stopped; the
- * final save on the active version; H's stall, if any, set on the
- * restored version; its update snapshot, -r, kind update, which makes
- * it complete and the newest (PROPOSAL); the swap; the start; the beam
- * told. A version the run holds still is restored as one the beam has
- * nothing to send of. A failure before the update snapshot, the beam's
- * among them, destroys what is there of the restored version where it
- * is not complete and starts the old version again, unstalled, said
- * once to ENV's sink, "house H: STEP: why"; after it, the next start
- * finishes the swap. Refused, said to E: as a save is; "VERSION: not
- * H's", the lake's copy no version of H; "VERSION: active", H's active
- * version; what ZFS says of TOP.
+ * restore H VERSION asks: the run's root of it named on the active
+ * version's root, shtetl:making (m5-owned), and the beam asked to
+ * bring it back to the run, "house H restoring beam" meanwhile; then a
+ * job of the steps: its placeholders made canmount=off, as the active
+ * version's datasets of the same place are, since a copy is noauto;
+ * the version mounted at its own path, as a roll's new one is while it
+ * is made; the jail stopped; the final save on the active version; H's
+ * stall, if any, set on the restored version; its update snapshot, -r,
+ * kind update, which makes it complete and the newest (PROPOSAL); the
+ * swap, which lets the marker go; the start; the beam told. A version
+ * the run holds still is restored as one the beam has nothing to send
+ * of. A failure before the update snapshot, the beam's among them,
+ * destroys what is there of the restored version where it is not
+ * complete, lets the marker go and starts the old version again,
+ * unstalled, said once to ENV's sink, "house H: STEP: why"; after it,
+ * the next start finishes the swap. Refused, said to E: as a save is;
+ * "VERSION: not H's", the lake's copy no version of H; "VERSION:
+ * active", H's active version; what ZFS says of TOP, or of the marker.
  */
 int sh_house_restore(struct sh_house *h, const char *top, struct sh_err *e);
 

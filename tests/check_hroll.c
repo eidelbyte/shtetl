@@ -730,6 +730,40 @@ until_open(const char *ds)
 	CHECK(zfake_local(ds, SH_REBASE_TAG) != NULL);
 }
 
+/*
+ * Until the fake rebaser's record is gone from DS, the kqueue not
+ * handed on: the run done, the job not yet told. No more than 20 s.
+ */
+static void
+until_closed(const char *ds)
+{
+	time_t end = time(NULL) + 20;
+
+	while (zfake_local(ds, SH_REBASE_TAG) != NULL && time(NULL) < end)
+		(void) usleep(50000);
+	CHECK(zfake_local(ds, SH_REBASE_TAG) == NULL);
+}
+
+/* Until fake.log holds S, the kqueue handed on: no more than 20 s. */
+static void
+until_logged(const char *s)
+{
+	time_t end = time(NULL) + 20;
+	const char *text;
+
+	while (((text = slurp("fake.log")) == NULL || strstr(text, s) ==
+	    NULL) && time(NULL) < end)
+		(void) one(50);
+	CHECK((text = slurp("fake.log")) != NULL && strstr(text, s) != NULL);
+}
+
+/* The marker, shtetl:making, as DS itself holds it, or NULL. */
+static const char *
+marker(const char *ds)
+{
+	return (zfake_local(ds, "shtetl:making"));
+}
+
 /* The shtetl:kind of DS's newest snapshot. */
 static const char *
 newest_kind(const char *ds)
@@ -993,11 +1027,15 @@ main(void)
 	    is(snaps(NEW "/www"), want) && is(snaps(NEW "/srv"), want));
 	(void) snprintf(l[0], sizeof (l[0]), "%s@%s", NEW, up);
 	CHECK(is(user(l[0], "shtetl:kind"), "update"));
-	/* W1: the swap: the new at /web, the old back at its own path */
+	/*
+	 * W1: the swap: the new at /web, the old back at its own path; W20:
+	 * the marker let go there, on neither version
+	 */
 	(void) snprintf(want, sizeof (want), "%s/15.1-releng-T-web", conts);
 	CHECK(is(where(NEW), "/web") && is(where(NEW "/www"), "/web/www") &&
 	    is(where(NEW "/opt"), "/web/opt") && is(where(OLD), "") &&
 	    is(native(OLD, "mountpoint"), want));
+	CHECK(marker(OLD) == NULL && marker(NEW) == NULL);
 	/* the copy unmounted; house.conf the new recipe, its block read */
 	CHECK(is(where(RF "/g"), "") && is(where(RF "/g/var"), ""));
 	CHECK((text = slurp("containers/web/var/db/shtetl/house.conf")) !=
@@ -1066,7 +1104,7 @@ main(void)
 	CHECK(is(cap_text(&sys), "house web: replay: var: not in " RF "/g@"
 	    V2 "\n"));
 	CHECK(is(user(OLD, "shtetl:stall"), "replay: var: not in " RF "/g@"
-	    V2) && !there(NEW));
+	    V2) && !there(NEW) && marker(OLD) == NULL);
 	CHECK(is(where(RF "/g"), "") && is(where(OLD), "/web"));
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
@@ -1089,6 +1127,8 @@ main(void)
 	CHECK(is(cap_text(&sys), "house web: replay: exited 1\n"));
 	CHECK(is(user(OLD, "shtetl:stall"), "replay: exited 1") &&
 	    !there(NEW) && is(where(RF "/g"), "") && is(where(OLD), "/web"));
+	/* W20: the marker let go by the undo, the new version destroyed */
+	CHECK(marker(OLD) == NULL);
 	v[0] = want;
 	v[1] = "zfs_rebase --abort " NEW "\n";
 	v[2] = NULL;
@@ -1154,10 +1194,12 @@ main(void)
 	v[1] = "zfs_rebase --abort " NEW "\n";
 	v[2] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
+	/* W20: the marker kept while the new version stands, then let go */
+	CHECK(is(marker(OLD), NEW));
 	cap_reset(&sys);
 	restart();
 	CHECK(is(settle(), "house web stalled replay: exited 1\n") &&
-	    !there(NEW) && is(cap_text(&sys), ""));
+	    !there(NEW) && is(cap_text(&sys), "") && marker(OLD) == NULL);
 
 	/*
 	 * W8: a failure at another step, as W7, its step's words, nothing
@@ -1240,12 +1282,19 @@ main(void)
 	    where(RF "/g/usr/local")[0] != '\0' && is(where(RF "/g/usr"), ""));
 	CHECK(is(zfake_local(NEW "/usr/local", "readonly"), "on") &&
 	    is(zfake_local(NEW "/usr/local", "mountpoint"), "none"));
+	/*
+	 * W20: the marker on OLD's root itself, NEW its value; OLD's
+	 * children inherit it, and hold none of their own
+	 */
+	CHECK(is(marker(OLD), NEW) && marker(OLD "/var") == NULL &&
+	    is(user(OLD "/var", "shtetl:making"), NEW) && marker(NEW) == NULL);
 	(void) unlink(scratch_path("fake.log"));
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
 	    is(cap_text(&sys), ""));
 	CHECK(!there(NEW) && is(user(OLD, "shtetl:stall"), "(unset)") &&
-	    is(where(OLD), "/web") && is(where(RF "/g"), ""));
+	    is(where(OLD), "/web") && is(where(RF "/g"), "") &&
+	    marker(OLD) == NULL);
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	v[0] = want;
@@ -1267,15 +1316,100 @@ main(void)
 	CHECK(there(l[0]) && is(where(NEW), ""));
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
-	    is(cap_text(&sys), "") && !there(NEW));
+	    is(cap_text(&sys), "") && !there(NEW) && marker(OLD) == NULL);
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, "zfs_rebase --abort " NEW "\n") != NULL);
+
+	/*
+	 * W21, W20: the daemon stopped with the root's clone form run open,
+	 * an attended roll waiting at its conflicts gate: NEW a clone with
+	 * the run's record and no shtetl:house, web's by the marker on OLD
+	 * alone; at the next start its run aborted, which takes the clone
+	 * away, nothing left of it, the marker let go, OLD started, no
+	 * stall, nothing said; the next roll runs, its name free
+	 */
+	{
+		int fd;
+
+		made();
+		next();
+		rbfake_end(NEW, 1);
+		CHECK(attended(&fd) == 0);
+		until_picker();
+		CHECK(is(marker(OLD), NEW) &&
+		    zfake_local(NEW, SH_REBASE_TAG) != NULL &&
+		    is(user(NEW, "shtetl:house"), "(unset)"));
+		(void) unlink(scratch_path("fake.log"));
+		restart();
+		(void) close(fd);
+		CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+		    is(cap_text(&sys), "") && !there(NEW) &&
+		    marker(OLD) == NULL &&
+		    is(user(OLD, "shtetl:stall"), "(unset)"));
+		(void) snprintf(want, sizeof (want),
+		    "jail -f %s/web.conf -cm web\n", jails);
+		v[0] = want;
+		v[1] = "zfs_rebase --abort " NEW "\n";
+		v[2] = NULL;
+		CHECK((text = slurp("fake.log")) != NULL && in_order(text, v) &&
+		    times(text, "--abort") == 1);
+		rbfake_reset();
+		/* the rerun's final save not in the second the first's was */
+		(void) sleep(1);
+		lay("15.1-releng-U-web", "releng/16.0");
+		CHECK(roll() == 0);
+		CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+		    is(cap_text(&sys), "") && marker(OLD) == NULL &&
+		    is(user(NEW, "shtetl:house"), "web"));
+	}
+
+	/*
+	 * W22: the daemon stopped between the root's clone form's done and
+	 * its placing: NEW read-only, mountpoint none, no record, no
+	 * shtetl:house; destroyed at the next start, nothing aborted, the
+	 * marker let go
+	 */
+	made();
+	next();
+	rbfake_end(NEW, -2);
+	CHECK(roll() == 0);
+	until_open(NEW);
+	until_closed(NEW);
+	CHECK(is(zfake_local(NEW, "readonly"), "on") &&
+	    is(zfake_local(NEW, "mountpoint"), "none") &&
+	    is(user(NEW, "shtetl:house"), "(unset)") && is(marker(OLD), NEW));
+	(void) unlink(scratch_path("fake.log"));
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), "") && !there(NEW) && marker(OLD) == NULL);
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "zfs_rebase") == NULL);
+
+	/*
+	 * W23: the daemon stopped in the replay before its first run has
+	 * made anything: the marker names no dataset; let go at the next
+	 * start, nothing aborted or destroyed, OLD started
+	 */
+	made();
+	next();
+	rbfake_end(NEW, -3);
+	CHECK(roll() == 0);
+	until_logged("zfs_rebase -m -qq --from ");
+	CHECK(is(marker(OLD), NEW) && !there(NEW));
+	(void) unlink(scratch_path("fake.log"));
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	    is(cap_text(&sys), "") && marker(OLD) == NULL &&
+	    is(where(OLD), "/web"));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "zfs_rebase") == NULL);
 
 	/*
 	 * W12: the swap refused part way, after the update snapshot, the
 	 * old version not unmounted (the fourth unmount, after the three
 	 * dataset forms'): failed, said once; the next start finishes it,
-	 * the new version placed and started
+	 * the new version placed and started. W24: the marker, not let go,
+	 * names a complete version: NEW kept, the marker let go
 	 */
 	made();
 	next();
@@ -1285,12 +1419,13 @@ main(void)
 	CHECK(is(cap_text(&sys), "house web: swap: zfake: unmount failed as "
 	    "asked\n"));
 	CHECK(roll() == -1 && is(cap_text(&c), "web: failed\n"));
+	CHECK(is(marker(OLD), NEW));
 	cap_reset(&sys);
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), ""));
 	CHECK(is(where(NEW), "/web") && is(where(OLD), "") &&
-	    zfake_local(OLD, "mountpoint") == NULL);
+	    zfake_local(OLD, "mountpoint") == NULL && marker(OLD) == NULL);
 
 	/*
 	 * Family Q: every house idle again asked to take the next version,
@@ -1736,6 +1871,8 @@ main(void)
 	CHECK(restore("15.1-releng-T-web") == 0 &&
 	    is(status(), "house web restoring beam\n") &&
 	    is(rest.top, LC "/15.1-releng-T-web") && is(rest.house, "web"));
+	/* O18: the marker on NEW's root itself, before the beam was asked */
+	CHECK(is(marker(NEW), OLD) && marker(NEW "/var") == NULL);
 	CHECK(restore("15.1-releng-T-web") == -1 &&
 	    is(cap_text(&c), "web: restoring\n"));
 	cap_reset(&c);
@@ -1751,6 +1888,8 @@ main(void)
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
 	    is(cap_text(&sys), "") && beamed == 1);
+	/* O18: let go at the swap */
+	CHECK(marker(NEW) == NULL && marker(OLD) == NULL);
 	(void) snprintf(want, sizeof (want), "%s/15.1-releng-U-web", conts);
 	CHECK(is(where(OLD), "/web") && is(where(OLD "/www"), "/web/www") &&
 	    is(where(OLD "/usr"), "") && is(where(NEW), "") &&
@@ -1882,10 +2021,46 @@ main(void)
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "") && !there(OLD));
+	/*
+	 * O18, O19: OLD restored again, the marker on NEW naming it; its
+	 * stream cut and the daemon stopped, the partial top holding no
+	 * shtetl:house, as a cut whole receive may leave it on the box
+	 * (Z19): at the next start web's by the marker, its receive taken
+	 * away, OLD gone, the marker let go, NEW started, nothing said; the
+	 * name free for the stream of a retry
+	 */
+	CHECK(restore("15.1-releng-T-web") == 0 && is(marker(NEW), OLD));
+	zfake_cut();
+	CHECK(sh_zfs_send(z, RF "/g@" V, NULL, OLD "@" V, NULL, NULL, 0,
+	    &c.c_err) == -1);
+	CHECK(sh_zfs_resumable(z, OLD, &c.c_err) == 1 &&
+	    is(user(OLD, "shtetl:house"), "(unset)"));
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "") && !there(OLD) && marker(NEW) == NULL &&
+	    is(where(NEW), "/web"));
+	CHECK(sh_zfs_send(z, RF "/g@" V, NULL, OLD "@" V, NULL, NULL, 0,
+	    &c.c_err) == 0);
+
+	/*
+	 * O20: OLD, which the run holds, its restore cut in the job before
+	 * its update snapshot, OLD mounted at its own path: the marker names
+	 * a complete version; at the next start OLD kept, unmounted, a
+	 * previous version, NEW active, the marker let go
+	 */
+	rolled();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(strncmp(status(), "house web restoring ", 20) == 0 &&
+	    is(marker(NEW), OLD) && where(OLD)[0] != '\0');
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "") && there(OLD) && is(where(OLD), "") &&
+	    is(where(NEW), "/web") && marker(NEW) == NULL);
 
 	/*
 	 * O3: the beam's failure: said once, OLD as far as it came
-	 * destroyed, the jail never stopped
+	 * destroyed, the jail never stopped; O18: the marker let go
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
@@ -1894,14 +2069,14 @@ main(void)
 	rest.done(rest.arg, NULL, "send x: broken");
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "house web: restore: send x: broken\n") &&
-	    !there(OLD) && is(where(NEW), "/web"));
+	    !there(OLD) && is(where(NEW), "/web") && marker(NEW) == NULL);
 	CHECK((text = slurp("fake.log")) == NULL ||
 	    strstr(text, " -r web") == NULL);
 
 	/*
 	 * O13: the final save refused: said once, OLD destroyed, NEW
 	 * started again, not stalled; a version the run holds, complete,
-	 * kept
+	 * kept; O18: the marker let go either way
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
@@ -1912,29 +2087,31 @@ main(void)
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "house web: save: zfake: snapshot failed as "
 	    "asked\n") && !there(OLD) && is(where(NEW), "/web") &&
-	    is(user(NEW, "shtetl:stall"), "(unset)"));
+	    is(user(NEW, "shtetl:stall"), "(unset)") && marker(NEW) == NULL);
 	rolled();
 	CHECK(restore("15.1-releng-T-web") == 0);
 	zfake_fail("snapshot");
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
-	    there(OLD) && is(where(OLD), ""));
+	    there(OLD) && is(where(OLD), "") && marker(NEW) == NULL);
 
 	/*
 	 * O13: the swap refused after the update snapshot: failed; the
-	 * next start finishes it, OLD active
+	 * next start finishes it, OLD active. O20: the marker, not let go,
+	 * names a complete version: OLD kept, the marker let go
 	 */
 	rolled();
 	CHECK(restore("15.1-releng-T-web") == 0);
 	zfake_fail_nth("unmount", 1);
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house web failed\n") &&
-	    strncmp(cap_text(&sys), "house web: swap: ", 17) == 0);
+	    strncmp(cap_text(&sys), "house web: swap: ", 17) == 0 &&
+	    is(marker(NEW), OLD));
 	cap_reset(&sys);
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
 	    is(cap_text(&sys), "") && is(where(OLD), "/web") &&
-	    is(where(NEW), ""));
+	    is(where(NEW), "") && marker(NEW) == NULL);
 
 	/*
 	 * O11: a frozen house restored, not refused: frozen on OLD, after

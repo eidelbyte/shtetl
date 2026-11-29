@@ -33,7 +33,9 @@
  * form's onto@result, ends RC: 1 stopped at conflicts, 2 refused, 3
  * failed part way; -1 never, sleeping until it is killed; -2 done, a
  * second later, for a roll that must not end in the second another
- * did (same-second snapshot names collide, ruled out of scope).
+ * did (same-second snapshot names collide, ruled out of scope); -3
+ * never, as -1, but before it makes anything, as the program reading
+ * its sides.
  */
 void rbfake_end(const char *ident, int rc);
 

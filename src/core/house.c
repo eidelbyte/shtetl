@@ -13,7 +13,11 @@
  * house. A restore (m5-restore) is the beam's bringing a version the
  * lake keeps back to the run, then a job: its placeholders, the jail
  * stopped, the final save, the restored version's update snapshot, the
- * swap and the start.
+ * swap and the start. The version a roll or a restore makes is named
+ * on the active version's root, shtetl:making, before zfs_rebase or
+ * the beam is asked to make it, and let go at the swap or its undoing
+ * (m5-owned): a start after a crash finds it by that name, whatever
+ * its own properties say.
  */
 
 #include <sys/param.h>
@@ -584,19 +588,44 @@ aborts(struct sh_job *j, struct sh_zfs *z, const char *root,
 	names_free(&t);
 }
 
-/* The versions a crash left incomplete destroyed, after their aborts. */
+/*
+ * A walk of a version's root's own properties: its shtetl:making, the
+ * version its house is making from it (m5-owned), into *ARG. Read as
+ * the root itself holds it, as zfs_rebase reads its record: the root's
+ * children inherit it, and an inherited value names nothing.
+ */
+static int
+making_one(void *arg, const char *prop, const char *value)
+{
+	char **m = arg;
+
+	if (strcmp(prop, "shtetl:making") == 0)
+		*m = sh_strdup(value);
+	return (0);
+}
+
+/*
+ * The versions a crash left incomplete destroyed, after their aborts,
+ * one a clone form's abort took away already passed by; then the
+ * marker naming one of them let go. It is on the active version, the
+ * one that version was being made from: nothing has made one since.
+ */
 static int
 house_clean(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_house *h = arg;
+	struct sh_zfs *z = h->h_env->he_z;
+	const char *v;
 	int r = 0;
 
 	(void) j;
 	while (r == 0 && h->h_nclean > 0) {
-		if ((r = tree_destroy(h->h_env->he_z,
-		    h->h_clean[h->h_nclean - 1], e)) == 0)
+		v = h->h_clean[h->h_nclean - 1];
+		if (!exists(z, v) || (r = tree_destroy(z, v, e)) == 0)
 			free(h->h_clean[--h->h_nclean]);
 	}
+	if (r == 0)
+		r = sh_zfs_inherit(z, h->h_active, "shtetl:making", e);
 	return (r);
 }
 
@@ -688,10 +717,11 @@ int
 sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
     size_t *np, struct sh_err *e)
 {
-	char *c, house[256], snap[256], pfx[300], stall[1024];
+	char *c, *made, house[256], snap[256], pfx[300], stall[1024];
 	struct sh_zfs *z = env->he_z;
 	struct names tops = { NULL, 0 }, cut = { NULL, 0 };
 	struct names cuth = { NULL, 0 }, copies = { NULL, 0 };
+	struct names own = { NULL, 0 }, mk = { NULL, 0 };
 	struct hver *v = NULL;
 	struct sh_house *h;
 	struct sh_err he;
@@ -714,13 +744,39 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 	/*
 	 * What ZFS refuses of one house is said once, to the sink, "house
 	 * H: why", and the house is left out; the rest go on (ruled
-	 * 2026-11-05, Q-H1).
+	 * 2026-11-05, Q-H1). Each version's shtetl:house into OWN, "" for
+	 * none, and what its root names making, shtetl:making, into MK
 	 */
 	for (i = 0; r == 0 && i < tops.n_n; i++) {
+		made = NULL;
 		if (sh_zfs_user(z, tops.n_v[i], "shtetl:house", house,
-		    sizeof (house), env->he_err) != 0 ||
-		    ((h = house_of(*hp, *np, house)) != NULL &&
-		    h->h_state == SH_H_FAILED))
+		    sizeof (house), env->he_err) != 0) {
+			house[0] = '\0';
+		} else {
+			(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ",
+			    env->he_err->se_prefix, house);
+			sh_err_init(&he, env->he_err->se_out, pfx);
+			if (sh_zfs_props(z, tops.n_v[i], making_one, &made,
+			    &he) != 0)
+				house_fail(hp, np, house, env);
+		}
+		(void) name_add(&own, house);
+		(void) name_add(&mk, made != NULL ? made : "");
+		free(made);
+	}
+	for (i = 0; r == 0 && i < tops.n_n; i++) {
+		/*
+		 * a version a house is making is that house's, whatever its
+		 * own properties say: a roll's clone form or a restore's
+		 * stream made it before its shtetl:house (m5-owned)
+		 */
+		for (k = 0; k < tops.n_n &&
+		    strcmp(mk.n_v[k], tops.n_v[i]) != 0; k++)
+			;
+		(void) snprintf(house, sizeof (house), "%s",
+		    own.n_v[k < tops.n_n ? k : i]);
+		if (house[0] == '\0' || ((h = house_of(*hp, *np, house)) !=
+		    NULL && h->h_state == SH_H_FAILED))
 			continue;
 		(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ",
 		    env->he_err->se_prefix, house);
@@ -790,11 +846,25 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 		    sizeof (stall), &he)) >= 0) {
 			if (got == 0)
 				h->h_stall = sh_strdup(stall);
+			/*
+			 * a marker naming no version left to clean, none made
+			 * or one complete, a swap a crash cut short, let go;
+			 * the clean lets go of one naming a version it destroys
+			 */
+			for (k = 0; k < tops.n_n; k++) {
+				if (mk.n_v[k][0] != '\0' &&
+				    strcmp(own.n_v[k], h->h_name) == 0 &&
+				    !names_have(&cut, mk.n_v[k]))
+					(void) sh_zfs_inherit(z, tops.n_v[k],
+					    "shtetl:making", &he);
+			}
 			house_start(h);
 		} else {
 			h->h_state = SH_H_FAILED;
 		}
 	}
+	names_free(&own);
+	names_free(&mk);
 	names_free(&cut);
 	names_free(&cuth);
 	for (k = 0; k < n; k++) {
@@ -1854,9 +1924,9 @@ roll_update(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The swap (plan 7.3): H's active version unmounted and given back its
- * own path, then NEW's mountpoint set to <containers>/<house>, which
- * moves it there mounted; it is the active version. A roll's and a
- * restore's.
+ * own path and its marker let go, NEW complete and its house's; then
+ * NEW's mountpoint set to <containers>/<house>, which moves it there
+ * mounted; it is the active version. A roll's and a restore's.
  */
 static int
 swap(struct sh_house *h, const char *new, struct sh_err *e)
@@ -1866,6 +1936,7 @@ swap(struct sh_house *h, const char *new, struct sh_err *e)
 
 	if (tree_unmount(env->he_z, h->h_active, e) != 0 ||
 	    sh_zfs_inherit(env->he_z, h->h_active, "mountpoint", e) != 0 ||
+	    sh_zfs_inherit(env->he_z, h->h_active, "shtetl:making", e) != 0 ||
 	    place(env->he_z, env->he_run, h->h_name, want, sizeof (want),
 	    e) != 0 ||
 	    sh_zfs_set(env->he_z, new, "mountpoint", want, e) != 0)
@@ -2078,7 +2149,9 @@ roll_own(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The plan, once the old version holds its final save: the saves,
- * roll.depth deep; the new version named; then the recipe, read once
+ * roll.depth deep; the new version named, and named on the old one's
+ * root, shtetl:making, before anything of it is made, so that it is
+ * the house's from the start (m5-owned); then the recipe, read once
  * the copy is mounted, and for each dataset of the foundation's next
  * version, parent first, its copy mounted, since zfs_rebase reads
  * every side through a mounted dataset, and its steps; then the
@@ -2150,7 +2223,8 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 		rc = rc < 0 ? -1 : 0;
 		free(name);
 	}
-	if (rc == 0) {
+	if (rc == 0 && (rc = sh_zfs_set(z, h->h_active, "shtetl:making",
+	    r->hr_new, e)) == 0) {
 		r->hr_ds = sh_calloc(cp.n_n, sizeof (*r->hr_ds));
 		sh_job_call(j, "recipe", roll_recipe, r);
 	}
@@ -2201,7 +2275,8 @@ roll_stall(struct sh_job *j, void *arg, struct sh_err *e)
 /*
  * The undoing, the old version started again: every open zfs_rebase
  * run on the new version already aborted, the new version destroyed,
- * the copy unmounted where no other house's roll is on it.
+ * then the marker let go, kept until then for the next start; the copy
+ * unmounted where no other house's roll is on it.
  */
 static int
 roll_undo(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2212,6 +2287,7 @@ roll_undo(struct sh_job *j, void *arg, struct sh_err *e)
 	(void) j;
 	if ((r->hr_new != NULL && exists(z, r->hr_new) &&
 	    tree_destroy(z, r->hr_new, e) != 0) ||
+	    sh_zfs_inherit(z, r->hr_h->h_active, "shtetl:making", e) != 0 ||
 	    tree_unmount(z, r->hr_copy, e) != 0)
 		return (-1);
 	return (0);
@@ -2474,7 +2550,8 @@ restore_swap(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * What there is of the restored version destroyed where it is not
- * complete; one the run held, complete, unmounted from its own path.
+ * complete; one the run held, complete, unmounted from its own path;
+ * then the marker let go, kept until then for the next start.
  */
 static int
 restore_undo(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2483,14 +2560,19 @@ restore_undo(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_zfs *z = s->rs_h->h_env->he_z;
 	char snap[256];
 	uint64_t txg;
-	int r;
+	int r = 0;
 
 	(void) j;
-	if (!exists(z, s->rs_new))
-		return (0);
-	if ((r = complete(z, s->rs_new, snap, sizeof (snap), &txg, e)) == 1)
-		return (tree_unmount(z, s->rs_new, e));
-	return (r < 0 ? -1 : tree_destroy(z, s->rs_new, e));
+	if (exists(z, s->rs_new)) {
+		if ((r = complete(z, s->rs_new, snap, sizeof (snap), &txg,
+		    e)) == 1)
+			r = tree_unmount(z, s->rs_new, e);
+		else if (r == 0)
+			r = tree_destroy(z, s->rs_new, e);
+	}
+	if (r == 0)
+		r = sh_zfs_inherit(z, s->rs_h->h_active, "shtetl:making", e);
+	return (r);
 }
 
 /* The undoing over: the old version started again. */
@@ -2594,13 +2676,18 @@ sh_house_restore(struct sh_house *h, const char *top, struct sh_err *e)
 		sh_errf(e, "%s: not %s's", vn, h->h_name);
 		return (-1);
 	}
-	/* the active one's undoing would start its jail, then unmount it */
+	/*
+	 * the active one's undoing would start its jail, then unmount it;
+	 * any other the house's from before the beam makes it (m5-owned)
+	 */
 	new = join(env->he_run, top + strlen(env->he_lake), "");
 	if (strcmp(new, h->h_active) == 0) {
 		sh_errf(e, "%s: active", vn);
 		r = -1;
-	} else {
-		r = house_log(h, "a", e);
+	} else if ((r = house_log(h, "a", e)) == 0 &&
+	    (r = sh_zfs_set(env->he_z, h->h_active, "shtetl:making", new,
+	    e)) != 0) {
+		act_over(h);
 	}
 	if (r != 0) {
 		free(new);
