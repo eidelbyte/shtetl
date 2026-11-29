@@ -1483,11 +1483,20 @@ the lake keeps it no more:
     pool, being upset about having or not having something available
     in the archive... it just doesn't follow human concerns.
 
+and, told that the newer version's own datasets (www) hold what the
+house wrote after its roll, which the restored version's do not, and
+asked whether that goes with it:
+
+    yes the www-U snapshot should burn too, leaving it at www-T
+
 So a restore is a revert. Once the restored version is active, after
 its update snapshot, every version of the house newer than it is
 destroyed, on the run and on the lake: the person went back from it
-because it is broken. The restore freezes the house (`shtetl:stall`
-"frozen" set on the restored version, 7.2), so nothing rolls it until
+because it is broken. Its own datasets go with it: the restored
+version's www stays as that version holds it, and what www gained on
+the newer one is destroyed. The restore freezes the house
+(`shtetl:stall` "frozen" set on the restored version, 7.2), so
+nothing rolls it until
 `shtetl roll H`. A roll after it is a fresh build onto the next
 foundation version, as any roll is, from the restored version's
 saves, and its name is free, the version that had it gone. So the
