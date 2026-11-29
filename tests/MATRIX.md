@@ -1106,14 +1106,25 @@ version's jail again and stalls the house: shtetl:stall on its active
 version, "STEP: why". A crash is no failure: the next start aborts
 and destroys what is incomplete and finishes a swap left undone.
 
+The new version is the house's in ZFS from before it exists (m5-owned,
+PROPOSAL, the issue's): the replay step names it on the active
+version's root, shtetl:making, before zfs_rebase is asked to make it,
+and the swap or the undoing lets the name go. The root's clone form
+makes the version, and its shtetl:house is set only when the result
+is placed; until then the start finds it by the name alone, whatever
+its own properties say.
+
 Dimensions: the ask {a house active, not active, stalled, no newer
 version, not a house}; the trees {a dataset both have, a placeholder,
 one new in the foundation, one the foundation dropped, the
 container's own}; the saves {one, several, more than roll.depth, an
 interval}; the recipe {unchanged, a piece added, a package added};
 how a step ends {well, a conflict, refused, failed, killed}; where it
-ends {before the update snapshot, after it, in the swap}; the start
-after {an incomplete version with an open run, a swap undone, two
+ends {before the first run has made anything, in the root's clone
+form, between its done and its placing, in a later step, before the
+update snapshot, after it, in the swap}; the start after {an
+incomplete version with an open run, one no house's but by the name,
+the name of none, the name of a complete one, a swap undone, two
 complete versions}.
 
 | cell | what | expected | disposition |
@@ -1128,15 +1139,20 @@ complete versions}.
 | W8 | a failure at another step (the final save, pkg, house.conf, the update snapshot) | as W7, its step's words; nothing to abort where no run is open | tests/check_hroll.c |
 | W9 | refusals | "H: up to date" where the run holds no newer version; "H: creating", "H: starting", "H: upgrading", "H: rolling", "H: failed" | tests/check_hroll.c |
 | W10 | a stalled house | active and its jail running; save and pkg as ever; shtetl roll H clears the stall and rolls | tests/check_hroll.c |
-| W11 | the daemon stopped at each step before the update snapshot | at the next start: every open run on the incomplete version aborted, it destroyed, the old version placed and started; no stall | tests/check_hroll.c |
+| W11 | the daemon stopped at each step before the update snapshot | at the next start: every open run on the incomplete version aborted, it destroyed, the old version placed and started; no stall; the marker let go (W20) | tests/check_hroll.c: a child's clone form (usr/local) and the root's dataset form, the root placed; the root's own clone form and the steps around it are W21 - W23 |
 | W12 | after the update snapshot, the swap refused part way, as the daemon stopped there leaves it | the house failed, said once, refused a roll; at the next start the new version active: the old unmounted and given back its own path, the new placed and started | tests/check_hroll.c |
 | W13 | two complete versions at the start, the old one placed at /containers/H where a crash cut the swap short | the newest active, placed and started; the others unmounted and given back their own paths (H14) | tests/check_hroll.c |
 | W14 | the daemon | shtetl roll NAME: a house's roll where a house, a foundation's where a foundation (one namespace), the reply at once, or for an attended roll at its end (Q13) | tests/check_daemon.c |
-| W15 | the fake rebaser (tests/rbfake.c) | logs each start; the clone form a read-only clone, mountpoint none; the dataset form its pre-apply snapshot; the record set while a run is open, gone at done; a run asked to stop or fail does; --abort undoes it | tests/check_hroll.c; the real one held on the box by P6 and m5-box |
+| W15 | the fake rebaser (tests/rbfake.c) | logs each start; the clone form a read-only clone, mountpoint none; the dataset form its pre-apply snapshot; the record set while a run is open, gone at done; a run asked to stop or fail does, and one asked to stop before it makes anything stops there, as zfs_rebase reading its sides; --abort undoes it, the clone form's taking its result away | tests/check_hroll.c; the real one held on the box by P6 and m5-box |
 | W16 | the box: a real container rolled | zfs_rebase on the daemon's PATH; s2app, with no package of its own, rolled by the real zfs_rebase onto box's next version (a pkg roll), beamed to the run's copy; what the container wrote and its command wrote carried over; the jail at its path; the saves but the last, then the update; no stall or record left; the copy unmounted; the old version pruned, the new on the lake; nothing in syslog | tests/box/build.sh (m5-roll) |
-| W18 | the undo refused part way (an abort, the new version's destroy) | the house stalled first, whatever ZFS says to it (its refusal the log's, the stall kept in memory), the old version's jail started next, then the aborts and the destroy: a refusal said once, the house running and stalled, the next start cleaning up (plan 7.2: the start on every way out) | tests/check_hroll.c |
+| W18 | the undo refused part way (an abort, the new version's destroy) | the house stalled first, whatever ZFS says to it (its refusal the log's, the stall kept in memory), the old version's jail started next, then the aborts and the destroy: a refusal said once, the house running and stalled, the marker kept (W20), the next start cleaning up (plan 7.2: the start on every way out) | tests/check_hroll.c |
 | W17 | an open zfs_rebase run in applying2 at the undo or the start's clean (a crash, or a failure part way) | aborted twice, zfs_rebase(8)'s --abort stepping back to the conflicts gate first, then taking the rebase away with its holds; one --abort for any other phase | tests/check_hroll.c |
 | W19 | what zfs_rebase prints as a run ends (Q-A1) | -qq at every start, the clone form's and the dataset form's, beside -m, so that the tool's advice on what to run next is left out of the log and of the person's terminal; none on the picker's -c, which zfs_rebase refuses it on and which reads the level the start latched in the run's record | tests/check_hroll.c W1's and Q14's logs; the box: the advice gone from an attended roll's terminal (m5-box) |
+| W20 | the marker (m5-owned, PROPOSAL, the issue's) | the replay step, once the new version is named and before anything of it is made, sets shtetl:making on the active version's root, there itself, the new version's root its value; the root's children inherit it and nothing reads it there: the start reads it on each version's root as the root itself holds it, as zfs_rebase reads its record; the swap lets it go, on the old version as it is given back its own path; an undo lets it go once the new version is destroyed, and keeps it where the destroy is refused (W18) | tests/check_hroll.c |
+| W21 | the daemon stopped with the root's clone form run open: an attended roll waiting at the root's conflicts gate, where etc's conflicts are, its picker on the person's terminal | the new version's root a clone with the run's record on it and no shtetl:house; at the next start it is the house's, the marker naming it: its run aborted, which takes the clone away, and nothing left of it; the marker let go; the old version placed and started, no stall, nothing said; the next roll onto the same foundation version runs, its name free. Before m5-owned the start passed the clone by, its run was never aborted, and the next roll's --result was taken | tests/check_hroll.c |
+| W22 | the daemon stopped between the root's clone form's done and its placing | the clone read-only, mountpoint none, no record, no shtetl:house: destroyed at the next start, nothing aborted, the marker let go | tests/check_hroll.c |
+| W23 | the daemon stopped in the replay before its first run has made anything, zfs_rebase still reading its sides | the marker names no dataset at the next start: let go, nothing aborted or destroyed, the old version started | tests/check_hroll.c (the fake's run stopped before its clone, W15) |
+| W24 | the marker naming a complete version at the start: the update snapshot taken, the swap cut short before it let the marker go | the version not destroyed: the newest, active, the swap finished (W12, W13); the marker let go | tests/check_hroll.c, W12's |
 
 ## Family Q: the queue, freeze, the attended roll (m5-queue)
 
@@ -1275,6 +1291,14 @@ before the update snapshot destroys the restored version and starts
 the old one again, unstalled; after it, the next start finishes the
 swap, as a roll's does.
 
+The restored version is the house's in ZFS from before the beam is
+asked (m5-owned, PROPOSAL, the issue's): the house names it on its
+active version's root, shtetl:making, as a roll names its new version
+(W20), and the swap or the undoing lets the name go. The top's
+shtetl:house, which the receive sets, may not land on a stream cut on
+the box (Z19's box note); the start finds the version by the name
+alone, whatever its own properties say.
+
 So that it can: a house version is ordered by the createtxg of its
 newest create or update snapshot in its space (O7, PROPOSAL), not by
 its origin's; the run's copy of a foundation keeps every version a
@@ -1295,15 +1319,16 @@ previous, the active), not there, another house's}; its datasets
 snapshot held on the run (the newer version's, promoted), one whose
 history the run holds none of}; its foundation version {on the run's
 copy, pruned from it before O8}; the house {active, stalled or
-frozen, busy}; a cut {in a stream, after the transfer, at each step
-of the job, after the update snapshot}; after {the next convergence,
-the prune, the start, the queue, a new foundation version}.
+frozen, busy}; a cut {in a stream, its top holding shtetl:house or
+not, after the transfer, at each step of the job, after the update
+snapshot}; after {the next convergence, the prune, the start, the
+queue, a new foundation version}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
 | O1 | a restore of a version the lake keeps and the run does not, its foundation version on the run's copy | streams by the beam's rule, a parent first: a dataset from the foundation a clone stream onto the run's copy's snapshot of its origin's guid, then its later snapshots oldest first; the house's own, every snapshot held on the run, a clone of the run's snapshot of its newest's guid; one whose history the run holds none of, a full stream; each canmount=noauto; the top shtetl:house H from its birth, no shtetl:kind copied; the asker told once, before the convergence's prune | tests/check_beam.c |
 | O2 | a restore of a version the run holds still, the previous | nothing sent, the asker told: one path; the house active on it, the other kept (O9); the active one refused (O10) | tests/check_beam.c, tests/check_hroll.c |
-| O3 | a restore whose stream fails, or whose top the lake holds no more | the asker told the failure, once; the beam destroys nothing; the house destroys what is there of the version, never stopped, and says it once, "house H: restore: why" | tests/check_beam.c, tests/check_hroll.c |
+| O3 | a restore whose stream fails, or whose top the lake holds no more | the asker told the failure, once; the beam destroys nothing; the house destroys what is there of the version, never stopped, and says it once, "house H: restore: why"; the marker let go (O18) | tests/check_beam.c, tests/check_hroll.c |
 | O4 | a house version on the run not complete (a restore's, a roll's under way) | the beam leaves it alone: nothing sent, its copy's properties as they were; complete, converged as any | tests/check_beam.c |
 | O5 | the convergence after a restore | the update snapshot sent to the lake's copy, the house's own an incremental from the snapshot it was cloned from; the copy's shtetl:* made the restored version's, its old kinds let go; arrived at the update snapshot | tests/check_beam.c |
 | O6 | the prune after a restore | the restored version and the old active kept on the run, the one before them pruned once arrived; the lake's copies kept | tests/check_prune.c |
@@ -1312,9 +1337,12 @@ the prune, the start, the queue, a new foundation version}.
 | O9 | the house told its version is on the run | the placeholders canmount=off as the active's; the jail stopped; the final save on the active; the update snapshot -r, kind update; the swap: the old active unmounted and its mountpoint inherited, the restored one at /containers/H, mounted, placeholders not; the jail's block from the restored version's update snapshot; jail -cm; the beam told; "house H active VERSION"; the old version kept, a previous one | tests/check_hroll.c |
 | O10 | refusals | the version not on the lake: ZFS's words; another house's: "VERSION: not H's"; the house's active version: "VERSION: active", since an undoing would start its jail and then unmount it; a house creating, starting, rolling, restoring, upgrading or failed: "H: STATE"; not a house: "H: no such house"; a VERSION that is not one dataset's name, "15.1-releng-T-web/var" among them, whose inherited shtetl:house would pass for the house's: "VERSION: invalid name: why", before anything is read | tests/check_hroll.c, tests/check_daemon.c |
 | O11 | a stalled or frozen house | not refused: its stall set on the restored version before the update snapshot, so it holds after the switch and a restart; only shtetl roll lifts a stall (7.4) | tests/check_hroll.c |
-| O12 | a crash in the transfer, or after it and before the update snapshot | at the next start the restored version, not complete, destroyed, a receive to resume on it taken away first; the old active started; nothing said | tests/check_hroll.c, where the fake sets a stream's properties before it cuts it; the box's half owed to m5-box: a restore's stream cut on the box, then the daemon restarted. Whether the cut receive keeps -o shtetl:house is the box's to show: Z19's box note says a cut whole did not keep -o canmount=noauto, the resume set it. If it does not, the partial version is no house's: the start, the prune and the beam pass it by and a retry is refused on it (the worklog's Owed names the fix). And the abort's need: the fake destroys a filesystem a receive to resume stands on |
-| O13 | a step failing before the update snapshot | the restored version destroyed, the house started again on the old active, not stalled; said once, "house H: STEP: why" | tests/check_hroll.c |
+| O12 | a crash in the transfer, or after it and before the update snapshot | at the next start the restored version, not complete, destroyed, a receive to resume on it taken away first; the old active started; nothing said | tests/check_hroll.c, where the fake sets a stream's properties before it cuts it; the box's half owed to m5-box: a restore's stream cut on the box, then the daemon restarted. Whether the cut receive keeps -o shtetl:house is the box's to show: Z19's box note says a cut whole did not keep -o canmount=noauto, the resume set it. If it does not, the marker makes the partial version the house's all the same (O19). And the abort's need: the fake destroys a filesystem a receive to resume stands on |
+| O13 | a step failing before the update snapshot | the restored version destroyed, the house started again on the old active, not stalled; said once, "house H: STEP: why"; the marker let go (O18) | tests/check_hroll.c |
 | O14 | the queue after a restore | no roll onto a foundation version the house has a version on, in either space: the house stays on the restored version; a newer one arriving, it rolls onto it from the restored version's saves | tests/check_hroll.c |
 | O15 | the command | shtetl restore CONTAINER VERSION, its usage otherwise; the reply at once, empty; "house H restoring STEP" in status | tests/check_daemon.c, tests/check_hroll.c |
 | O16 | the box: a container rolled twice, its first version pruned on the run, restored from the lake | its foundation version on the run's copy; the version received as clones, its www a clone of the newer one's; the jail started on it; the next convergence's arrival and prune | box: m5-box (the box was down for m5-restore) |
 | O17 | a restore of a version whose foundation version the run's copy lost before O8 | the beam's rule sends it whole, a version that is a clone of none, which the queue never rolls ("a hand's", roll_next) | deferred: O8 makes the state unreachable from now on; a run pruned before it is the box's, made anew for m5-box |
+| O18 | the restore's marker (m5-owned, PROPOSAL, the issue's) | once the ask is taken and before the beam is asked, shtetl:making on the active version's root, there itself, the run's root of VERSION its value, as a roll's (W20); let go at the swap, or at the undoing once what there is of the version is destroyed or, complete, unmounted; kept where that is refused | tests/check_hroll.c |
+| O19 | a restore's stream cut and the daemon stopped, the partial top holding no shtetl:house, as a cut whole receive may leave it on the box (Z19) | at the next start the version the marker names is the house's, whatever its own properties say: its receive to resume taken away, which takes the partial top with it; the marker let go; the old active started; nothing said; the name free for a retry | tests/check_hroll.c, the fake's stream cut with no properties; the box's half owed to m5-box: a restore's stream cut on real ZFS, then the daemon restarted |
+| O20 | the marker naming a complete version at the start: a version the run held, its restore cut before the update snapshot; the restored one after its update snapshot, the swap cut short | not destroyed: the one the run held kept, unmounted, a previous version; the restored one active, the swap finished (O13); the marker let go either way | tests/check_hroll.c |
