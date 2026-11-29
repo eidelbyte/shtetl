@@ -164,12 +164,14 @@ The issue's cases, each a cell and a test (tests/check_hroll.c):
   refused, the marker stays and the house runs on, and its next act's
   marker replaces it. A roll's leftover with no shtetl:house is rolled
   onto again, the queue counting no version of the house on its
-  foundation version (had() reads shtetl:house): the replay finds its
-  result's name taken and fails, and the undoing aborts and destroys
-  it, a stall but no orphan. One with shtetl:house is found by it at
-  the next start, as before m5-owned. A restore's leftover with no
-  shtetl:house is passed by until a restore of it is asked again,
-  whose marker names it once more.
+  foundation version (had() reads shtetl:house; m5-revert: had() is
+  gone and the queue counts none at all, the same here): the replay
+  finds its result's name taken and fails, and the undoing aborts and
+  destroys it, a stall but no orphan (m5-revert: it destroys only a
+  version not complete, which a leftover is). One with shtetl:house
+  is found by it at the next start, as before m5-owned. A restore's
+  leftover with no shtetl:house is passed by until a restore of it is
+  asked again, whose marker names it once more.
 - The beam makes a copy's shtetl:* its owner's, so the lake's copy of
   the active version carries the marker while a roll or a restore
   stands, and lets it go at the convergence after the swap. Nothing

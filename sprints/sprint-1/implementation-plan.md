@@ -288,6 +288,13 @@ system's is the one bootfs names. Every version's datasets are
 canmount=noauto, so nothing but shtetl, or a system's boot, mounts
 one.
 
+A house's versions are a line (ruled 2026-11-29, 18, Q-R1; as built,
+m5-revert): each is on a later foundation version than the one before
+it, and the active version is the line's end. A restore makes an
+older version the newest (8.1), and what lies past it, every version
+of the house on a later foundation version, is the broken one the
+person went back from: the prune takes it from both spaces (8.2).
+
 A container's active version is mounted at /containers/<house>: its
 root's mountpoint is set there, and its children follow by
 inheritance. Any other version of it keeps the mountpoint its name
@@ -312,21 +319,22 @@ the house takes the next only when it is idle and not stalled, so it
 rolls through every foundation version that reaches zrun, in order
 (ruled). What waits is read from ZFS, the foundation versions on zrun
 newer than the active version's origin that the house's ver allows,
-so the queue survives any restart. Ruled 2026-11-29 (18, Q-R1), the
-work m5-revert's: a restore destroys every newer version of the house
-in both spaces and freezes the house, so a later roll onto those
-foundation versions is a fresh build whose name is free, and the
-queue reads the run alone. Until then, as built (m5-restore): newer
-than every foundation version a version of the house in either space
-is a clone of, by guid, which is the active version's origin but
-after a restore.
+so the queue survives any restart. It reads the run alone (ruled
+2026-11-29, 18, Q-R1; as built, m5-revert, as before m5-restore): a
+restore destroys every newer version of the house in both spaces and
+freezes the house, so a later roll onto those foundation versions is
+a fresh build from the restored version's saves, whose name is free.
+The rule m5-restore built in its place, a foundation version newer
+than every one a version of the house in either space was a clone of,
+which read the lake, is gone.
 
 `shtetl freeze H` pins a house to the version it is on: it takes no
 foundation versions until the person rolls it (ruled). PROPOSAL: a
 freeze is a stall the person sets, `shtetl:stall` with the reason
 "frozen", so it needs nothing of its own: it survives a restart, shows
 in `shtetl status`, and `shtetl roll H` lifts it as it lifts any stall
-(7.4).
+(7.4). A restore freezes the house the same way (ruled 2026-11-29,
+Q-R1; 8.1).
 
 One sequence for both kinds of house:
 
@@ -376,10 +384,16 @@ steps 3 to 7 destroys the new version, aborting any zfs_rebase run on
 it, and then lets its name on the active version go (as built,
 m5-owned: kept where the destroy is refused, for the next start); the
 house is back on its last working foundation, its active version is
-started again, and it stalls (7.4). Steps 2 to 7 write only into the
-new version, a snapshot of the active one and the active one's
-`shtetl:making`, so nothing needs putting back, and step 9 runs on
-every way out.
+started again, and it stalls (7.4). As built (m5-revert, PROPOSAL):
+the new version is destroyed where it is not complete, which before
+its update snapshot it never is. A complete version at its name is
+not the roll's: one a revert left for the prune, a roll asked by hand
+between a restore's switch and its convergence's prune. zfs_rebase
+refuses the name, the house stalls, the version is left whole for the
+prune, and a roll after the prune is a fresh build. Steps 2 to 7
+write only into the new version, a snapshot of the active one and the
+active one's `shtetl:making`, so nothing needs putting back, and step
+9 runs on every way out.
 
 After a roll: the prune (8.2), then the next foundation version
 waiting, if any.
@@ -565,26 +579,45 @@ having nothing to send. Told, before the convergence's prune, the
 house runs one job: the version's placeholders canmount=off, as the
 active version's datasets of the same place are; it mounted at its
 own path; the jail stopped; the final save on the active version;
-H's stall, if any, set on the restored version, since only `shtetl
-roll` lifts one; then its update snapshot, -r, which makes it complete
-and the newest (PROPOSAL, the issue's: a house version is ordered by
-its newest create or update snapshot, 8.2); the swap (7.3); the start.
-A failure before the update snapshot, the beam's among them, starts
-the old version again and destroys what there is of the restored one
-where it is not complete, unstalled, then lets the name go; after it,
-the next start finishes the swap, which lets it go. A crash before
+H frozen on the restored version, `shtetl:stall` "frozen" (ruled
+2026-11-29, Q-R1; as built, m5-revert), a stall it had replaced
+(PROPOSAL: a roll's stall was of a roll from the version the revert
+leaves), so that the switch carries it; then its update snapshot, -r,
+which makes it complete and the newest (PROPOSAL, the issue's: a
+house version is ordered by its newest create or update snapshot,
+8.2); the swap (7.3); the start. A failure before the update
+snapshot, the beam's among them, starts the old version again, its
+stall as it was, and destroys what there is of the restored one where
+it is not complete, then lets the name go; after it, the next start
+finishes the swap, which lets it go. A crash before
 the update snapshot leaves a version that is not complete, which the
 next start destroys, a receive to resume on it taken away first. As
 built (m5-owned): the start finds it by the active version's
 `shtetl:making` whatever its own properties say, so a stream cut with
 no `shtetl:house` on the top, as the box may leave one (Z19's box
 note), is cleaned as one that kept it; a version the run held, its
-restore cut so, is complete, and kept, a previous one. The old active
-version stays a previous one, and the prune counts it as any. Ruled
-2026-11-29 (18, Q-R1), the work m5-revert's: a restore is a revert.
-Once the restored version is active, every version of H newer than it
-is destroyed, on the run and on the lake, since it is the broken one
-the person went back from; and the restore freezes H.
+restore cut so, is complete, and kept, a previous one.
+
+A restore is a revert (ruled 2026-11-29, 18, Q-R1; as built,
+m5-revert). Once the restored version is active, every version of H
+newer than it is destroyed, on the run and on the lake, since it is
+the broken one the person went back from: the old active version, and
+any between the two. The restore's job does not destroy them; the end
+of the house's line does, at the prune of the convergence the
+restore's end asks for (8.2), and of every one after it, read from ZFS
+alone (PROPOSAL, the implementer's: the prune is where a version
+leaves a space, at the one point no stream of the beam is in flight,
+and a crash or a refusal part way needs nothing kept beside ZFS: the
+next start keeps the restored version active by its update snapshot,
+frozen, the others complete and put back, and the next prune takes
+them). The restored version keeps its own data as it holds it,
+promoted first where it is a clone of the newer one's; what that one
+gained goes with it (the author: "yes the www-U snapshot should burn
+too, leaving it at www-T"). The run's copy keeps the newer one's
+foundation version as a later one (8.2), so `shtetl roll H` after it
+lifts the freeze and builds fresh onto it from the restored version's
+saves, under the destroyed version's name, free in both spaces (7.2).
+The marker (m5-owned) is let go at the swap and plays no part.
 
 ### 8.2 Prune
 
@@ -598,7 +631,22 @@ Counts, not ages:
   author: "a date length or count length").
 
 Pruning waits for beaming (ruled): a version leaves a space only
-when the other space no longer needs it there. What each keeps:
+when the other space no longer needs it there. First, a house's line
+(ruled 2026-11-29, 18, Q-R1; as built, m5-revert, the rule's place
+the implementer's, PROPOSAL): its active version, the newest complete
+one on zrun, is the line's end (7.1), and every version of the house
+on a later foundation version than the active one's, by the createtxg
+of the run's copy's snapshot of its origin's guid, is past it, what a
+restore went back from. Each goes from both spaces whatever the keeps,
+the latest first, pruned as any house version is (below), so that the
+restored version's own data, a clone of the newer one's after a
+lake-only restore, is promoted before that one goes: from zrun first,
+complete ones only (one not complete is its roll's), then the copies
+on zlake, complete or not (one the beam had not finished), once zrun
+holds no version of the name, or the beam would send it back. A
+refusal stops the house's line in that space until the next prune; a
+version that is a clone of nothing the run's copy holds has no line.
+Then what each keeps:
 
 - zrun, a house's versions: the newest run.keep complete ones, the
   active counted; an older one goes once its copy on zlake has
@@ -652,7 +700,7 @@ prune: why", and as a line of status while it fails (ruled
 | actor | one per | reads when it starts | takes | tells |
 |-------|---------|----------------------|-------|-------|
 | foundation | foundation recipe | its newest snapshot; written@ since it; `shtetl:stall` | roll, pkg | version, stall |
-| house | house | its versions by `shtetl:house`, and the one it was making by `shtetl:making` (m5-owned), the newest complete one; the foundation versions on zrun newer than its origin; `shtetl:stall` | roll, save, pkg, freeze | snapshot, stall |
+| house | house | its versions by `shtetl:house`, and the one it was making by `shtetl:making` (m5-owned), the newest complete one; the foundation versions on zrun newer than its origin; `shtetl:stall` | roll, save, pkg, freeze, restore | snapshot, stall |
 | beam | pair of spaces | both spaces' snapshots; resume tokens | converge | arrived |
 | builder | host | nothing | a turn | turn over |
 | clock | host | the schedules in the shaken recipes and shtetl.conf | nothing | the messages above, on time |

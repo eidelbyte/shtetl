@@ -6,6 +6,13 @@ Plan 8.1's restore, tests/MATRIX.md family O. Built in one night with
 the owner asleep and the box down, resumed after a usage cutoff with
 the coordinator's review.
 
+Since then m5-revert (2026-11-29, Q-R1 ruled) made the restore a
+revert: the house frozen on the restored version, its stall replaced;
+every newer version of the house destroyed in both spaces at the
+prune; the queue reading the run alone again, had() gone. Each
+statement below that this changed is marked "(m5-revert: ...)"; the
+rest stands as built.
+
 1. `shtetl restore H VERSION` (daemon.c act_restore): VERSION one
    dataset's name of the characters ZFS takes (sh_syn_dataset, no
    "/"), the dataset <lake>/containers/VERSION, the name status and
@@ -43,7 +50,9 @@ the coordinator's review.
    a roll's new version is while it is made); the jail stopped; save
    (the final save on the active version); update (the house's stall
    set on the restored version first, then its update snapshot, -r,
-   kind update: the switch); swap (now one helper with the roll's); the
+   kind update: the switch; m5-revert: shtetl:stall "frozen" set
+   there, whatever the stall was); swap (now one helper with the
+   roll's); the
    start (the block from the restored version's update snapshot, jail
    -cm). The end tells the beam, which carries the update snapshot and
    the final save to the lake, and asks the queue.
@@ -66,6 +75,8 @@ the coordinator's review.
    the run's copy newer than every one a version of the house in
    either space is a clone of, by guid (had(), the origins of the
    children of both spaces' containers that carry its shtetl:house).
+   (m5-revert: gone; the oldest newer than the active version's
+   origin, read from the run alone, as before.)
 
 ## The questions the issue set, answered
 
@@ -89,7 +100,9 @@ the coordinator's review.
 - The old active version stays on the run as a previous one, with a
   final save taken at the stop, and the prune counts it as any: with
   run.keep 2 the restored version and it are kept and the one before
-  goes (O6).
+  goes (O6). (m5-revert: it, and every version of the house on a
+  later foundation version than the restored one's, go from both
+  spaces at the prune, whatever the keeps; O6 rewritten.)
 - Newest complete: the issue's PROPOSAL, built. The restored version's
   update snapshot is taken after the old one's final save, and the
   start and the prune order versions by that snapshot's createtxg
@@ -126,7 +139,7 @@ the coordinator's review.
   the 2026-11-03 ruling. P8 retired; the box's P24 told what O8 keeps
   (build.sh).
 - Q-R1: the queue's rule (O14), ruled otherwise 2026-11-29; it holds
-  until m5-revert replaces it.
+  until m5-revert replaces it. (m5-revert: replaced.)
 - A version the run holds still is restored, not refused, as the
   dispatch suggested refusing it: the same path, the beam having
   nothing to send. Going back to the previous version is the restore
@@ -144,6 +157,8 @@ the coordinator's review.
 - A stalled or frozen house is not refused (O11): its stall is set on
   the restored version before the update snapshot, so it holds after
   the switch and a restart. Only `shtetl roll` lifts a stall.
+  (m5-revert: every restore sets "frozen" there, a stall it had
+  replaced.)
 - The transfer runs with the house up; it goes down only from the stop
   to the start, as for a roll. The beam does the transfer, one actor,
   in its own convergences, so a restore never runs beside a look that
@@ -231,7 +246,8 @@ the coordinator's review.
 - Restoring a version twice in one second would take its update
   snapshot's name twice; ZFS refuses the second.
 - roll_next reads both spaces' containers at every ask of the queue:
-  cheap for a host's few houses.
+  cheap for a host's few houses. (m5-revert: no more; it reads the
+  run's copy alone.)
 
 ## Owed
 
