@@ -1534,7 +1534,7 @@ had(struct sh_hroll *r, const char *root, uint64_t **gp, size_t *np,
  * house (plan 7.2): the oldest snapshot of the copy newer than every
  * one a version of the house in either space is a clone of, by guid,
  * so that a roll after a restore makes no version whose name is taken
- * (m5-restore, PROPOSAL, Q-R1), that has arrived, its shtetl:kind set,
+ * (m5-restore, until m5-revert), that has arrived, its shtetl:kind set,
  * the beam's last word on it, and whose shtetl:branch the house's ver
  * allows, its recipe resolved from zconfig as it is now. 0; 1 where
  * none waits; -1 said to E.

@@ -815,7 +815,7 @@
     "provides": "shtetl restore H VERSION: a kept house version and its foundation version beamed from zlake back to zrun and made active.",
     "estimated_size": "small",
     "completed": "testing",
-    "note": "2026-11-03 (m4-prune): a restore pulls the foundation from the restored version's origin on, into a run that holds none of it; the prune's gap as m5-create's. 2026-11-29 (m5-restore): built, testing (box down): shtetl restore H VERSION, the beam bringing the lake's copy back by guid (sh_beam_restore), the version born shtetl:house H and not complete until the house's update snapshot (the issue's PROPOSAL; versions ordered by their newest create or update snapshot, O7). The run's copy keeps the foundation versions the lake's copies are clones of (O8, PROPOSAL, Q-R2); a house rolls only past every foundation version it has a version on (O14, PROPOSAL, Q-R1). The active version and a VERSION not one name refused. Owed to m5-box: O16, O12's box half (a cut stream's receive properties, see the worklog), Z24 over libzfs. Commits 2b6e26a a5867c1 e137fae 112ff7a 349ca32. Worklog issue-docs/m5-restore.md."
+    "note": "2026-11-03 (m4-prune): a restore pulls the foundation from the restored version's origin on, into a run that holds none of it; the prune's gap as m5-create's. 2026-11-29 (m5-restore): built, testing (box down): shtetl restore H VERSION, the beam bringing the lake's copy back by guid (sh_beam_restore), the version born shtetl:house H and not complete until the house's update snapshot (the issue's PROPOSAL; versions ordered by their newest create or update snapshot, O7). The run's copy keeps the foundation versions the lake's copies are clones of (O8, PROPOSAL, Q-R2); a house rolls only past every foundation version it has a version on (O14, PROPOSAL, Q-R1). The active version and a VERSION not one name refused. Owed to m5-box: O16, O12's box half (a cut stream's receive properties, see the worklog), Z24 over libzfs. Commits 2b6e26a a5867c1 e137fae 112ff7a 349ca32. Worklog issue-docs/m5-restore.md. 2026-11-29: Q-R2 ruled as built; Q-R1 ruled otherwise, the change filed as m5-revert (plan 18)."
   },
   "m5-owned": {
     "description": "A version a house is making is the house's in ZFS from before it exists, so a crash at any moment leaves nothing the start cannot find. Today the start (sh_houses_start) knows a version only by its root's shtetl:house, and two ways of making one set it late. A roll: the root's clone form run makes the new version, and shtetl:house is set only after it, in roll_place; a daemon stopped while that run is open (an attended roll at the root's conflicts gate, where etc's conflicts are) or between its done and roll_place leaves the version no house owns: the start skips it, its zfs_rebase run is never aborted, and the next roll's --result is taken. W11's clone form case stops in a child's run (usr/local), the root already placed, so nothing covers it. A restore: the receive's -o shtetl:house may not land on a stream cut on the box (Z19's box note; m5-restore's worklog, Owed). The fix both want, one pipeline: the house writes on its active version, before it asks zfs_rebase or the beam, the name of the version it is making (a shtetl property), and lets it go at the swap or the undoing; the start treats the version named there as the house's incomplete one, aborting its runs and a receive to resume, then destroying it, whatever its own properties say. Rows first in tests/MATRIX.md (W, O); a test stopping the daemon in the root's clone form run. Verify: make check; m5-box's daemon killed mid-roll.",
@@ -834,13 +834,34 @@
     "completed": "not-started",
     "note": "2026-11-29: filed from the review of m5-restore. The roll half found by reading (roll_place, sh_houses_start, check_hroll.c's W11), not yet shown by a test."
   },
+  "m5-revert": {
+    "description": "Q-R1 as ruled 2026-11-29 (plan 18): a restore is a revert. Once the restored version is active, after its update snapshot, every version of the house newer than it is destroyed, on the run and on the lake (\"burninated everywhere\"): the person went back from it because it is broken. The run's destroy promotes the restored version's own data first, as the prune does for a version it removes; the lake's goes as the prune takes a version there. The restore freezes the house (shtetl:stall \"frozen\" on the restored version), so nothing rolls it until shtetl roll H; a roll after it is a fresh build from the restored version's saves, its name free. The queue reads the run alone again: the rule m5-restore built (O14, roll_next's had(), which read the lake) goes. Rows first in tests/MATRIX.md (family O: O2, O6, O9, O11 and O14 rewritten; the destroy in each space, and a failure part way through it). Verify: make check; m5-box.",
+    "requires": [
+      "m5-restore"
+    ],
+    "epic": "houses",
+    "milestone": "M5",
+    "expected_changed_files": [
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/core/beam.c",
+      "tests/check_hroll.c",
+      "tests/check_beam.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A restore that destroys the broken newer versions in both spaces and holds the house frozen; a roll after it a fresh build.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": "2026-11-29: filed from the rulings of Q-R1 and Q-R2, then corrected the same day: first read as the newer version kept on the lake and brought back by a later roll; the author: \"no, if we revert to T, U should be burninated everywhere\". The run is the authority; nothing a roll does turns on what the lake holds."
+  },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",
     "requires": [
       "m5-queue",
       "m5-derivations",
       "m5-restore",
-      "m5-owned"
+      "m5-owned",
+      "m5-revert"
     ],
     "epic": "houses",
     "milestone": "M5",

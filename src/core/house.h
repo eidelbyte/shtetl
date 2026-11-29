@@ -163,7 +163,7 @@ int sh_house_pkg(struct sh_house *h, struct sh_err *e);
  * H rolled onto the next version of its foundation the run's copy
  * holds (plan 7.2, tests/MATRIX.md families W and Q): the oldest newer
  * than every one a version of H in either space is a clone of, by guid
- * (m5-restore, PROPOSAL), that has arrived, the copy's top
+ * (m5-restore, until m5-revert), that has arrived, the copy's top
  * snapshot holding shtetl:kind, and whose shtetl:branch H's ver allows,
  * its recipe resolved from CONFIG as it is now. Its stall lifted first,
  * a freeze among them, whether one waits or not; then a job of the

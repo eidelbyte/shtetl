@@ -466,8 +466,8 @@ version_destroy(struct prune *p, struct pspace *sp, const char *top,
  * The createtxg of the oldest version of TOP, a foundation of the space
  * OWN or its copy, that a filesystem in either space is a clone of, by
  * guid: the run's copy keeps what the lake's copies of house versions
- * are clones of, so that each can be restored (m5-restore, PROPOSAL,
- * Q-R2). UINT64_MAX when nothing is.
+ * are clones of, so that each can be restored (m5-restore; ruled
+ * 2026-11-29, Q-R2). UINT64_MAX when nothing is.
  */
 static uint64_t
 required(const struct prune *p, int own, const struct pfs *top)

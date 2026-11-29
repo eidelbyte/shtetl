@@ -109,8 +109,11 @@ the coordinator's review.
   onto the next foundation version, one it has had a version on, a
   name taken on the run or the lake. As built it takes only a
   foundation version newer than every one it has had (O14, Q-R1), so
-  the restore holds until a new one arrives. Freezing on restore is the
-  other answer, asked in Q-R1.
+  the restore holds until a new one arrives. Q-R1 was ruled otherwise
+  on 2026-11-29 (plan 18), for m5-revert: the restore destroys every
+  newer version of the house on the run and the lake and freezes the
+  house, so a later roll is a fresh build and the queue reads the run
+  alone.
 
 ## Decisions beyond the plan and the issue
 
@@ -118,10 +121,12 @@ the coordinator's review.
   newest by a new update snapshot; with it the O7 order (a house
   version by its newest create or update snapshot's createtxg, not
   its origin's). Plan 8.2 amended, P17 retired.
-- PROPOSAL, Q-R2: the run's copy keeps every foundation version a copy
-  on the lake is a clone of (O8), widening the 2026-11-03 ruling. P8
-  retired; the box's P24 told what O8 keeps (build.sh).
-- PROPOSAL, Q-R1: the queue's rule (O14).
+- Q-R2, ruled as built 2026-11-29: the run's copy keeps every
+  foundation version a copy on the lake is a clone of (O8), widening
+  the 2026-11-03 ruling. P8 retired; the box's P24 told what O8 keeps
+  (build.sh).
+- Q-R1: the queue's rule (O14), ruled otherwise 2026-11-29; it holds
+  until m5-revert replaces it.
 - A version the run holds still is restored, not refused, as the
   dispatch suggested refusing it: the same path, the beam having
   nothing to send. Going back to the previous version is the restore
@@ -245,7 +250,8 @@ the coordinator's review.
   version being restored (set before the beam is asked, let go at the
   switch or the undoing), so the start can abort the receive and
   destroy the partial version whatever its own properties say.
-- Q-R1 and Q-R2 asked (open-questions.md).
+- Nothing for Q-R1 and Q-R2, ruled 2026-11-29 (plan 18); Q-R1's
+  change is m5-revert's.
 
 ## Commits
 

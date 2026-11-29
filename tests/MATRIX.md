@@ -1279,11 +1279,15 @@ So that it can: a house version is ordered by the createtxg of its
 newest create or update snapshot in its space (O7, PROPOSAL), not by
 its origin's; the run's copy of a foundation keeps every version a
 filesystem in either space is a clone of, and every later one (O8,
-PROPOSAL, open question Q-R2), so every version the lake keeps has its
+ruled 2026-11-29, Q-R2), so every version the lake keeps has its
 foundation version on the run; and a house rolls only onto a
 foundation version newer than every one it has a version on, in
-either space (O14, PROPOSAL, open question Q-R1), so that a roll after
-a restore never makes a version whose name is taken.
+either space (O14), so that a roll after a restore never makes a
+version whose name is taken. O14 holds until m5-revert: Q-R1 was
+ruled otherwise (plan 18), a restore destroying every newer version
+of the house on the run and the lake and freezing the house, so a
+later roll is a fresh build whose name is free and the queue reads
+the run alone.
 
 Dimensions: the version {kept by the lake alone, the run's too (the
 previous, the active), not there, another house's}; its datasets

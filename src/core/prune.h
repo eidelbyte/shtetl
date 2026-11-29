@@ -11,7 +11,7 @@
  *   - a foundation, required and forward (ruled 2026-11-03): every
  *     version from the oldest one a filesystem in either space is a
  *     clone of, by guid, kept, as a house rolls through each (7.2) and
- *     a version the lake keeps can be restored (m5-restore, PROPOSAL).
+ *     a version the lake keeps can be restored (ruled 2026-11-29).
  *     With none, the run's copy goes whole, and the lake keeps the
  *     newest until foundations are made on demand.
  *

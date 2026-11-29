@@ -295,11 +295,14 @@ the house takes the next only when it is idle and not stalled, so it
 rolls through every foundation version that reaches zrun, in order
 (ruled). What waits is read from ZFS, the foundation versions on zrun
 newer than the active version's origin that the house's ver allows,
-so the queue survives any restart. As built (m5-restore, PROPOSAL,
-open question Q-R1): newer than every foundation version a version of
-the house in either space is a clone of, by guid, which is the active
-version's origin but after a restore, so that a roll never makes a
-version whose name is taken.
+so the queue survives any restart. Ruled 2026-11-29 (18, Q-R1), the
+work m5-revert's: a restore destroys every newer version of the house
+in both spaces and freezes the house, so a later roll onto those
+foundation versions is a fresh build whose name is free, and the
+queue reads the run alone. Until then, as built (m5-restore): newer
+than every foundation version a version of the house in either space
+is a clone of, by guid, which is the active version's origin but
+after a restore.
 
 `shtetl freeze H` pins a house to the version it is on: it takes no
 foundation versions until the person rolls it (ruled). PROPOSAL: a
@@ -511,9 +514,9 @@ version is refused. The house asks the beam (sh_beam_restore), which
 plans the lake's copy's tree to run/containers by the rule above, the
 other way, found by guid in the run: a dataset from the foundation a
 clone stream onto the run's copy's version (which O8 of 8.2 keeps
-there, PROPOSAL, Q-R2), the house's own data, every snapshot of which
-the run holds in the newer version it was promoted into, a clone of
-the run's snapshot of its newest. The top is born H's, shtetl:house
+there, ruled 2026-11-29, Q-R2), the house's own data, every snapshot
+of which the run holds in the newer version it was promoted into, a
+clone of the run's snapshot of its newest. The top is born H's, shtetl:house
 set by the receive itself, and nothing else of the lake's is copied,
 so the version is not complete on the run; a house version on the run
 that is not complete is its restore's or its roll's, and the beam
@@ -533,7 +536,11 @@ where it is not complete, unstalled; after it, the next start finishes
 the swap. A crash before the update snapshot leaves a version that is
 not complete, which the next start destroys, a receive to resume on it
 taken away first. The old active version stays a previous one, and the
-prune counts it as any.
+prune counts it as any. Ruled 2026-11-29 (18, Q-R1), the work
+m5-revert's: a restore is a revert. Once the restored version is
+active, every version of H newer than it is destroyed, on the run and
+on the lake, since it is the broken one the person went back from;
+and the restore freezes H.
 
 ### 8.2 Prune
 
@@ -561,10 +568,11 @@ when the other space no longer needs it there. What each keeps:
   one a filesystem on zrun is a clone of, since a house rolls through
   each in order (7.2); with none, the copy goes whole. So a house
   needing an old version pulls it into a run that holds nothing of
-  the foundation, and rolls forward from it. As built (m5-restore,
-  PROPOSAL, open question Q-R2): the clones in either space counted,
-  as on zlake, so that every version a copy on zlake is a clone of
-  stays on zrun for its restore, a copy taking no older snapshot.
+  the foundation, and rolls forward from it. Ruled 2026-11-29 (18,
+  Q-R2), as built (m5-restore): the clones in either space counted,
+  as on zlake, so that every version a house version is a clone of
+  stays on zrun, whether that house version is on zrun or only on
+  zlake, for its restore, a copy taking no older snapshot.
 - zlake, a foundation's versions: required and forward, as zrun's
   copy, the clones in either space counted, by guid (ruled
   2026-11-03); the base of zrun's copy's next stream is among them.
@@ -1395,3 +1403,59 @@ house's datasets and remake a derived file at each step's gate, in
 the tree as it will be; that is future work (sprints/future-work.md).
 A derivation's `source` stays, the recipe's word on what the file is
 made from.
+
+### 2026-11-29 (Q-R1 and Q-R2: a restore is a revert; the run's keep)
+
+Asked, of a restore (m5-restore), what a house rolls onto after one
+(Q-R1, recommended: only a foundation version newer than every one it
+has a version on, as built, so that a roll never makes a version
+whose name is taken), and which foundation versions the run keeps for
+one (Q-R2, recommended: every one a house version in either space is
+a clone of, as built), the author answered:
+
+    R1:
+    1) we shouldn't keep web-U as previous to web-T when we roll
+    back to T, right? because that means we have a
+    non-linear-time-issue. eg T-U-T ? Let's just drop U when rolling
+    back to T.
+    2) if old web-U exists, which it should, this is what we
+    rehydrate. no additional rebasing required.
+    3) we just put a frozen userprop flag to stop the auto-roll back
+    up to U, right?
+
+    R2: yes the required keep-set of foundations is the superset
+    union of all foundations required by all alive houses, whether
+    they're hydrated or not (freeze-dried)
+
+and then, told that this was read as web-U kept on the lake and
+brought back by a later roll, and asked what a roll should do where
+the lake keeps it no more:
+
+    no, if we revert to T, U should be burninated everywhere. a
+    rollback happens when U is broken, so we need a fresh build
+    attempt if we're ever to un-break it. Your second concern about
+    the lake not having web-U is pretty stupid. how would we move on
+    on run to get things into lake without run, the authoritative
+    pool, being upset about having or not having something available
+    in the archive... it just doesn't follow human concerns.
+
+So a restore is a revert. Once the restored version is active, after
+its update snapshot, every version of the house newer than it is
+destroyed, on the run and on the lake: the person went back from it
+because it is broken. The restore freezes the house (`shtetl:stall`
+"frozen" set on the restored version, 7.2), so nothing rolls it until
+`shtetl roll H`. A roll after it is a fresh build onto the next
+foundation version, as any roll is, from the restored version's
+saves, and its name is free, the version that had it gone. So the
+queue reads the run alone, as it did before m5-restore, and the rule
+m5-restore built for it (O14), which read the lake, goes. The run is
+the authority; the lake is its archive, and nothing a roll does turns
+on what the lake holds. The work is m5-revert.
+
+And the run's copy of a foundation keeps every version a house
+version is a clone of, whether that house version is on the run
+(hydrated) or only on the lake (freeze-dried), and every later one,
+as built (O8, 8.2): the union of what every house needs, with the
+forward versions a house rolls through. No verb removes a house yet;
+when one does, its versions stop counting. A house version brought
+back always finds its foundation version on the run.
