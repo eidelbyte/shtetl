@@ -12,6 +12,10 @@
 #   sudo sh tests/box/devvm.sh run          booted, and booted again
 #                                           after each reboot until it
 #                                           powers off; its console here
+#   sudo sh tests/box/devvm.sh up           booted as run boots it, in
+#                                           the background, waiting for
+#                                           its sshd, as after this host
+#                                           restarts
 #   sudo sh tests/box/devvm.sh console      its console here again
 #   sudo sh tests/box/devvm.sh stop         powered off, as its power
 #                                           button would
@@ -22,9 +26,15 @@
 #   DEV_USER  the user (claude)
 #   DEV_ADDR  its address with a prefix, 192.168.1.50/24; unset, DHCP
 #   DEV_GW    its gateway, with DEV_ADDR (this host's default router)
-# and by run: NIC, this host's interface it is bridged to (the default
-# route's). VMDIR (/var/tmp/shtetl-dev), VM_MEM (16G), VM_CPUS (4),
-# VM_SIZE (160G) and VM_REL (this host's release) as probes/vm.sh's.
+# and by run and up: NIC, this host's interface it is bridged to (the
+# default route's); by up, DEV_ADDR, the address to wait on
+# (192.168.1.50 where unset). VMDIR (/var/tmp/shtetl-dev), VM_MEM (16G),
+# VM_CPUS (4), VM_SIZE (160G) and VM_REL (this host's release) as
+# probes/vm.sh's.
+#
+# The VM does not come back by itself when this host restarts. One line
+# in /etc/crontab, this script by its whole path, brings it back:
+#   @reboot  root  sh /path/to/shtetl/tests/box/devvm.sh up
 set -u
 # daemon(8) runs the boot loop from /: this script by its whole path
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0") || exit 2
@@ -49,8 +59,13 @@ MD=
 say() { echo "devvm.sh: $*"; }
 fail() { say "$*"; exit 1; }
 
+# Its bhyve there, or its boot loop: the process boot.pid names, and
+# this script's boot. After this host restarts, boot.pid names a
+# process that is gone or, its number given out again, another's.
 running() {
-	[ -e "/dev/vmm/$NAME" ] || pgrep -qF "$LOOP" 2>/dev/null
+	[ -e "/dev/vmm/$NAME" ] && return 0
+	[ -f "$LOOP" ] && pgrep -qF "$LOOP" 2>/dev/null &&
+	    ps -o args= -p "$(cat "$LOOP")" | grep -q 'devvm\.sh boot'
 }
 
 # The image's pool imported by its own disk only, under a name of this
@@ -165,9 +180,20 @@ vm_boot() {
 	say "$(date): the VM ended, bhyve's status $_rc"
 }
 
-vm_run() {
+# The boot loop begun under daemon(8), in the background: run's and
+# up's. What a restart of this host left of the last loop, its pid file
+# and the names of a tap and a bridge that are gone, cleared first.
+vm_start() {
 	running && fail "$NAME is running already: sudo sh $0 console"
 	[ -e "$DISK" ] || fail "no VM: sudo sh $0 make KEY"
+	[ -e "$FW" ] || fail "no UEFI firmware: pkg install bhyve-firmware"
+	# its disk must not be open on this host as well
+	zpool list -H -o name "$VPOOL" >/dev/null 2>&1 &&
+	    fail "its pool is imported here as $VPOOL: zpool export $VPOOL"
+	mdconfig -l -v | awk -F '\t' -v f="$DISK" '$4 == f { found = 1 }
+	    END { exit !found }' &&
+	    fail "$DISK is attached here as a memory disk: mdconfig -d it"
+	rm -f "$LOOP" "$NET"
 	_nic=${NIC:-$(route -n get default |
 	    awk '$1 == "interface:" { print $2 }')}
 	[ -n "$_nic" ] || fail "no NIC: set NIC to the interface to bridge to"
@@ -185,7 +211,41 @@ vm_run() {
 	echo "$_tap $_br" >"$NET"
 	daemon -o "$VMDIR/boot.log" -p "$LOOP" sh "$SELF" boot ||
 	    fail "its boot loop not begun"
+	say "booting: $_tap bridged to $_nic through $_br, $MEM, $CPUS CPUs"
+}
+
+vm_run() {
+	vm_start
 	vm_console
+}
+
+# Booted, as run boots it, and up when its sshd answers; three minutes
+# is plenty for a boot. Running already is no failure, as at a second
+# @reboot.
+vm_up() {
+	if running; then
+		say "$NAME is running already"
+		return 0
+	fi
+	vm_start
+	_addr=${DEV_ADDR:-192.168.1.50}
+	_addr=${_addr%/*}
+	_i=0
+	while [ "$_i" -lt 36 ]; do
+		if nc -z -w 2 "$_addr" 22 >/dev/null 2>&1; then
+			say "up: its sshd answers on $_addr"
+			return 0
+		fi
+		if [ "$_i" -gt 2 ] && ! running; then
+			say "bhyve stopped; the end of $VMDIR/boot.log:"
+			tail -20 "$VMDIR/boot.log"
+			exit 1
+		fi
+		sleep 5
+		_i=$((_i + 1))
+	done
+	say "booted, but nothing answers on $_addr:22 after three minutes"
+	fail "its console: sudo sh $0 console (ifconfig vtnet0 there)"
 }
 
 vm_console() {
@@ -219,9 +279,10 @@ vm_destroy() {
 case ${1:-} in
 make) vm_make "${2:-}" ;;
 run) vm_run ;;
+up) vm_up ;;
 boot) vm_boot ;;
 console) vm_console ;;
 stop) vm_stop ;;
 destroy) vm_destroy ;;
-*) sed -n '10,18p' "$0" | sed 's/^# //'; exit 2 ;;
+*) sed -n '10,22p' "$0" | sed 's/^# //'; exit 2 ;;
 esac

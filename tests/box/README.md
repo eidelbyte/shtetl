@@ -141,3 +141,17 @@ the driving machine, since the VM holds no key to push with. tmux is
 there for the attended roll's picker. A wireless interface cannot be
 bridged: NIC names another. `sudo sh tests/box/devvm.sh stop` powers
 it off; `destroy`, then `make`, makes it anew.
+
+The VM does not come back by itself when the box restarts.
+
+    sudo sh tests/box/devvm.sh up
+
+boots it as run does but in the background, and returns once its sshd
+answers on DEV_ADDR (192.168.1.50 where unset), or says why not. What
+the restart left of the last boot, a stale pid file and the names of a
+tap and a bridge that are gone, is cleared first, and it refuses to
+boot while the VM's disk is open on the box (its pool imported, or the
+disk attached as a memory disk). To have it come back by itself, one
+line in /etc/crontab, devvm.sh by its whole path:
+
+    @reboot  root  sh /path/to/shtetl/tests/box/devvm.sh up
