@@ -2,8 +2,9 @@
 
 ## What was built
 
-Plan 7.2 step 3, PROPOSAL (open question Q-D1), tests/MATRIX.md
-family E. Built in one night with the owner asleep and the box down.
+Plan 7.2 step 3 (Q-D1, ruled 2026-11-29: as built, for now; plan
+18), tests/MATRIX.md family E. Built in one night with the owner
+asleep and the box down.
 
 1. The reader, src/core/resolution.[ch]: zfs_rebase's resolution, the
    one text of the tool's that shtetl reads, read as the tool reads
@@ -62,15 +63,16 @@ family E. Built in one night with the owner asleep and the box down.
 
 ## Decisions beyond the plan and the issue
 
-- PROPOSAL, Q-D1: derivations after the replay, once, in a chroot of
-  the whole new version, not at each gate in a chroot of the run's
-  private mount as the plan (and the issue's text) say. v2 replays
-  each dataset on its own, so the private mount holds one dataset: a
-  derived file in var has no /bin/sh there, a source in another
-  dataset is not there, and a source answered from is carried out
-  only after --continue. Main met two of these: it warned and skipped
-  the first (update.c uq_derivs), and kept a marker file beside the
-  data for the second (uq_owed, uq_owing), which v2's rules forbid.
+- Q-D1, ruled as built for now: derivations after the replay, once,
+  in a chroot of the whole new version, not at each gate in a chroot
+  of the run's private mount as the plan (and the issue's text) said.
+  v2 replays each dataset on its own, so the private mount holds one
+  dataset: a derived file in var has no /bin/sh there, a source in
+  another dataset is not there, and a source answered from is carried
+  out only after --continue. Main met two of these: it warned and
+  skipped the first (update.c uq_derivs), and kept a marker file
+  beside the data for the second (uq_owed, uq_owing), which v2's
+  rules forbid.
   After the replay every answer is carried out and every dataset is
   mounted, so the three are one pipeline. The restart question goes
   away: what is owed is the roll's, in memory, and a crash is no
@@ -163,8 +165,9 @@ family E. Built in one night with the owner asleep and the box down.
 
 - m5-box: E16; E10's content; the picker by hand with a derived
   conflict beside another.
-- Q-D1, the owner's ruling; should it be (a), the derivations move to
-  the gate and the three cases come back.
+- Nothing for Q-D1, ruled 2026-11-29 (plan 18): as built until
+  zfs_rebase has --recursive and --continue --partial; then the
+  derived file is remade at each step's gate (sprints/future-work.md).
 
 ## Commits
 

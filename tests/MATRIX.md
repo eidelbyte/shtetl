@@ -1204,7 +1204,7 @@ command gone}; the command {a terminal, none}.
 
 ## Family E: the replay's conflicts and derivations (m5-derivations)
 
-Plan 7.2 step 3, PROPOSAL (open question Q-D1): a replay step stopped
+Plan 7.2 step 3 (plan 18, Q-D1, for now): a replay step stopped
 at its conflicts (zfs_rebase's 1) has its resolution read where
 zfs_rebase(8) keeps it, /var/db/zfs_rebase/<the dataset carrying the
 record>/resolution: the result in the clone form, onto in the dataset

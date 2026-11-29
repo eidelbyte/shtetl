@@ -321,7 +321,7 @@ One sequence for both kinds of house:
    first step leaves its result read-only, unmounted, its mountpoint
    none; it is placed before the second, readonly off and mounted at
    its own path. A canmount=off placeholder is cloned, not replayed.
-   Derivations (PROPOSAL, open question Q-D1; m5-derivations): at a
+   Derivations (18, Q-D1, for now; m5-derivations): at a
    step's conflicts gate a derived file's conflict is answered keep in
    the resolution and its derivation noted, and the run is taken on
    where nothing else is left; once every dataset is replayed and the
@@ -1245,25 +1245,6 @@ order their dependencies give, a tree; that is future work, with the
 rest of what a container's `requires` is to mean
 (sprints/future-work.md).
 
-### 2026-11-14 (Q-A1: zfs_rebase -qq)
-
-Asked what to do about zfs_rebase's closing advice ("place it with
-zfs inherit mountpoint ...", "continue with: zfs_rebase -c ... -i"),
-which lands on the person's terminal in an attended roll and is wrong
-there, shtetl running the next step itself (Q-A1, recommended: a way
-in zfs_rebase to leave the advice out), the author answered:
-
-    -qq should silence even the ending tooltip messages
-
-So zfs_rebase gains a second level of its --quiet, -qq, latched in
-the run's record as the first is: beyond the final check's report,
-it leaves out every line, or the part of a line, that names a command
-to run next; refusals, what the run did, why it stopped and the exit
-status stay (zfs_rebase_tool branch qq, 1cbda8e). shtetl passes it at
-every replay start, beside -m (7.2 step 3); the picker's -c carries
-none, the tool refusing it there and reading the level from the
-record.
-
 ### 2026-11-05 (Q-H1: one house's failure at the start; rc scripts)
 
 Asked whether ZFS refusing one house as the daemon starts should stop
@@ -1307,3 +1288,69 @@ pkg roll reads its list, from what the version shipped: house.conf
 and foundation.conf in its create or update snapshot. And a name
 names one house or one foundation, never both; `shtetl pkg NAME` and,
 from m5-roll, `shtetl roll NAME` act on whichever it is.
+
+### 2026-11-14 (Q-A1: zfs_rebase -qq)
+
+Asked what to do about zfs_rebase's closing advice ("place it with
+zfs inherit mountpoint ...", "continue with: zfs_rebase -c ... -i"),
+which lands on the person's terminal in an attended roll and is wrong
+there, shtetl running the next step itself (Q-A1, recommended: a way
+in zfs_rebase to leave the advice out), the author answered:
+
+    -qq should silence even the ending tooltip messages
+
+So zfs_rebase gains a second level of its --quiet, -qq, latched in
+the run's record as the first is: beyond the final check's report,
+it leaves out every line, or the part of a line, that names a command
+to run next; refusals, what the run did, why it stopped and the exit
+status stay (zfs_rebase_tool branch qq, 1cbda8e). shtetl passes it at
+every replay start, beside -m (7.2 step 3); the picker's -c carries
+none, the tool refusing it there and reading the level from the
+record.
+
+### 2026-11-29 (Q-D1: a derived file, remade after the replay for now)
+
+Asked when a roll should remake a derived file whose conflict no
+merge answers (Q-D1, recommended: once after the replay, in a chroot
+of the new version, as built), and told that the replay's snapshots
+between saves then hold the old file beside its merged source, the
+author asked whether every dataset's step could instead be brought to
+its conflicts gate, the commands run over the merged sources and the
+made files answered keep, and whether the limit was zfs_rebase's, a
+rebase made in a private mount of one dataset. Told that it was, and
+that a source answered onto or from is carried out only by the
+--continue that goes on to done, and recommended keeping what is built
+until zfs_rebase can do both, the author answered:
+
+    yeah alright let's not go digging into zfs-rebase too hard. the
+    issue for zfs-rebase should contain:
+
+    --recursive (we need to define foreign mounts too. eg z_two/bob
+    being mounted into the location of z_one/parent/[bob-here])
+
+    --no-finish -> (or maybe this is already done in another way, eg
+    we need to get phase 2 (merging) running over accepted files, and
+    then stopping, to re-do phase 2 on the next kick if there's
+    unanswered files. like a redoable partial completion phase 2.
+    This allows us to keep the text merges, not finish the rebase,
+    and regenerate the binaries then answer keep and get it all
+    kicking in the second run). What I'm saying about "maybe this is
+    already done", is maybe --continue should function like this with
+    a partial manifest?
+
+and then, of a flag or a plain --continue that does it:
+
+    yeah we probably want like --continue --partial
+
+So derivations stay as built (7.2 step 3, m5-derivations): a derived
+file's conflict is answered keep and noted at the gate, and each
+distinct command noted runs once after the replay, in a chroot of the
+new version; the snapshots between saves keep the old file, and the
+update snapshot holds the remade one. The issue is filed with
+zfs_rebase's future features (freebsd-development,
+sprints/future-features.md, "--recursive and --continue --partial").
+When zfs_rebase has both, a roll is to replay save by save across the
+house's datasets and remake a derived file at each step's gate, in
+the tree as it will be; that is future work (sprints/future-work.md).
+A derivation's `source` stays, the recipe's word on what the file is
+made from.

@@ -137,3 +137,37 @@ To flesh out:
   there, not that it runs).
 - One container mounting another's data, left for later on main
   (2026-10-14).
+
+## A derived file remade at each step's gate (ruled 2026-11-29, Q-D1)
+
+A roll remakes a derived file (etc/pwd.db from etc/master.passwd)
+once, after the replay, in a chroot of the new version (7.2 step 3,
+m5-derivations), so the replay's snapshots between saves hold the old
+file beside its merged source. Remaking it at each step instead waits
+on zfs_rebase (plan 18, Q-D1), and the issue is filed there
+(freebsd-development, sprints/future-features.md, "--recursive and
+--continue --partial"): one run over a dataset and its children,
+foreign mounts included ("z_two/bob being mounted into the location
+of z_one/parent/[bob-here]"), under one conflicts gate; and
+--continue --partial ("yeah we probably want like --continue
+--partial"), which carries out what is answered and stops while a
+"-" is left, a plain --continue going on from there.
+
+To flesh out, once zfs_rebase has both:
+
+- The replay save by save, each step one recursive run over the
+  version's datasets from the foundation, in place of one run a
+  dataset a save; the clone form's first step and its placing (7.2
+  step 3) done for the tree.
+- A step's gate with a derived file's conflict: the file left "-",
+  --continue --partial to carry out its source's answer, the command
+  in a chroot of the run's private mount, the file answered keep,
+  and --continue to done. In an attended roll the picker shows the
+  derived lines; whether the person may answer them, and the order
+  beside -i.
+- The pass after the replay goes, with what it notes; the recipe's
+  commands stay where they are (step 4).
+- A derivation's `source`, which nothing reads now: whether a file
+  whose source conflicted when the file itself did not is remade too.
+- Matrix family E rewritten, and the box's derived conflict through
+  the real zfs_rebase.
