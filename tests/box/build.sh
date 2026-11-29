@@ -430,9 +430,15 @@ rolls() {
 	    tr '\n' ' ')"
 	# The stand-ins done with. S3 goes before the daemon is started
 	# again (R9): its start would start every house's jail, and a
-	# stand-in holds no house.conf. Nothing on the run relies on box
-	# then, so the prune takes its copy, and s2web pulls it (H17).
+	# stand-in holds no house.conf. Their copies on the lake, S2's and
+	# S3's, go with it: the run's copy of box keeps every version a
+	# house version in either space is a clone of (O8, ruled
+	# 2026-11-29, Q-R2), and the stand-ins are no house. Nothing in
+	# either space relies on box then, so the prune takes its copy on
+	# the run, and s2web pulls it (H17).
 	x zfs destroy -r $RC/S3
+	x zfs destroy -r $LC/S2
+	x zfs destroy -r $LC/S3
 
 	# R9: stopped in a command, devfs mounted, the head written (a
 	# marker by commands-external); started again (X8)
@@ -515,7 +521,8 @@ house() {
 	    'jailconf = "allow.raw_sockets;";' >"$CONF/containers/$J.conf"
 	_f=$(newest $FD)
 	# H17: made on box's newest version, its copy on the run pulled
-	# whole, the stand-ins gone and the copy pruned with them
+	# whole, the stand-ins gone from both spaces and the copy pruned
+	# with them
 	cell H17 "nothing on the run relies on box: no copy of it there" \
 	    "$(beamed) $(has $RD)" "beam converged no"
 	x "$SH" create $J --on $F
