@@ -2167,6 +2167,22 @@ main(void)
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    there(OLD) && is(where(OLD), "") && marker(NEW) == NULL);
+	/*
+	 * O13, O26: the freeze refused, the third set of the job after the
+	 * two placeholders': a step before the switch as any, OLD
+	 * destroyed, nothing switched, at the next start either
+	 */
+	rolled();
+	snap_at(OLD, 1, fin, sizeof (fin));
+	lake_only(fin);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail_nth("set", 3);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house web: update: zfake: set failed as "
+	    "asked\n") && !there(OLD) && marker(NEW) == NULL);
+	restart();
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));
 
 	/*
 	 * O13: the swap refused after the update snapshot: failed; the
