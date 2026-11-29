@@ -255,6 +255,30 @@ chain(int n)
 	}
 }
 
+/* TOP's tree destroyed by hand, children first, snapshots first. */
+static void
+gone(const char *top)
+{
+	char snap[300];
+	struct names t, s;
+	size_t i, k;
+
+	tree(top, &t);
+	for (i = t.n; i > 0; i--) {
+		s.n = 0;
+		CHECK(sh_zfs_snapshots(z, t.v[i - 1], name_add, &s,
+		    &c.c_err) == 0);
+		for (k = 0; k < s.n; k++) {
+			(void) snprintf(snap, sizeof (snap), "%s@%s",
+			    t.v[i - 1], s.v[k]);
+			CHECK(sh_zfs_destroy(z, snap, &c.c_err) == 0);
+		}
+		names_free(&s);
+		CHECK(sh_zfs_destroy(z, t.v[i - 1], &c.c_err) == 0);
+	}
+	names_free(&t);
+}
+
 static int
 there(const char *name)
 {
@@ -325,9 +349,12 @@ main(void)
 	CHECK(logged(RC "/V1") && !logged(RC "/V2"));
 	/* P6: the lake's copies within its keep, kept */
 	CHECK(there(LC "/V1") && there(LC "/V2") && there(LC "/V3"));
-	/* P9, P8: g's copy from v2 on, V2 the oldest on it; v1 gone */
-	CHECK(!there(RF "/g@v1") && !there(RF "/g/var@v1") &&
-	    there(RF "/g@v2") && logged(RF "/g@v1"));
+	/*
+	 * P9, O8: g's copy keeps v1, V2 the oldest on the run, for V1's
+	 * copy on the lake, a clone of the lake's v1
+	 */
+	CHECK(there(RF "/g@v1") && there(RF "/g/var@v1") &&
+	    there(RF "/g@v2") && !logged(RF "/g@v1"));
 	/* P13: the lake's v1, which LC/V1 is a clone of, kept */
 	CHECK(there(LF "/g@v1") && there(LF "/g@v2"));
 
@@ -344,6 +371,9 @@ main(void)
 	CHECK(!there(LF "/g@v1") && !there(LF "/g/var@v1") &&
 	    !there(LF "/g/usr@v1") && logged(LF "/g@v1"));
 	CHECK(there(LF "/g@v2") && there(LF "/g@v3"));
+	/* O8: and the run's copy's v1, older than every origin in both */
+	CHECK(!there(RF "/g@v1") && !there(RF "/g/var@v1") &&
+	    there(RF "/g@v2") && logged(RF "/g@v1"));
 
 	/*
 	 * P2: V1's copy holds its newest snapshot, its properties not yet
@@ -423,8 +453,11 @@ main(void)
 	CHECK(there(LF "/g@v1") && there(LF "/g@v2") && there(LF "/g@v3"));
 
 	/*
-	 * P17: the order by the origins' createtxg: Z, on v1, is older
-	 * than A, on v2, though its name sorts after
+	 * O7: the order by the newest create or update snapshot's
+	 * createtxg: A, on v2, is newer than Z, on v1, though its name
+	 * sorts first; Z given an update snapshot after A's, as a restore
+	 * gives one, is the newest, though its origin is the older: A
+	 * pruned, Z kept
 	 */
 	fresh();
 	foundation();
@@ -435,8 +468,38 @@ main(void)
 	send(RC "/Z", 1);
 	version(RC, "A", "v2", "h", RC "/Z/www@s1", 2);
 	send(RC "/A", 1);
+	take(RC "/Z", "r", "update");
+	send(RC "/Z", 1);
 	CHECK(prune(1, 5) == 0);
-	CHECK(!there(RC "/Z") && there(RC "/A"));
+	CHECK(there(RC "/Z") && !there(RC "/A") && there(LC "/A"));
+
+	/*
+	 * O6: the prune after a restore: V1 given its update snapshot
+	 * after V3's final save; the run keeping 2: V1 and V3 kept, V2,
+	 * the one before them, pruned; the lake's copies kept
+	 */
+	chain(3);
+	take(RC "/V3", "fin", "save");
+	send(RC "/V3", 1);
+	take(RC "/V1", "r", "update");
+	send(RC "/V1", 1);
+	CHECK(prune(2, 5) == 0 && is(cap_text(&c), ""));
+	CHECK(there(RC "/V1") && !there(RC "/V2") && there(RC "/V3") &&
+	    there(LC "/V1") && there(LC "/V2") && there(LC "/V3"));
+	CHECK(there(RF "/g@v1"));
+
+	/*
+	 * O8: the run's copy kept, not destroyed whole, while a copy on
+	 * the lake is a clone of it, though nothing on the run is
+	 */
+	fresh();
+	foundation();
+	send(LF "/g", 0);
+	version(RC, "V1", "v1", "h", NULL, 1);
+	send(RC "/V1", 1);
+	gone(RC "/V1");
+	CHECK(prune(2, 5) == 0);
+	CHECK(there(RF "/g@v1") && there(LC "/V1"));
 
 	/* P18: a system's versions, as a container's */
 	fresh();

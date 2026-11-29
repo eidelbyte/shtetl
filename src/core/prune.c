@@ -49,7 +49,12 @@ struct prune {
 	int		p_rc;
 };
 
-/* A house version below a pair's root: its house, its origin's txg. */
+/*
+ * A house version below a pair's root: its house, and the createtxg of
+ * its newest create or update snapshot, which orders it (m5-restore,
+ * PROPOSAL): a restore's update snapshot makes the version it brings
+ * back the newest.
+ */
 struct pver {
 	struct pfs	*pv_top;
 	char		*pv_house;
@@ -337,7 +342,6 @@ versions(struct prune *p, struct pspace *sp, const char *root,
     struct pver **vp)
 {
 	struct pver *v = NULL;
-	const struct psnap *o;
 	struct pfs *f;
 	char house[256];
 	size_t i, k, n = 0;
@@ -345,8 +349,7 @@ versions(struct prune *p, struct pspace *sp, const char *root,
 
 	for (i = 0; i < sp->pp_n; i++) {
 		f = &sp->pp_fs[i];
-		if (!child(f->pf_name, root) || f->pf_origin == NULL ||
-		    (o = snap_of(sp, f->pf_origin)) == NULL)
+		if (!child(f->pf_name, root))
 			continue;
 		if ((r = sh_zfs_user(p->p_z, f->pf_name, "shtetl:house", house,
 		    sizeof (house), p->p_e)) != 0) {
@@ -354,15 +357,15 @@ versions(struct prune *p, struct pspace *sp, const char *root,
 				p->p_rc = -1;
 			continue;
 		}
-		for (k = 0; k < f->pf_n && !kind(p, f->pf_snaps[k].ps_name, 1);
-		    k++)
+		for (k = f->pf_n; k > 0 &&
+		    !kind(p, f->pf_snaps[k - 1].ps_name, 1); k--)
 			;
-		if (k == f->pf_n)
+		if (k == 0)
 			continue;
 		v = sh_realloc(v, (n + 1) * sizeof (*v));
 		v[n].pv_top = f;
 		v[n].pv_house = sh_strdup(house);
-		v[n++].pv_txg = o->ps_txg;
+		v[n++].pv_txg = f->pf_snaps[k - 1].ps_txg;
 	}
 	*vp = v;
 	return (n);
@@ -461,9 +464,10 @@ version_destroy(struct prune *p, struct pspace *sp, const char *top,
 
 /*
  * The createtxg of the oldest version of TOP, a foundation of the space
- * OWN or its copy, that a filesystem is a clone of, by guid: of the
- * lake's, in either space; of the run's, in the run. UINT64_MAX when
- * nothing is.
+ * OWN or its copy, that a filesystem in either space is a clone of, by
+ * guid: the run's copy keeps what the lake's copies of house versions
+ * are clones of, so that each can be restored (m5-restore, PROPOSAL,
+ * Q-R2). UINT64_MAX when nothing is.
  */
 static uint64_t
 required(const struct prune *p, int own, const struct pfs *top)
@@ -474,7 +478,7 @@ required(const struct prune *p, int own, const struct pfs *top)
 	size_t i;
 	int w;
 
-	for (w = own; w <= RUN; w++) {
+	for (w = LAKE; w <= RUN; w++) {
 		for (i = 0; i < p->p_sp[w].pp_n; i++) {
 			f = &p->p_sp[w].pp_fs[i];
 			if (!f->pf_gone && f->pf_origin != NULL &&

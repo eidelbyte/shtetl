@@ -914,7 +914,7 @@ the trigger {a convergence, a roll's end}.
 | P21 | the trigger | told once at the end of each convergence (check_beam); the daemon's prune by shtetl.conf's keeps, a foundation's older version gone and in beam.log (check_daemon) | tests/check_beam.c, tests/check_daemon.c |
 | P22 | what it says | each version pruned in beam.log, "# prune NAME"; a refusal once to syslog, "prune: why", and a line of status while it fails (ruled 2026-11-03) | tests/check_beam.c |
 | P23 | a house's roll | its old versions pruned at the convergence that carries its new one, by P1 - P4; the house actor prunes nothing | mapped to P1 - P4 and P21; the roll's tell is m5-roll's |
-| P24 | the box: no house, no copy of box on the run; the run keeping 1, the lake 2: the stand-in's S1 pruned on the run once arrived, kept on the lake; S3 added: S2 pruned on the run, S1 on the lake; box's first version gone from both spaces, its update kept on the lake for S2's copy, gone from the run; each pruned in beam.log | tests/box/build.sh (m4-box) | box |
+| P24 | the box: no house, no copy of box on the run; the run keeping 1, the lake 2: the stand-in's S1 pruned on the run once arrived, kept on the lake; S3 added: S2 pruned on the run, S1 on the lake; box's first version kept on the run while S1's copy is on the lake (O8), then gone from both spaces, its update kept on both for S2's copy; each pruned in beam.log | tests/box/build.sh (m4-box) | box |
 
 ## Family H: a house made (m5-create)
 

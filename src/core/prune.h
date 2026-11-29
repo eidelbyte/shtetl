@@ -9,17 +9,18 @@
  *     arrived; an older one once the run holds the version no more,
  *     or the beam would send it back.
  *   - a foundation, required and forward (ruled 2026-11-03): every
- *     version from the oldest one a filesystem is a clone of, by guid,
- *     kept, as a house rolls through each (7.2); on the run, clones on
- *     the run; on the lake, in either space. With none, the run's copy
- *     goes whole, and the lake keeps the newest until foundations are
- *     made on demand.
+ *     version from the oldest one a filesystem in either space is a
+ *     clone of, by guid, kept, as a house rolls through each (7.2) and
+ *     a version the lake keeps can be restored (m5-restore, PROPOSAL).
+ *     With none, the run's copy goes whole, and the lake keeps the
+ *     newest until foundations are made on demand.
  *
  * A house version is the root's child of <space>/containers or
- * <space>/systems with shtetl:house, a clone of a foundation version;
- * it is complete, or its copy arrived, when a snapshot of it holds
- * shtetl:kind create or update. A house's versions are ordered by
- * their origins' createtxg, a foundation's by their own. A house
+ * <space>/systems with shtetl:house; it is complete, or its copy
+ * arrived, when a snapshot of it holds shtetl:kind create or update. A
+ * house's versions are ordered by the createtxg of that snapshot, the
+ * newest such of each (m5-restore, PROPOSAL), a foundation's by their
+ * own. A house
  * version goes by promoting every filesystem of its space that is a
  * clone of one of its snapshots, the newer version's own data (7.1),
  * then destroying it, children first; a foundation's version is its

@@ -394,11 +394,12 @@ rolls() {
 	    "- $(prop guid $RC/S2@c2)"
 	cell B28 "the resume in beam.log" \
 	    "$(tail -n "+$BEAMFROM" $BEAMLOG | grep -c "^# resume $LC/S2\$")" 1
-	# P24: the run keeps 1: S1 pruned, its copy having arrived; box's
-	# copy from S2's version on; the lake keeps 2, S1's version with them
+	# P24: the run keeps 1: S1 pruned, its copy having arrived; the
+	# lake keeps 2, S1's version with them, and so does box's copy on
+	# the run, for S1's copy on the lake (O8, m5-restore)
 	cell P24 "the run: S2 alone, S1 pruned" "$(tops $RC)" "$RC/S2 "
-	cell P24 "box's first version gone from the run, kept on the lake" \
-	    "$(has "$RD@${_v1#*@}") $(has "$_v1")" "no yes"
+	cell O8 "box's first version kept on the run and the lake" \
+	    "$(has "$RD@${_v1#*@}") $(has "$_v1")" "yes yes"
 	cell P24 "the lake: S1 and S2" "$(tops $LC)" "$LC/S1 $LC/S2 "
 	standin 3 "${_v3#*@}"
 	# R8: a pkg roll (U7); the version before it read first, as the
@@ -410,22 +411,22 @@ rolls() {
 	    "$(newest $FD)")" "pkg $_c"
 	_v=$(newest $FD)
 	# P24: S3 beamed; the run keeps S3, the lake S2 and S3; box's first
-	# version gone from both spaces, its next from the run, where S3's
-	# version is now the oldest any house is on; each pruning said
+	# version gone from both spaces, its next kept on both for S2's
+	# copy on the lake (O8); each pruning said
 	cell P24 "converged" "$(beamed)" "beam converged"
 	cell P24 "the run: S3 alone; the lake: S2 and S3" \
 	    "$(tops $RC)/ $(tops $LC)" "$RC/S3 / $LC/S2 $LC/S3 "
 	cell P24 "box's first version gone from both spaces" \
 	    "$(has "$_v1") $(has "$RD@${_v1#*@}")" "no no"
-	cell P24 "its update: on the lake for S2, gone from the run" \
-	    "$(has "$_v2") $(has "$RD@${_v2#*@}")" "yes no"
+	cell O8 "its update: on both, for S2's copy on the lake" \
+	    "$(has "$_v2") $(has "$RD@${_v2#*@}")" "yes yes"
 	_h="$(has "$_v3") $(has "$RD@${_v3#*@}")"
 	cell P24 "S3's version and the pkg on both" \
 	    "$_h $(has "$_v") $(has "$RD@${_v#*@}")" "yes yes yes yes"
 	cell P24 "each pruned in beam.log" \
 	    "$(tail -n "+$BEAMFROM" $BEAMLOG | grep '^# prune ' | sort |
 	    tr '\n' ' ')" "$(printf '# prune %s\n' "$LC/S1" "$RC/S1" \
-	    "$RC/S2" "$RD@${_v1#*@}" "$RD@${_v2#*@}" "$_v1" | sort |
+	    "$RC/S2" "$RD@${_v1#*@}" "$_v1" | sort |
 	    tr '\n' ' ')"
 	# The stand-ins done with. S3 goes before the daemon is started
 	# again (R9): its start would start every house's jail, and a
