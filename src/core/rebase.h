@@ -23,4 +23,13 @@
 /* A step of J named STEP: zfs_rebase with ARGV, NULL-ended, copied. */
 void sh_rebase(struct sh_job *j, const char *step, const char *const *argv);
 
+/*
+ * The resolution of the run the dataset DS carries, the result in the
+ * clone form and onto in the dataset form, where zfs_rebase(8) keeps
+ * it (FILES): its run's directory, named for DS, holds it beside the
+ * manifest and the private mount, born at the start and gone at done or
+ * --abort. Allocated.
+ */
+char *sh_rebase_resolution(const char *ds);
+
 #endif	/* SH_REBASE_H */

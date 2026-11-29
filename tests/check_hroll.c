@@ -52,6 +52,29 @@
 	"commands { site = \"echo web\"; }\n"				\
 	"jailconf = \"allow.raw_sockets;\";\n"
 
+/*
+ * Family E: three derivations, two of one command, the third's derived
+ * path in var and its source in the root; the commands the test's own,
+ * run by tests/bin/chroot with FAKE_CHROOT=run in the root it is given.
+ */
+#define	PWD	"tr a-z A-Z < etc/master.passwd > etc/pwd.db"
+#define	SERV	"tr a-z A-Z < etc/services > var/db/services.db"
+#define	DERIVED								\
+	"derivations {\n"						\
+	"    \"etc/pwd.db\" { source = \"etc/master.passwd\";\n"	\
+	"        command = \"" PWD "\"; }\n"				\
+	"    \"etc/spwd.db\" { source = \"etc/master.passwd\";\n"	\
+	"        command = \"" PWD "\"; }\n"				\
+	"    \"var/db/services.db\" { source = \"etc/services\";\n"	\
+	"        command = \"" SERV "\"; }\n"				\
+	"}\n"
+
+/* A resolution as zfs_rebase writes one: N names, U unanswered. */
+#define	DOC(n, u, tree)							\
+	"#rebase-resolution 5\n#base - 0\n#from - 0\n#onto - 0\n"	\
+	"#mode strict\n#names " #n "\n#unanswered " #u "\n/\n" tree "..\n"
+#define	ETC(lines)	"    etc/\n" lines "    ..\n"
+
 static struct cap c;
 static struct cap sys;		/* the houses' error sink, syslog's */
 static struct sh_zfs *z;
@@ -161,6 +184,17 @@ in_order(const char *text, const char *const *lines)
 			at += strlen(*lines);
 	}
 	return (at != NULL);
+}
+
+/* How many times TEXT holds S. */
+static int
+times(const char *text, const char *s)
+{
+	int n = 0;
+
+	for (; (text = strstr(text, s)) != NULL; text++)
+		n++;
+	return (n);
 }
 
 /* Names, as a walk finds them. */
@@ -710,6 +744,7 @@ main(void)
 	env.he_idle = idle_ask;
 	(void) snprintf(store, sizeof (store), "%s", scratch_path("zfake"));
 	zfake_files(store);
+	rbfake_runs(scratch_path("zfs_rebase"));
 
 	/*
 	 * W1, W5, W6, W19: web rolled onto V2, its recipe having gained a
@@ -1290,7 +1325,7 @@ main(void)
 		rbfake_end(l[0], 1);
 		CHECK(attended(&fd) == 0);
 		until_picker();
-		CHECK(write(fd, "ok\n", 3) == 3);
+		CHECK(write(fd, "keep\n", 5) == 5);
 		CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 		    told_status == 0 && is(told_text, "") &&
 		    is(cap_text(&sys), ""));
@@ -1348,6 +1383,167 @@ main(void)
 		    is(told_text, "web: stalled replay: exited 1"));
 		(void) close(fd);
 	}
+
+	/*
+	 * E5, E9, E11, E12, E15: web's recipe deriving etc/pwd.db and
+	 * etc/spwd.db by one command, and var/db/services.db from the
+	 * root's etc/services; unattended, the root's clone form stopping at
+	 * a conflict on pwd.db, its dataset form at pwd.db and at spwd.db,
+	 * answered already, var's clone form at /db/services.db: each
+	 * answered keep and taken on to done, the documents gone; after the
+	 * replay and the house's own datasets, before the packages, devfs on
+	 * the new version's dev and a chroot of its tree each command once,
+	 * two; the derived files in the new version what the commands made
+	 * of the sources the replay left there; active, nothing said
+	 */
+	made();
+	relay("config/containers/web.conf", WEB DERIVED);
+	next();
+	relay("containers/15.1-releng-U-web/etc/master.passwd",
+	    "root:0\nweb:80\n");
+	relay("containers/15.1-releng-U-web/etc/services", "http 80\n");
+	snap_at(OLD, 0, cr, sizeof (cr));
+	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
+	rbfake_end(NEW, 1);
+	rbfake_conflicts(NEW, DOC(1, 1, ETC("        pwd.db conflict 1 -\n")));
+	rbfake_end(l[0], 1);
+	rbfake_conflicts(l[0], DOC(2, 1, ETC("        pwd.db conflict 1 -\n"
+	    "        spwd.db conflict 2 keep\n")));
+	rbfake_end(NEW "/var", 1);
+	rbfake_conflicts(NEW "/var", DOC(1, 1, "    db/\n"
+	    "        services.db conflict 1 -\n    ..\n"));
+	CHECK(setenv("FAKE_CHROOT", "run", 1) == 0);
+	CHECK(roll() == 0);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), ""));
+	CHECK(unsetenv("FAKE_CHROOT") == 0);
+	(void) snprintf(l[1], sizeof (l[1]), "zfs_rebase -c %s\n", l[0]);
+	(void) snprintf(l[2], sizeof (l[2]), "mount -t devfs devfs "
+	    "%s/15.1-releng-U-web/dev\n", conts);
+	(void) snprintf(l[3], sizeof (l[3]), "chroot %s/15.1-releng-U-web "
+	    "/bin/sh -e -c " PWD "\n", conts);
+	(void) snprintf(l[4], sizeof (l[4]), "chroot %s/15.1-releng-U-web "
+	    "/bin/sh -e -c " SERV "\n", conts);
+	(void) snprintf(l[5], sizeof (l[5]), "umount %s/15.1-releng-U-web/"
+	    "dev\n", conts);
+	v[0] = "zfs_rebase -c " NEW "\n";
+	v[1] = l[1];
+	v[2] = "zfs_rebase -c " NEW "/var\n";
+	v[3] = l[2];
+	v[4] = l[3];
+	v[5] = l[4];
+	v[6] = l[5];
+	v[7] = "pkg -c ";
+	v[8] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v) &&
+	    times(text, "chroot ") == 2);
+	CHECK((text = slurp("containers/web/etc/pwd.db")) != NULL &&
+	    is(text, "ROOT:0\nWEB:80\n"));
+	CHECK((text = slurp("containers/web/var/db/services.db")) != NULL &&
+	    is(text, "HTTP 80\n"));
+	CHECK(access(scratch_path("zfs_rebase/" NEW "/resolution"), F_OK) !=
+	    0 && access(scratch_path("zfs_rebase/" NEW "/var/resolution"),
+	    F_OK) != 0);
+
+	/*
+	 * E6: a derived path's conflict and another's, unattended: stalled
+	 * as W7, said once; nothing taken on, nothing derived
+	 */
+	made();
+	relay("config/containers/web.conf", WEB DERIVED);
+	next();
+	snap_at(OLD, 0, cr, sizeof (cr));
+	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
+	rbfake_end(l[0], 1);
+	rbfake_conflicts(l[0], DOC(2, 2, ETC("        motd conflict 1 -\n"
+	    "        pwd.db conflict 2 -\n")));
+	CHECK(roll() == 0);
+	CHECK(is(settle(), "house web stalled replay: exited 1\n") &&
+	    is(cap_text(&sys), "house web: replay: exited 1\n") && !there(NEW));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "chroot") == NULL &&
+	    strstr(text, "zfs_rebase -c") == NULL);
+
+	/*
+	 * E7, E10: attended, the dataset form's conflicts on pwd.db and on
+	 * its source, master.passwd: the picker opened on the document with
+	 * pwd.db answered keep and master.passwd the person's, who answers
+	 * from; the derivation after the picker's done
+	 */
+	{
+		int fd;
+
+		made();
+		relay("config/containers/web.conf", WEB DERIVED);
+		next();
+		snap_at(OLD, 0, cr, sizeof (cr));
+		(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
+		rbfake_end(l[0], 1);
+		rbfake_conflicts(l[0], DOC(2, 2, ETC("        master.passwd "
+		    "conflict 1 -\n        pwd.db conflict 2 -\n")));
+		CHECK(attended(&fd) == 0);
+		until_picker();
+		CHECK(write(fd, "from\n", 5) == 5);
+		CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+		    told_status == 0 && is(cap_text(&sys), ""));
+		(void) close(fd);
+		CHECK((text = slurp("term")) != NULL &&
+		    strstr(text, "#unanswered 1\n") != NULL &&
+		    strstr(text, " master.passwd conflict 1 -\n") != NULL &&
+		    strstr(text, " pwd.db conflict 2 keep\n") != NULL);
+		(void) snprintf(l[1], sizeof (l[1]), "zfs_rebase -c -m -i %s\n",
+		    l[0]);
+		(void) snprintf(l[2], sizeof (l[2]), "chroot "
+		    "%s/15.1-releng-U-web /bin/sh -e -c " PWD "\n", conts);
+		v[0] = l[1];
+		v[1] = l[2];
+		v[2] = NULL;
+		CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
+	}
+
+	/*
+	 * E8: a derivation's command failing: the roll's failure, the step
+	 * named for the derived path owed, said once; undone
+	 */
+	made();
+	relay("config/containers/web.conf", WEB DERIVED);
+	next();
+	snap_at(OLD, 0, cr, sizeof (cr));
+	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
+	rbfake_end(l[0], 1);
+	rbfake_conflicts(l[0], DOC(1, 1, ETC("        spwd.db conflict 1 "
+	    "-\n")));
+	CHECK(setenv("FAKE_FAIL", "chroot", 1) == 0);
+	CHECK(roll() == 0);
+	CHECK(is(settle(), "house web stalled derivations: etc/spwd.db: "
+	    "exited 1\n") && is(cap_text(&sys), "house web: derivations: "
+	    "etc/spwd.db: exited 1\n") && !there(NEW) &&
+	    is(user(OLD, "shtetl:stall"), "derivations: etc/spwd.db: "
+	    "exited 1"));
+	CHECK(unsetenv("FAKE_FAIL") == 0);
+
+	/*
+	 * E13: a resolution the reader refuses: the replay's failure, the
+	 * stall naming the file and the fault, said once; undone, the run
+	 * not taken on
+	 */
+	made();
+	next();
+	snap_at(OLD, 0, cr, sizeof (cr));
+	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
+	rbfake_end(l[0], 1);
+	rbfake_conflicts(l[0], DOC(1, 1, ETC("        motd conflict 0 -\n")));
+	CHECK(roll() == 0);
+	(void) snprintf(want, sizeof (want), "replay: %s/" NEW "/resolution: "
+	    "line 10: conflict wants a group number",
+	    scratch_path("zfs_rebase"));
+	(void) snprintf(l[1], sizeof (l[1]), "house web stalled %s\n", want);
+	CHECK(is(settle(), l[1]));
+	(void) snprintf(l[1], sizeof (l[1]), "house web: %s\n", want);
+	CHECK(is(cap_text(&sys), l[1]) && !there(NEW) &&
+	    is(user(OLD, "shtetl:stall"), want));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "zfs_rebase -c") == NULL);
 
 	/*
 	 * Q20: one roll at a time on a copy: web's roll from g's copy under

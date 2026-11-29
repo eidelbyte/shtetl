@@ -1,6 +1,14 @@
 #!/bin/sh
 # chroot, faked for the tests (tests/bin/make says how the fakes log and
-# fail): logged, and nothing run, on the host least of all.
+# fail): logged, and nothing run, on the host least of all; but with
+# FAKE_CHROOT=run, the test's own command, which writes only below the
+# root it is given, run with that root its working directory, so that
+# what it makes can be held to what it read (family E).
 echo "chroot $*" >> "${FAKE_LOG:-/dev/null}"
 [ "${FAKE_FAIL:-}" = chroot ] && { echo "chroot: failed" >&2; exit 1; }
+if [ "${FAKE_CHROOT:-}" = run ]; then
+	cd "$1" || exit 1
+	shift
+	exec "$@"
+fi
 exit 0

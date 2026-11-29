@@ -32,6 +32,7 @@
 #include "core/job.h"
 #include "core/mem.h"
 #include "core/rebase.h"
+#include "core/resolution.h"
 #include "core/shake.h"
 #include "core/show.h"
 #include "core/site.h"
@@ -73,9 +74,9 @@ struct hds {
 	int		d_off;		/* a placeholder */
 };
 
-/* A replay step's run, by the name zfs_rebase knows it, for the picker. */
+/* A replay step's run, by the name zfs_rebase knows it, and its dataset. */
 struct hident {
-	struct sh_hroll	*i_r;
+	struct hds	*i_d;
 	char		*i_ident;
 };
 
@@ -107,6 +108,7 @@ struct sh_hroll {
 	int			hr_hup;		/* who hung up */
 	struct hident		**hr_ids;
 	size_t			hr_nids;
+	struct names		hr_owed;	/* derived paths, to make */
 };
 
 static int
@@ -1391,6 +1393,7 @@ roll_free(struct sh_hroll *r)
 		free(r->hr_ids[i]);
 	}
 	free(r->hr_ids);
+	names_free(&r->hr_owed);
 	if (r->hr_attend != NULL) {
 		for (i = 0; i < 3; i++)
 			(void) close(r->hr_attend->ha_fds[i]);
@@ -1611,44 +1614,79 @@ roll_place(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * A replay stopped at its conflicts (zfs_rebase's 1) in an attended
- * roll: next, the picker on the person's terminal, of its type, zfs_rebase
- * -c -m -i IDENT, the house down while they answer (plan 7.4); the
- * person gone, the replay's failure as an unattended roll's is.
+ * A replay stopped at its conflicts (zfs_rebase's 1), its resolution
+ * read where zfs_rebase keeps it (src/core/resolution.h): each conflict
+ * whose path, read against the dataset's tree, the recipe derives
+ * answered keep where it is unanswered, its derivation owed
+ * (roll_derive), and the document written back. Complete, the run is
+ * taken on to done; else, in an attended roll, next the picker on the
+ * person's terminal, of its type, zfs_rebase -c -m -i IDENT, the house
+ * down while they answer (plan 7.4); else, or the person gone, the
+ * replay's failure, as a document the reader refuses is.
  */
 static int
-roll_conflict(struct sh_job *j, void *arg, struct sh_err *e)
+roll_gate(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct hident *id = arg;
-	const struct sh_hattend *a = id->i_r->hr_attend;
-	const char *argv[] = { "-c", "-m", "-i", id->i_ident, NULL };
+	struct sh_hroll *r = id->i_d->d_r;
+	const struct sh_node *dv = sh_obj_get(r->hr_recipe.sr_merged,
+	    "derivations");
+	const char *cont[] = { "-c", id->i_ident, NULL };
+	const char *pick[] = { "-c", "-m", "-i", id->i_ident, NULL };
+	struct sh_res res;
+	char *ds, *path, *at;
+	size_t i;
+	int rc;
 
-	if (id->i_r->hr_hup) {
-		sh_errf(e, "exited 1");
-		return (-1);
+	ds = join(r->hr_new, id->i_d->d_rel, "");
+	path = sh_rebase_resolution(ds);
+	rc = sh_res_read(path, &res, e);
+	for (i = 0; rc == 0 && i < res.rs_n; i++) {
+		at = join(id->i_d->d_rel, res.rs_v[i].rl_path, "");
+		if (res.rs_v[i].rl_conflict && sh_obj_get(dv, at + 1) != NULL) {
+			if (!names_have(&r->hr_owed, at + 1))
+				(void) name_add(&r->hr_owed, at + 1);
+			if (strcmp(res.rs_v[i].rl_choice, "-") == 0)
+				sh_res_keep(&res, i);
+		}
+		free(at);
 	}
-	sh_rebase(j, "picker", argv);
-	sh_job_term(j, a->ha_fds, a->ha_term);
-	return (0);
+	if (rc == 0 && res.rs_kept)
+		rc = sh_res_write(path, &res, e);
+	if (rc == 0 && res.rs_left == 0) {
+		sh_rebase(j, "replay", cont);
+	} else if (rc == 0 && r->hr_attend != NULL && !r->hr_hup) {
+		sh_rebase(j, "picker", pick);
+		sh_job_term(j, r->hr_attend->ha_fds, r->hr_attend->ha_term);
+	} else if (rc == 0) {
+		sh_errf(e, "exited 1");
+		rc = -1;
+	}
+	sh_res_free(&res);
+	free(path);
+	free(ds);
+	return (rc);
 }
 
-/* A replay step added to J, the run it starts named IDENT. */
+/*
+ * A replay step of D added to J, the run it starts named IDENT, its
+ * stop at the conflicts gate taken up (roll_gate).
+ */
 static void
-roll_rebase(struct sh_job *j, struct sh_hroll *r, const char *const *argv,
+roll_rebase(struct sh_job *j, struct hds *d, const char *const *argv,
     const char *ident)
 {
+	struct sh_hroll *r = d->d_r;
 	struct hident *id;
 
-	sh_rebase(j, "replay", argv);
-	if (r->hr_attend == NULL)
-		return;
 	id = sh_calloc(1, sizeof (*id));
-	id->i_r = r;
+	id->i_d = d;
 	id->i_ident = sh_strdup(ident);
 	r->hr_ids = sh_realloc(r->hr_ids, (r->hr_nids + 1) *
 	    sizeof (*r->hr_ids));
 	r->hr_ids[r->hr_nids++] = id;
-	sh_job_then(j, 1, roll_conflict, id);
+	sh_rebase(j, "replay", argv);
+	sh_job_then(j, 1, roll_gate, id);
 }
 
 /*
@@ -1683,7 +1721,7 @@ roll_replay(struct sh_job *j, struct sh_hroll *r, struct hds *d)
 	argv[6] = "--result";
 	argv[7] = res;
 	argv[8] = NULL;
-	roll_rebase(j, r, argv, res);
+	roll_rebase(j, d, argv, res);
 	free(onto);
 	free(next);
 	sh_job_call(j, "place", roll_place, d);
@@ -1702,7 +1740,7 @@ roll_replay(struct sh_job *j, struct sh_hroll *r, struct hds *d)
 		argv[10] = r->hr_saves.n_v[k - 1];
 		argv[11] = NULL;
 		ident = join(res, "@", r->hr_saves.n_v[k - 1]);
-		roll_rebase(j, r, argv, ident);
+		roll_rebase(j, d, argv, ident);
 		free(ident);
 		free(prev);
 		prev = next;
@@ -1772,31 +1810,107 @@ roll_copy(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * What the house's recipe gained since its version was made (plan 7.2
- * step 4): the recipe resolved on the foundation version's shaken
+ * The roll's recipe, before the replay, whose gates read its
+ * derivations (roll_gate): resolved on the foundation version's shaken
  * recipe as the copy's snapshot of that version holds it, not as the
- * new tree, which the replay wrote into, does; a command piece the old
- * version's house.conf holds alike not run again; its own packages
- * installed. Then house.conf, the update snapshot, the swap, the start
- * and the copy unmounted.
+ * new tree, which the replay writes into, does; and the old version's
+ * house.conf, for what the recipe gained (roll_derive).
  */
 static int
 roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_hroll *r = arg;
 	struct sh_house *h = r->hr_h;
-	const struct sh_houseenv *env = h->h_env;
 	char mnt[1024], *f;
 
+	(void) j;
 	f = join("foundations", strrchr(r->hr_copy, '/'), "");
 	r->hr_ulayer = join(f, "@", r->hr_next);
 	free(f);
-	if ((r->hr_under = read_shaken(env->he_z, r->hr_copy, r->hr_next,
-	    SH_SHAKEN_FOUNDATION, r->hr_ulayer, mnt, sizeof (mnt), e)) ==
-	    NULL || (r->hr_had = shaken(h, SH_SHAKEN_HOUSE, &r->hr_hlayer,
-	    mnt, sizeof (mnt), e)) == NULL || resolve(r->hr_config,
-	    r->hr_repos, h->h_name, r->hr_under, &r->hr_recipe, e) != 0)
+	if ((r->hr_under = read_shaken(h->h_env->he_z, r->hr_copy,
+	    r->hr_next, SH_SHAKEN_FOUNDATION, r->hr_ulayer, mnt, sizeof (mnt),
+	    e)) == NULL || (r->hr_had = shaken(h, SH_SHAKEN_HOUSE,
+	    &r->hr_hlayer, mnt, sizeof (mnt), e)) == NULL ||
+	    resolve(r->hr_config, r->hr_repos, h->h_name, r->hr_under,
+	    &r->hr_recipe, e) != 0)
 		return (-1);
+	return (0);
+}
+
+/* The command of R's recipe's derivation I of DV, where R owes it. */
+static const char *
+owed(const struct sh_hroll *r, const struct sh_node *dv, size_t i)
+{
+	const struct sh_pair *pr = &dv->sn_obj.ob_v[i];
+
+	if (!names_have(&r->hr_owed, pr->pr_key))
+		return (NULL);
+	return (sh_obj_get(pr->pr_val, "command")->sn_str);
+}
+
+/*
+ * Once the replay is over and the house's own datasets are cloned: each
+ * distinct command of the derivations its conflicts owe (roll_gate),
+ * once, the step named for the first derived path it makes, in a chroot
+ * of the new version's tree, devfs mounted on its dev as for the
+ * recipe's commands: every dataset is mounted there and every answer
+ * carried out, so a source in another dataset and one answered from are
+ * as any other (plan 7.2 step 3, PROPOSAL). Then what the recipe gained
+ * since the old version was made (step 4): a command piece its
+ * house.conf holds alike not run again, its own packages installed;
+ * then house.conf, the update snapshot, the swap, the start and the copy
+ * unmounted.
+ */
+static int
+roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_hroll *r = arg;
+	struct sh_house *h = r->hr_h;
+	const struct sh_houseenv *env = h->h_env;
+	const struct sh_node *dv = sh_obj_get(r->hr_recipe.sr_merged,
+	    "derivations");
+	const char *argv[7], *cmd, *was;
+	char *dev, *step;
+	size_t i, k, n = 0;
+
+	(void) e;
+	dev = join(r->hr_head, "/dev", "");
+	argv[0] = "mount";
+	argv[1] = "-t";
+	argv[2] = "devfs";
+	argv[3] = "devfs";
+	argv[4] = dev;
+	argv[5] = NULL;
+	for (i = 0; r->hr_owed.n_n > 0 && i < dv->sn_obj.ob_n; i++) {
+		if ((cmd = owed(r, dv, i)) == NULL)
+			continue;
+		for (k = 0; k < i; k++) {
+			if ((was = owed(r, dv, k)) != NULL &&
+			    strcmp(was, cmd) == 0)
+				break;
+		}
+		if (k < i)
+			continue;
+		if (n++ == 0)
+			sh_job_child(j, "devfs", argv);
+		argv[0] = "chroot";
+		argv[1] = r->hr_head;
+		argv[2] = "/bin/sh";
+		argv[3] = "-e";
+		argv[4] = "-c";
+		argv[5] = cmd;
+		argv[6] = NULL;
+		step = join("derivations: ", dv->sn_obj.ob_v[i].pr_key, "");
+		sh_job_child(j, step, argv);
+		free(step);
+	}
+	if (n > 0) {
+		argv[0] = "umount";
+		argv[1] = dev;
+		argv[2] = NULL;
+		sh_job_child(j, "devfs", argv);
+	}
+	free(dev);
 	r->hr_cm.cm_head = r->hr_head;
 	r->hr_cm.cm_name = h->h_name;
 	r->hr_cm.cm_kind = "container";
@@ -1879,14 +1993,16 @@ roll_own(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The plan, once the old version holds its final save: the saves,
- * roll.depth deep; the new version named; then, for each dataset of
- * the foundation's next version, parent first, its copy mounted, since
- * zfs_rebase reads every side through a mounted dataset, and its steps;
- * then the rest of the roll. A placeholder's copy is not mounted: a
- * copy is noauto, its owner's placeholders too, and one mounted would
- * hide the directories below it that its children mount on (build run
- * 13). A dataset the old version took from the foundation that the
- * next version lacks stops it here, before anything is made.
+ * roll.depth deep; the new version named; then the recipe, read once
+ * the copy is mounted, and for each dataset of the foundation's next
+ * version, parent first, its copy mounted, since zfs_rebase reads
+ * every side through a mounted dataset, and its steps; then the
+ * house's own datasets and the rest of the roll. A placeholder's copy
+ * is not mounted: a copy is noauto, its owner's placeholders too, and
+ * one mounted would hide the directories below it that its children
+ * mount on (build run 13). A dataset the old version took from the
+ * foundation that the next version lacks stops it here, before
+ * anything is made.
  */
 static int
 roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
@@ -1949,8 +2065,10 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 		rc = rc < 0 ? -1 : 0;
 		free(name);
 	}
-	if (rc == 0)
+	if (rc == 0) {
 		r->hr_ds = sh_calloc(cp.n_n, sizeof (*r->hr_ds));
+		sh_job_call(j, "recipe", roll_recipe, r);
+	}
 	for (i = 0; rc == 0 && i < cp.n_n; i++) {
 		rel = cp.n_v[i] + strlen(r->hr_copy);
 		name = join(h->h_active, rel, "");
@@ -1968,7 +2086,7 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	names_free(&old);
 	if (rc == 0) {
 		sh_job_call(j, "own", roll_own, r);
-		sh_job_call(j, "recipe", roll_recipe, r);
+		sh_job_call(j, "derivations", roll_derive, r);
 	}
 	return (rc);
 }

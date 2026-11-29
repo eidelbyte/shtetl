@@ -341,6 +341,7 @@ main(void)
 	    getcwd(cwd, sizeof (cwd)), getenv("PATH"));
 	CHECK(setenv("PATH", path, 1) == 0);
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
+	rbfake_runs(scratch_path("zfs_rebase"));
 	/* zconfig, the files show reads, where the fake mounts it */
 	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
 	(void) scratch_write("zconfig/containers/web.conf",
@@ -698,6 +699,7 @@ main(void)
 		const char *const c1[] = { "fast/run/containers/v1-app@c" };
 		char *rollapp[] = { "roll", "app" };
 		char *stat1[] = { "status" };
+		char said[1200];
 		struct sh_spaces sp;
 		int fds[3], w;
 		pid_t kid;
@@ -717,8 +719,13 @@ main(void)
 		conts.zp_value = scratch_path("conts2");
 		CHECK(sh_zfs_set(z, "fast/run/containers", "mountpoint",
 		    conts.zp_value, &c.c_err) == 0);
+		CHECK(sh_zfs_set(z, "fast/run/foundations", "mountpoint",
+		    scratch_path("copies2"), &c.c_err) == 0);
 		CHECK(sh_zfs_create(z, "fast/run/foundations/af", NULL, 0,
 		    &c.c_err) == 0);
+		(void) scratch_write("copies2/af/.zfs/snapshot/s2/var/db/"
+		    "shtetl/foundation.conf",
+		    "src_branch = \"releng/15.1\";\n");
 		CHECK(sh_zfs_snapshot(z, s1, 1, arrived, 2, &c.c_err) == 0);
 		CHECK(sh_zfs_snapshot(z, s2, 1, arrived, 2, &c.c_err) == 0);
 		CHECK(sh_zfs_clone(z, s1[0], "fast/run/containers/v1-app",
@@ -814,10 +821,10 @@ main(void)
 		 * onto s2 stopping at its conflicts: no type sent, the picker
 		 * has no TERM and refuses, exit 1, the answer unread, the roll
 		 * stalled; sent, the picker reads the answer and ends 0, and
-		 * the roll goes on past it to its recipe, where it stalls: the
-		 * fixture lays no tree in s2. The roll reads the lake's af, the
-		 * owner of the run's copy, made after the start so that the
-		 * beam leaves the fixture be
+		 * the roll goes on past it to its packages, where it stalls
+		 * lending resolv.conf: the fixture lays no tree in s2. The roll
+		 * reads the lake's af, the owner of the run's copy, made after
+		 * the start so that the beam leaves the fixture be
 		 */
 		rbfake_end("fast/run/containers/s2-app", 1);
 		CHECK(setenv("TERM", "xterm", 1) == 0);
@@ -827,7 +834,7 @@ main(void)
 		    &c.c_err) == 0);
 		CHECK(unsetenv("TERM") == 0);
 		w = term(fds);
-		CHECK(write(w, "ok\n", 3) == 3);
+		CHECK(write(w, "keep\n", 5) == 5);
 		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf,
 		    "shtetl: app: stalled picker: exited 1\n") == 0);
 		CHECK(!let_go(w, fds));
@@ -835,10 +842,11 @@ main(void)
 		(void) sleep(1);
 		CHECK(setenv("TERM", "xterm", 1) == 0);
 		w = term(fds);
-		CHECK(write(w, "ok\n", 3) == 3);
-		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf,
-		    "shtetl: app: stalled recipe: /fast/run/foundations/af: "
-		    "No such file or directory\n") == 0);
+		CHECK(write(w, "keep\n", 5) == 5);
+		(void) snprintf(said, sizeof (said), "shtetl: app: stalled "
+		    "resolv.conf: %s: No such file or directory\n",
+		    scratch_path("conts2/s2-app/etc/resolv.conf"));
+		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf, said) == 0);
 		CHECK(let_go(w, fds));
 		CHECK(down() == 0);
 		CHECK(unsetenv("TERM") == 0);

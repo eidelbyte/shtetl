@@ -2,6 +2,8 @@
  * The tests' zfs_rebase over the fake ZFS: see tests/rbfake.h.
  */
 
+#include <sys/stat.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +25,20 @@ static struct {
 } rf_ends[RF_ENDS];
 static int rf_nends;
 
+static struct {
+	char		rd_ident[512];
+	const char	*rd_text;
+} rf_docs[RF_ENDS];
+static int rf_ndocs;
+
+static char rf_dir[512];	/* rbfake_runs */
+
+/* The resolution of a run that rbfake_conflicts gave none. */
+static const char rf_motd[] =
+	"#rebase-resolution 5\n#base - 0\n#from - 0\n#onto - 0\n"
+	"#mode strict\n#names 1\n#unanswered 1\n"
+	"/\n    etc/\n        motd conflict 1 -\n    ..\n..\n";
+
 void
 rbfake_end(const char *ident, int rc)
 {
@@ -34,9 +50,37 @@ rbfake_end(const char *ident, int rc)
 }
 
 void
+rbfake_conflicts(const char *ident, const char *text)
+{
+	if (rf_ndocs == RF_ENDS)
+		return;
+	(void) snprintf(rf_docs[rf_ndocs].rd_ident,
+	    sizeof (rf_docs[rf_ndocs].rd_ident), "%s", ident);
+	rf_docs[rf_ndocs++].rd_text = text;
+}
+
+void
 rbfake_reset(void)
 {
 	rf_nends = 0;
+	rf_ndocs = 0;
+}
+
+void
+rbfake_runs(const char *dir)
+{
+	(void) snprintf(rf_dir, sizeof (rf_dir), "%s", dir);
+	(void) mkdir(rf_dir, 0700);
+}
+
+char *
+sh_rebase_resolution(const char *ds)
+{
+	size_t n = strlen(rf_dir) + strlen(ds) + sizeof ("//resolution");
+	char *s = sh_calloc(1, n);
+
+	(void) snprintf(s, n, "%s/%s/resolution", rf_dir, ds);
+	return (s);
 }
 
 static int
@@ -124,6 +168,86 @@ rf_unrecord(struct sh_zfs *z, const char *ds, struct sh_err *e)
 	(void) sh_zfs_inherit(z, ds, RF_PRE, e);
 }
 
+/* The run DS carries at its gate: its resolution written, IDENT's. */
+static void
+rf_gate(const char *ds, const char *ident)
+{
+	const char *text = rf_motd;
+	char *path, *p;
+	FILE *f;
+	int i;
+
+	for (i = 0; i < rf_ndocs; i++) {
+		if (strcmp(rf_docs[i].rd_ident, ident) == 0)
+			text = rf_docs[i].rd_text;
+	}
+	path = sh_rebase_resolution(ds);
+	for (p = path + strlen(rf_dir) + 1; (p = strchr(p, '/')) != NULL;
+	    p++) {
+		*p = '\0';
+		(void) mkdir(path, 0700);
+		*p = '/';
+	}
+	if ((f = fopen(path, "w")) == NULL || fputs(text, f) == EOF ||
+	    fclose(f) != 0)
+		rf_exit(3);
+	free(path);
+}
+
+/*
+ * How many names the resolution of the run DS carries leaves
+ * unanswered, lines whose last word is "-"; with WORD each answered
+ * WORD, the count made 0 and the file written again. -1 for none.
+ */
+static int
+rf_answer(const char *ds, const char *word)
+{
+	char *path = sh_rebase_resolution(ds), *buf = NULL, line[1024], *w;
+	size_t len = 0, n;
+	FILE *f, *out;
+	int left = 0;
+
+	if ((f = fopen(path, "r")) == NULL) {
+		free(path);
+		return (-1);
+	}
+	out = sh_memstream(&buf, &len);
+	while (fgets(line, sizeof (line), f) != NULL) {
+		n = strcspn(line, "\n");
+		while (n > 0 && (line[n - 1] == ' ' || line[n - 1] == '\t'))
+			n--;
+		line[n] = '\0';
+		w = strrchr(line, ' ');
+		if (w != NULL && strcmp(w, " -") == 0) {
+			left++;
+			if (word != NULL)
+				(void) snprintf(w + 1, sizeof (line) -
+				    (size_t)(w + 1 - line), "%s", word);
+		}
+		if (word != NULL && strncmp(line, "#unanswered ", 12) == 0)
+			(void) snprintf(line, sizeof (line), "#unanswered 0");
+		(void) fprintf(out, "%s\n", line);
+	}
+	(void) fclose(f);
+	(void) fclose(out);
+	if (word != NULL && ((f = fopen(path, "w")) == NULL ||
+	    fputs(buf, f) == EOF || fclose(f) != 0))
+		rf_exit(3);
+	free(buf);
+	free(path);
+	return (left);
+}
+
+/* The resolution of the run DS carries taken away, at done or --abort. */
+static void
+rf_forget(const char *ds)
+{
+	char *path = sh_rebase_resolution(ds);
+
+	(void) unlink(path);
+	free(path);
+}
+
 /*
  * --abort DS: the run DS carries undone, as if it never happened; from
  * applying2, only stepped back to the conflicts gate.
@@ -143,6 +267,7 @@ rf_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 	if (phase.rl_got && strcmp(phase.rl_val, "applying2") == 0)
 		rf_exit(sh_zfs_set(z, ds, SH_REBASE_PHASE, "conflicts",
 		    e) == 0 ? 0 : 3);
+	rf_forget(ds);
 	rf_local(z, ds, RF_PRE, &pre, e);
 	if (!pre.rl_got) {
 		/* the clone form's result: made by the run, so taken away */
@@ -158,18 +283,23 @@ rf_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 
 /*
  * -c [-i] IDENT: the run stopped at its conflicts taken on from the
- * gate; with -i, a person at the picker, the fake's a line on standard
- * input: "ok" answers every name, and the run goes to done; anything
- * else, or none, and the gate stands, exit 1, as headless. The picker
- * refuses with no TERM, or an empty one, exit 1, as zfs_rebase-picker
- * does.
+ * gate; with -i, a person at the picker, shown the resolution, the
+ * fake's a line on standard input naming a choice, keep, onto or
+ * from, which answers every name left; anything else, or none, and the
+ * gate stands, exit 1. The picker refuses with no TERM, or an empty
+ * one, exit 1, as zfs_rebase-picker does. Then a name left unanswered
+ * leaves the gate standing, exit 1, as headless; none, and the run goes
+ * to done.
  */
 static void
 rf_continue(struct sh_zfs *z, const char *ident, int inter, struct sh_err *e)
 {
+	static const char *const words[] = { "keep\n", "onto\n", "from\n" };
 	struct rf_local tag, pre;
-	char ds[512], line[64];
+	char ds[512], line[64], *path, *text;
 	const char *type = getenv("TERM");
+	FILE *f;
+	int i, left;
 
 	(void) snprintf(ds, sizeof (ds), "%.*s", (int)strcspn(ident, "@"),
 	    ident);
@@ -183,11 +313,30 @@ rf_continue(struct sh_zfs *z, const char *ident, int inter, struct sh_err *e)
 		    "TERM set to the terminal's type\n");
 		rf_exit(1);
 	}
-	if (!inter || fgets(line, sizeof (line), stdin) == NULL ||
-	    strcmp(line, "ok\n") != 0)
-		rf_exit(1);
+	if (inter) {
+		path = sh_rebase_resolution(ds);
+		if ((f = fopen(path, "r")) != NULL) {
+			while (fgets(line, sizeof (line), f) != NULL)
+				(void) fputs(line, stdout);
+			(void) fclose(f);
+		}
+		(void) fflush(stdout);
+		free(path);
+		text = fgets(line, sizeof (line), stdin);
+		for (i = 0; text != NULL && i < 3; i++) {
+			if (strcmp(line, words[i]) == 0)
+				break;
+		}
+		if (text == NULL || i == 3)
+			rf_exit(1);
+		line[4] = '\0';
+		(void) rf_answer(ds, line);
+	}
+	if ((left = rf_answer(ds, NULL)) != 0)
+		rf_exit(left < 0 ? 2 : 1);
 	rf_local(z, ds, RF_PRE, &pre, e);
 	rf_unrecord(z, ds, e);
+	rf_forget(ds);
 	/* the dataset form's dataset, unmounted for the run, back */
 	if (pre.rl_got && sh_zfs_mount(z, ds, e) != 0)
 		rf_exit(3);
@@ -287,6 +436,8 @@ rf_run(struct sh_job *j, void *arg, struct sh_err *e)
 	if (rc == 1 || rc == 3)
 		(void) sh_zfs_set(z, clone ? result : onto, SH_REBASE_PHASE,
 		    rc == 1 ? "conflicts" : "applying2", e);
+	if (rc == 1)
+		rf_gate(clone ? result : onto, ident);
 	if (rc != 0)
 		rf_exit(rc);
 	rf_unrecord(z, clone ? result : onto, e);

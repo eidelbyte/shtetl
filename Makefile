@@ -155,7 +155,7 @@ $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 	$(CC) $(CFLAGS) -c -o $@ src/core/beam.c
 $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
 	src/core/commands.h src/core/err.h src/core/jail.h src/core/job.h \
-	src/core/mem.h \
+	src/core/mem.h src/core/rebase.h src/core/resolution.h \
 	src/core/shake.h src/core/show.h src/core/site.h src/core/syntax.h \
 	src/core/tree.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
