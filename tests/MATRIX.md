@@ -1200,3 +1200,56 @@ command gone}; the command {a terminal, none}.
 | Q18 | shtetl:branch (F21) carried to the run's copy | the beam makes a version's shtetl:* the owner's, shtetl:branch among them (B family) | tests/check_hroll.c reads it from the copy; box: m5-box |
 | Q20 | a roll asked while another house is on the same copy: rolling from it, or starting with a crash's clean-up (each hold a zfs_rebase run releases unmounts the held snapshot's .zfs view by force under every other reader: build run 15's s2app, "exited 3") | by hand, refused, "H: G is rolling on F" or "H: G is starting"; by an ask, not begun and nothing said; the other's end asks every house, and it rolls | tests/check_hroll.c |
 | Q19 | the box: a version arriving rolls a real container by itself; an attended roll's picker | box pkg-rolled again, s2app rolled onto it by itself, a clone of the run's copy at it, what it wrote carried over, syslog quiet; the picker in a person's terminal, its answer and its signals, by hand | tests/box/build.sh (m5-queue); by hand |
+
+## Family E: the replay's conflicts and derivations (m5-derivations)
+
+Plan 7.2 step 3, PROPOSAL (open question Q-D1): a replay step stopped
+at its conflicts (zfs_rebase's 1) has its resolution read where
+zfs_rebase(8) keeps it, /var/db/zfs_rebase/<the dataset carrying the
+record>/resolution: the result in the clone form, onto in the dataset
+form, a dataset of the new version either way. The reader holds the
+document to what the tool writes and reads (zfs_rebase_tool
+src/manifest.c, zr_resolution_parse) and refuses what it refuses, in
+its words. A conflict line whose path, read against that dataset's
+tree, is a derived path of the roll's recipe is answered keep where it
+is unanswered, and its derivation is owed; the document is written
+back. Complete, the run is taken on to done, zfs_rebase -c IDENT;
+else an attended roll opens the picker as Q14, and an unattended one
+stalls as W7. Once every dataset is replayed and the house's own are
+cloned, each distinct command of the derivations owed runs once, in a
+chroot of the new version's tree, devfs mounted on its dev as for the
+recipe's commands, before what the recipe gained: every dataset is
+mounted there and every answer carried out, so a source in another
+dataset and a source answered from need nothing of their own. What is
+owed is the roll's, in memory: a crash is no failure (W11), the next
+start destroys the incomplete version and the roll runs again, gates
+and all. The roll's recipe is resolved before the replay, its gates
+needing its derivations.
+
+Dimensions: the document {as the tool writes it, a last line with no
+newline, blank lines and comments, each refusal of the tool's, not
+there}; the conflicts {only derived paths, derived and others, a
+derived path answered already, in a dataset of its own, two derived
+paths of one command, one derived path in two steps}; the source {in
+the same dataset, in another, answered from}; the roll {unattended,
+attended}; the command {succeeds, fails}; the start after {a crash
+after a gate}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| E1 | a resolution as zfs_rebase writes it | the version line #rebase-resolution 5; #base, #from, #onto a name and a guid, #mode, #names, #unanswered, in that order, a line each; the tree from "/" to its "..", a directory opened by its trailing slash and closed by "..", indentation not read; each conflict and drift line its decoded path below the root, its kind and its choice; a directory line with a choice a line and a scope; the escapes (a backslash, three octal digits) decoded; blank lines anywhere, comments in the tree and after it; a last line with no newline | tests/check_resolution.c |
+| E2 | the tool's refusals | "PATH: line N: why" in the tool's words, N its line: the version line missing, another's or another version; a header line missing, out of order, or its value refused (a name and a guid, a decimal guid of at most 20 digits within 64 bits, strict or permissive-merge, a count); no root line; a name line with no name, a bad escape, a "/", a NUL, "." or "..", no choice without a trailing slash, a word not conflict or drift, an action's word, no group number or 0, no choice, a word no choice, too many fields; the end inside the tree; anything after it; a name twice; #names or #unanswered not what the lines say | tests/check_resolution.c |
+| E3 | answered and written back | keep over a "-", #unanswered recounted, every other byte as it was read, a last line with no newline among them; written in place, no temp file: a crash aborts the run, which takes its directory away (W11) | tests/check_resolution.c |
+| E4 | the file not there, or unreadable | "PATH: why", the system's | tests/check_resolution.c |
+| E5 | a step's conflicts all on derived paths, unattended | answered keep, the document written, zfs_rebase -c IDENT, done; after the replay and the house's own datasets, before the recipe's packages and commands: devfs on the new version's dev, chroot of its tree, /bin/sh -e -c the command, devfs off; the derived file in the new version what the command makes of the source the replay left; active, nothing said | tests/check_hroll.c |
+| E6 | derived and other conflicts, unattended | the derived lines answered, the others not: stalled "replay: exited 1", said once, undone as W7; no derivation run | tests/check_hroll.c |
+| E7 | derived and other conflicts, attended | the derived lines answered keep before the picker opens, so the person sees them answered; the picker as Q14; the derivations after the replay, once the person has answered | tests/check_hroll.c |
+| E8 | a derivation's command fails | the roll's failure, stalled "derivations: PATH: exited 1", PATH the first derived path of that command, said once; undone as W8, the new version's devfs released by its unmount (H20) | tests/check_hroll.c |
+| E9 | a derived path in a dataset of its own (var/db/services.db, var a dataset), its source in the root's | the conflict line read against var's tree (/db/services.db in var's resolution); the command run where every dataset is mounted, so it reads the root's source and writes var's file | tests/check_hroll.c |
+| E10 | a source answered from, by the person | carried out at done, before the derivation runs, which reads it as from placed it | tests/check_hroll.c (the order: the derivation after the picker's done); the content: box (m5-box), the fake rebaser making none |
+| E11 | each distinct command once | two derived paths of one command, and one derived path conflicting in two steps (the clone form's and a dataset form's): one chroot | tests/check_hroll.c |
+| E12 | a derived path answered already (by -m's merge, keep) | left as it is; its derivation owed all the same | tests/check_hroll.c |
+| E13 | a resolution the reader refuses | the replay's failure, said once, stalled "replay: PATH: line N: why", naming the file and the fault; undone as every stall is (plan 7.2): only zfs_rebase writes what shtetl reads, the picker being the tool's own, so no person's answer is lost; zfs_rebase not taken on | tests/check_hroll.c |
+| E14 | a crash after a gate, before the derivations | nothing to read again: the incomplete version aborted and destroyed at the next start, the roll run again from its start | W11, Q10 (what is owed is in memory, the roll's) |
+| E15 | the fake rebaser's gate (tests/rbfake.c) | stopping at its conflicts, the resolution written where zfs_rebase keeps it, the test's or one conflict over /etc/motd; -c takes it on to done only with no name unanswered, else exit 1; the picker shows the document on the person's terminal, and a choice read answers every name left with it; done and --abort take the document away | tests/check_hroll.c |
+| E16 | the box: a real conflict on etc/pwd.db replayed by the real zfs_rebase | the reader reads what the installed tool writes; pwd_mkdb run in the new version's chroot; pwd.db what pwd_mkdb makes of the merged master.passwd | box: m5-box (the box was down for m5-derivations) |
