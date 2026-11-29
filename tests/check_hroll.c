@@ -24,6 +24,7 @@
 #include "check.h"
 #include "core/house.h"
 #include "core/job.h"
+#include "core/prune.h"
 #include "core/rebase.h"
 #include "core/spaces.h"
 #include "core/zfs.h"
@@ -590,6 +591,26 @@ next(void)
 	beamed = 0;
 }
 
+/* What the prune says, beam.log's lines. */
+static FILE *plog;
+static char *plogbuf;
+static size_t ploglen;
+
+/*
+ * A convergence's prune, as the beam runs it at its end (family O, the
+ * revert): the run keeping 2, the lake 5. 0, or -1 said to c.
+ */
+static int
+pruned(void)
+{
+	int r;
+
+	cap_reset(&c);
+	r = sh_prune(z, LAKE, RUN, 2, 5, plog, &c.c_err);
+	(void) fflush(plog);
+	return (r);
+}
+
 /* A convergence of the beam over: every house asked, as the daemon does. */
 static void
 converged(void)
@@ -939,6 +960,7 @@ main(void)
 	(void) snprintf(store, sizeof (store), "%s", scratch_path("zfake"));
 	zfake_files(store);
 	rbfake_runs(scratch_path("zfs_rebase"));
+	CHECK((plog = open_memstream(&plogbuf, &ploglen)) != NULL);
 
 	/*
 	 * W1, W5, W6, W19: web rolled onto V2, its recipe having gained a
@@ -1880,14 +1902,16 @@ main(void)
 	    is(cap_text(&c), "web: restoring\n"));
 	/*
 	 * then the placeholders as NEW's, the jail stopped, NEW's final
-	 * save, OLD's update snapshot, the swap, the start: active on OLD,
-	 * its block from its update snapshot's house.conf, not NEW's; NEW
-	 * kept, unmounted, at its own path; the beam told once
+	 * save, OLD frozen (O26) and its update snapshot, the swap, the
+	 * start: frozen on OLD, its block from its update snapshot's
+	 * house.conf, not NEW's; NEW kept, unmounted, at its own path, for
+	 * the prune; the beam told once
 	 */
-	snap_at(NEW, 0, up, sizeof (up));
+	snap_at(OLD, 0, cr, sizeof (cr));
 	rest.done(rest.arg, OLD, NULL);
-	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
-	    is(cap_text(&sys), "") && beamed == 1);
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(cap_text(&sys), "") && beamed == 1 &&
+	    is(user(OLD, "shtetl:stall"), "frozen") && there(NEW));
 	/* O18: let go at the swap */
 	CHECK(marker(NEW) == NULL && marker(OLD) == NULL);
 	(void) snprintf(want, sizeof (want), "%s/15.1-releng-U-web", conts);
@@ -1907,44 +1931,77 @@ main(void)
 	v[1] = l[1];
 	v[2] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
-	/* O7: the next start keeps OLD, its update snapshot the newest */
-	restart();
-	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
-	    is(where(OLD), "/web") && is(where(NEW), ""));
 	/*
-	 * O14: the queue rolls OLD onto no version web has had, V2 among
-	 * them: NEW on the run, and then NEW gone from the run, as a run
-	 * keeping 1 prunes it, its copy on the lake a clone of g's V2; V3
-	 * arriving, it rolls from OLD onto V3
+	 * O7, O25: the next start, the daemon stopped before the
+	 * convergence's prune: OLD active by its update snapshot, frozen;
+	 * NEW, complete, put back unmounted at its own path, nothing
+	 * kept beside ZFS but what the prune reads
 	 */
+	restart();
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(where(OLD), "/web") && is(where(NEW), "") && there(NEW));
+	/* O14, O26: frozen, the queue takes nothing, V2 waiting or not */
 	asking = 1;
 	converged();
-	CHECK(is(status(), "house web active 15.1-releng-T-web\n") &&
+	CHECK(is(status(), "house web stalled frozen\n") &&
 	    is(cap_text(&sys), ""));
+	asking = 0;
+	/*
+	 * O28: shtetl roll web before the convergence's prune: onto V2,
+	 * whose version's name NEW still holds; zfs_rebase refuses it, and
+	 * the undo leaves NEW, complete, not the roll's, whole; web
+	 * stalled, OLD started again, the marker let go
+	 */
+	/* a final save named by the second, as OLD's first one is */
+	(void) sleep(1);
+	CHECK(roll() == 0);
+	CHECK(strncmp(settle(), "house web stalled replay: ", 26) == 0 &&
+	    there(NEW) && is(newest_kind(NEW), "save") &&
+	    is(where(OLD), "/web") && is(where(NEW), "") &&
+	    marker(OLD) == NULL);
+	cap_reset(&sys);
+	/*
+	 * O21, O23: the convergence's prune, NEW's copy on the lake a clone
+	 * of g's V2: NEW pruned on the run, past the end of web's line,
+	 * then its copy; OLD and its copy kept
+	 */
 	{
 		static const struct sh_zprop web = { "shtetl:house", "web" };
 
 		CHECK(sh_zfs_clone(z, LF "/g@" V2, LC "/15.1-releng-U-web",
 		    &web, 1, &c.c_err) == 0);
 	}
-	gone(NEW);
-	converged();
-	CHECK(is(status(), "house web active 15.1-releng-T-web\n") &&
-	    is(cap_text(&sys), "") && !there(NEW));
-	third("releng/15.1");
+	CHECK(pruned() == 0 && is(cap_text(&c), "") && !there(NEW) &&
+	    !there(LC "/15.1-releng-U-web") && there(OLD) &&
+	    there(LC "/15.1-releng-T-web"));
+	CHECK(strstr(plogbuf, "# prune " NEW "\n# prune " LC
+	    "/15.1-releng-U-web\n") != NULL);
+	/*
+	 * O27: shtetl roll web then: the stall lifted; onto V2, a fresh
+	 * build from OLD's saves, the clone form --from OLD's oldest,
+	 * --result NEW's name, free on the run; active on it. O14: read
+	 * from the run alone, a copy of web's on V2 put back on the lake,
+	 * as a refusal there would leave it (O31), changing nothing
+	 */
+	{
+		static const struct sh_zprop web = { "shtetl:house", "web" };
+
+		CHECK(sh_zfs_clone(z, LF "/g@" V2, LC "/15.1-releng-U-web",
+		    &web, 1, &c.c_err) == 0);
+	}
+	lay("15.1-releng-U-web", "releng/16.0");
 	(void) unlink(scratch_path("fake.log"));
-	/* a final save named by the second, as OLD's first one is */
+	/* a final save named by the second, as the last roll's is */
 	(void) sleep(1);
-	converged();
-	CHECK(is(settle(), "house web active 15.1-releng-W-web\n") &&
-	    is(cap_text(&sys), ""));
-	snap_at(OLD, 0, cr, sizeof (cr));
+	CHECK(roll() == 0);
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "") && is(user(OLD, "shtetl:stall"), "(unset)"));
 	(void) snprintf(l[0], sizeof (l[0]), "zfs_rebase -m -qq --from " OLD
-	    "@%s --onto " RF "/g@" V3 " --result " RC "/15.1-releng-W-web\n",
-	    cr);
+	    "@%s --onto " RF "/g@" V2 " --result " NEW "\n", cr);
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, l[0]) != NULL);
-	asking = 0;
+	CHECK(is(origin(NEW), RF "/g@" V2) && is(where(NEW), "/web") &&
+	    is(newest_kind(NEW), "update"));
 	/*
 	 * O10: another house's version; one the lake does not hold; the
 	 * active version, its copy on the lake: refused, nothing asked of
@@ -1973,13 +2030,14 @@ main(void)
 	 * mounted; active on OLD, its block from its update snapshot
 	 */
 	rolled();
+	snap_at(OLD, 0, cr, sizeof (cr));
 	snap_at(OLD, 1, fin, sizeof (fin));
 	lake_only(fin);
 	CHECK(is(native(OLD "/usr", "canmount"), "noauto") &&
 	    is(user(OLD, "shtetl:kind"), "(unset)"));
 	CHECK(restore("15.1-releng-T-web") == 0);
 	rest.done(rest.arg, OLD, NULL);
-	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	CHECK(is(settle(), "house web stalled frozen\n") &&
 	    is(cap_text(&sys), ""));
 	CHECK(is(native(OLD "/usr", "canmount"), "off") &&
 	    is(native(OLD "/srv", "canmount"), "off") &&
@@ -1991,7 +2049,22 @@ main(void)
 	    (text = slurp("jails/web.conf")) != NULL &&
 	    strstr(text, "allow.raw_sockets;") != NULL);
 	restart();
-	CHECK(is(settle(), "house web active 15.1-releng-T-web\n"));
+	CHECK(is(settle(), "house web stalled frozen\n"));
+	/*
+	 * O22: the convergence's prune: OLD's own data, clones of NEW's,
+	 * promoted before NEW goes: each holds OLD's snapshots to the
+	 * final save, its own after, and nothing of NEW's; NEW gone
+	 */
+	(void) snprintf(l[0], sizeof (l[0]), OLD "/www@%s", cr);
+	(void) snprintf(l[1], sizeof (l[1]), OLD "/srv/db@%s", fin);
+	CHECK(is(origin(OLD "/www"), "") == 0 && there(NEW));
+	CHECK(pruned() == 0 && is(cap_text(&c), "") && !there(NEW) &&
+	    is(origin(OLD "/www"), "") && is(origin(OLD "/srv/db"), "") &&
+	    there(l[0]) && there(l[1]) && times(snaps(OLD "/www"), " ") == 4 &&
+	    times(snaps(OLD "/srv/db"), " ") == 4);
+	restart();
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(where(OLD "/www"), "/web/www"));
 
 	/*
 	 * O12: the daemon stopped after the transfer, the jail stopping:
@@ -2109,7 +2182,7 @@ main(void)
 	    is(marker(NEW), OLD));
 	cap_reset(&sys);
 	restart();
-	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
+	CHECK(is(settle(), "house web stalled frozen\n") &&
 	    is(cap_text(&sys), "") && is(where(OLD), "/web") &&
 	    is(where(NEW), "") && marker(NEW) == NULL);
 
@@ -2126,9 +2199,33 @@ main(void)
 	    is(user(OLD, "shtetl:stall"), "frozen"));
 	restart();
 	CHECK(is(settle(), "house web stalled frozen\n"));
+	/*
+	 * O11: a house a roll stalled: restored, frozen, the stall replaced
+	 * (PROPOSAL); a restore of it failing before the update snapshot
+	 * leaves it stalled as it was
+	 */
+	rolled();
+	CHECK(sh_zfs_set(z, NEW, "shtetl:stall", "replay: exited 1",
+	    &c.c_err) == 0);
+	restart();
+	CHECK(is(settle(), "house web stalled replay: exited 1\n"));
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("snapshot");
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web stalled replay: exited 1\n") &&
+	    is(user(NEW, "shtetl:stall"), "replay: exited 1"));
+	cap_reset(&sys);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(user(OLD, "shtetl:stall"), "frozen") && is(cap_text(&sys), ""));
+	restart();
+	CHECK(is(settle(), "house web stalled frozen\n"));
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);
+	(void) fclose(plog);
+	free(plogbuf);
 	sh_zfs_close(z);
 	cap_close(&c);
 	cap_close(&sys);

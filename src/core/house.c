@@ -12,8 +12,10 @@
  * update snapshot, then jail -cm; the actor's start runs one for each
  * house. A restore (m5-restore) is the beam's bringing a version the
  * lake keeps back to the run, then a job: its placeholders, the jail
- * stopped, the final save, the restored version's update snapshot, the
- * swap and the start. The version a roll or a restore makes is named
+ * stopped, the final save, the house frozen on the restored version and
+ * its update snapshot, the swap and the start; it is a revert, and the
+ * prune takes what it went back from (m5-revert). The version a roll
+ * or a restore makes is named
  * on the active version's root, shtetl:making, before zfs_rebase or
  * the beam is asked to make it, and let go at the swap or its undoing
  * (m5-owned): a start after a crash finds it by that name, whatever
@@ -1560,54 +1562,14 @@ exists(struct sh_zfs *z, const char *name)
 }
 
 /*
- * The guids of the origins of R's house's versions below ROOT, the
- * children of <root>/containers whose shtetl:house is its name, added
- * to *GP and *NP; what is not a clone, or no house's, said to no one.
- */
-static int
-had(struct sh_hroll *r, const char *root, uint64_t **gp, size_t *np,
-    struct sh_err *e)
-{
-	struct sh_zfs *z = r->hr_h->h_env->he_z;
-	struct names t = { NULL, 0 };
-	char o[1024], house[256], *c, *buf = NULL;
-	uint64_t g, txg;
-	struct sh_err q;
-	size_t i, len = 0;
-	FILE *f;
-	int rc;
-
-	f = sh_memstream(&buf, &len);
-	sh_err_init(&q, f, "");
-	c = join(root, "/containers", "");
-	rc = sh_zfs_children(z, c, name_add, &t, e);
-	for (i = 0; rc == 0 && i < t.n_n; i++) {
-		if (sh_zfs_user(z, t.n_v[i], "shtetl:house", house,
-		    sizeof (house), &q) != 0 ||
-		    strcmp(house, r->hr_h->h_name) != 0 ||
-		    sh_zfs_origin(z, t.n_v[i], o, sizeof (o), &q) != 1)
-			continue;
-		if ((rc = sh_zfs_snapinfo(z, o, &g, &txg, e)) == 0) {
-			*gp = sh_realloc(*gp, (*np + 1) * sizeof (**gp));
-			(*gp)[(*np)++] = g;
-		}
-	}
-	names_free(&t);
-	free(c);
-	(void) fclose(f);
-	free(buf);
-	return (rc);
-}
-
-/*
  * The next version of the foundation the run's copy holds for R's
- * house (plan 7.2): the oldest snapshot of the copy newer than every
- * one a version of the house in either space is a clone of, by guid,
- * so that a roll after a restore makes no version whose name is taken
- * (m5-restore, until m5-revert), that has arrived, its shtetl:kind set,
- * the beam's last word on it, and whose shtetl:branch the house's ver
- * allows, its recipe resolved from zconfig as it is now. 0; 1 where
- * none waits; -1 said to E.
+ * house (plan 7.2), read from the run alone (ruled 2026-11-29, Q-R1):
+ * the oldest snapshot of the copy newer than its active version's
+ * origin that has arrived, its shtetl:kind set, the beam's last word
+ * on it, and whose shtetl:branch the house's ver allows, its recipe
+ * resolved from zconfig as it is now. After a restore that is the
+ * foundation version of a version the revert destroys (m5-revert), and
+ * the roll a fresh build. 0; 1 where none waits; -1 said to E.
  */
 static int
 roll_next(struct sh_hroll *r, struct sh_err *e)
@@ -1618,20 +1580,17 @@ roll_next(struct sh_hroll *r, struct sh_err *e)
 	struct sh_recipe rec;
 	struct sh_branch b;
 	char o[1024], kind[16], branch[64], target[300], *snap, *buf = NULL;
-	uint64_t g, txg, *gs = NULL;
+	uint64_t g, at, txg;
 	struct sh_err q;
-	size_t i, k, ng = 0, len = 0;
+	size_t i, len = 0;
 	FILE *f;
 	int rc;
 
 	/* a version that is a clone of none, a hand's, has none waiting */
 	if ((rc = sh_zfs_origin(z, h->h_active, o, sizeof (o), e)) != 1)
 		return (rc == 0 ? 1 : -1);
-	if (had(r, h->h_env->he_lake, &gs, &ng, e) != 0 ||
-	    had(r, h->h_env->he_run, &gs, &ng, e) != 0) {
-		free(gs);
+	if (sh_zfs_snapinfo(z, o, &g, &at, e) != 0)
 		return (-1);
-	}
 	r->hr_copy = sh_strdup(o);
 	*strchr(r->hr_copy, '@') = '\0';
 	r->hr_fds = join(h->h_env->he_lake, "/foundations",
@@ -1640,35 +1599,25 @@ roll_next(struct sh_hroll *r, struct sh_err *e)
 	if (sh_recipe_resolve(r->hr_config, r->hr_repos, target, NULL, &rec,
 	    e, NULL) != 0) {
 		sh_recipe_free(&rec);
-		free(gs);
 		return (-1);
 	}
 	/* what a version not taken says is no one's */
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");
 	rc = sh_zfs_snapshots(z, r->hr_copy, name_add, &s, e);
-	for (i = 0; rc == 0 && i < s.n_n; i++) {
+	for (i = 0; rc == 0 && r->hr_next == NULL && i < s.n_n; i++) {
 		snap = join(r->hr_copy, "@", s.n_v[i]);
-		rc = sh_zfs_snapinfo(z, snap, &g, &txg, e);
-		for (k = 0; rc == 0 && k < ng && gs[k] != g; k++)
-			;
-		if (rc == 0 && k < ng) {
-			/* the house has a version on it: the next is later */
-			free(r->hr_next);
-			r->hr_next = NULL;
-		} else if (rc == 0 && r->hr_next == NULL && sh_zfs_user(z,
-		    snap, "shtetl:kind", kind, sizeof (kind), &q) == 0 &&
-		    sh_zfs_user(z, snap, "shtetl:branch", branch,
-		    sizeof (branch), &q) == 0 &&
+		if ((rc = sh_zfs_snapinfo(z, snap, &g, &txg, e)) == 0 &&
+		    txg > at && sh_zfs_user(z, snap, "shtetl:kind", kind,
+		    sizeof (kind), &q) == 0 && sh_zfs_user(z, snap,
+		    "shtetl:branch", branch, sizeof (branch), &q) == 0 &&
 		    sh_syn_branch(branch, &b) == NULL &&
-		    sh_recipe_branch(&rec, &b, branch, &q) == 0) {
+		    sh_recipe_branch(&rec, &b, branch, &q) == 0)
 			r->hr_next = sh_strdup(s.n_v[i]);
-		}
 		free(snap);
 	}
 	(void) fclose(f);
 	free(buf);
-	free(gs);
 	names_free(&s);
 	sh_recipe_free(&rec);
 	if (rc != 0)
@@ -2274,19 +2223,27 @@ roll_stall(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The undoing, the old version started again: every open zfs_rebase
- * run on the new version already aborted, the new version destroyed,
- * then the marker let go, kept until then for the next start; the copy
- * unmounted where no other house's roll is on it.
+ * run on the new version already aborted, the new version destroyed
+ * where it is not complete, then the marker let go, kept until then
+ * for the next start; the copy unmounted where no other house's roll
+ * is on it. Before its update snapshot a roll's version is never
+ * complete: a complete one at its name is not the roll's but one a
+ * revert left for the prune, the name taken (m5-revert, PROPOSAL).
  */
 static int
 roll_undo(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_hroll *r = arg;
 	struct sh_zfs *z = r->hr_h->h_env->he_z;
+	char snap[256];
+	uint64_t txg;
+	int rc = 0;
 
 	(void) j;
-	if ((r->hr_new != NULL && exists(z, r->hr_new) &&
-	    tree_destroy(z, r->hr_new, e) != 0) ||
+	if (r->hr_new != NULL && exists(z, r->hr_new) &&
+	    (rc = complete(z, r->hr_new, snap, sizeof (snap), &txg, e)) == 0)
+		rc = tree_destroy(z, r->hr_new, e);
+	if (rc < 0 ||
 	    sh_zfs_inherit(z, r->hr_h->h_active, "shtetl:making", e) != 0 ||
 	    tree_unmount(z, r->hr_copy, e) != 0)
 		return (-1);
@@ -2507,8 +2464,10 @@ restore_save(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The restored version made complete and the newest, the switch: the
- * house's stall set on it first, so that the switch carries it (only
- * shtetl roll lifts a stall, plan 7.4), then its update snapshot, -r.
+ * house frozen on it first, shtetl:stall "frozen", so that the switch
+ * carries it and nothing rolls the house until shtetl roll H (ruled
+ * 2026-11-29, Q-R1), a stall it had replaced (PROPOSAL); then its
+ * update snapshot, -r. What it went back from goes at the prune.
  */
 static int
 restore_update(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2517,11 +2476,12 @@ restore_update(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_house *h = s->rs_h;
 
 	(void) j;
-	if ((h->h_stall != NULL && sh_zfs_set(h->h_env->he_z, s->rs_new,
-	    "shtetl:stall", h->h_stall, e) != 0) ||
-	    take(h->h_env->he_z, s->rs_new, "update", e) != 0)
+	if (sh_zfs_set(h->h_env->he_z, s->rs_new, "shtetl:stall", "frozen",
+	    e) != 0 || take(h->h_env->he_z, s->rs_new, "update", e) != 0)
 		return (-1);
 	s->rs_complete = 1;
+	free(h->h_stall);
+	h->h_stall = sh_strdup("frozen");
 	return (0);
 }
 
