@@ -127,6 +127,7 @@ words. The fake's data is words; the box's are files.
 | Z19 | send | whole; a clone stream | the filesystem made canmount=noauto, set there, so nothing mounts it at import (ruled 2026-11-03) |
 | Z19 | send, resume | a whole cut, resumed | canmount=noauto, set there: on the box the cut's own receive did not set it |
 | Z19 | send | incremental onto a filesystem with a user property of its own | the property kept: canmount is set locally, not received, as a first received set clears the local properties (dsl_prop_get_received) |
+| Z24 | send | whole, and a clone stream, with properties given | each set on TO's filesystem as canmount=noauto is, there before the data lands (m5-restore) |
 
 The streams' cells cut a stream through the driver (zc_cut): on the
 box as probe P1 cuts it, zfs send into head -c into zfs receive -s;
@@ -897,7 +898,7 @@ the trigger {a convergence, a roll's end}.
 | P5 | zlake: a copy beyond lake.keep, zrun no longer holding the version | promoted, destroyed | tests/check_prune.c |
 | P6 | zlake: a copy beyond lake.keep, zrun still holding the version | kept | tests/check_prune.c |
 | P7 | zlake: a copy not arrived | neither counted nor pruned | tests/check_prune.c |
-| P8 | zrun: a foundation copy's version older than every origin there | destroyed on every dataset | tests/check_prune.c |
+| P8 | zrun: a foundation copy's version older than every origin there | retired (m5-restore): older than every origin in either space, O8 | O8 |
 | P9 | zrun: a foundation copy a house version there is a clone of | kept | tests/check_prune.c |
 | P10 | zrun: a foundation copy newer than a stalled house's origin, no clone of it | kept: the house rolls through it | tests/check_prune.c |
 | P11 | zrun: a foundation copy no filesystem there is a clone of | the copy destroyed whole, its newest too (ruled 2026-11-03) | tests/check_prune.c |
@@ -906,7 +907,7 @@ the trigger {a convergence, a roll's end}.
 | P14 | zlake: a foundation version a house version on zrun is a clone of (by guid), its copy not on zlake yet | kept | tests/check_prune.c |
 | P15 | zlake: versions newer than the oldest required, nothing a clone of them, not yet on zrun | kept: forward | tests/check_prune.c |
 | P16 | zlake: an older foundation version, no clone in either space | destroyed, its snapshot on every dataset of the foundation | tests/check_prune.c |
-| P17 | the order | by createtxg, a house version by its origin's; names that sort the other way change nothing | tests/check_prune.c |
+| P17 | the order | retired (m5-restore): a house version by its newest create or update snapshot's createtxg, O7 | O7 |
 | P18 | a system's versions | as a container's, under systems | tests/check_prune.c |
 | P19 | two houses on one foundation | each counted alone; a version of one pruned leaves the other's | tests/check_prune.c |
 | P20 | a refusal part way (a destroy or a promote) | said; what is left stays; the next prune takes it up from what ZFS shows | tests/check_prune.c |
@@ -1253,3 +1254,63 @@ after a gate}.
 | E14 | a crash after a gate, before the derivations | nothing to read again: the incomplete version aborted and destroyed at the next start, the roll run again from its start | W11, Q10 (what is owed is in memory, the roll's) |
 | E15 | the fake rebaser's gate (tests/rbfake.c) | stopping at its conflicts, the resolution written where zfs_rebase keeps it, the test's or one conflict over /etc/motd; -c takes it on to done only with no name unanswered, else exit 1; the picker shows the document on the person's terminal, and a choice read answers every name left with it; done and --abort take the document away | tests/check_hroll.c |
 | E16 | the box: a real conflict on etc/pwd.db replayed by the real zfs_rebase | the reader reads what the installed tool writes; pwd_mkdb run in the new version's chroot; pwd.db what pwd_mkdb makes of the merged master.passwd | box: m5-box (the box was down for m5-derivations) |
+
+## Family O: a restore (m5-restore)
+
+Plan 8.1: a restore is a beam the other way, by hand: `shtetl restore
+H VERSION`, VERSION a version of H the lake keeps, named as status and
+beam.log name a version, its dataset below <lake>/containers; H's by
+its shtetl:house. The beam (sh_beam_restore) brings the lake's copy's
+tree to <run>/containers by its own rule, found by guid in the run, in
+the convergence that takes it; the top born shtetl:house H, nothing
+else of the lake's copied, so the version is not complete on the run:
+a version not complete is its roll's or its restore's, and the beam,
+the prune and the queue leave it alone. Told, before the prune, the
+house's job: its placeholders canmount=off, as the active version's
+datasets of the same place are; the jail stopped; the final save on
+the active version; the house's stall, if any, set on the restored
+version; its update snapshot, -r, the switch (PROPOSAL, the issue's):
+complete and the newest by createtxg; the swap; the start. A failure
+before the update snapshot destroys the restored version and starts
+the old one again, unstalled; after it, the next start finishes the
+swap, as a roll's does.
+
+So that it can: a house version is ordered by the createtxg of its
+newest create or update snapshot in its space (O7, PROPOSAL), not by
+its origin's; the run's copy of a foundation keeps every version a
+filesystem in either space is a clone of, and every later one (O8,
+PROPOSAL, open question Q-R2), so every version the lake keeps has its
+foundation version on the run; and a house rolls only onto a
+foundation version newer than every one it has a version on, in
+either space (O14, PROPOSAL, open question Q-R1), so that a roll after
+a restore never makes a version whose name is taken.
+
+Dimensions: the version {kept by the lake alone, the run's too (the
+previous, the active), not there, another house's}; its datasets
+{from the foundation, a placeholder, the house's own with every
+snapshot held on the run (the newer version's, promoted), one whose
+history the run holds none of}; its foundation version {on the run's
+copy, pruned from it before O8}; the house {active, stalled or
+frozen, busy}; a cut {in a stream, after the transfer, at each step
+of the job, after the update snapshot}; after {the next convergence,
+the prune, the start, the queue, a new foundation version}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| O1 | a restore of a version the lake keeps and the run does not, its foundation version on the run's copy | streams by the beam's rule, a parent first: a dataset from the foundation a clone stream onto the run's copy's snapshot of its origin's guid, then its later snapshots oldest first; the house's own, every snapshot held on the run, a clone of the run's snapshot of its newest's guid; one whose history the run holds none of, a full stream; each canmount=noauto; the top shtetl:house H from its birth, no shtetl:kind copied; the asker told once, before the convergence's prune | tests/check_beam.c |
+| O2 | a restore of a version the run holds still | nothing sent, the asker told: one path; the house active on it, the other kept (O9) | tests/check_beam.c, tests/check_hroll.c |
+| O3 | a restore whose stream fails, or whose top the lake holds no more | the asker told the failure, once; the beam destroys nothing; the house destroys what is there of the version, never stopped, and says it once, "house H: restore: why" | tests/check_beam.c, tests/check_hroll.c |
+| O4 | a house version on the run not complete (a restore's, a roll's under way) | the beam leaves it alone: nothing sent, its copy's properties as they were; complete, converged as any | tests/check_beam.c |
+| O5 | the convergence after a restore | the update snapshot sent to the lake's copy, the house's own an incremental from the snapshot it was cloned from; the copy's shtetl:* made the restored version's, its old kinds let go; arrived at the update snapshot | tests/check_beam.c |
+| O6 | the prune after a restore | the restored version and the old active kept on the run, the one before them pruned once arrived; the lake's copies kept | tests/check_prune.c |
+| O7 | the order of a house's versions | by the createtxg of its newest create or update snapshot in its space: the start's active and the prune's count; a restored version's update snapshot makes it the newest; origins and names that sort the other way change nothing | tests/check_prune.c, tests/check_hroll.c |
+| O8 | the run's copy of a foundation: a version a copy on the lake is a clone of, no clone of it on the run | kept, and every later one; older ones pruned; the copy destroyed whole only where nothing in either space is a clone of it | tests/check_prune.c |
+| O9 | the house told its version is on the run | the placeholders canmount=off as the active's; the jail stopped; the final save on the active; the update snapshot -r, kind update; the swap: the old active unmounted and its mountpoint inherited, the restored one at /containers/H, mounted, placeholders not; the jail's block from the restored version's update snapshot; jail -cm; the beam told; "house H active VERSION"; the old version kept, a previous one | tests/check_hroll.c |
+| O10 | refusals | the version not on the lake: ZFS's words; another house's: "VERSION: not H's"; a house creating, starting, rolling, restoring, upgrading or failed: "H: STATE"; not a house: "H: no such house" | tests/check_hroll.c, tests/check_daemon.c |
+| O11 | a stalled or frozen house | not refused: its stall set on the restored version before the update snapshot, so it holds after the switch and a restart; only shtetl roll lifts a stall (7.4) | tests/check_hroll.c |
+| O12 | a crash in the transfer, or after it and before the update snapshot | at the next start the restored version, not complete, destroyed, a receive to resume on it taken away first; the old active started; nothing said | tests/check_hroll.c; the abort's need is the box's (m5-box): the fake destroys a filesystem a receive to resume stands on |
+| O13 | a step failing before the update snapshot | the restored version destroyed, the house started again on the old active, not stalled; said once, "house H: STEP: why" | tests/check_hroll.c |
+| O14 | the queue after a restore | no roll onto a foundation version the house has a version on, in either space: the house stays on the restored version; a newer one arriving, it rolls onto it from the restored version's saves | tests/check_hroll.c |
+| O15 | the command | shtetl restore CONTAINER VERSION, its usage otherwise; the reply at once, empty; "house H restoring STEP" in status | tests/check_daemon.c, tests/check_hroll.c |
+| O16 | the box: a container rolled twice, its first version pruned on the run, restored from the lake | its foundation version on the run's copy; the version received as clones, its www a clone of the newer one's; the jail started on it; the next convergence's arrival and prune | box: m5-box (the box was down for m5-restore) |
+| O17 | a restore of a version whose foundation version the run's copy lost before O8 | the beam's rule sends it whole, a version that is a clone of none, which the queue never rolls ("a hand's", roll_next) | deferred: O8 makes the state unreachable from now on; a run pruned before it is the box's, made anew for m5-box |
