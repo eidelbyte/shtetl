@@ -1,9 +1,10 @@
 /*
  * The prune: both spaces read whole, every filesystem with its origin
  * and its snapshots with their guids and createtxgs; then the houses'
- * versions, the run's before the lake's copies, then the foundations',
- * the run's copies before the lake's, so that what one destroys frees
- * what the next would keep, within one prune.
+ * versions, each house's line first (m5-revert), the run's before the
+ * lake's copies, then the foundations', the run's copies before the
+ * lake's, so that what one destroys frees what the next would keep,
+ * within one prune.
  */
 
 #include <stdint.h>
@@ -53,7 +54,8 @@ struct prune {
  * A house version below a pair's root: its house, and the createtxg of
  * its newest create or update snapshot, which orders it (m5-restore,
  * PROPOSAL): a restore's update snapshot makes the version it brings
- * back the newest.
+ * back the newest. 0 where it holds none, not complete: no snapshot's
+ * createtxg is 0.
  */
 struct pver {
 	struct pfs	*pv_top;
@@ -336,7 +338,7 @@ house_prune(struct prune *p, struct pspace *sp, struct pfs *top)
 		p->p_rc = -1;
 }
 
-/* The complete house versions of SP below the pair's root ROOT. */
+/* The house versions of SP below the pair's root ROOT, complete or not. */
 static size_t
 versions(struct prune *p, struct pspace *sp, const char *root,
     struct pver **vp)
@@ -360,12 +362,10 @@ versions(struct prune *p, struct pspace *sp, const char *root,
 		for (k = f->pf_n; k > 0 &&
 		    !kind(p, f->pf_snaps[k - 1].ps_name, 1); k--)
 			;
-		if (k == 0)
-			continue;
 		v = sh_realloc(v, (n + 1) * sizeof (*v));
 		v[n].pv_top = f;
 		v[n].pv_house = sh_strdup(house);
-		v[n++].pv_txg = f->pf_snaps[k - 1].ps_txg;
+		v[n++].pv_txg = k > 0 ? f->pf_snaps[k - 1].ps_txg : 0;
 	}
 	*vp = v;
 	return (n);
@@ -379,7 +379,7 @@ versions_free(struct pver *v, size_t n)
 	free(v);
 }
 
-/* Whether V[I] is older than the newest KEEP of its house's N. */
+/* Whether V[I] is older than the newest KEEP complete of its house's N. */
 static int
 beyond(const struct pver *v, size_t n, size_t i, int64_t keep)
 {
@@ -387,7 +387,8 @@ beyond(const struct pver *v, size_t n, size_t i, int64_t keep)
 	size_t k;
 
 	for (k = 0; k < n; k++) {
-		if (strcmp(v[k].pv_house, v[i].pv_house) == 0 &&
+		if (!v[k].pv_top->pf_gone &&
+		    strcmp(v[k].pv_house, v[i].pv_house) == 0 &&
 		    v[k].pv_txg > v[i].pv_txg)
 			newer++;
 	}
@@ -395,9 +396,105 @@ beyond(const struct pver *v, size_t n, size_t i, int64_t keep)
 }
 
 /*
- * The houses' versions: the run's beyond RUN_KEEP whose copy has
- * arrived at their newest, then the lake's copies beyond LAKE_KEEP
- * that the run holds no more.
+ * Where the house version TOP of the space W stands in its house's
+ * line: the createtxg of the foundation version it is a clone of, as
+ * the run's copy holds it, found by guid; 0, nowhere, for a version
+ * that is a clone of nothing the run holds.
+ */
+static uint64_t
+stands(const struct prune *p, int w, const struct pfs *top)
+{
+	const struct psnap *o, *s;
+
+	if (top->pf_origin == NULL ||
+	    (o = snap_of(&p->p_sp[w], top->pf_origin)) == NULL ||
+	    (s = by_guid(&p->p_sp[RUN], p->p_root[RUN], o->ps_guid)) == NULL)
+		return (0);
+	return (s->ps_txg);
+}
+
+/* Whether the run holds a version of the name of T, a copy on the lake. */
+static int
+on_run(const struct prune *p, char *const root[2], const struct pfs *t)
+{
+	char *name = join(root[RUN], t->pf_name + strlen(root[LAKE]), "");
+	int r = fs_of(&p->p_sp[RUN], name) != NULL;
+
+	free(name);
+	return (r);
+}
+
+/*
+ * Of the N versions V of the space W, below the pair's roots ROOT, the
+ * one of HOUSE standing latest past END: on the run a complete one, a
+ * roll's or a restore's under way being past it too; on the lake any,
+ * whose name the run holds no version of, or the beam would send it
+ * back. NULL for none.
+ */
+static struct pfs *
+past(const struct prune *p, int w, const struct pver *v, size_t n,
+    const char *house, uint64_t end, char *const root[2])
+{
+	struct pfs *t, *got = NULL;
+	uint64_t at, most = end;
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		t = v[i].pv_top;
+		if (t->pf_gone || strcmp(v[i].pv_house, house) != 0 ||
+		    (w == RUN && v[i].pv_txg == 0) ||
+		    (at = stands(p, w, t)) <= most ||
+		    (w == LAKE && on_run(p, root, t)))
+			continue;
+		most = at;
+		got = t;
+	}
+	return (got);
+}
+
+/*
+ * Each house's line (m5-revert, ruled 2026-11-29, Q-R1): its versions,
+ * each on a later foundation version than the one before it, end at
+ * its active one, the newest complete of the N of the run, V; a
+ * restore makes an older version the end. Every version of the house
+ * past the end, on a later foundation version, is the one the person
+ * went back from, and goes from both spaces, whatever the keeps: the
+ * latest first, as the prune takes any, so that the restored version's
+ * own data, a clone of a newer one's, is promoted before that one goes;
+ * the run's first, then the lake's copies, C, of NC, below ROOT. A
+ * refusal stops the house's line in that space, for the next prune.
+ * An active version standing nowhere has no line.
+ */
+static void
+line(struct prune *p, const struct pver *v, size_t n, const struct pver *c,
+    size_t nc, char *const root[2])
+{
+	struct pfs *t;
+	uint64_t end;
+	size_t i;
+	int w;
+
+	for (i = 0; i < n; i++) {
+		if (v[i].pv_txg == 0 || beyond(v, n, i, 1) ||
+		    (end = stands(p, RUN, v[i].pv_top)) == 0)
+			continue;
+		for (w = RUN; w >= LAKE; w--) {
+			while ((t = past(p, w, w == RUN ? v : c,
+			    w == RUN ? n : nc, v[i].pv_house, end,
+			    root)) != NULL) {
+				house_prune(p, &p->p_sp[w], t);
+				if (!t->pf_gone)
+					break;
+			}
+		}
+	}
+}
+
+/*
+ * The houses' versions: each house's line; then the run's complete
+ * versions beyond RUN_KEEP whose copy has arrived at their newest, and
+ * the lake's arrived copies beyond LAKE_KEEP that the run holds no
+ * more.
  */
 static void
 houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
@@ -406,14 +503,18 @@ houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
 	const struct psnap *last, *s;
 	const struct pfs *copy;
 	char *root[2], *name;
-	struct pver *v;
-	size_t i, k, n;
+	struct pver *v, *c;
+	size_t i, k, n, nc;
 
 	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
 		root[LAKE] = join(p->p_root[LAKE], "/", kinds[k]);
 		root[RUN] = join(p->p_root[RUN], "/", kinds[k]);
 		n = versions(p, run, root[RUN], &v);
+		nc = versions(p, lake, root[LAKE], &c);
+		line(p, v, n, c, nc, root);
 		for (i = 0; i < n; i++) {
+			if (v[i].pv_txg == 0 || v[i].pv_top->pf_gone)
+				continue;
 			last = &v[i].pv_top->pf_snaps[v[i].pv_top->pf_n - 1];
 			name = join(root[LAKE], v[i].pv_top->pf_name +
 			    strlen(root[RUN]), "");
@@ -424,17 +525,14 @@ houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
 				house_prune(p, run, v[i].pv_top);
 			free(name);
 		}
-		versions_free(v, n);
-		n = versions(p, lake, root[LAKE], &v);
-		for (i = 0; i < n; i++) {
-			name = join(root[RUN], v[i].pv_top->pf_name +
-			    strlen(root[LAKE]), "");
-			if (beyond(v, n, i, lake_keep) &&
-			    fs_of(run, name) == NULL)
-				house_prune(p, lake, v[i].pv_top);
-			free(name);
+		for (i = 0; i < nc; i++) {
+			if (c[i].pv_txg != 0 && !c[i].pv_top->pf_gone &&
+			    beyond(c, nc, i, lake_keep) &&
+			    !on_run(p, root, c[i].pv_top))
+				house_prune(p, lake, c[i].pv_top);
 		}
 		versions_free(v, n);
+		versions_free(c, nc);
 		free(root[LAKE]);
 		free(root[RUN]);
 	}
