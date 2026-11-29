@@ -1656,9 +1656,11 @@ roll_rebase(struct sh_job *j, struct sh_hroll *r, const char *const *argv,
  * foundation's next version have: the oldest save by the clone form
  * onto the version, the result placed, each later save by the dataset
  * form, -u, -b the save before it and the pre-apply snapshot named for
- * it, -m always (plan 7.2 step 3; probe P6). Each run is named as
- * zfs_rebase names it: the clone form's by its result, the dataset
- * form's by its pre-apply snapshot.
+ * it, -m always (plan 7.2 step 3; probe P6), and -qq, so that what the
+ * tool would tell a person to run next is left out: shtetl runs it
+ * (Q-A1). The level is latched in the run's record, so the picker's
+ * -c carries none. Each run is named as zfs_rebase names it: the clone
+ * form's by its result, the dataset form's by its pre-apply snapshot.
  */
 static void
 roll_replay(struct sh_job *j, struct sh_hroll *r, struct hds *d)
@@ -1673,13 +1675,14 @@ roll_replay(struct sh_job *j, struct sh_hroll *r, struct hds *d)
 	next = join(r->hr_copy, d->d_rel, "");
 	onto = join(next, "@", r->hr_next);
 	argv[0] = "-m";
-	argv[1] = "--from";
-	argv[2] = prev;
-	argv[3] = "--onto";
-	argv[4] = onto;
-	argv[5] = "--result";
-	argv[6] = res;
-	argv[7] = NULL;
+	argv[1] = "-qq";
+	argv[2] = "--from";
+	argv[3] = prev;
+	argv[4] = "--onto";
+	argv[5] = onto;
+	argv[6] = "--result";
+	argv[7] = res;
+	argv[8] = NULL;
 	roll_rebase(j, r, argv, res);
 	free(onto);
 	free(next);
@@ -1687,16 +1690,17 @@ roll_replay(struct sh_job *j, struct sh_hroll *r, struct hds *d)
 	for (k = 1; k < r->hr_saves.n_n; k++) {
 		next = join(from, "@", r->hr_saves.n_v[k]);
 		argv[0] = "-m";
-		argv[1] = "-u";
-		argv[2] = "-b";
-		argv[3] = prev;
-		argv[4] = "--from";
-		argv[5] = next;
-		argv[6] = "--onto";
-		argv[7] = res;
-		argv[8] = "--result";
-		argv[9] = r->hr_saves.n_v[k - 1];
-		argv[10] = NULL;
+		argv[1] = "-qq";
+		argv[2] = "-u";
+		argv[3] = "-b";
+		argv[4] = prev;
+		argv[5] = "--from";
+		argv[6] = next;
+		argv[7] = "--onto";
+		argv[8] = res;
+		argv[9] = "--result";
+		argv[10] = r->hr_saves.n_v[k - 1];
+		argv[11] = NULL;
 		ident = join(res, "@", r->hr_saves.n_v[k - 1]);
 		roll_rebase(j, r, argv, ident);
 		free(ident);

@@ -315,7 +315,9 @@ One sequence for both kinds of house:
    clone form rebase onto the foundation version, each later step a
    dataset form rebase with --allow-unrelated, --base the previous
    original save, and its pre-apply snapshot named for that save; -m
-   always, so a conflict that merges three ways clean goes on. The
+   always, so a conflict that merges three ways clean goes on; -qq
+   always, so that zfs_rebase leaves out its advice on what to run
+   next, which shtetl runs itself (18, Q-A1). The
    first step leaves its result read-only, unmounted, its mountpoint
    none; it is placed before the second, readonly off and mounted at
    its own path. A canmount=off placeholder is cloned, not replayed.
@@ -1233,6 +1235,25 @@ rc starts what rc.conf enables. The containers are to start in the
 order their dependencies give, a tree; that is future work, with the
 rest of what a container's `requires` is to mean
 (sprints/future-work.md).
+
+### 2026-11-14 (Q-A1: zfs_rebase -qq)
+
+Asked what to do about zfs_rebase's closing advice ("place it with
+zfs inherit mountpoint ...", "continue with: zfs_rebase -c ... -i"),
+which lands on the person's terminal in an attended roll and is wrong
+there, shtetl running the next step itself (Q-A1, recommended: a way
+in zfs_rebase to leave the advice out), the author answered:
+
+    -qq should silence even the ending tooltip messages
+
+So zfs_rebase gains a second level of its --quiet, -qq, latched in
+the run's record as the first is: beyond the final check's report,
+it leaves out every line, or the part of a line, that names a command
+to run next; refusals, what the run did, why it stopped and the exit
+status stay (zfs_rebase_tool branch qq, 1cbda8e). shtetl passes it at
+every replay start, beside -m (7.2 step 3); the picker's -c carries
+none, the tool refusing it there and reading the level from the
+record.
 
 ### 2026-11-05 (Q-H1: one house's failure at the start; rc scripts)
 

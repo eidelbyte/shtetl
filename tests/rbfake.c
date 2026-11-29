@@ -213,7 +213,7 @@ rf_run(struct sh_job *j, void *arg, struct sh_err *e)
 	if (sh_zfs_open(&z, e) != 0)
 		rf_exit(3);
 	for (i = 0; v[i] != NULL; i++) {
-		if (strcmp(v[i], "-m") == 0)
+		if (strcmp(v[i], "-m") == 0 || strcmp(v[i], "-qq") == 0)
 			continue;
 		if (strcmp(v[i], "-u") == 0)
 			u = 1;

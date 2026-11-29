@@ -712,12 +712,12 @@ main(void)
 	zfake_files(store);
 
 	/*
-	 * W1, W5, W6: web rolled onto V2, its recipe having gained a piece
-	 * and a package: "rolling jail" at once; the jail stopped; the
+	 * W1, W5, W6, W19: web rolled onto V2, its recipe having gained a
+	 * piece and a package: "rolling jail" at once; the jail stopped; the
 	 * final save; the replay per dataset, parent first, the clone form
-	 * then the dataset form; the piece the old house.conf holds not run
-	 * again, the new one run, its own packages installed, the
-	 * foundation's not; the jail started last; the beam told once
+	 * then the dataset form, each -m -qq; the piece the old house.conf
+	 * holds not run again, the new one run, its own packages installed,
+	 * the foundation's not; the jail started last; the beam told once
 	 */
 	made();
 	next();
@@ -735,11 +735,11 @@ main(void)
 	CHECK(is(user(l[0], "shtetl:kind"), "save"));
 	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/web.conf -r web\n",
 	    jails);
-	(void) snprintf(l[1], sizeof (l[1]), "zfs_rebase -m --from " OLD
+	(void) snprintf(l[1], sizeof (l[1]), "zfs_rebase -m -qq --from " OLD
 	    "@%s --onto " RF "/g@" V2 " --result " NEW "\n", cr);
-	(void) snprintf(l[2], sizeof (l[2]), "zfs_rebase -m -u -b " OLD
+	(void) snprintf(l[2], sizeof (l[2]), "zfs_rebase -m -qq -u -b " OLD
 	    "@%s --from " OLD "@%s --onto " NEW " --result %s\n", cr, fin, cr);
-	(void) snprintf(l[3], sizeof (l[3]), "zfs_rebase -m --from " OLD
+	(void) snprintf(l[3], sizeof (l[3]), "zfs_rebase -m -qq --from " OLD
 	    "/usr/local@%s --onto " RF "/g/usr/local@" V2 " --result " NEW
 	    "/usr/local\n", cr);
 	(void) snprintf(l[4], sizeof (l[4]), "pkg -c %s/15.1-releng-U-web "
@@ -1273,11 +1273,12 @@ main(void)
 	    is(user(OLD, "shtetl:stall"), "frozen"));
 
 	/*
-	 * Q14: shtetl roll web attended, the root's dataset form stopping
-	 * at its conflicts: next the picker, zfs_rebase -c -m -i the run's
-	 * pre-apply snapshot, on the person's descriptors, web down
-	 * meanwhile; answered, the roll goes on and ends active, the person
-	 * told 0 and nothing, syslog nothing
+	 * Q14, W19: shtetl roll web attended, the root's dataset form
+	 * stopping at its conflicts: next the picker, zfs_rebase -c -m -i
+	 * the run's pre-apply snapshot (no -qq: the start latched it), on
+	 * the person's descriptors, web down meanwhile; answered, the roll
+	 * goes on and ends active, the person told 0 and nothing, syslog
+	 * nothing
 	 */
 	{
 		int fd;
