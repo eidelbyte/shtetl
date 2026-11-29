@@ -133,8 +133,9 @@ mac, the box out of reach.
   next prune. The new version takes the name the lake's old copy still
   holds, on the same foundation version, so the line no longer reaches
   that copy, and every stream of the beam to it fails: Q-B1's stall.
-  It needs a person's hold or clone on the lake. Recommended: leave it
-  to the person, as Q-B1 ruled.
+  It needs a person's hold or clone on the lake. Ruled the same day
+  (plan 18, Q-R3): left to the person, as Q-B1's stalls are ("that's
+  not something we're going to solve").
 - The queue is m5-queue's rule again, restored as it was before
   349ca32, not rewritten.
 - The marker of m5-owned plays no part: the swap lets it go before the
@@ -279,8 +280,10 @@ mac, the box out of reach.
 
 ## Commits
 
-d510128 (matrix and Q-R3), 573b27c (the prune's line), 7b0682d (the
-line placed by the run's createtxgs, a test), 5a353ce (the house: the
-freeze, the queue, the undo), 6a83591 (the freeze's order, a test),
-and this worklog's, with the plan, m5-restore's worklog, m5-owned's
-gotcha, docs/configuration.md and the tracker.
+77c4b36 (matrix and Q-R3), 79bf34a (the prune's line), 7606041 (the
+line placed by the run's createtxgs, a test), 7235064 (the house: the
+freeze, the queue, the undo), 0a3f4ee (the freeze's order, a test),
+and 80aa575, this worklog's, with the plan, m5-restore's worklog,
+m5-owned's gotcha, docs/configuration.md and the tracker: d510128,
+573b27c, 7b0682d, 5a353ce, 6a83591 and 45f9490 before they were
+rebased onto the box's commits of the same day.

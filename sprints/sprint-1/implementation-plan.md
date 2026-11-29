@@ -1544,10 +1544,10 @@ because it is broken. Its own datasets go with it: the restored
 version's www stays as that version holds it, and what www gained on
 the newer one is destroyed. The restore freezes the house
 (`shtetl:stall` "frozen" set on the restored version, 7.2), so
-nothing rolls it until
-`shtetl roll H`. A roll after it is a fresh build onto the next
-foundation version, as any roll is, from the restored version's
-saves, and its name is free, the version that had it gone. So the
+nothing rolls it until `shtetl roll H`. A roll after it is a fresh
+build onto the next foundation version, as any roll is, from the
+restored version's saves, and its name is free, the version that had
+it gone. So the
 queue reads the run alone, as it did before m5-restore, and the rule
 m5-restore built for it (O14), which read the lake, goes. The run is
 the authority; the lake is its archive, and nothing a roll does turns
@@ -1560,3 +1560,20 @@ as built (O8, 8.2): the union of what every house needs, with the
 forward versions a house rolls through. No verb removes a house yet;
 when one does, its versions stop counting. A house version brought
 back always finds its foundation version on the run.
+
+### 2026-11-29 (Q-R3: a revert the lake refuses, left to the person)
+
+Asked, of m5-revert, what to do where the lake refuses its part of a
+revert, a person's hold or clone on the lake's copy, and the person
+then runs `shtetl roll H` before seeing to it, so that the new
+version takes the name the lake's old copy still holds and every
+stream of the beam to it fails (Q-R3, recommended: leave it to the
+person, as Q-B1 ruled for the beam's other stalls that do not heal),
+the author answered:
+
+    yeah that's not something we're going to solve
+
+So it is left to the person, as built: the prune says its refusal in
+syslog and status, status shows the stream's failure ("beam failing
+WHY", 8.1), and the person destroys the lake's old copy by hand
+(tests/MATRIX.md O31).
