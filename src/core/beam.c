@@ -10,6 +10,12 @@
  * that lands its base, and, for a copy not there yet, the one that
  * makes its parent.
  *
+ * A restore asked (m5-restore) is planned by the same rule the other
+ * way, from the lake's copy of a house version to its place on the
+ * run, after the copies' streams; a house version on the run not yet
+ * complete is neither sent nor given its properties, so a restore's
+ * and a roll's under way are left alone.
+ *
  * A pass runs the look's streams one at a time, in the order planned,
  * each a job of one forked call. One that fails is said; one that
  * needs a stream that failed is not run; neither holds up the rest. A
@@ -49,6 +55,7 @@ struct bfs {
 	struct bsnap	*bf_snaps;	/* oldest first */
 	size_t		bf_n;
 	int		bf_done;	/* its streams planned */
+	int		bf_part;	/* a top of the run's not complete */
 	struct bstream	*bf_by;		/* the stream making it, or NULL */
 };
 
@@ -60,7 +67,9 @@ struct bspace {
 
 /*
  * A stream of a pass: SNAP sent from FROM as TO, a clone of ORIGIN;
- * with SNAP NULL, the receive on TO resumed. KEY is its top's.
+ * with SNAP NULL, TO a clone of ORIGIN made, or without ORIGIN the
+ * receive on TO resumed. KEY is its top's; HOUSE, the shtetl:house of
+ * the run's top a restore's stream makes.
  */
 struct bstream {
 	struct sh_beam	*bt_beam;
@@ -69,6 +78,7 @@ struct bstream {
 	char		*bt_from;
 	char		*bt_to;
 	char		*bt_origin;
+	char		*bt_house;
 	struct bstream	*bt_need[2];	/* the streams it needs landed */
 	int		bt_failed;	/* or one it needs did */
 	struct bstream	*bt_next;	/* the pass's, in order */
@@ -80,6 +90,17 @@ struct bpull {
 	void		(*bp_done)(void *, const char *, const char *);
 	void		*bp_arg;
 	struct bpull	*bp_next;
+};
+
+/* A restore asked for: the lake's TOP, its HOUSE, and whom to tell. */
+struct brestore {
+	char		*br_top;
+	char		*br_house;
+	char		*br_key;	/* its top's, once taken */
+	int		br_gone;	/* the lake holding no TOP */
+	void		(*br_done)(void *, const char *, const char *);
+	void		*br_arg;
+	struct brestore	*br_next;
 };
 
 /* A convergence's failures: each one's top, and why. */
@@ -103,6 +124,7 @@ struct sh_beam {
 	struct bstream		*b_cur;		/* the stream under way */
 	struct sh_err		b_lerr;		/* what it says, in its log */
 	struct bpull		*b_pulls;	/* not yet told */
+	struct brestore		*b_restores;	/* not yet told */
 };
 
 /* The roots below both spaces' roots, the owner's space named. */
@@ -410,6 +432,7 @@ pass_free(struct sh_beam *b)
 		free(t->bt_from);
 		free(t->bt_to);
 		free(t->bt_origin);
+		free(t->bt_house);
 		free(t);
 	}
 	b->b_tail = &b->b_pass;
@@ -436,11 +459,28 @@ resumes(struct sh_beam *b, const struct bspace *r, const char *pair,
 	}
 }
 
+/* TO added to R as the copy T makes, T needing the one making its parent. */
+static struct bfs *
+making(struct bspace *r, struct bstream *t, const char *to)
+{
+	const struct bfs *p;
+	char *parent = sh_strdup(to);
+
+	*strrchr(parent, '/') = '\0';
+	p = fs_of(r, parent);
+	free(parent);
+	t->bt_need[1] = p != NULL ? p->bf_by : NULL;
+	(void) fs_add(r, to);
+	r->sp_fs[r->sp_n - 1].bf_by = t;
+	return (&r->sp_fs[r->sp_n - 1]);
+}
+
 /*
  * The streams that bring F's copy TO, in R, to F, in S, of the top
  * KEY: added to the pass, and to R as the copies they make, with what
- * each needs. With PULLED, "@v", where R holds nothing of F's history,
- * from F's snapshot of that name on.
+ * each needs; for a copy not there whose every snapshot R holds, a
+ * clone of R's of the newest. With PULLED, "@v", where R holds nothing
+ * of F's history, from F's snapshot of that name on.
  */
 static void
 plan(struct sh_beam *b, const struct bspace *s, struct bspace *r,
@@ -449,14 +489,20 @@ plan(struct sh_beam *b, const struct bspace *s, struct bspace *r,
 {
 	const struct bsnap *from, *at;
 	struct bstream *t;
-	struct bfs *c, *p;
-	char *name, *parent;
+	struct bfs *c;
+	char *name;
 	size_t i, own;
 
 	from = base(s, f, r, &own);
 	for (i = 0; from == NULL && pulled != NULL && i < f->bf_n; i++) {
 		if (strcmp(strchr(f->bf_snaps[i].bs_name, '@'), pulled) == 0)
 			own = i;
+	}
+	if (from != NULL && own == f->bf_n && fs_of(r, to) == NULL) {
+		at = held(r, from->bs_guid);
+		t = stream(b, key, NULL, NULL, to, at->bs_name);
+		t->bt_need[0] = at->bs_by;
+		(void) making(r, t, to);
 	}
 	for (i = own; i < f->bf_n; i++) {
 		name = join(to, strchr(f->bf_snaps[i].bs_name, '@'), "");
@@ -466,19 +512,59 @@ plan(struct sh_beam *b, const struct bspace *s, struct bspace *r,
 		    from->bs_name : NULL, name, at != NULL && c == NULL ?
 		    at->bs_name : NULL);
 		t->bt_need[0] = at != NULL ? at->bs_by : NULL;
-		if (c == NULL) {
-			parent = sh_strdup(to);
-			*strrchr(parent, '/') = '\0';
-			p = fs_of(r, parent);
-			free(parent);
-			t->bt_need[1] = p != NULL ? p->bf_by : NULL;
-			(void) fs_add(r, to);
-			c = &r->sp_fs[r->sp_n - 1];
-			c->bf_by = t;
-		}
+		if (c == NULL)
+			c = making(r, t, to);
 		snap_put(c, name, f->bf_snaps[i].bs_guid, t);
 		from = &f->bf_snaps[i];
 	}
+}
+
+/* The top F is or is in, below ROOT in S. */
+static const struct bfs *
+top_of(const struct bspace *s, const struct bfs *f, const char *root)
+{
+	size_t n = strlen(root) + 1;
+	const struct bfs *g;
+	char *top;
+
+	n += strcspn(f->bf_name + n, "/");
+	top = sh_strdup(f->bf_name);
+	top[n] = '\0';
+	g = fs_of(s, top);
+	free(top);
+	return (g);
+}
+
+/*
+ * Each top below ROOT in S, a house version on the run, marked part
+ * where no snapshot of it holds shtetl:kind create or update: one not
+ * complete is its roll's or its restore's (plan 8.2), and the beam
+ * leaves it alone. 0, or -1 said to E.
+ */
+static int
+parts(struct sh_zfs *z, struct bspace *s, const char *root,
+    struct sh_err *e)
+{
+	struct bfs *f;
+	char kind[16];
+	size_t i, k;
+	int r;
+
+	for (i = 0; i < s->sp_n; i++) {
+		f = &s->sp_fs[i];
+		if (!below(f->bf_name, root) ||
+		    strchr(f->bf_name + strlen(root) + 1, '/') != NULL)
+			continue;
+		f->bf_part = 1;
+		for (k = 0; f->bf_part && k < f->bf_n; k++) {
+			if ((r = sh_zfs_user(z, f->bf_snaps[k].bs_name,
+			    "shtetl:kind", kind, sizeof (kind), e)) < 0)
+				return (-1);
+			f->bf_part = r != 0 || (strcmp(kind, "create") != 0 &&
+			    strcmp(kind, "update") != 0);
+		}
+	}
+	return (0);
 }
 
 /* The version, "@v", a pull asks of the foundations' top KEY, or NULL. */
@@ -518,7 +604,7 @@ streams(struct sh_beam *b, struct bspace *s, struct bspace *r,
 		for (k = 0; k < s->sp_n; k++) {
 			f = &s->sp_fs[k];
 			if (f->bf_done || !below(f->bf_name, sroot) ||
-			    !ready(s, f, sroot))
+			    !ready(s, f, sroot) || top_of(s, f, sroot)->bf_part)
 				continue;
 			f->bf_done = 1;
 			placed++;
@@ -535,6 +621,42 @@ streams(struct sh_beam *b, struct bspace *s, struct bspace *r,
 			free(top);
 		}
 	} while (placed > 0);
+}
+
+/*
+ * The streams of each restore asked of a top below SROOT, in S, the
+ * lake, to its place below RROOT, in R, the run, as plan plans a copy's,
+ * a parent first; none where its top failed in this convergence. The
+ * stream making the run's top makes it the house's.
+ */
+static void
+restores(struct sh_beam *b, const struct bspace *s, struct bspace *r,
+    const char *pair, const char *sroot, const char *rroot)
+{
+	const struct bfs *f;
+	struct brestore *p;
+	struct bfs *c;
+	char *to;
+	size_t k;
+
+	for (p = b->b_restores; p != NULL; p = p->br_next) {
+		if (p->br_key != NULL || !below(p->br_top, sroot))
+			continue;
+		p->br_key = topkey(pair, p->br_top, sroot);
+		p->br_gone = fs_of(s, p->br_top) == NULL;
+		for (k = 0; !failed(b, p->br_key) && k < s->sp_n; k++) {
+			f = &s->sp_fs[k];
+			if (strcmp(f->bf_name, p->br_top) != 0 &&
+			    !below(f->bf_name, p->br_top))
+				continue;
+			to = join(rroot, f->bf_name + strlen(sroot), "");
+			plan(b, s, r, f, p->br_key, to, NULL);
+			if (strcmp(f->bf_name, p->br_top) == 0 &&
+			    (c = fs_of(r, to)) != NULL && c->bf_by != NULL)
+				c->bf_by->bt_house = sh_strdup(p->br_house);
+			free(to);
+		}
+	}
 }
 
 /* A walk of properties: the shtetl:* ones, "PROP=VALUE" each. */
@@ -691,7 +813,7 @@ props(struct sh_beam *b, const struct bspace *s, const struct bspace *r,
 
 	for (k = s->sp_n; rc == 0 && k > 0; k--) {
 		f = &s->sp_fs[k - 1];
-		if (!below(f->bf_name, sroot))
+		if (!below(f->bf_name, sroot) || top_of(s, f, sroot)->bf_part)
 			continue;
 		to = join(rroot, f->bf_name + strlen(sroot), "");
 		if (fs_of(r, to) != NULL)
@@ -705,10 +827,25 @@ static int
 beam_send(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct bstream *t = arg;
+	struct sh_zprop p = { "shtetl:house", t->bt_house };
 
 	(void) j;
 	return (sh_zfs_send(t->bt_beam->b_env->be_z, t->bt_snap, t->bt_from,
-	    t->bt_to, t->bt_origin, NULL, 0, e));
+	    t->bt_to, t->bt_origin, &p, t->bt_house != NULL, e));
+}
+
+/* A copy whose every snapshot its space holds: a clone, as a receive. */
+static int
+beam_clone(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct bstream *t = arg;
+	struct sh_zprop p[2] = {
+		{ "canmount", "noauto" }, { "shtetl:house", t->bt_house }
+	};
+
+	(void) j;
+	return (sh_zfs_clone(t->bt_beam->b_env->be_z, t->bt_origin, t->bt_to,
+	    p, t->bt_house != NULL ? 2 : 1, e));
 }
 
 static int
@@ -781,9 +918,41 @@ pulls(struct sh_beam *b)
 }
 
 /*
- * The convergence over: the pulls told, then the prune, its refusal a
- * failure of it; the next one's wait, and the next, at once when B was
- * told meanwhile or a pull waits.
+ * Each restore this convergence took told: the run's top, or why its
+ * top or the look failed, or that the lake has no such top.
+ */
+static void
+restored(struct sh_beam *b)
+{
+	struct brestore **pp = &b->b_restores, *p;
+	char *copy, *gone;
+	const char *why;
+
+	while ((p = *pp) != NULL) {
+		if (p->br_key == NULL) {
+			pp = &p->br_next;
+			continue;
+		}
+		*pp = p->br_next;
+		copy = join(b->b_env->be_run, p->br_top +
+		    strlen(b->b_env->be_lake), "");
+		gone = join(p->br_top, ": no such filesystem", "");
+		if ((why = failure(b, p->br_key)) == NULL && p->br_gone)
+			why = gone;
+		p->br_done(p->br_arg, why == NULL ? copy : NULL, why);
+		free(gone);
+		free(copy);
+		free(p->br_top);
+		free(p->br_house);
+		free(p->br_key);
+		free(p);
+	}
+}
+
+/*
+ * The convergence over: the pulls and the restores told, then the
+ * prune, its refusal a failure of it; the next one's wait, and the
+ * next, at once when B was told meanwhile or a pull waits.
  */
 static void
 beam_end(struct sh_beam *b)
@@ -797,6 +966,7 @@ beam_end(struct sh_beam *b)
 	int rc;
 
 	pulls(b);
+	restored(b);
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&e, f, "");
 	rc = env->be_done(env->be_darg, &e);
@@ -851,11 +1021,14 @@ beam_next(struct sh_beam *b)
 		beam_look(b);
 		return;
 	}
-	step = join(t->bt_snap != NULL ? "send " : "resume ",
-	    t->bt_snap != NULL ? t->bt_snap : t->bt_to, "");
+	if (t->bt_snap != NULL)
+		step = join("send ", t->bt_snap, "");
+	else
+		step = join(t->bt_origin != NULL ? "clone " : "resume ",
+		    t->bt_to, "");
 	sh_job_init(&b->b_job, b->b_env->be_log, stream_end, b);
 	sh_job_fork(&b->b_job, step, t->bt_snap != NULL ? beam_send :
-	    beam_resume, t);
+	    t->bt_origin != NULL ? beam_clone : beam_resume, t);
 	free(step);
 	sh_job_run(&b->b_job, b->b_env->be_kq);
 }
@@ -903,6 +1076,11 @@ beam_look(struct sh_beam *b)
 	if (space_read(env->be_z, root[0], &sp[0], &e) != 0 ||
 	    space_read(env->be_z, root[1], &sp[1], &e) != 0)
 		goto out;
+	for (i = 0; i < NPAIRS; i++) {
+		if (!pairs[i].bp_lake && parts(env->be_z, &sp[0], own[i],
+		    &e) != 0)
+			goto out;
+	}
 	for (i = 0; i < NPAIRS; i++)
 		resumes(b, &sp[!pairs[i].bp_lake], pairs[i].bp_name, copy[i]);
 	/* the properties of the copies there before this look's streams */
@@ -916,6 +1094,12 @@ beam_look(struct sh_beam *b)
 		o = pairs[i].bp_lake;
 		streams(b, &sp[o], &sp[!o], pairs[i].bp_name, own[i], copy[i],
 		    o);
+	}
+	/* a restore's, after them: what they plan of the run is read so */
+	for (i = 0; i < NPAIRS; i++) {
+		if (!pairs[i].bp_lake)
+			restores(b, &sp[1], &sp[0], pairs[i].bp_name, copy[i],
+			    own[i]);
 	}
 	rc = 0;
 out:
@@ -994,6 +1178,29 @@ sh_beam_pull(struct sh_beam *b, const char *snap,
 }
 
 void
+sh_beam_restore(struct sh_beam *b, const char *top, const char *house,
+    void (*done)(void *arg, const char *copy, const char *why), void *arg)
+{
+	struct brestore *p = sh_calloc(1, sizeof (*p));
+	struct kevent ev;
+
+	p->br_top = sh_strdup(top);
+	p->br_house = sh_strdup(house);
+	p->br_done = done;
+	p->br_arg = arg;
+	p->br_next = b->b_restores;
+	b->b_restores = p;
+	/* from the loop, so that DONE is never told inside this call */
+	if (b->b_busy) {
+		b->b_again = 1;
+	} else {
+		EV_SET(&ev, (uintptr_t)b, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0,
+		    1, b);
+		(void) kevent(b->b_env->be_kq, &ev, 1, NULL, 0, NULL);
+	}
+}
+
+void
 sh_beam_timer(struct sh_beam *b)
 {
 	/* one under way sets the timer again at its end */
@@ -1021,6 +1228,7 @@ sh_beam_stop(struct sh_beam *b)
 	struct kevent ev;
 
 	struct bpull *p;
+	struct brestore *q;
 
 	if (b->b_busy)
 		sh_job_stop(&b->b_job, b->b_env->be_kq);
@@ -1029,6 +1237,13 @@ sh_beam_stop(struct sh_beam *b)
 		b->b_pulls = p->bp_next;
 		free(p->bp_snap);
 		free(p);
+	}
+	while ((q = b->b_restores) != NULL) {
+		b->b_restores = q->br_next;
+		free(q->br_top);
+		free(q->br_house);
+		free(q->br_key);
+		free(q);
 	}
 	EV_SET(&ev, (uintptr_t)b, EVFILT_TIMER, EV_DELETE, 0, 0, NULL);
 	(void) kevent(b->b_env->be_kq, &ev, 1, NULL, 0, NULL);

@@ -1039,6 +1039,97 @@ main(void)
 	done();
 
 	/*
+	 * O1: V1's copy on the lake restored, V1 gone from the run as the
+	 * prune leaves it, V2's www, cloned from V1's final save s2,
+	 * promoted; g's copy holding v1 (O8). The root and var clone
+	 * streams onto the copy's v1, found by guid, then incrementals;
+	 * www, whose every snapshot the run holds, a clone of V2's s2; db,
+	 * whose history it holds none of, a full stream; the top web's
+	 * from its birth, no kind copied; told once, before the prune
+	 */
+	beamed();
+	house1();
+	mk(RC "/V1/db");
+	take(RC "/V1", "s2", "save");
+	clone(RF "/g@v2", RC "/V2");
+	clone(RF "/g/var@v2", RC "/V2/var");
+	clone(RC "/V1/www@s2", RC "/V2/www");
+	take(RC "/V2", "u", "update");
+	CHECK(is(again(), "beam converged\n"));
+	CHECK(sh_zfs_promote(z, RC "/V2/www", &c.c_err) == 0);
+	destroy(RC "/V1");
+	mark();
+	told_n = 0;
+	prunes = 0;
+	sh_beam_restore(b, LC "/V1", "web", told, NULL);
+	CHECK(told_n == 0 && one(5000) && is(settle(), "beam converged\n"));
+	CHECK(told_n == 1 && is(told_copy, RC "/V1") && is(told_why, "") &&
+	    told_prunes == 0 && prunes == 1);
+	CHECK(is(origin(RC "/V1"), RF "/g@v1") &&
+	    is(origin(RC "/V1/var"), RF "/g/var@v1") &&
+	    is(origin(RC "/V1/www"), RC "/V2/www@s2") &&
+	    is(origin(RC "/V1/db"), ""));
+	CHECK(same(LC "/V1@c", RC "/V1@c") && same(LC "/V1@s2", RC "/V1@s2") &&
+	    same(LC "/V1/var@s2", RC "/V1/var@s2") &&
+	    same(LC "/V1/db@s2", RC "/V1/db@s2"));
+	CHECK(before("# send " LC "/V1@c\n", "# send " LC "/V1/var@c\n") &&
+	    count("# clone " RC "/V1/www\n") == 1 &&
+	    count("# send " LC "/V1/www") == 0);
+	CHECK(is(zfake_local(RC "/V1", "shtetl:house"), "web") &&
+	    is(zfake_local(RC "/V1", "canmount"), "noauto") &&
+	    is(zfake_local(RC "/V1/www", "canmount"), "noauto") &&
+	    zfake_local(RC "/V1/var", "shtetl:house") == NULL &&
+	    is(user(RC "/V1@c", "shtetl:kind"), "(unset)") &&
+	    is(user(RC "/V1@s2", "shtetl:kind"), "(unset)"));
+	/*
+	 * O4: not complete on the run, V1 is left alone: its copy's
+	 * properties as they were, nothing sent
+	 */
+	mark();
+	CHECK(is(again(), "beam converged\n") && count("# send ") == 0 &&
+	    is(user(LC "/V1@c", "shtetl:kind"), "create") &&
+	    is(user(LC "/V1@s2", "shtetl:kind"), "save"));
+	/*
+	 * O5: complete, its update snapshot taken: sent, www's an
+	 * incremental from the snapshot it is a clone of; the copy's
+	 * kinds made V1's, the old ones let go; arrived
+	 */
+	take(RC "/V1", "r", "update");
+	mark();
+	CHECK(is(again(), "beam converged\n"));
+	CHECK(same(RC "/V1@r", LC "/V1@r") &&
+	    same(RC "/V1/www@r", LC "/V1/www@r") &&
+	    same(RC "/V1/db@r", LC "/V1/db@r"));
+	CHECK(is(user(LC "/V1@r", "shtetl:kind"), "update") &&
+	    is(user(LC "/V1@c", "shtetl:kind"), "(unset)") &&
+	    count("# arrived " LC "/V1@r\n") == 1);
+	/* O2: a version the run holds still: nothing sent, told */
+	mark();
+	told_n = 0;
+	sh_beam_restore(b, LC "/V2", "web", told, NULL);
+	CHECK(one(5000) && is(settle(), "beam converged\n") && told_n == 1 &&
+	    is(told_copy, RC "/V2") && count("# send ") == 0 &&
+	    count("# clone ") == 0);
+	/*
+	 * O3: a top the lake does not hold: told so; a restore whose
+	 * stream fails: told the failure, once, nothing destroyed
+	 */
+	told_n = 0;
+	sh_beam_restore(b, LC "/V9", "web", told, NULL);
+	CHECK(one(5000) && is(settle(), "beam converged\n") && told_n == 1 &&
+	    is(told_copy, "") &&
+	    is(told_why, LC "/V9: no such filesystem"));
+	destroy(RC "/V1");
+	zfake_fail("send");
+	told_n = 0;
+	sh_beam_restore(b, LC "/V1", "web", told, NULL);
+	CHECK(one(5000) && strncmp(settle(), "beam failing send ", 18) == 0);
+	CHECK(told_n == 1 && is(told_copy, "") &&
+	    strstr(told_why, "send failed as asked") != NULL &&
+	    !there(RC "/V1") && there(LC "/V1@c"));
+	done();
+
+	/*
 	 * P21: the prune told once at the end of each convergence; P22:
 	 * its refusal a failure of it, said once to syslog and in status,
 	 * and in the log; the next ending well, converged

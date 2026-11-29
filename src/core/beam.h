@@ -7,7 +7,11 @@
  * order: a foundation version before any house version cloned from
  * it. A foundation is on the run only while a house there needs it
  * (ruled 2026-11-03): the beam brings a copy there up to date and
- * makes none; a pull from a version on, a house's, does.
+ * makes none; a pull from a version on, a house's, does. A house
+ * version on the run that is not complete, no snapshot of its top
+ * holding shtetl:kind create or update, is its roll's or its
+ * restore's, and the beam leaves it alone: nothing sent of it, and its
+ * copy's properties as they were (m5-restore).
  *
  * A convergence is looks, each followed by a pass of the streams it
  * planned. A look reads both spaces. Each receive to resume below a
@@ -26,10 +30,13 @@
  *     is sent, oldest first, a parent before its children and a clone's
  *     origin before it: an incremental onto a copy there, a clone
  *     stream onto that space's snapshot of the guid for a copy not
- *     there, a full stream where none of the history is held.
+ *     there, a full stream where none of the history is held; a copy
+ *     not there whose every snapshot that space holds is a clone of
+ *     its snapshot of the newest's guid.
  *
  * Each stream is a call in a child of its own (sh_job_fork), its words
- * in the log, "# send SNAP" or "# resume DS" as it begins. One that
+ * in the log, "# send SNAP", "# resume DS" or "# clone DS" as it
+ * begins. One that
  * fails is said, "# failed: why" in the log, and nothing is destroyed:
  * a broken stream is a receive to resume. The streams that need it, the
  * dataset's later ones, and those making a copy below the one it was
@@ -90,6 +97,21 @@ void sh_beam_converge(struct sh_beam *b);
  * convergence under way.
  */
 void sh_beam_pull(struct sh_beam *b, const char *snap,
+    void (*done)(void *arg, const char *copy, const char *why), void *arg);
+
+/*
+ * A restore (m5-restore, plan 8.1): the lake's copy of a house version,
+ * TOP, <lake>/containers/V or <lake>/systems/V, brought back to the
+ * run, <run>/containers/V, by the rule the copies' streams keep, found
+ * by guid in the run, a parent first; the run's top made HOUSE's,
+ * shtetl:house, by the stream that makes it, and nothing else of the
+ * lake's copied: the version is not complete on the run until its
+ * house makes it so. DONE is told with ARG once, at the end of the
+ * convergence that took it and before its prune, with the run's top,
+ * or with why: its top or the look failed, or the lake has no TOP. B
+ * converges at once, or after the convergence under way.
+ */
+void sh_beam_restore(struct sh_beam *b, const char *top, const char *house,
     void (*done)(void *arg, const char *copy, const char *why), void *arg);
 
 /* B's timer, the event of the kqueue whose udata is B: B converges. */
