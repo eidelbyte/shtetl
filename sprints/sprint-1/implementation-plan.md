@@ -261,6 +261,23 @@ pruned. While an update builds a new version, that one is mounted
 beside it at its own path, since zfs_rebase reads every side at its
 mountpoint (section 12); the swap ends it.
 
+PROPOSAL (m5-owned, the issue's): a version the house is making is
+its house's in ZFS from before it exists. A roll's is made by
+zfs_rebase's clone form and gets its `shtetl:house` only when it is
+placed, after that run's done (7.2 step 3); a restore's gets it from
+the receive, which a stream cut on the box may not keep (8.1). So
+before it asks zfs_rebase or the beam to make one, the house names it
+on its active version's root, `shtetl:making`, the new version's
+root's dataset name, and lets the name go when it is done with it: at
+the swap (7.3), or at the undoing once the version is destroyed. As
+built, the name is read as the root itself holds it, as zfs_rebase
+reads its record: the root's children inherit it, and an inherited
+value names nothing. Starting, a version a house's version names so
+is that house's, whatever its own properties say (7.2, the crash).
+The beam makes a copy's `shtetl:*` its owner's (8.1), so the lake's
+copy of the active version carries the name while it stands, and lets
+it go at the convergence after; nothing reads it there.
+
 The active version is the house's newest complete version (PROPOSAL,
 probe P2). Complete means it holds its create or update snapshot,
 which an update takes last (7.2 step 7), and an update that fails
@@ -316,7 +333,9 @@ One sequence for both kinds of house:
 1. stop the house (7.3);
 2. the final save, on the active version;
 3. replay onto the next foundation version, into the new version, the
-   active version's saves, as many as roll.depth allows. For each
+   active version's saves, as many as roll.depth allows; the new
+   version named first on the active version's root, `shtetl:making`
+   (7.1, PROPOSAL), before zfs_rebase is asked to make it. For each
    dataset that came from the foundation, parent first, one zfs_rebase
    a save: main's history replay, ruled 2026-10-09 -- the first step a
    clone form rebase onto the foundation version, each later step a
@@ -354,10 +373,13 @@ One sequence for both kinds of house:
 
 The house is down from step 1 to step 9. A failure or a conflict in
 steps 3 to 7 destroys the new version, aborting any zfs_rebase run on
-it; the house is back on its last working foundation, its active
-version is started again, and it stalls (7.4). Steps 2 to 7 write only
-into the new version and a snapshot of the active one, so nothing
-needs putting back, and step 9 runs on every way out.
+it, and then lets its name on the active version go (as built,
+m5-owned: kept where the destroy is refused, for the next start); the
+house is back on its last working foundation, its active version is
+started again, and it stalls (7.4). Steps 2 to 7 write only into the
+new version, a snapshot of the active one and the active one's
+`shtetl:making`, so nothing needs putting back, and step 9 runs on
+every way out.
 
 After a roll: the prune (8.2), then the next foundation version
 waiting, if any.
@@ -365,7 +387,17 @@ waiting, if any.
 A crash during a roll is not a failure. Starting, the actor finds a
 version that is not complete and destroys it, and the roll runs again;
 a complete version that is not yet the one mounted is a swap left
-undone, and it is done.
+undone, and it is done. As built (m5-owned, PROPOSAL): the house's
+versions are those carrying its `shtetl:house` and the one a version
+of it names in `shtetl:making`, whatever that one's own properties
+say, so a crash in the root's clone form, at its conflicts gate, or
+before its result is placed leaves nothing the start cannot find. The
+version named, not complete, is destroyed as any is, every open
+zfs_rebase run on it aborted first (a clone form's abort takes its
+result away), and the name let go once it is gone; a name naming no
+version, the crash having come before anything was made, or a
+complete one, the swap cut short, is let go at the start, and nothing
+is destroyed for it.
 
 ### 7.3 Stop, swap, start: the one difference
 
@@ -378,17 +410,22 @@ undone, and it is done.
 Containers (PROPOSAL, probe P2). The jail's path is /containers/
 <house>, the same for every version. The swap unmounts the active
 version and puts its mountpoint back to its own path, then sets the
-new version's to /containers/<house>. At each start the host writes
-/etc/jail.conf.d/<house>.conf whole from the active version's shaken
-recipe, read from its create or update snapshot (section 5), and never
-reads it back. The jail is made and removed from that block: jail -r
-undoes mount.devfs, and its other removal steps, only for a jail its
-configuration names (usr.sbin/jail/jail.c; box run 1, 14.1). Setting
-the new version's mountpoint while it is mounted at its own path moves
-it and its children to /containers/<house> (libzfs remounts them; box
-run 2, P2.5). ZFS mounts a second dataset over the same path without a
-word (P2.7), so keeping one version mounted is shtetl's to do: the
-swap unmounts the old one first.
+new version's to /containers/<house>. As built (m5-owned, PROPOSAL):
+with its mountpoint the old version lets go of its `shtetl:making`
+(7.1), the new version being complete and carrying its own
+`shtetl:house`; a swap cut short before that leaves the name naming a
+complete version, which the next start keeps and lets the name go. At
+each start the host writes /etc/jail.conf.d/<house>.conf whole from
+the active version's shaken recipe, read from its create or update
+snapshot (section 5), and never reads it back. The jail is made and
+removed from that block: jail -r undoes mount.devfs, and its other
+removal steps, only for a jail its configuration names
+(usr.sbin/jail/jail.c; box run 1, 14.1). Setting the new version's
+mountpoint while it is mounted at its own path moves it and its
+children to /containers/<house> (libzfs remounts them; box run 2,
+P2.5). ZFS mounts a second dataset over the same path without a word
+(P2.7), so keeping one version mounted is shtetl's to do: the swap
+unmounts the old one first.
 
 As built (m5-jail): the block holds what main's did (ruled 2026-10-14
 on main) and then the house's jailconf; the shaken recipe is read
@@ -510,7 +547,9 @@ foundation version from zlake to zrun.
 As built (m5-restore): `shtetl restore H VERSION`, VERSION a version
 of H the lake keeps, one dataset's name below lake/containers, as
 status and beam.log name it, H's by its shtetl:house; H's active
-version is refused. The house asks the beam (sh_beam_restore), which
+version is refused. The house names <run>/containers/VERSION on its
+active version's root, `shtetl:making` (7.1; m5-owned, PROPOSAL), and
+asks the beam (sh_beam_restore), which
 plans the lake's copy's tree to run/containers by the rule above, the
 other way, found by guid in the run: a dataset from the foundation a
 clone stream onto the run's copy's version (which O8 of 8.2 keeps
@@ -532,15 +571,20 @@ and the newest (PROPOSAL, the issue's: a house version is ordered by
 its newest create or update snapshot, 8.2); the swap (7.3); the start.
 A failure before the update snapshot, the beam's among them, starts
 the old version again and destroys what there is of the restored one
-where it is not complete, unstalled; after it, the next start finishes
-the swap. A crash before the update snapshot leaves a version that is
-not complete, which the next start destroys, a receive to resume on it
-taken away first. The old active version stays a previous one, and the
-prune counts it as any. Ruled 2026-11-29 (18, Q-R1), the work
-m5-revert's: a restore is a revert. Once the restored version is
-active, every version of H newer than it is destroyed, on the run and
-on the lake, since it is the broken one the person went back from;
-and the restore freezes H.
+where it is not complete, unstalled, then lets the name go; after it,
+the next start finishes the swap, which lets it go. A crash before
+the update snapshot leaves a version that is not complete, which the
+next start destroys, a receive to resume on it taken away first. As
+built (m5-owned): the start finds it by the active version's
+`shtetl:making` whatever its own properties say, so a stream cut with
+no `shtetl:house` on the top, as the box may leave one (Z19's box
+note), is cleaned as one that kept it; a version the run held, its
+restore cut so, is complete, and kept, a previous one. The old active
+version stays a previous one, and the prune counts it as any. Ruled
+2026-11-29 (18, Q-R1), the work m5-revert's: a restore is a revert.
+Once the restored version is active, every version of H newer than it
+is destroyed, on the run and on the lake, since it is the broken one
+the person went back from; and the restore freezes H.
 
 ### 8.2 Prune
 
@@ -608,7 +652,7 @@ prune: why", and as a line of status while it fails (ruled
 | actor | one per | reads when it starts | takes | tells |
 |-------|---------|----------------------|-------|-------|
 | foundation | foundation recipe | its newest snapshot; written@ since it; `shtetl:stall` | roll, pkg | version, stall |
-| house | house | its versions by `shtetl:house`, the newest complete one; the foundation versions on zrun newer than its origin; `shtetl:stall` | roll, save, pkg, freeze | snapshot, stall |
+| house | house | its versions by `shtetl:house`, and the one it was making by `shtetl:making` (m5-owned), the newest complete one; the foundation versions on zrun newer than its origin; `shtetl:stall` | roll, save, pkg, freeze | snapshot, stall |
 | beam | pair of spaces | both spaces' snapshots; resume tokens | converge | arrived |
 | builder | host | nothing | a turn | turn over |
 | clock | host | the schedules in the shaken recipes and shtetl.conf | nothing | the messages above, on time |

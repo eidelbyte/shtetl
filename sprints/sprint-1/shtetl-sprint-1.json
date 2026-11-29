@@ -831,8 +831,8 @@
     ],
     "provides": "A roll or a restore cut short at any moment is cleaned by the next start.",
     "estimated_size": "small",
-    "completed": "not-started",
-    "note": "2026-11-29: filed from the review of m5-restore. The roll half found by reading (roll_place, sh_houses_start, check_hroll.c's W11), not yet shown by a test."
+    "completed": "testing",
+    "note": "2026-11-29: filed from the review of m5-restore. The roll half found by reading (roll_place, sh_houses_start, check_hroll.c's W11), not yet shown by a test. 2026-11-29: built (abca7db matrix, d8908be house). shtetl:making on the active version's root names the version a roll or a restore is making, set before zfs_rebase or the beam is asked, let go at the swap or the undoing; the start reads it as the root itself holds it and takes the version named as the house's whatever its own properties say (PROPOSAL, the issue's). W20 - W24, O18 - O20; make check, gate, xcheck; 15 mutations, 12 caught, 3 equivalent (worklog). Owed to m5-box: the root's clone form crash under the real zfs_rebase, and a restore's stream cut on real ZFS, each followed by a daemon restart."
   },
   "m5-revert": {
     "description": "Q-R1 as ruled 2026-11-29 (plan 18): a restore is a revert. Once the restored version is active, after its update snapshot, every version of the house newer than it is destroyed, on the run and on the lake (\"burninated everywhere\"): the person went back from it because it is broken. The run's destroy promotes the restored version's own data first, as the prune does for a version it removes; the lake's goes as the prune takes a version there. The restore freezes the house (shtetl:stall \"frozen\" on the restored version), so nothing rolls it until shtetl roll H; a roll after it is a fresh build from the restored version's saves, its name free. The queue reads the run alone again: the rule m5-restore built (O14, roll_next's had(), which read the lake) goes. Rows first in tests/MATRIX.md (family O: O2, O6, O9, O11 and O14 rewritten; the destroy in each space, and a failure part way through it). Verify: make check; m5-box.",
@@ -872,7 +872,7 @@
     "provides": "A real jail rolled across two foundation versions on the box, with a conflict stalled, a freeze, and the roll timed.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": "2026-11-05 (m5-jail): also N14 (jail -cm on a running jail: it runs on, nothing run again) and N17 (a real jail from the block: devfs at path/dev, jexec H and pkg -j H reach it, jail -r takes devfs away). 2026-11-05: N14, N17 and H17 moved to tests/box/build.sh (m5-jail); not owed here any more."
+    "note": "2026-11-05 (m5-jail): also N14 (jail -cm on a running jail: it runs on, nothing run again) and N17 (a real jail from the block: devfs at path/dev, jexec H and pkg -j H reach it, jail -r takes devfs away). 2026-11-05: N14, N17 and H17 moved to tests/box/build.sh (m5-jail); not owed here any more. 2026-11-29 (m5-owned): also W21/W22 under the real zfs_rebase (an attended roll stopped at the root's conflicts gate, a conflict in etc, the daemon killed and started again: the run aborted, the clone gone, shtetl:making let go, the next roll running; and the daemon killed between the root's clone form's done and its placing) and O19 on real ZFS (a restore's stream cut, the daemon started again: the partial top taken away, whether or not it kept -o shtetl:house)."
   },
   "m6-boot-envs": {
     "description": "Systems (plan 7.3, probe P3): a system's versions under run/systems, the root mountpoint=/, root and children canmount=noauto; create as for a container with the system's own commands chrooted before its first boot; the swap is zpool set bootfs; the active version is the one bootfs names. Skeleton row run/systems. Needs P3's VM result first. Verify: make check; m6-vm.",
