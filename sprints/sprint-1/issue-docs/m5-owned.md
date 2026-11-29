@@ -4,7 +4,7 @@
 
 The issue's fix, one pipeline for a roll and a restore (PROPOSAL, the
 issue's; plan 7.1, 7.2, 7.3, 8.1; tests/MATRIX.md W20 - W24, O18 -
-O20). Built in one night with the owner asleep and the box down.
+O20). Built on the mac, the dev VM out of this run's reach.
 
 The problem, as found in the review of m5-restore: the start
 (sh_houses_start) knew a house's version only by its root's
@@ -208,14 +208,16 @@ The issue's cases, each a cell and a test (tests/check_hroll.c):
     a cut whole did not keep -o canmount=noauto); either way the
     marker names it, and the start takes the receive away and destroys
     it, the marker let go.
-- Z24 over libzfs, m5-restore's still: if the box shows a whole,
-  uncut receive does not keep -o shtetl:house either, the restored
-  version is complete with no house once the swap lets the marker go,
-  and the next start passes it by. The fix then: restore_update sets
-  shtetl:house on the restored version before its update snapshot, as
-  it sets the stall, and as roll_place sets it for a roll.
+- Not owed any more: Z24 over libzfs passed in the dev VM on
+  2026-11-29 (run.sh at fea28de, the log
+  tests/box/results/20261129T214617Z.log): an uncut stream, whole or
+  a clone, is born with its -o property, so a restored version keeps
+  shtetl:house once its stream lands. Only a cut stream's property is
+  still open, the restore half above.
 
 ## Commits
 
-abca7db (matrix), d8908be (the house and its tests), and this
-worklog's, with the plan and the tracker.
+9ba8f6e (matrix), 988de9d (the house and its tests), and this
+worklog's, with the plan and the tracker; abca7db, d8908be and
+54c5059 before they were rebased onto the box's commits of the same
+day.
