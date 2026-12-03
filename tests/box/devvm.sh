@@ -230,6 +230,7 @@ vm_up() {
 	vm_start
 	_addr=${DEV_ADDR:-192.168.1.50}
 	_addr=${_addr%/*}
+	say "waiting for its sshd on $_addr, up to three minutes"
 	_i=0
 	while [ "$_i" -lt 36 ]; do
 		if nc -z -w 2 "$_addr" 22 >/dev/null 2>&1; then
