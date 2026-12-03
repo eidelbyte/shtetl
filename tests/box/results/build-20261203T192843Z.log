@@ -1,0 +1,786 @@
+shtetl af3cc46 build on shtetl-dev 2026-12-03T19:28:43Z
+host: 15.1-RELEASE amd64
+branch: releng/15.1 from https://git.freebsd.org/src.git
+
+# make -C /home/claude/shtetl install
+install -d /usr/local/sbin /usr/local/etc/rc.d
+install -m 0555 shtetl /usr/local/sbin/shtetl
+install -m 0555 etc/rc.d/shtetl /usr/local/etc/rc.d/shtetl
+# zpool import -d /var/tmp -R /var/tmp/s2box s2box
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-03T18_28_03Z-s2web
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-03T18_32_05Z-s2app
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-03T18_35_13Z-s2app
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-03T18_37_31Z-s2app
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-03T18_28_03Z-s2web
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-03T18_35_13Z-s2app
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-03T18_37_31Z-s2app
+# zfs destroy -r s2box/run/foundations/box
+# zfs destroy -r s2box/lake/foundations/box
+# rm -rf /var/tmp/s2box/config/foundations /var/tmp/s2box/config/containers /var/tmp/s2box/config/patches /var/tmp/s2box/config/shtetl.conf
+# mkdir -p /var/tmp/s2box/config/foundations /var/tmp/s2box/config/containers /var/tmp/s2box/config/patches/local
+# service shtetl onestart
+Starting shtetl.
+ok   R1 a create roll (F17, GS10)
+ok   R2 every dataset snapshotted, kind create
+ok   R2 shtetl:commit the checkout's
+ok   R2 usr a placeholder
+ok   R2 box and usr/local canmount noauto, set there
+ok   R2 its log: the build's step, the version
+ok   R3 a world and a kernel (K19)
+ok   R3 the package, in usr/local (X9)
+ok   R3 the command run in the chroot
+ok   R3 no resolv.conf left
+ok   R4 foundation.conf schg (F18)
+ok   R4 the head unmounted
+ok   P24 no house: no copy of box on the run
+# zfs send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create
+# zfs send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_30_56Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box/usr@15.1-releng-2026-12-03T19_30_56Z-create
+# zfs send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_30_56Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box/usr/local@15.1-releng-2026-12-03T19_30_56Z-create
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create s2box/run/containers/S1
+# zfs snapshot -o shtetl:kind=create s2box/run/containers/S1@c1
+ok   R5 an update roll
+ok   R5 kind update
+ok   B28 converged
+ok   B28 box's update beamed onto its copy
+ok   B28 S1 on the lake, a clone of box's first version
+ok   B28 arrived: its kind there, canmount=noauto set there
+ok   P24 S1 the only version: kept; box's versions all kept
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update s2box/run/containers/S2
+# zfs mount s2box/run/containers/S2
+# dd if=/dev/random of=/var/tmp/s2box/containers/S2/fill 		    bs=64k count=128 2>/dev/null
+# zfs unmount s2box/run/containers/S2
+# zfs snapshot -o shtetl:kind=update s2box/run/containers/S2@c2
+# zfs send -i s2box/run/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update s2box/run/containers/S2@c2 | head -c 1048576 |
+	    zfs receive -s -u -o origin=s2box/lake/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update s2box/lake/containers/S2@c2 2>/dev/null
+warning: cannot send 's2box/run/containers/S2@c2': signal received
+-> exit 1
+ok   B28 S2's stream cut: a receive to resume on the lake
+# sed -i  1s/.*/shtetl box a/ /var/tmp/s2box/build/src/README.md
+# git -C /var/tmp/s2box/build/src checkout -q README.md
+# sed -i  1s/.*/shtetl box b/ /var/tmp/s2box/build/src/README.md
+# git -C /var/tmp/s2box/build/src checkout -q README.md
+ok   R6 a conflict: stalled
+ok   R6 shtetl:stall
+ok   R6 at its newest version still
+ok   R6 zbuild reset
+# rm /var/tmp/s2box/config/patches/local/2-b.patch
+ok   R7 asked again: the stall cleared, rolled
+ok   R7 the patch in the checkout
+ok   R7 no stall
+ok   B28 converged
+ok   B28 S2's receive resumed: no token, S2 there whole
+ok   B28 the resume in beam.log
+ok   P24 the run: S2 alone, S1 pruned
+ok   O8 box's first version kept on the run and the lake
+ok   P24 the lake: S1 and S2
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-03T19_34_31Z-update s2box/run/containers/S3
+# zfs snapshot -o shtetl:kind=update s2box/run/containers/S3@c3
+ok   R8 a pkg roll
+ok   R8 kind pkg, the version's commit
+ok   P24 converged
+ok   P24 the run: S3 alone; the lake: S2 and S3
+ok   P24 box's first version gone from both spaces
+ok   O8 its update: on both, for S2's copy on the lake
+ok   P24 S3's version and the pkg on both
+ok   P24 each pruned in beam.log
+# zfs destroy -r s2box/run/containers/S3
+# zfs destroy -r s2box/lake/containers/S2
+# zfs destroy -r s2box/lake/containers/S3
+# /usr/local/sbin/shtetl roll box
+# service shtetl onestop
+Stopping shtetl.
+Waiting for PIDS: 26638.
+ok   R9 stopped: devfs left on the head
+ok   R9 and the roll's marker in it
+# service shtetl onestart
+Starting shtetl.
+ok   R9 started again: idle at the newest, no stall
+ok   R9 devfs gone
+ok   R9 the head unmounted
+ok   R9 what the roll wrote gone
+ok   R10 syslog: one line, the stall
+ok   H17 nothing on the run relies on box: no copy of it there
+# /usr/local/sbin/shtetl create s2web --on box
+ok   H17 s2web made on box, active
+ok   H17 its root a clone of box's copy at that version
+ok   H17 placed at the run's containers/s2web
+ok   N17 the block: the version's path, the recipe's jailconf
+ok   N17 the jail runs at that path
+ok   N17 devfs at its dev
+ok   N17 jexec reaches it: what the chroot's command wrote
+ok   N17 pkg -j reaches it: the foundation's package
+# /usr/local/sbin/shtetl save s2web
+ok   V10 saved: every filesystem, kind save
+ok   V10 the save beamed to the lake
+# /usr/local/sbin/shtetl pkg s2web
+ok   V10 upgraded: active again
+ok   V10 every filesystem, kind pkg
+ok   V10 pkg -j ran, its own package to upgrade
+ok   V10 syslog: nothing of the save's or the pkg's
+# service shtetl onestop
+Stopping shtetl.
+Waiting for PIDS: 46572.
+ok   N15 the daemon stopped: the jail runs on
+# service shtetl onestart
+Starting shtetl.
+ok   N14 started again: active
+ok   N14 the same jail, devfs mounted there once
+ok   N14 syslog: nothing from the daemon's stop and start
+# jail -f /etc/jail.conf.d/s2web.conf -r s2web
+Stopping cron.
+Waiting for PIDS: 46968.
+.
+Terminated
+s2web: removed
+ok   N17 jail -r: the jail gone, and its devfs
+# /usr/local/sbin/shtetl freeze s2web
+ok   Q11 s2web frozen
+ok   W16 zfs_rebase where the daemon's PATH finds it
+# /usr/local/sbin/shtetl create s2app --on box
+ok   W16 s2app made on box, active
+# /usr/local/sbin/shtetl freeze s2app
+ok   W16 box pkg-rolled
+ok   W16 its next version beamed to the run's copy
+# /usr/local/sbin/shtetl roll s2app
+ok   H20 stalled at the piece
+ok   H20 the stall on the old version, said once
+ok   H20 the new version destroyed, nothing mounted at its path
+ok   H20 the old version's jail started again
+ok   H20 the run's copy unmounted
+# jexec s2app sh -c echo w16 > /root/w16; echo t > /www/t
+# /usr/local/sbin/shtetl roll s2app
+ok   W16 rolled: active
+time W16: s2app down 25 s
+ok   W16 on a clone of the run's copy at the next version
+ok   W16 what the container wrote, carried over
+ok   W16 what its command wrote, carried over
+ok   W16 the jail at its path, devfs there once
+ok   W16 its snapshots: the saves but the last, then the update
+ok   W16 every filesystem, an update snapshot
+ok   W16 no stall left, nothing of zfs_rebase's set
+ok   W16 the run's copy unmounted
+ok   W16 beamed: the old pruned from the run, the new on the lake
+ok   W16 syslog: nothing of the roll's or the prune's
+ok   Q19 box pkg-rolled again
+ok   Q19 s2app rolled onto it by itself
+ok   Q19 its root a clone of the run's copy at it
+ok   Q19 what the container wrote, carried over again
+ok   Q19 syslog: nothing of it
+# jexec s2app sh -c echo after > /root/after; echo u > /www/u
+# /usr/local/sbin/shtetl save s2app
+ok   O30 saved, beamed: W16's version the lake's alone
+# /usr/local/sbin/shtetl restore s2app 15.1-releng-2026-12-03T19_37_35Z-s2app
+ok   O19 the stream cut: a receive to resume on the version's top
+O19: the cut top's shtetl:house, its source: s2app	local
+ok   O19 the marker names it
+# service shtetl onestart
+Starting shtetl.
+ok   O19 started again: active on Q19's version
+ok   O19 the partial version gone, the marker let go
+ok   O19 no receive to resume on the run
+ok   O19 the jail on Q19's version, as it was
+ok   O19 syslog: nothing
+# /usr/local/sbin/shtetl restore s2app 15.1-releng-2026-12-03T19_37_35Z-s2app
+ok   O30 restored: frozen
+ok   O30 on W16's version, shtetl:stall frozen there
+ok   O16 a clone of box's copy at W16's foundation version
+ok   O16 the jail started on it: what W16's held, not after
+FAIL O30 converged: Q19's version gone from both spaces: got [beam failing send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: Invalid argument no no], wanted [beam converged no no]
+ok   O30 pruned on the run, then on the lake
+ok   O22 W16's www promoted, holding what it held
+FAIL O30 the lake's copy given the restore's update snapshot: got [261373107347705675 -], wanted [261373107347705675 update]
+ok   O30 box's second and third versions kept on the run's copy
+FAIL O30 syslog: nothing: got [1], wanted [0]
+# /usr/local/sbin/shtetl roll s2app
+ok   O30 shtetl roll: active
+time O30: s2app down 50 s
+ok   O30 a fresh build onto box's third version, under its name
+ok   O30 from W16's saves: what came after Q19 gone
+ok   O30 beamed: a new copy on the lake, W16's pruned from the run
+ok   O30 syslog: nothing
+# jexec s2app pw useradd e16 -c e16 -s /usr/sbin/nologin
+ok   E16 box rolled, www's line changed
+ok   E16 s2app rolled onto it by the queue
+ok   E16 pwd_mkdb run once in its chroot
+ok   E16 pwd.db what pwd_mkdb made of the merged master.passwd
+ok   E16 syslog: nothing
+# /usr/local/sbin/shtetl freeze s2app
+ok   Q11 box rolled, operator's line changed
+ok   Q11 s2app frozen through its arrival, on its version
+ok   W21 shtetl roll from a terminal: the picker
+ok   W21 the root a clone at its conflicts gate, no shtetl:house
+ok   W21 ... no shtetl:house, the marker naming it
+W21: the terminal at the picker:
+lqq zfs_rebase: conflicts qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x from s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_37_24Z-create   onto s2box/run/foundations/box@15.1-releng-2026-12-03T19_44_37x
+x 2 names, 2 conflicts in 2 groups, 1 unanswered; 0 drift                                                                                                      x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x   TY  F / O  GRP   DF  NAME                                                                                                                         CHOICE   x
+x                                                                                                                                                              x
+x   T   E / E  1     C   /etc/master.passwd                                                                                                           -        x
+x   T   E / E  2     C   /etc/passwd                                                                                                                  K        x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x why  /etc/master.passwd changed on both sides  changed-both                                                                                                  x
+x base 1769 B  from 1766 B edit  onto 1767 B edit  group 1 is this one name                                                                                    x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x up/dn move  f/o/k choose  - clear  enter open (text)  g group  r refresh  s save  w write  q quit                                                            x
+# service shtetl onestop
+Stopping shtetl.
+Waiting for PIDS: 49542.
+ok   W21 stopped: the clone and its run left
+# service shtetl onestart
+Starting shtetl.
+ok   W21 started again; the queue's roll stalled at the conflict
+ok   W21 no clone, no run, the marker let go
+ok   W21 aborted twice: by the start, then by the undo
+ok   W21 the jail on the old version
+ok   W21 syslog: the queue's stall alone
+ok   E10 shtetl roll from a terminal again: the picker
+E10: the terminal at the picker:
+lqq zfs_rebase: conflicts qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk
+x from s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_37_24Z-create   onto s2box/run/foundations/box@15.1-releng-2026-12-03T19_44_37x
+x 2 names, 2 conflicts in 2 groups, 1 unanswered; 0 drift                                                                                                      x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x   TY  F / O  GRP   DF  NAME                                                                                                                         CHOICE   x
+x                                                                                                                                                              x
+x   T   E / E  1     C   /etc/master.passwd                                                                                                           -        x
+x   T   E / E  2     C   /etc/passwd                                                                                                                  K        x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+x                                                                                                                                                              x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x why  /etc/master.passwd changed on both sides  changed-both                                                                                                  x
+x base 1769 B  from 1766 B edit  onto 1767 B edit  group 1 is this one name                                                                                    x
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu
+x up/dn move  f/o/k choose  - clear  enter open (text)  g group  r refresh  s save  w write  q quit                                                            x
+ok   E10 master.passwd on its list
+ok   E10 answered from and written: rolled
+time E10: s2app down 94 s
+E10: the terminal after:
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app: the manifest, 5 actions
+zfs_rebase:   done 5, first /etc/motd.template
+zfs_rebase:   pending 0
+zfs_rebase:   blocked 0
+zfs_rebase:   drifted 0
+zfs_rebase:   unchecked 0
+zfs_rebase:   outside the manifest: gone 0
+zfs_rebase:   outside the manifest: extra 0
+zfs_rebase:   outside the manifest: changed 0
+zfs_rebase:   outside the manifest: unpooled 0
+zfs_rebase:   the resolution: done 0
+zfs_rebase:   the resolution: pending 0
+zfs_rebase:   the resolution: blocked 0
+zfs_rebase:   the resolution: drifted 0
+zfs_rebase:   the resolution: unchecked 0
+zfs_rebase: --merge-non-conflict merged 0 names three ways with no conflict; 1 unanswered
+
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app is the rebased tree, unmounted
+shtetl-exit 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ok   W19 the terminal: exit 0, none of zfs_rebase's advice
+ok   E10 the answer placed before pwd_mkdb: operator's from s2app
+ok   E10 pwd_mkdb run once, after the picker
+ok   E10 on box's newest version
+ok   E10 syslog: nothing
+
+syslog, daemon.log from the run's start:
+Dec  3 19:32:54 shtetl-dev shtetl[26638]: foundation box: patches/local: 2-b.patch: exited 1
+Dec  3 19:38:18 shtetl-dev shtetl[47195]: house s2app: commands: h20: exited 1
+Dec  3 19:39:58 shtetl-dev shtetl[49542]: beam: send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: Invalid argument
+Dec  3 19:45:08 shtetl-dev shtetl[61914]: house s2app: replay: exited 1
+
+the last roll's log, /var/log/shtetl/box.log, its step lines:
+# src: init
+# src: fetch
+# src: reset
+# src: clean
+# build
+# delete-old
+# installworld
+# installkernel
+# distribution
+# devfs
+# pkg
+# commands: motd
+# commands: www
+# commands: op
+# devfs
+# version 15.1-releng-2026-12-03T19_44_37Z-update
+
+the beam's log, /var/log/shtetl/beam.log, from the run's start:
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_32_30Z-update
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_32_30Z-update
+# send s2box/run/containers/S1@c1
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update
+# arrived s2box/lake/containers/S1@c1
+# resume s2box/lake/containers/S2
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_34_31Z-update
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_34_31Z-update
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_34_31Z-update
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_34_31Z-update
+# arrived s2box/lake/containers/S2@c2
+# prune s2box/run/containers/S1
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/run/containers/S3@c3
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_34_53Z-pkg
+# arrived s2box/lake/containers/S3@c3
+# prune s2box/run/containers/S2
+# prune s2box/lake/containers/S1
+# prune s2box/run/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create
+# prune s2box/lake/foundations/box@15.1-releng-2026-12-03T19_30_56Z-create
+# prune s2box/run/foundations/box
+# prune s2box/lake/foundations/box@15.1-releng-2026-12-03T19_32_30Z-update
+# prune s2box/lake/foundations/box@15.1-releng-2026-12-03T19_34_31Z-update
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_34_53Z-pkg
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_34_53Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_00Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr@2026-12-03T19_37_00Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr/local@2026-12-03T19_37_00Z-create
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_00Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_03Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr@2026-12-03T19_37_03Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr/local@2026-12-03T19_37_03Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_03Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_09Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr@2026-12-03T19_37_09Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2web/usr/local@2026-12-03T19_37_09Z-pkg
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2web@2026-12-03T19_37_09Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/www@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_37_35Z-pkg
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_37_35Z-pkg
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_37_35Z-pkg
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_37_35Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_38_19Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/www@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/www@2026-12-03T19_38_19Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr@2026-12-03T19_38_19Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app/usr/local@2026-12-03T19_38_19Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_42Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_42Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_38_04Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2app@2026-12-03T19_38_19Z-save
+# prune s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_38_55Z-pkg
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_38_55Z-pkg
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_38_55Z-pkg
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_38_55Z-pkg
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_26Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr@2026-12-03T19_39_26Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_39_26Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/www@2026-12-03T19_39_26Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_56Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_26Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_30Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr@2026-12-03T19_39_30Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_39_30Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/www@2026-12-03T19_39_30Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_30Z-save
+# prune s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# prune s2box/lake/containers/15.1-releng-2026-12-03T19_34_53Z-s2app
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_38_56Z-save
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_38_42Z-update
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_38_56Z-save
+# clone s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_42Z-update
+# send s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_58Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr@2026-12-03T19_39_58Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/www@2026-12-03T19_39_58Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update
+s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: Invalid argument
+# failed: send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update: Invalid argument
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_39_58Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_39_58Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_58Z-save
+# prune s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app
+# prune s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_40_48Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_40_00Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr@2026-12-03T19_40_48Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/www@2026-12-03T19_40_00Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr@2026-12-03T19_40_00Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_40_48Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app/usr/local@2026-12-03T19_40_00Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/www@2026-12-03T19_40_48Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_39_58Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app@2026-12-03T19_40_00Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_40_48Z-update
+# prune s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_42_16Z-update
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_42_16Z-update
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_42_16Z-update
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_42_16Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_42_17Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_40_48Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_43_19Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr@2026-12-03T19_42_17Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/www@2026-12-03T19_42_17Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/www@2026-12-03T19_43_19Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr@2026-12-03T19_43_19Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app/usr/local@2026-12-03T19_42_17Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_40_48Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_43_19Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_43_19Z-update
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_38_55Z-s2app@2026-12-03T19_42_17Z-save
+# prune s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app
+# prune s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# send s2box/lake/foundations/box@15.1-releng-2026-12-03T19_44_37Z-update
+# send s2box/lake/foundations/box/usr@15.1-releng-2026-12-03T19_44_37Z-update
+# send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-03T19_44_37Z-update
+# arrived s2box/run/foundations/box@15.1-releng-2026-12-03T19_44_37Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_44_57Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/www@2026-12-03T19_44_57Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr@2026-12-03T19_44_57Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app/usr/local@2026-12-03T19_44_57Z-save
+# arrived s2box/lake/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_44_57Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_45_05Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app@2026-12-03T19_45_10Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_37_24Z-create
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_38_04Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_38_42Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_38_56Z-save
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_39_58Z-update
+# send s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_40_48Z-update
+
+s2app's log, /var/log/shtetl/s2app.log, its step lines:
+# pull s2box/lake/foundations/box@15.1-releng-2026-12-03T19_34_53Z-pkg
+# devfs
+# commands: motd
+# commands: op
+# commands: big
+# devfs
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_34_53Z-s2app
+# jail
+# replay
+# replay
+# replay
+# replay
+# devfs
+# commands: h20
+# failed: commands: h20: exited 1
+# jail
+# jail
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# jail
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app
+# restore s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# jail
+# restore s2box/lake/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# jail
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_37_35Z-s2app
+# jail
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_38_55Z-s2app
+# jail
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# devfs
+# derivations: etc/pwd.db
+# devfs
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_42_16Z-s2app
+# jail
+# replay
+# picker
+# jail
+# abort
+# jail
+# replay
+# failed: replay: exited 1
+# jail
+# abort
+# jail
+# replay
+# picker
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# replay
+# devfs
+# derivations: etc/pwd.db
+# devfs
+# jail
+# version s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app
+
+s2app's log, its last lines:
+zfs_rebase: the manifest is /var/db/zfs_rebase/s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/manifest
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app: the manifest, 9 actions
+zfs_rebase:   done 9, first /etc/group
+zfs_rebase:   pending 0
+zfs_rebase:   blocked 0
+zfs_rebase:   drifted 0
+zfs_rebase:   unchecked 0
+zfs_rebase:   outside the manifest: gone 0
+zfs_rebase:   outside the manifest: extra 0
+zfs_rebase:   outside the manifest: changed 0
+zfs_rebase:   outside the manifest: unpooled 0
+zfs_rebase:   the resolution: done 0
+zfs_rebase:   the resolution: pending 0
+zfs_rebase:   the resolution: blocked 0
+zfs_rebase:   the resolution: drifted 0
+zfs_rebase:   the resolution: unchecked 0
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_40_48Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_43_19Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_44_57Z-save is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app@2026-12-03T19_45_05Z-save is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, unmounted
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_37_24Z-create is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_38_04Z-save is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_38_42Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_38_56Z-save is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_39_58Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_40_48Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_43_19Z-update is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_44_57Z-save is what it was before
+# replay
+zfs_rebase: s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local is the rebased tree, and s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app/usr/local@2026-12-03T19_45_05Z-save is what it was before
+# devfs
+# derivations: etc/pwd.db
+# devfs
+# jail
+s2app: created
+ELF ldconfig path: /lib /usr/lib /usr/lib/compat
+32-bit compatibility ldconfig path:
+Creating and/or trimming log files.
+Clearing /tmp (X related).
+Updating motd:.
+Updating /var/run/os-release done.
+Starting syslogd.
+Starting cron.
+
+Thu Dec  3 19:46:39 UTC 2026
+# version s2box/run/containers/15.1-releng-2026-12-03T19_44_37Z-s2app
+== 139 ok, 3 failed
