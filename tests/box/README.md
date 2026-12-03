@@ -67,9 +67,29 @@ its devfs released; then without it, which must carry what the
 container wrote onto the new version by the real zfs_rebase, installed
 where the daemon's PATH finds it. Then it pkg-rolls box once more,
 and s2app must roll onto the new version by itself, the daemon asking
-it when the beam's convergence ends. Its rolls are asked from no
-terminal, so none of them waits on a person; an attended roll's picker
-is checked by hand. Real jails run on the box for that
+it when the beam's convergence ends.
+
+Then M5's box run (m5-box). s2app's create wrote 3 GiB and a line of
+master.passwd, so a stream of its versions is long and its etc can
+conflict. A revert: s2app's second version, which the lake alone holds
+by then, restored with shtetl restore, the daemon stopped while the
+restore's first stream is under way and started again, which must take
+the partial version away; then restored again, which must freeze s2app
+on it and, at the convergence, destroy the third version on the run and
+then the lake, keeping what the second's www held; then shtetl roll
+s2app, a fresh build. Then two update rolls of box, each changing a
+line of master.passwd by a command piece: s2app rolled onto the first
+by itself, master.passwd merged and pwd.db remade by pwd_mkdb, its
+derivation; frozen through the second; then rolled onto it from a tmux
+pane of a server of its own, the person's terminal, where the picker
+opens at the root's conflicts gate. The daemon is stopped there and
+started again, and the queue's roll must stall on the same conflict;
+then rolled from the pane again, the picker answered with f and w, and
+the pane read for zfs_rebase's advice, which must not be there. Each of
+s2app's rolls is timed, the time its jail was down. The other rolls
+are asked from no terminal, so none of them waits on a person.
+
+Real jails run on the box for that
 time; they and their blocks in /etc/jail.conf.d are taken away before
 the pool is exported, on every way out. The log is
 tests/box/results/build-<UTC time>.log, sent as run.sh's is, with the

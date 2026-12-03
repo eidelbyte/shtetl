@@ -21,9 +21,15 @@
 # devfs mounted there (H20, stalled), then without it (W16, rolled by
 # the real zfs_rebase, what the container wrote carried over); then box
 # pkg-rolled once more, and s2app rolled by itself (m5-queue, Q19).
-# Its rolls are asked from no terminal, so none waits on a person.
-# The first build takes hours; nothing here asks anything, so start it
-# and leave it.
+# Then M5's box run (m5-box): s2app reverted to its second version,
+# the restore's stream first cut by the daemon's stop (O19, O30, O16,
+# O22); its etc in conflict with box's next versions, update rolls:
+# rolled by the queue, its derived files remade (E16), frozen through
+# an arrival (Q11), rolled from a terminal, a tmux pane, the daemon
+# stopped at the picker (W21), and rolled from it again, the picker
+# answered there (E10, W19). Its rolls but those two are asked from no
+# terminal, so none waits on a person. The first build takes hours;
+# nothing here asks anything, so start it and leave it.
 #
 #   make freebsd && sudo sh tests/box/build.sh
 #   sudo sh tests/box/build.sh --clean      the pool and its file gone
@@ -37,7 +43,8 @@
 # in /etc/jail.conf.d are taken away before the pool is exported: the
 # daemon's stop leaves a jail running (ruled 2026-11-05), and a jail
 # holds the pool busy. A roll runs zfs_rebase, which must be installed
-# where rc's PATH and /usr/local's find it.
+# where rc's PATH and /usr/local's find it, with its picker; the
+# attended rolls need tmux, whose server of its own goes with the pool.
 #
 # Settings, from the environment:
 #   BRANCH   the branch to build (releng/15.1)
@@ -68,6 +75,9 @@ J=s2web
 JC=/etc/jail.conf.d/$J.conf
 J2=s2app
 
+# the person's terminal for the attended rolls: a tmux server of its own
+tm() { tmux -L shtetl-box "$@"; }
+
 daemon_down() {
 	service shtetl onestop >/dev/null 2>&1
 	return 0
@@ -77,6 +87,7 @@ daemon_down() {
 # without it where that fails, and the block gone; then the mounts that
 # are not ZFS under the pool, a jail's devfs among them.
 pool_export() {
+	tm kill-server >/dev/null 2>&1
 	for _j in $J $J2; do
 		if jls -j $_j >/dev/null 2>&1; then
 			jail -f "/etc/jail.conf.d/$_j.conf" -r $_j >/dev/null \
@@ -171,9 +182,26 @@ pool_up() {
 	else
 		x zpool import -d "$IMGDIR" -R "$BALT" $P || return 1
 	fi
+	# a run cut short at a picker leaves zfs_rebase's run open, its holds
+	# on the version it rolled from: aborted, twice where in applying2
+	for _d in $(zfs get -H -r -s local -o name zfs_rebase:tag $RC \
+	    2>/dev/null); do
+		x zfs_rebase --abort $_d
+		if [ -n "$(zfs get -H -s local -o value zfs_rebase:tag $_d \
+		    2>/dev/null)" ]; then
+			x zfs_rebase --abort $_d
+		fi
+	done
+	# a version's own data may be a clone of another version's (O22),
+	# and every one goes: each with what is cloned from it
 	for _d in $(for _r in $LC $RC; do
 	    zfs list -H -o name -d 1 -t filesystem $_r 2>/dev/null |
-	    tail -n +2; done) $RD $FD; do
+	    tail -n +2; done); do
+		if zfs list -H -o name $_d >/dev/null 2>&1; then
+			x zfs destroy -R $_d || return 1
+		fi
+	done
+	for _d in $RD $FD; do
 		if zfs list -H -o name $_d >/dev/null 2>&1; then
 			x zfs destroy -r $_d || return 1
 		fi
@@ -480,12 +508,13 @@ rolls() {
 }
 
 # A house's status line, s2web's or NAME's, once it is neither being
-# made, started, upgraded nor rolled; "" when it is not there.
+# made, started, upgraded, rolled nor restored; "" when it is not there.
 house_settled() {	# [NAME]
 	while :; do
 		_l=$("$SH" status 2>&1 | grep "^house ${1:-$J} ")
 		case $_l in
-		*" creating "*|*" starting "*|*" upgrading "*|*" rolling "*)
+		*" creating "*|*" starting "*|*" upgrading "*|*" rolling "*|\
+		*" restoring "*)
 			sleep 5
 			;;
 		*)
@@ -620,11 +649,23 @@ said() {	# FROM
 	    sed 's/.*shtetl\[[0-9]*\]: //'
 }
 
-# s2app's recipe: a command piece of its own, no package; with LINE,
-# one more piece (H20's).
+# s2app's recipe: www, a dataset of its own (O22); command pieces of its
+# own, run once, at its create, so that its first save holds what they
+# wrote and every roll's clone form replays it: its motd, operator's
+# line of master.passwd (E16, W21), and 3 GiB no foundation version
+# has, which make the first stream of a version of it long enough to
+# cut (O19); pwd_mkdb's three files derived; no package. With LINE, one
+# more piece (H20's).
 app_recipe() {	# [LINE]
-	printf '%s\n' "commands { motd = \"echo $J2 > /etc/motd.template\";" \
-	    "${1:-}" '}' >"$CONF/containers/$J2.conf"
+	_pw='{ source = "etc/master.passwd";
+	    command = "pwd_mkdb -p -d /etc /etc/master.passwd"; }'
+	printf '%s\n' 'datasets { www {} }' \
+	    "commands { motd = \"echo $J2 > /etc/motd.template\";" \
+	    '    op = "pw usermod operator -c s2app";' \
+	    '    big = "dd if=/dev/random of=/root/o19 bs=1m count=3072";' \
+	    "${1:-}" '}' 'derivations {' "\"etc/pwd.db\" $_pw" \
+	    "\"etc/spwd.db\" $_pw" "\"etc/passwd\" $_pw" '}' \
+	    >"$CONF/containers/$J2.conf"
 }
 
 # A container's roll (m5-roll), after house(): s2app made on box's
@@ -672,15 +713,17 @@ hroll() {
 	    "$(jls -j $J2 path 2>&1) $(devfs_at "$_ap")" "$_ap devfs"
 	cell H20 "the run's copy unmounted" "$(prop mounted $RD)" no
 
-	# W16: the piece taken out; what the container writes; rolled by
-	# shtetl roll, which clears the stall
+	# W16: the piece taken out; what the container writes, in its root
+	# and in www; rolled by shtetl roll, which clears the stall
 	app_recipe
-	x jexec $J2 sh -c 'echo w16 > /root/w16'
+	x jexec $J2 sh -c 'echo w16 > /root/w16; echo t > /www/t'
 	_ns=$(zfs list -H -t snapshot -d 1 -o name "$_old" | wc -l | tr -d ' ')
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_t=$(date +%s)
 	x "$SH" roll $J2 </dev/null
 	cell W16 "rolled: active" "$(house_settled $J2)" \
 	    "house $J2 active $V-DATE-$J2"
+	down W16 $_t
 	cell W16 "on a clone of the run's copy at the next version" \
 	    "$(prop origin $RC/$_nv 2>&1) $(dir $RC/$_nv 2>&1)" \
 	    "$RD@${_n#*@} $_ap"
@@ -709,6 +752,9 @@ hroll() {
 	    "beam converged no yes"
 	cell W16 "syslog: nothing of the roll's or the prune's" \
 	    "$(said $_from | wc -l | tr -d ' ')" 0
+	# s2app's second version, the lake's alone after Q19 (revert)
+	AV2=$_nv
+	AF2=${_n#*@}
 
 	# Q19 (m5-queue): box's next version arriving on the run, s2app
 	# rolled onto it by itself, asked at the convergence's end
@@ -726,6 +772,361 @@ hroll() {
 	    "$(jexec $J2 cat /root/w16 2>&1)" w16
 	cell Q19 "syslog: nothing of it" \
 	    "$(said $_from | wc -l | tr -d ' ')" 0
+	AV3=$_nv
+	AF3=${_n#*@}
+}
+
+# s2app down for CELL's roll or restore, asked at T until it was active
+# again, its jail stopped for all of it (plan 16).
+down() {	# CELL T
+	echo "time $1: $J2 down $(($(date +%s) - $2)) s"
+}
+
+# While s2app's restore of the lake's version V is beamed: 0 once the
+# stream that makes its top on the run, the first, is under way; 1 when
+# the restore is past the beam before that was seen.
+streaming() {	# V
+	while :; do
+		_l=$("$SH" status 2>&1)
+		case $_l in
+		*"beam converging send $LC/$1@"*)
+			return 0
+			;;
+		*"house $J2 restoring beam"*)
+			sleep 0.1
+			;;
+		*)
+			return 1
+			;;
+		esac
+	done
+}
+
+# NAME's status line once it is stalled, no more than 10 minutes: the
+# queue's roll the one to stall it.
+stalled() {	# NAME
+	_i=0
+	while [ $_i -lt 120 ] &&
+	    ! "$SH" status 2>&1 | grep -q "^house $1 stalled "; do
+		sleep 5
+		_i=$((_i + 1))
+	done
+	house_settled "$1"
+}
+
+# shtetl roll s2app from a terminal, a tmux pane, which the command's
+# exit and status are left on.
+attend() {
+	tm new-session -d -s roll -x 160 -y 50 \
+	    "$SH roll $J2; echo shtetl-exit \$?; sleep 3600"
+	sleep 2
+}
+
+# The pane's roll: "picker" once the picker is up, its frame drawn in
+# the pane, no more than 20 minutes; else s2app's status line. The
+# step "picker" begins with zfs_rebase -c's own checks, and a stop that
+# lands in them is lost: zfs_rebase takes the SIGTERM as a flag, opens
+# the picker all the same and waits on it (m5-box's second run).
+at_picker() {
+	_i=0
+	while [ $_i -lt 240 ]; do
+		_l=$("$SH" status 2>&1 | grep "^house $J2 ")
+		case $_l in
+		*" rolling picker")
+			if tm capture-pane -p -t roll |
+			    grep -q 'zfs_rebase: conflicts'; then
+				echo picker
+				return 0
+			fi
+			;;
+		*" rolling "*)
+			;;
+		*)
+			break
+			;;
+		esac
+		sleep 5
+		_i=$((_i + 1))
+	done
+	echo "$_l"
+}
+
+# The pane's roll after the picker's keys: s2app's status line once it is
+# over, no more than 20 minutes. A picker still up after a minute has
+# refused its write: the pane shown, and the picker quit, its answers
+# discarded (q asks, with answers unsaved).
+attended_end() {
+	_i=0
+	while [ $_i -lt 240 ]; do
+		_l=$("$SH" status 2>&1 | grep "^house $J2 ")
+		case $_l in
+		*" rolling picker")
+			if [ $_i -eq 12 ]; then
+				tm capture-pane -p -t roll >&2
+				tm send-keys -t roll q
+				sleep 1
+				tm send-keys -t roll d
+			fi
+			;;
+		*" rolling "*)
+			;;
+		*)
+			break
+			;;
+		esac
+		sleep 5
+		_i=$((_i + 1))
+	done
+	echo "$_l" | sed -E "s/$DATE/DATE/"
+}
+
+# The root of s2app's version placed at its path: its active one, while
+# the prune has yet to take another.
+active() {
+	zfs list -H -o name,mountpoint -d 1 -t filesystem $RC |
+	    awk -v m="$(dir $RC)/$J2" '$2 == m { print $1 }'
+}
+
+# What s2app holds of what was written in it: /root/w16 and /www/t
+# (W16's), /root/after and /www/u (after Q19), each there or not.
+held() {
+	jexec $J2 sh -c 'for f in /root/w16 /www/t /root/after /www/u; do
+	    [ -e $f ] && printf "%s " $f; done'
+}
+
+# A revert (m5-revert, O30), after Q19: s2app's second version, W16's,
+# which the lake alone holds (the run keeps 1), restored over its third,
+# Q19's, once something is written in both its datasets and saved.
+# First the restore's first stream, which holds s2app's 3 GiB, cut by the
+# daemon's stop: the start takes the partial version away (O19, O12's
+# box half). Asked again: frozen on W16's version, the third destroyed
+# on the run and then the lake at the convergence, W16's www promoted
+# off the third's (O16, O22, O30); then shtetl roll, a fresh build onto
+# box's third version under the third version's name.
+revert() {
+	_ap=$(dir $RC)/$J2
+	x jexec $J2 sh -c 'echo after > /root/after; echo u > /www/u'
+	x "$SH" save $J2
+	cell O30 "saved, beamed: W16's version the lake's alone" \
+	    "$(beamed) $(has $RC/$AV2) $(has $LC/$AV2) $(has $LC/$AV3)" \
+	    "beam converged no yes yes"
+
+	# O19: stopped while the stream is under way, as a crash would
+	x "$SH" restore $J2 $AV2
+	if streaming $AV2; then
+		kill -TERM "$(cat /var/run/shtetl.pid)"
+	else
+		echo "O19: no stream seen: $("$SH" status 2>&1 | tr '\n' ' ')"
+	fi
+	daemon_down
+	cell O19 "the stream cut: a receive to resume on the version's top" \
+	    "$(prop receive_resume_token $RC/$AV2 2>&1 | cut -c1-2)" 1-
+	# either way is the box's to show (Z19's note); the marker holds
+	echo "O19: the cut top's shtetl:house, its source:" \
+	    "$(zfs get -H -o value,source shtetl:house $RC/$AV2 2>&1)"
+	cell O19 "the marker names it" "$(prop shtetl:making $RC/$AV3)" \
+	    "$RC/$AV2"
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	x service shtetl onestart
+	sleep 5
+	cell O19 "started again: active on Q19's version" \
+	    "$(house_settled $J2)" "house $J2 active $V-DATE-$J2"
+	cell O19 "the partial version gone, the marker let go" \
+	    "$(has $RC/$AV2) $(prop shtetl:making $RC/$AV3)" "no -"
+	cell O19 "no receive to resume on the run" \
+	    "$(zfs get -H -r -o value receive_resume_token $RC |
+	    grep -cv '^-$')" 0
+	cell O19 "the jail on Q19's version, as it was" \
+	    "$(jls -j $J2 path 2>&1) $(held)" \
+	    "$_ap /root/w16 /www/t /root/after /www/u "
+	cell O19 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+
+	# O30: asked again
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_bfrom=$(($(wc -l <$BEAMLOG) + 1))
+	x "$SH" restore $J2 $AV2
+	cell O30 "restored: frozen" "$(house_settled $J2)" \
+	    "house $J2 stalled frozen"
+	cell O30 "on W16's version, shtetl:stall frozen there" \
+	    "$(active) $(prop shtetl:stall $RC/$AV2)" "$RC/$AV2 frozen"
+	cell O16 "a clone of box's copy at W16's foundation version" \
+	    "$(prop origin $RC/$AV2)" "$RD@$AF2"
+	cell O16 "the jail started on it: what W16's held, not after" \
+	    "$(jls -j $J2 path 2>&1) $(devfs_at "$_ap") $(held)" \
+	    "$_ap devfs /root/w16 /www/t "
+	cell O30 "converged: Q19's version gone from both spaces" \
+	    "$(beamed) $(has $RC/$AV3) $(has $LC/$AV3)" \
+	    "beam converged no no"
+	cell O30 "pruned on the run, then on the lake" \
+	    "$(tail -n "+$_bfrom" $BEAMLOG | grep -x -e "# prune $RC/$AV3" \
+	    -e "# prune $LC/$AV3" | tr '\n' ' ')" \
+	    "# prune $RC/$AV3 # prune $LC/$AV3 "
+	cell O22 "W16's www promoted, holding what it held" \
+	    "$(prop origin $RC/$AV2/www) $(jexec $J2 ls /www | tr '\n' ' ')" \
+	    "- t "
+	cell O30 "the lake's copy given the restore's update snapshot" \
+	    "$(prop guid "$(newest $LC/$AV2)") $(prop shtetl:kind \
+	    "$(newest $LC/$AV2)")" "$(prop guid "$(newest $RC/$AV2)") update"
+	cell O30 "box's second and third versions kept on the run's copy" \
+	    "$(has "$RD@$AF2") $(has "$RD@$AF3")" "yes yes"
+	cell O30 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+
+	# O30: rolled, by hand, the freeze lifted
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_t=$(date +%s)
+	x "$SH" roll $J2 </dev/null
+	cell O30 "shtetl roll: active" "$(house_settled $J2)" \
+	    "house $J2 active $V-DATE-$J2"
+	down O30 $_t
+	cell O30 "a fresh build onto box's third version, under its name" \
+	    "$(active) $(prop origin $RC/$AV3 2>&1)" "$RC/$AV3 $RD@$AF3"
+	cell O30 "from W16's saves: what came after Q19 gone" "$(held)" \
+	    "/root/w16 /www/t "
+	cell O30 "beamed: a new copy on the lake, W16's pruned from the run" \
+	    "$(beamed) $(prop guid "$(newest $LC/$AV3)") $(has $RC/$AV2)" \
+	    "beam converged $(prop guid "$(newest $RC/$AV3)") no"
+	cell O30 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+}
+
+# The users of s2app's pwd.db, operator, www and e16, with their gecos,
+# then master.passwd's: the same where pwd_mkdb made the one of the
+# other.
+users() {
+	echo "$(jexec $J2 getent passwd operator www e16 | cut -d: -f1,5 |
+	    tr '\n' ' ')/ $(jexec $J2 awk -F: '$1 == "operator" ||
+	    $1 == "www" || $1 == "e16" { printf "%s:%s ", $1, $8 }' \
+	    /etc/master.passwd)"
+}
+
+# What users() reads when operator's line is s2app's, www's box's and
+# e16 is there, in both files.
+USERS='operator:s2app www:box-www e16:e16 '
+USERS="$USERS/ $USERS"
+
+# Conflicts in etc on real ZFS (m5-derivations, m5-owned, m5-quiet),
+# after revert. box rolled twice more by update rolls: make
+# distribution puts the stock master.passwd back, and a command piece
+# new to the recipe then changes one line of it. E16: s2app, whose
+# create changed operator's line and which adds a user after, rolled by
+# the queue onto www's line changed: master.passwd merged by -m, its
+# derived files kept and remade. Then s2app frozen through box's next
+# version, which changes operator's line too (Q11), and rolled from a
+# terminal: the picker at the root's conflicts gate, the daemon stopped
+# there and started again (W21); the queue's roll stalls on the same
+# conflict; rolled from the terminal again, the person answering
+# master.passwd from (E10), and what reached the terminal (W19). pw
+# logs each change to /var/log/userlog, which s2app's create and box's
+# pieces would each add, a conflict nothing derives (m5-box's first
+# run): box's pieces take theirs away.
+conflicts() {
+	_ap=$(dir $RC)/$J2
+	_hl=/var/log/shtetl/$J2.log
+	_box='motd = "echo shtetl-box > /etc/motd.template";'
+	_www='www = "pw usermod www -c box-www; rm /var/log/userlog";'
+	_op='op = "pw usermod operator -c box-op; rm /var/log/userlog";'
+	x jexec $J2 pw useradd e16 -c e16 -s /usr/sbin/nologin
+
+	# E16
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_lfrom=$(($(wc -l <"$_hl") + 1))
+	recipe 'commands {' "$_box" "$_www" '}'
+	cell E16 "box rolled, www's line changed" "$(ask roll)" \
+	    "foundation $F idle $V-DATE-update"
+	_n=$(newest $FD)
+	_nv=${_n#*@}
+	_nv=${_nv%-update}-$J2
+	cell E16 "s2app rolled onto it by the queue" \
+	    "$(rolled_onto $J2 $RC/$_nv)" "house $J2 active $V-DATE-$J2"
+	cell E16 "pwd_mkdb run once in its chroot" \
+	    "$(tail -n "+$_lfrom" "$_hl" | grep '^# derivations: ')" \
+	    "# derivations: etc/pwd.db"
+	cell E16 "pwd.db what pwd_mkdb made of the merged master.passwd" \
+	    "$(users)" "$USERS"
+	cell E16 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+
+	# Q11: frozen, held through box's next version
+	x "$SH" freeze $J2
+	_old=$(active)
+	recipe 'commands {' "$_box" "$_www" "$_op" '}'
+	cell Q11 "box rolled, operator's line changed" "$(ask roll)" \
+	    "foundation $F idle $V-DATE-update"
+	_n=$(newest $FD)
+	_nv=${_n#*@}
+	_nv=${_nv%-update}-$J2
+	cell Q11 "s2app frozen through its arrival, on its version" \
+	    "$(beamed) $(house_settled $J2) $(versions $J2)" \
+	    "beam converged house $J2 stalled frozen $_old "
+
+	# W21: rolled from a terminal, stopped at the root's gate
+	_lfrom=$(($(wc -l <"$_hl") + 1))
+	attend
+	cell W21 "shtetl roll from a terminal: the picker" "$(at_picker)" \
+	    picker
+	cell W21 "the root a clone at its conflicts gate, no shtetl:house" \
+	    "$(prop origin $RC/$_nv) $(prop zfs_rebase:phase $RC/$_nv)" \
+	    "$RD@${_n#*@} conflicts"
+	cell W21 "... no shtetl:house, the marker naming it" \
+	    "$(prop shtetl:house $RC/$_nv) $(prop shtetl:making $_old)" \
+	    "- $RC/$_nv"
+	echo "W21: the terminal at the picker:"
+	tm capture-pane -p -t roll
+	x service shtetl onestop
+	cell W21 "stopped: the clone and its run left" \
+	    "$(prop zfs_rebase:phase $RC/$_nv)" conflicts
+	tm kill-session -t roll
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	x service shtetl onestart
+	# the start: the jail, the run aborted, the clone destroyed, the
+	# marker let go; then the queue's roll onto the same version, from
+	# no terminal, which stalls at the same conflict and is undone
+	cell W21 "started again; the queue's roll stalled at the conflict" \
+	    "$(stalled $J2)" "house $J2 stalled replay: exited 1"
+	cell W21 "no clone, no run, the marker let go" \
+	    "$(has $RC/$_nv) $(zfs get -H -r -s local -o value \
+	    zfs_rebase:tag $RC | wc -l | tr -d ' ') $(prop shtetl:making \
+	    $_old)" "no 0 -"
+	cell W21 "aborted twice: by the start, then by the undo" \
+	    "$(tail -n "+$_lfrom" "$_hl" | grep -c '^# abort$')" 2
+	cell W21 "the jail on the old version" \
+	    "$(jls -j $J2 path 2>&1) $(versions $J2)" "$_ap $_old "
+	cell W21 "syslog: the queue's stall alone" "$(said $_from)" \
+	    "house $J2: replay: exited 1"
+
+	# E10, W19: rolled from the terminal again, the picker answered
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_lfrom=$(($(wc -l <"$_hl") + 1))
+	_t=$(date +%s)
+	attend
+	cell E10 "shtetl roll from a terminal again: the picker" \
+	    "$(at_picker)" picker
+	echo "E10: the terminal at the picker:"
+	tm capture-pane -p -t roll
+	cell E10 "master.passwd on its list" "$(tm capture-pane -p -t roll |
+	    grep -q 'etc/master\.passwd' && echo yes || echo no)" yes
+	# its first row, where the cursor starts: from, then written
+	tm send-keys -t roll f
+	sleep 1
+	tm send-keys -t roll w
+	cell E10 "answered from and written: rolled" "$(attended_end)" \
+	    "house $J2 active $V-DATE-$J2"
+	down E10 $_t
+	sleep 2
+	echo "E10: the terminal after:"
+	tm capture-pane -p -t roll -S -100
+	cell W19 "the terminal: exit 0, none of zfs_rebase's advice" \
+	    "$(tm capture-pane -p -t roll -S -100 | grep -c -e 'zfs_rebase -' \
+	    -e 'continue with' -e 'zfs inherit') $(tm capture-pane -p \
+	    -t roll -S -100 | grep -o 'shtetl-exit [0-9]*')" "0 shtetl-exit 0"
+	tm kill-server
+	cell E10 "the answer placed before pwd_mkdb: operator's from s2app" \
+	    "$(users)" "$USERS"
+	cell E10 "pwd_mkdb run once, after the picker" \
+	    "$(tail -n "+$_lfrom" "$_hl" | grep -e '^# picker$' \
+	    -e '^# derivations: ' | tr '\n' ' ')" \
+	    "# picker # derivations: etc/pwd.db "
+	cell E10 "on box's newest version" "$(active) $(prop origin \
+	    $RC/$_nv)" "$RC/$_nv $RD@${_n#*@}"
+	cell E10 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 }
 
 mkdir -p "$BD/results" || exit 2
@@ -745,6 +1146,8 @@ trap 'pool_down; exit 130' INT TERM
 		rolls
 		house
 		hroll
+		revert
+		conflicts
 	else
 		echo "FAIL setup: make install, the pool, the daemon"
 	fi
@@ -761,7 +1164,10 @@ trap 'pool_down; exit 130' INT TERM
 	echo "the beam's log, $BEAMLOG, from the run's start:"
 	tail -n "+$BEAMFROM" $BEAMLOG
 	echo
-	echo "s2app's log, /var/log/shtetl/$J2.log, its last lines:"
+	echo "s2app's log, /var/log/shtetl/$J2.log, its step lines:"
+	grep -e '^# ' -e '^shtetl' -e 'failed' "/var/log/shtetl/$J2.log"
+	echo
+	echo "s2app's log, its last lines:"
 	tail -n 60 "/var/log/shtetl/$J2.log"
 } >"$OUT" 2>&1
 ok=$(grep -c '^ok ' "$OUT")
