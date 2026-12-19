@@ -58,3 +58,8 @@ after the swap the newer version is stopped and going, so promoting
 off it touches nothing that runs. Nothing is built yet; the box test
 expects a clean convergence and fails three cells until this is
 ruled (O30 in tests/box/build.sh).
+
+Drawn in q-r4-www.html, beside this file: the box run's www through
+the revert, step by step, and the one-line model the author asked
+for after it was asked (one www per house, a revert a `zfs
+rollback`).
