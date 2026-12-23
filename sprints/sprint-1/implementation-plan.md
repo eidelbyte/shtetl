@@ -656,11 +656,13 @@ would strand its views as P7.7 did. The startup tree, which is future
 work, is to order those starts (sprints/future-work.md).
 
 Who may read and write inside the shared data is left to the views
-and to the files' owners (asked as Q-N1). A view is read-write only
-for the dataset's own house. Inside the data, the files' owners and
-modes decide, as they do anywhere, and the recipe's create commands
-set them. nginx and apache24 both run as www, uid 80 in the base
-system, so the uids agree between their jails.
+and to the files' owners (ruled 2026-12-23, 18, Q-N1). A view is
+read-write only for the dataset's own house, and read-only for every
+other house that sees it. A change to another house's data is made by
+that house's own recipe, in its commands. Inside the data, the files'
+owners and modes decide, as they do anywhere, and the recipe's create
+commands set them. nginx and apache24 both run as www, uid 80 in the
+base system, so the uids agree between their jails.
 
 
 ## 8. Beam and prune
@@ -844,7 +846,8 @@ between a copy's destroys and its rollback leaves the marker, which
 the next convergence's line finds before the beam's look. If that
 rollback is refused as well, the look lets the marker go, since the
 owner does not hold it, and the copy refuses the run's next
-incremental until a person rolls it back (Q-L1).
+incremental until a person rolls it back (ruled 2026-12-23, 18, Q-L1:
+accepted, and said in docs/configuration.md).
 Then each version past the line goes from both spaces whatever the
 keeps, the latest first, pruned as any house version is (below): from
 zrun first, complete ones only (one not complete is its roll's), then
@@ -1909,3 +1912,80 @@ revert stops the jails of the houses that require the reverted
 house's datasets first, and that is asked as Q-N2. Permissions are
 asked as Q-N1, and the restart of running jails that a nested
 house's create needs is asked as Q-N3.
+
+### 2026-12-23 (Q-N1 and Q-L1, and the findings M5 left)
+
+Shown the four open questions and the findings that m5-nest,
+m5-own-line and m5-box left unbuilt (sprints/roadmap.html), the
+author answered each in turn.
+
+Of Q-N1, who may read and write shared data (recommended (a): the
+views alone give the split, and the create's commands set owners
+where a service needs them):
+
+    yes it should be readonly for everyone except the owner. this is
+    intentional. nginx ( or a second sub-app ) shouldn't be able to go
+    mucking around with someone else's data. Nginx just reads and
+    serves. Anything nginx needs to edit will have to be edited via
+    commands in the recipe or something. Your read is correct here.
+
+So (a) is ruled, as built. A dataset is read-write only in its own
+house's jail, and every other jail that sees it reads it. A change to
+another house's data is made by that house's recipe, in its commands
+(7.5).
+
+Of Q-L1, a crash in the middle of trimming the lake's copy
+(recommended (a): accept the case and say it in the docs):
+
+    yeah we don't need to cover all exact edge cases it's... futile.
+
+So (a) is ruled, as built, and docs/configuration.md says what a
+person sees in that case and what to do (8.2).
+
+Of m5-nest's third finding, that a dataset another house nests in
+must not be read-only on the host, since the nested start makes a
+directory in it:
+
+    Yes, that's true. To be fair, shtetl should be opinionated anyway.
+    Instead of forcing all the recipes to declare their own nitty
+    gritty aspects, we should just opinionate a one-size-fits-all
+    option. Datasets created are writeably by the jail owner, and
+    readable by all others. The orchestrator can write to all
+
+So shtetl decides who writes, and a recipe does not. A house's own
+data is read-write in its own jail and read-only in every other jail
+that sees it, as the views already make it, and shtetl on the host
+can write to all of it. `readonly` joins `mountpoint` and `canmount`
+among the properties that a recipe may not give. m5-nest builds it.
+
+Of m5-own-line's finding that a recipe giving www/x before www made
+www a placeholder and lost its properties:
+
+    Yes, all datasets must exist first in hierarchical order. Requires
+    datasets are checked and then can be used as parents in the
+    datasets section.
+
+So a create first checks that every dataset it requires of another
+house is on the run, and only then makes its own datasets, in path
+order, a parent before its children, as a foundation's build already
+does (4, 7.5). m5-own-line builds it.
+
+Of zfs_rebase losing a stop that arrives before its conflict picker
+opens (m5-box, Findings):
+
+    We can write and fix this in the zfs_rebase project then
+
+So it is filed and fixed in zfs_rebase's own project, and nothing
+changes in shtetl.
+
+Of the conflict over /var/log/userlog, which pw writes both in a
+foundation's commands and in a container's (m5-box, Gotchas):
+
+    like... maybe? this isn't a real concern I don't think and we can
+    reason about it later
+
+So it is left as it is, written down in m5-box's worklog only.
+
+The answers to Q-N2 and Q-N3, and to m5-nest's first finding, asked
+for more before a ruling. open-questions.md puts each of them again,
+with what the author asked and the choices as they now stand.

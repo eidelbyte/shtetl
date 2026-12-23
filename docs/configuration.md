@@ -497,7 +497,13 @@ are mounted on the host at `/data/<house>/<path>`. The jail sees each
 one at its path through a nullfs mount that its block names, so a
 roll or a restore never copies them. Every snapshot of the active
 version takes them in the same instant, and a restore rolls them back
-to what they held when the restored version was last saved. The
+to what they held when the restored version was last saved. The next
+convergence trims the lake's copy in the same way. If shtetl stops in
+the middle of that trim, and the rollback that finishes it is then
+refused as well, the lake's copy refuses the run's sends of that
+dataset from then on: `shtetl status` shows the beam failing, and a
+person rolls the copy back with `zfs rollback` to its newest snapshot
+(plan 8.2). The
 create's commands see them read-write; the commands a roll runs, and
 its derivations, see them read-only, so that a command that writes to
 them fails rather than writing where no jail will look.
@@ -589,9 +595,11 @@ sees its data is restarted when it is next idle, so that its jail
 gets the new view. A revert of a container first stops the jail of
 every container that requires its data, which shows `held` in
 `shtetl status` meanwhile, and starts each one again after its own
-start. Who may write inside the shared data is left to the files'
-owners and modes, which the create's commands set; nginx and apache
-both run as `www`, uid 80 in the base system.
+start. Only the container that owns a dataset writes to it, and every
+other container that sees it reads it; a change to nginx's `www` is
+made by nginx's recipe, in its commands. Inside a dataset, the files'
+owners and modes decide, and the create's commands set them; nginx
+and apache both run as `www`, uid 80 in the base system.
 
 <!-- example: requires-data -->
 

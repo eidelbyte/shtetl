@@ -157,7 +157,9 @@ tools/xcheck-freebsd.sh passes every source. On the box (m5-box,
 and nests www/php in it. NS2, NS4, NS5 and NS10 pass there, and so does
 NS15: s2app's revert to a snapshot without the php directory held
 s2php, and s2php's restart by its own job brought the directory and
-both views back. Q-N1 to Q-N3 are still open.
+both views back. On 2026-12-23 Q-N1 was ruled (a), as built (plan
+18), and Q-N2 and Q-N3 were put to the author again, with new
+recommendations (open-questions.md).
 
 ## Commits
 

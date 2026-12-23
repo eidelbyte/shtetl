@@ -210,4 +210,6 @@ revert, and 108 s for E10's attended roll.
 ## Owed
 
 - W22, as above.
-- zfs_rebase's lost stop, to the tool's project.
+- zfs_rebase's lost stop, to the tool's project, as the author ruled
+  on 2026-12-23 (plan 18). The author also ruled that pw's userlog
+  conflict (Gotchas) is to be reasoned about later.

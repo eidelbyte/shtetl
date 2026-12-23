@@ -270,9 +270,9 @@ datasets {
 <li>When apache is made, shtetl refuses a required dataset that nginx does not have on the run, and it refuses two datasets that would be seen at the same path.</li>
 <li>Once apache is made, nginx's jail is restarted the next time nginx is idle, so that it gets the new view.</li>
 <li>When nginx is reverted with <code>shtetl restore</code>, apache's jail is stopped first and started again afterwards. <code>shtetl status</code> shows apache as <code>held</code> meanwhile. This keeps apache safe even when nginx goes back to a snapshot taken before the <code>apache</code> directory existed.</li>
-<li>Who may write which files inside the shared data is up to the files' owners and modes, which the create's commands can set. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>
+<li>Only the container that owns a dataset can write to it. Every other container that sees it can only read it. A change to nginx's <code>www</code> is made by nginx's own recipe, in its commands. Inside a dataset, the files' owners and modes decide as they do anywhere, and the create's commands can set them. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>
 </ul>
-<div class="note warn"><p>Three questions about shared data are still open for the author (Q-N1 to Q-N3), and the behavior above is what is built until they are ruled. One limit is known: a dataset that others nest in must not be read-only on the host, because the nested start has to make its directory there.</p>
+<div class="note warn"><p>Two questions about shared data are still open for the author (Q-N2 and Q-N3), about when the jails are stopped and started, and the behavior above is what is built until they are ruled. One limit is known: a dataset that others nest in must not be read-only on the host, because the nested start has to make its directory there.</p>
 </div>
 </section>
 <section class="field" id="c-commands">

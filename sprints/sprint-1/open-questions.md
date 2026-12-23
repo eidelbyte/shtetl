@@ -1,47 +1,16 @@
 # Sprint 1: open questions
 
-Four are open, Q-N1, Q-N2 and Q-N3 (2026-12-22, m5-nest), and Q-L1
-(2026-12-22, m5-own-line). The
+Two are open, Q-N2 and Q-N3 (2026-12-22, m5-nest). The author's
+answers of 2026-12-23 asked for more before a ruling, so each is put
+again below its first text. The
 eighteen asked on 2026-10-18, the two the issues of M1 to M7 raised,
 the beam's first review, Q-B1 (2026-10-20), the five of 2026-11-03,
 Q-P1, Q-P2 and Q-F1 among them, Q-J1 and Q-H1 (2026-11-05), Q-A1
-(2026-11-14), Q-D1, Q-R1, Q-R2 and Q-R3 (2026-11-29), and Q-R4
-(2026-12-22) are ruled in implementation-plan.md section 18. The page
+(2026-11-14), Q-D1, Q-R1, Q-R2 and Q-R3 (2026-11-29), Q-R4
+(2026-12-22), and Q-N1 and Q-L1 (2026-12-23) are ruled in
+implementation-plan.md section 18. The page
 q-r4-www.html, beside this file, draws Q-R4 and the design that its
 ruling chose.
-
-## Q-N1 (2026-12-22): who may read and write shared data
-
-When one container shares a dataset with another (plan 7.5), two
-things decide what each container can do with it. The first is the
-view. shtetl mounts each dataset into each jail that sees it,
-read-write for the house that owns the dataset and read-only for
-every other house. In the author's example, apache can write to
-www/apache and nginx can only read it, while nginx can write to www
-and apache can only read it. The second is the owners and modes of
-the files inside the dataset, which work as they do anywhere. Every
-jail sees the uid numbers that the host stores on disk. nginx and
-apache24 both run as the user www, which is uid 80 in the base system,
-so nginx can read what apache writes under the usual modes. Trouble
-comes in two cases. One is a user name that has different uids in two
-jails, such as a user that a package adds in one jail and not the
-other. The other is a dataset whose top directory belongs to root, as
-ZFS makes it, when the service needs to write there.
-
-The choice: (a) shtetl does nothing more. The views give the
-read-only and read-write split, and the recipe's create commands set
-owners and modes where a service needs them, for example
-`chown www:www /www/apache`. (b) A recipe can give an owner and a mode
-for a dataset, such as `datasets { "www/apache" { owner = "www";
-mode = "0755"; } }`, and shtetl applies them to the dataset's top
-directory when it makes the dataset. (c) shtetl checks that the uids
-agree between the jails that share a dataset.
-
-Recommendation: (a) for now. The views already give the split that
-the author described, with nginx reading all of www and apache writing
-to www/apache. A create's commands see the house's own data, so they
-can set owners where they are needed. (b) can come later if many
-recipes turn out to need the same chown.
 
 ## Q-N2 (2026-12-22): a revert of a house that another house nests in
 
@@ -80,6 +49,72 @@ strand a jail, and a revert is rare and always started by a person.
 the design rules avoid. (c) takes away a revert that the person may
 need. m5-nest builds (a) until this is ruled.
 
+### Asked again (2026-12-23)
+
+The author answered:
+
+    It shouldn't, I think. www is defined as a dataset that is created
+    at container birth, so you can't revert it out of existence without
+    removing the container (this DOES invalidate apache bc apache
+    requires nginx). Then, the modifications to each dataset revert
+    independently and the total mounting is done outside the actual
+    container ownership scheme
+
+Of m5-nest's first finding, which this question decides, the author
+answered:
+
+    I don't know what this means, maybe my other discussion of nesting
+    will explain my opinions on the subject
+
+Both points of the answer hold. nginx's www exists from nginx's birth,
+so no revert of nginx removes it. A revert of nginx never touches
+apache's www/apache either, because that is a dataset of its own, and
+each dataset reverts alone. What a revert of nginx can remove is
+smaller than a dataset. It is the empty directory named apache inside
+nginx's www. Every mount has to sit on a directory, and apache's view
+at /www/apache sits on that one. The directory is part of nginx's
+data, because nginx's data is what fills /www. shtetl makes it when
+apache is created, so every snapshot of nginx's www taken after that
+holds it, and every snapshot taken before does not. Rolling nginx's
+www back to one of the older snapshots deletes the directory from
+under apache's mount. ZFS allows that while the mount is there, and
+the mount is then stranded, as P7.7 showed. Rolling back to a newer
+snapshot leaves both the directory and apache alone.
+
+So all the mounting is shtetl's, as the author says, but the spot on
+which one mount sits is stored in another house's data. No layout
+avoids that, because nginx's own files and apache's mount share the
+one directory /www. What shtetl can choose is what it does around the
+one kind of revert that removes the spot.
+
+The choice now: (a) As built, apache's jail is stopped before every
+revert of nginx and started after it, whatever the snapshot holds.
+(b) apache's jail is stopped and started only when nginx goes back
+to a snapshot that is older than a dataset nested in nginx's www.
+shtetl can tell this from ZFS alone, by comparing the snapshot's
+createtxg with that of the nested dataset's first snapshot, which the
+create takes after the directory is made. It never looks inside the
+snapshot. In every other revert apache keeps running. (c) A revert
+of nginx to a snapshot older than a dataset nested in its www is
+refused.
+
+Recommendation: (b). It leaves apache alone in every revert that
+cannot hurt it, as the author expects, and it stops apache only in
+the one case that would strand it. The check is one property read for
+each nested dataset.
+
+m5-nest's first finding is a narrower case of the same thing. Two
+actions that a person starts would have to overlap. apache is rolling
+to a recipe that has just added a requirement on nginx's www, and in
+the same seconds someone reverts nginx. The revert decides which jails
+to stop by reading each house's current recipe. apache's current
+recipe does not require nginx's data yet, so apache is not stopped.
+If apache's roll then starts its new jail while nginx's www is being
+rolled back, a view nested in nginx's www can be stranded in that new
+jail, as in P7.7. The fix would be to read the recipe that a rolling
+house is rolling to as well. Recommendation: leave it unbuilt, since
+it needs two actions by a person within the same few seconds.
+
 ## Q-N3 (2026-12-22): a new nested house and the jails already running
 
 A jail sees each dataset through a mount that its block names, and
@@ -107,38 +142,36 @@ Recommendation: (a). It reuses the stop and start that every roll
 already does, and the same restart serves the revert of Q-N2. m5-nest
 builds (a) until this is ruled.
 
-## Q-L1 (2026-12-22): a crash in the middle of trimming the lake's copy
+### Asked again (2026-12-23)
 
-After a restore, the run's copy of a house's own data is rolled back
-along its line, and the snapshots it went back from are destroyed
-there (plan 7.1). The lake still holds those snapshots in its copy,
-so at the start of the next convergence the house's line trims the
-lake's copy too (plan 8.2). It destroys the snapshots that the run no
-longer holds, and then it rolls the copy back to the newest one left.
-The rollback matters: a copy whose contents changed since its newest
-snapshot refuses the run's next incremental send, and destroying a
-snapshot leaves its contents in the copy until the rollback.
+The author answered:
 
-The trim writes a marker on the copy, `shtetl:trim`, before it
-destroys anything, and it removes the marker after the rollback. If
-the daemon stops between the destroys and the rollback, the next
-convergence finds the marker and finishes the rollback, since the line
-runs before the beam looks at anything. There is one narrow case
-left. If that second rollback is also refused, the beam's look then
-removes the marker, because the look makes every `shtetl:` property
-of a copy match its owner on the run, and the owner has no marker.
-From then on, the copy refuses the run's sends of that dataset, the
-beam says so at every convergence, and a person must roll the copy
-back by hand.
+    Why can't nginx see the newly mounted in data? is it an app
+    problem or an orchestration problem?
 
-The choice: (a) Accept the case and say it in the docs; it needs a
-crash at one exact moment and then a refused rollback at the next
-convergence. (b) Mark the trim with a ZFS hold on the target snapshot
-instead of a property, since the look copies properties but never
-touches holds. This adds hold and release calls to src/core/zfs.h,
-its FreeBSD layer and the fake. (c) Let the look leave `shtetl:trim`
-alone on a copy. This is one branch for one property in the code that
-copies properties, a special case.
+It is an orchestration problem, not an app problem. A jail sees
+exactly what is mounted under its root directory, and FreeBSD lets
+the host add a mount there at any time, while the jail runs. The jail
+sees a new mount at once. nginx itself needs nothing either, because
+it opens a file when a request asks for it. Only if nginx's own
+configuration had to name apache's directory would nginx need a
+reload, and that is the recipe's business whatever shtetl does.
 
-Recommendation: (a) for now, with (b) as the fix if the case is ever
-seen. m5-own-line builds (a) until this is ruled.
+nginx does not see apache's data today only because shtetl mounts a
+jail's views at one moment, when it starts the jail, from the list in
+the jail's block. apache's data did not exist when nginx's jail
+started, so nothing has mounted it there since. The restart in (a)
+was my choice. I chose it so that the start is the one place that
+mounts views, and the stop is the one place that takes them away.
+
+The choice now: (a) As built, nginx is restarted when it is next
+idle, and it is down for a second or two. (b) When apache is made,
+shtetl mounts the new view into nginx's running jail and writes it
+into nginx's block, so that nginx's next stop takes it away with the
+rest. nginx stays up. (c) Nothing is done, and nginx sees apache's
+data from its next start.
+
+Recommendation: (b). The restart buys nothing that the jail needs,
+and (b) is one mount and one block written again. With (b) and Q-N2's
+(b), a nested house's create restarts no one, and a revert stops only
+the jails that it would otherwise strand.

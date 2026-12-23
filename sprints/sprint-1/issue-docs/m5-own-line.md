@@ -113,8 +113,9 @@ the box passed its cells on 2026-12-23 (m5-box).
   the rollback is finished by the next convergence. One case is left:
   if that rollback is refused too, the look then removes the marker,
   because it makes a copy's shtetl:* properties match its owner's.
-  This is asked as Q-L1, with (a) accepting the case as the
-  recommendation, and it is built as (a).
+  This was asked as Q-L1, with (a) accepting the case as the
+  recommendation, and it is built as (a). Q-L1 was ruled (a) on
+  2026-12-23 (plan 18), and docs/configuration.md now says the case.
 - The trim is its own module, src/core/trim.c, with the judgment as a
   callback, so that the start and the lake's line share one rule for
   the marker, the destroys and the rollback.
@@ -215,9 +216,10 @@ the box passed its cells on 2026-12-23 (m5-box).
 - The box was owed Y10, Y23, Y24 and O30, and all of them passed on
   2026-12-23 (m5-box, 3620f86, 160 ok and 0 failed). The lake's trim
   at the convergence after the revert was clean on real ZFS.
-- Q-L1 is open (open-questions.md).
+- Q-L1 was ruled (a) on 2026-12-23 (plan 18).
 - m5-nest, requires and nested views (plan 7.5), has been built since
-  (1ce16e3); Q-N1 to Q-N3 are open.
+  (1ce16e3). Q-N1 was ruled (a) on 2026-12-23, and Q-N2 and Q-N3 were
+  put to the author again then.
 
 ## Commits
 
