@@ -8,8 +8,8 @@ own data now lives outside every version, keeps one line of
 snapshots for the life of the house, and goes back along that line
 when the house is reverted. tests/MATRIX.md family Y (Y1 to Y24) and
 row S13 were written first (a3e11e5), with rows of families B, P, H,
-W, E and O edited and P4 and O22 retired. Built on the mac; the box
-is owed (m5-box).
+W, E and O edited and P4 and O22 retired. It was built on the mac, and
+the box passed its cells on 2026-12-23 (m5-box).
 
 1. The skeleton (spaces.c). The run gains `data`, mountpoint /data
    and canmount off, and the lake gains `data`, mountpoint none and
@@ -212,14 +212,12 @@ is owed (m5-box).
 
 ## Owed
 
-- The box (m5-box): Y10 (a roll's command writing into the own data
-  refused by the read-only view), Y23 (a failure part way through the
-  views, and every mount below the version released), Y24 and O30 (a
-  real revert of s2app's www, the run's trim, and the lake's trim at
-  the next convergence, which also tests the forced-receive reasoning
-  above on real ZFS), and the build.sh cells that looked at own data
-  inside a version. tests/box/build.sh is to be rewritten for these.
-- m5-nest: requires and nested views (plan 7.5, Q-N1 to Q-N3).
+- The box was owed Y10, Y23, Y24 and O30, and all of them passed on
+  2026-12-23 (m5-box, 3620f86, 160 ok and 0 failed). The lake's trim
+  at the convergence after the revert was clean on real ZFS.
+- Q-L1 is open (open-questions.md).
+- m5-nest, requires and nested views (plan 7.5), has been built since
+  (1ce16e3); Q-N1 to Q-N3 are open.
 
 ## Commits
 

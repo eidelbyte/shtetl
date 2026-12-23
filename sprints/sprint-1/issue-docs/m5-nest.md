@@ -8,7 +8,8 @@ until they are ruled. The author's example is nginx, which gives
 www, and apache, which requires nginx's www and gives its own
 www/apache. tests/MATRIX.md family NS (NS1 to NS16) and row CK25
 were written first (615ab45); CC53 was added when the merge was
-tested. Built on the mac; the box is owed (m5-box, NS15).
+tested. It was built on the mac, and the box passed NS15 on
+2026-12-23 (m5-box).
 
 1. The language (schema.c). An entry of requires may now be an
    object as well as true. Its one field, datasets, is a list of
@@ -151,10 +152,14 @@ tested. Built on the mac; the box is owed (m5-box, NS15).
 
 make check passes all 21 programs, with doccheck at "39 commands, 17
 examples". make gate is clean on 91 files, and
-tools/xcheck-freebsd.sh passes every source. The box is owed: m5-box
-with a nested pair, NS15.
+tools/xcheck-freebsd.sh passes every source. On the box (m5-box,
+3620f86, 160 ok and 0 failed on 2026-12-23), s2php requires s2app's www
+and nests www/php in it. NS2, NS4, NS5 and NS10 pass there, and so does
+NS15: s2app's revert to a snapshot without the php directory held
+s2php, and s2php's restart by its own job brought the directory and
+both views back. Q-N1 to Q-N3 are still open.
 
 ## Commits
 
 The matrix (615ab45), and this issue's code, tests, docs, plan and
-tracker in one commit after it.
+tracker in one commit after it (1ce16e3).

@@ -49,6 +49,28 @@ changes before them:
 - pool_up(): open zfs_rebase runs a cut run left aborted first, and the
   containers destroyed with -R, since a version's www may be a clone of
   another's.
+- The rewrite for Q-R4's ruling (2026-12-23, m5-own-line and m5-nest).
+  s2app's www is now its own data, outside every version, at
+  /data/s2app/www on the host, and its jail sees it at /www through a
+  nullfs view. hroll() gains three cells. Y23 checks that H20's failed
+  roll mounted www's view for its piece and left no nullfs mount below
+  the new version's path. Y10 rolls s2app with a piece that writes into
+  /www: the read-only view refuses the write, the roll stalls, nothing
+  is written in www, and the old version's jail is started again. Y2
+  checks at W16 that www is no dataset of the version and that /www/t
+  is in the own data. revert() first makes s2php, which requires
+  s2app's www and nests its own www/php in it (NS2, NS4, NS5, NS10),
+  and freezes it so that the queue leaves it alone. The snapshot that
+  s2app's revert goes back to was taken before s2php existed, so it has
+  no php directory, which is P7.7's case. While s2app is reverted,
+  s2php is held; afterwards its jail has been stopped and started again
+  by its own job, both jails are up, both views are there, and the php
+  directory is back (NS15). Y24 takes the place of O22's promote. It
+  checks that the save's www reached the lake, that the revert rolled
+  www back along its line on the run with no trim marker left, and that
+  the convergence trimmed the lake's copy to the run's. pool_up()
+  destroys the houses' own data in both spaces, and pool_export() takes
+  s2php's jail away too.
 
 ## Decisions
 
@@ -119,6 +141,18 @@ changes before them:
   not Q-A1's; a person reading shtetl roll's output gets the tool's
   bookkeeping. Noted, not asked.
 
+- Q-R4 is gone on the box. The restored version holds no own data, so
+  the revert's first convergence sends no clone stream, and O30's three
+  cells that failed at af3cc46 pass.
+- O19's cut could land before the receive had made the version's top.
+  streaming() returns as soon as the beam's status names the send. In
+  the first run at 258a181 the daemon was stopped within a tenth of a
+  second of that, before the receive had taken the stream's first
+  record, and O19's first cell found no dataset. Its other cells, which
+  also hold when no partial version is left, passed. The stop now waits
+  until the top exists, for at most ten seconds. Every earlier run had
+  passed it by luck of timing.
+
 ## Gotchas
 
 - pw logs every change to /var/log/userlog. A foundation whose command
@@ -162,13 +196,18 @@ copied back. Four runs, the first three at commits amended since:
   roll, the picker's time in it (plan 16): its 3 GiB replayed by the
   real zfs_rebase in each.
 
+The rewrite for Q-R4 was run on 2026-12-23 in the same way. run.sh at
+258a181 gave 146 ok and 0 failed
+(tests/box/results/20261223T072127Z.log). build.sh at 258a181 gave 158
+ok and 1 failed, the O19 race described under Findings; that log is
+kept out of the repository. The record is at 3620f86
+(tests/box/results/build-20261223T074356Z.log): 160 ok and 0 failed in
+19 minutes. syslog held R6's patch line, the piece lines of H20 and
+Y10, and W21's queue stall, each expected, and no error from the beam.
+s2app was down 35 s for W16's roll, 65 s for the fresh roll after the
+revert, and 108 s for E10's attended roll.
+
 ## Owed
 
 - W22, as above.
-- O30's three cells, on Q-R4's ruling. Q-R4 was ruled on 2026-12-22
-  (plan 18). A house's own data now keeps one line of snapshots
-  outside its versions, and a revert rolls it back, so the clone that
-  the lake refused no longer exists. revert() is to be rewritten for
-  that once m5-own-line is built, and a nested pair is to be added
-  once m5-nest is built (both are now required by this issue).
 - zfs_rebase's lost stop, to the tool's project.
