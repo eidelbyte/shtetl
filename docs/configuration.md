@@ -133,7 +133,7 @@ own:
 
 A problem libucl finds is reported with the file's line; a problem
 shtetl finds afterwards, with the file and the key's path
-(`datasets.www.readonly`), since libucl keeps no line on what it
+(`datasets.www.recordsize`), since libucl keeps no line on what it
 builds and a key's path names one place in a file. Every file is
 read and checked before anything merges, and every problem in every
 file is reported, not only the first.
@@ -214,8 +214,12 @@ The forms:
 
 - **ZFS properties**: an object, `{ compression = "zstd-9"; }`. A
   value is a string, or `true` or `false` for `on` and `off`; a
-  number is refused (quote `"1M"`). `mountpoint`, `canmount` and
-  `shtetl:*` are shtetl's own and refused. A name with a `:` is a
+  number is refused (quote `"1M"`). `mountpoint`, `canmount`,
+  `readonly` and `shtetl:*` are shtetl's own and refused. shtetl
+  mounts every dataset, and it decides who writes to one: a
+  container's own data is read-write in its own jail and read-only in
+  every other jail that sees it, and shtetl on the host writes to all
+  of it (ruled 2026-12-23). A name with a `:` is a
   user property (lowercase letters, digits, `_`, `.`, `:`, `-`); any
   other must be spelled as a ZFS property is. ZFS checks the name and
   the value when shtetl sets them.
@@ -482,7 +486,7 @@ keyed by path below the recipe's own dataset: `www`, `usr/local`,
     datasets {
         tmp {}
         "usr/local" {}
-        www { readonly = true; recordsize = "1M"; }
+        www { exec = false; recordsize = "1M"; }
     }
 
 A list of paths stands for `path = true` each. Datasets are made in
@@ -694,7 +698,7 @@ ver = "<16";
 requires = [ "db" ];
 pkg = [ "nginx" ];
 datasets {
-    www { readonly = true; }
+    www { exec = false; }
 }
 commands {
     nginx = <<EOD
@@ -767,7 +771,7 @@ pkg {
 }
 datasets {
     www {  # containers/nginx.conf
-        readonly = true;  # containers/nginx.conf
+        exec = false;  # containers/nginx.conf
     }
 }
 commands {
@@ -952,7 +956,7 @@ across files. To be rid of `tmux`, take it out of
 ```ucl
 # common/data.conf
 datasets {
-    www { readonly = true; }
+    www { exec = false; }
     db { recordsize = "16k"; }
 }
 derivations {
@@ -1007,7 +1011,7 @@ shtetl: warning: containers/app.conf: datasets.db.recordsize: 8k overrides 16k f
 # layers, nearest last: common/data.conf, containers/app.conf
 datasets {
     www {  # common/data.conf
-        readonly = true;  # common/data.conf
+        exec = false;  # common/data.conf
         compression = "lz4";  # containers/app.conf
     }
     db {  # common/data.conf
@@ -1029,7 +1033,7 @@ $ shtetl show foundations/f
 shtetl: foundations/f.conf: patches."github.com/eidelbyte/freebsd-patches".ref: already defined in common/src.conf
 ```
 
-`www` gets `readonly` from one file and `compression` from another:
+`www` gets `exec` from one file and `compression` from another:
 they compose. `db`'s `recordsize` is given twice, and the nearer
 file's stands, with a warning; the recipe still resolves (exit 0).
 The comment `# containers/app.conf, over common/data.conf` says which

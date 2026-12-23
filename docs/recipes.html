@@ -162,7 +162,7 @@ kernconf = "GENERIC";</pre></div>
 requires = [ "db" ];
 pkg = [ "nginx" ];
 datasets {
-    www { readonly = true; }
+    www { exec = false; }
 }
 commands {
     nginx = &lt;&lt;EOD
@@ -189,7 +189,7 @@ pkg {
 }
 datasets {
     www {  # containers/nginx.conf
-        readonly = true;  # containers/nginx.conf
+        exec = false;  # containers/nginx.conf
     }
 }
 commands {
@@ -234,11 +234,11 @@ jailconf {
 <section class="field" id="c-datasets">
 <div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
 <dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
-<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>. shtetl makes the datasets in path order, so <code>www</code> is made before <code>www/x</code> whatever order the recipe gives them in.</p>
-<div class="code ucl wide"><pre>datasets {
+<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. <code>mountpoint</code>, <code>canmount</code>, <code>readonly</code> and <code>shtetl:*</code> are refused, because shtetl mounts every dataset and decides who writes to it. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>. shtetl makes the datasets in path order, so <code>www</code> is made before <code>www/x</code> whatever order the recipe gives them in.</p>
+<div class="code ucl"><pre>datasets {
     tmp {}
     "usr/local" {}
-    www { readonly = true; recordsize = "1M"; }
+    www { exec = false; recordsize = "1M"; }
 }</pre></div>
 <p>A container keeps every dataset of its foundation. A property it gives to one of them is set on each new version of the container.</p>
 <p>A dataset that the foundation does not have is the container's <strong>own data</strong>. It is not part of any version. It lives at <code>&lt;run&gt;/data/X/&lt;path&gt;</code> and is mounted on the host at <code>/data/X/&lt;path&gt;</code>, and the jail sees it at its path through a nullfs mount. Every snapshot of the container's active version takes the own data in the same instant, so the two always match. A restore rolls the own data back to what it held when the restored version was last saved. The commands of the create see the own data read-write. The commands that a roll runs see it read-only, so a roll's command that tries to write there fails instead of writing somewhere no jail will look.</p>
@@ -272,7 +272,7 @@ datasets {
 <li>When nginx is reverted with <code>shtetl restore</code>, apache's jail is stopped first and started again afterwards. <code>shtetl status</code> shows apache as <code>held</code> meanwhile. This keeps apache safe even when nginx goes back to a snapshot taken before the <code>apache</code> directory existed.</li>
 <li>Only the container that owns a dataset can write to it. Every other container that sees it can only read it. A change to nginx's <code>www</code> is made by nginx's own recipe, in its commands. Inside a dataset, the files' owners and modes decide as they do anywhere, and the create's commands can set them. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>
 </ul>
-<div class="note warn"><p>Two questions about shared data are still open for the author (Q-N2 and Q-N3), about when the jails are stopped and started, and the behavior above is what is built until they are ruled. One limit is known: a dataset that others nest in must not be read-only on the host, because the nested start has to make its directory there.</p>
+<div class="note warn"><p>Two questions about shared data are still open for the author (Q-N2 and Q-N3), about when the jails are stopped and started, and the behavior above is what is built until they are ruled.</p>
 </div>
 </section>
 <section class="field" id="c-commands">
@@ -775,7 +775,7 @@ pkg {
 <p>A file may not give again what another file already gave, because two files that need the same thing defined two ways cannot both be right. So a second value for a one-value key, a derivation given in two files, or a field of an entry given twice is refused, even when the two are alike, and the message names both files. Listing an entry again with nothing new is not a redefinition. Two things may be given again: a dataset property, which the nearer file overrides with a warning, and a commands label, whose texts stack. Within one file, a list may not name the same entry twice.</p>
 <div class="files">
 <div class="code ucl wide"><div class="ctitle">common/data.conf</div><pre>datasets {
-    www { readonly = true; }
+    www { exec = false; }
     db { recordsize = "16k"; }
 }
 derivations {
@@ -804,7 +804,7 @@ shtetl: warning: containers/app.conf: datasets.db.recordsize: 8k overrides 16k f
 # layers, nearest last: common/data.conf, containers/app.conf
 datasets {
     www {  # common/data.conf
-        readonly = true;  # common/data.conf
+        exec = false;  # common/data.conf
         compression = "lz4";  # containers/app.conf
     }
     db {  # common/data.conf
@@ -820,7 +820,7 @@ derivations {
 }
 $ shtetl show containers/redo
 shtetl: containers/redo.conf: derivations."etc/pwd.db": already defined in common/data.conf</pre></div>
-<p><code>www</code> gets <code>readonly</code> from one file and <code>compression</code> from the other, and the two combine. <code>db</code>'s <code>recordsize</code> is given twice, so the nearer file's value stands with a warning, and the recipe still resolves. A derivation given again is refused.</p>
+<p><code>www</code> gets <code>exec</code> from one file and <code>compression</code> from the other, and the two combine. <code>db</code>'s <code>recordsize</code> is given twice, so the nearer file's value stands with a warning, and the recipe still resolves. A derivation given again is refused.</p>
 <h3 class="sub3">Summary: when two files give the same thing</h3>
 <table class=""><thead><tr><th>two files give</th><th>the result</th></tr></thead>
 <tbody>

@@ -114,10 +114,13 @@ tested. It was built on the mac, and the box passed NS15 on
    the reverted one may then start before the trim and be stranded
    as in P7.7. Plan 7.5 already says this, and the startup tree is
    to order those starts (future work).
-3. If the outer dataset has readonly=on, such as a recipe's
-   `www { readonly = true; }`, the nested house's start cannot make
-   its directory inside it, and that start fails. Nesting needs the
-   outer dataset to be writable on the host.
+3. If the outer dataset had readonly=on, such as a recipe's
+   `www { readonly = true; }`, the nested house's start could not
+   make its directory inside it, and that start failed. Ruled on
+   2026-12-23 (plan 18) and built then: shtetl decides who writes, so
+   `readonly` is refused among a dataset's properties, as mountpoint
+   and canmount are (sh_syn_prop, CK13). The docs' and the tests'
+   sample property is now `exec = false`.
 4. A held house is restarted even when its jail was never stopped,
    for example after the beam refused the revert. That costs a few
    seconds of downtime. I kept one rule rather than a branch on
@@ -164,4 +167,5 @@ recommendations (open-questions.md).
 ## Commits
 
 The matrix (615ab45), and this issue's code, tests, docs, plan and
-tracker in one commit after it (1ce16e3).
+tracker in one commit after it (1ce16e3). readonly reserved, as ruled
+on 2026-12-23, in a commit of its own.

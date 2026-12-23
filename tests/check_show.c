@@ -91,7 +91,7 @@ test_recipes(void)
 		"common/web.conf",
 		"ver = \">=15\";\n"
 		"pkg = [ \"apache24\", \"py311-certbot\" ];\n"
-		"datasets { www { readonly = true; compression = \"lz4\"; } }\n"
+		"datasets { www { exec = false; compression = \"lz4\"; } }\n"
 		"commands { certbot = \"sysrc certbot_enable=YES\"; }\n",
 		"containers/nginx.conf",
 		"import = [ \"common/web.conf\" ];\n"
@@ -120,7 +120,7 @@ test_recipes(void)
 	CHECK(has("\n    sudo = true;  # shtetl.conf\n"));
 	CHECK(has("\n    nginx = true;  # containers/nginx.conf\n"));
 	CHECK(has("\n    www {  # common/web.conf\n"
-	    "        readonly = true;  # common/web.conf\n"
+	    "        exec = false;  # common/web.conf\n"
 	    "        compression = \"zstd\";  # containers/nginx.conf, over "
 	    "common/web.conf\n    }\n"));
 	CHECK(has("\n    apache24 = true;  # common/web.conf\n"));

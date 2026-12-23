@@ -171,8 +171,9 @@ sh_syn_prop(const char *s)
 		return ("empty");
 	if (strlen(s) > SYN_MAX)
 		return ("too long");
+	/* shtetl mounts, and its views decide who writes (2026-12-23) */
 	if (strcmp(s, "mountpoint") == 0 || strcmp(s, "canmount") == 0 ||
-	    strncmp(s, "shtetl:", 7) == 0)
+	    strcmp(s, "readonly") == 0 || strncmp(s, "shtetl:", 7) == 0)
 		return ("reserved");
 	if (strchr(s, ':') != NULL) {
 		/* a user property: zfs_prop_user()'s characters */

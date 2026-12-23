@@ -80,7 +80,7 @@ test_every_key(void)
 	ok("import = \"common/web.conf\";\n"
 	    "ver = \"=15.1\";\n"
 	    "pkg { nginx = true; }\n"
-	    "datasets { www { readonly = true; } }\n"
+	    "datasets { www { exec = false; } }\n"
 	    "commands { nginx = <<EOD\nsysrc nginx_enable=YES\nEOD\n}\n"
 	    "derivations { x { source = \"y\"; command = \"true\"; } }\n"
 	    "requires = [ \"db\" ];\n"
@@ -235,7 +235,7 @@ test_datasets(void)
 	bad("datasets = [ \"a#b\" ];", F, "invalid dataset path: invalid "
 	    "character");
 
-	ok("datasets { www { readonly = true; compression = \"lz4\"; "
+	ok("datasets { www { exec = false; compression = \"lz4\"; "
 	    "recordsize = \"1M\"; \"com.example:x\" = \"y\"; "
 	    "\"userquota@www\" = \"1G\"; } }", C);
 	bad("datasets { www { recordsize = 1M; } }", C, "datasets.www."
@@ -244,14 +244,17 @@ test_datasets(void)
 	    "mountpoint: invalid property: reserved");
 	bad("datasets { www { canmount = \"on\"; } }", C, "invalid property: "
 	    "reserved");
+	/* CK13: readonly too, the views deciding who writes (2026-12-23) */
+	bad("datasets { www { readonly = true; } }", C, "datasets.www."
+	    "readonly: invalid property: reserved");
 	bad("datasets { www { \"shtetl:kind\" = \"x\"; } }", C, "invalid "
 	    "property: reserved");
 	bad("datasets { www { Readonly = \"on\"; } }", C, "invalid property: "
 	    "malformed name");
 	bad("datasets { www { \"Com.example:x\" = \"y\"; } }", C, "invalid "
 	    "property: only lowercase");
-	bad("datasets { www { readonly = \"\"; } }", C, "datasets.www."
-	    "readonly: empty");
+	bad("datasets { www { exec = \"\"; } }", C, "datasets.www."
+	    "exec: empty");
 	bad("datasets { www = \"on\"; }", C, "datasets.www: must be true or "
 	    "an object");
 	bad("datasets { www = false; }", C, "datasets.www: dropping values "

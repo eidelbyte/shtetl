@@ -141,7 +141,7 @@ static const char *const example[] = {
 	"import = [ \"common/web.conf\" ];\n"
 	"pkg { nginx = true; }\n"
 	"datasets {\n"
-	"    www { readonly = true; }\n"
+	"    www { exec = false; }\n"
 	"}\n"
 	"commands {\n"
 	"    nginx = <<EOD\n"
@@ -180,7 +180,7 @@ test_example(void)
 	CHECK(pr->pr_from == r.sr_layers[2].sl_file);
 	www = sh_obj_get(M("datasets"), "www");
 	CHECK(www->sn_type == SH_OBJECT);
-	CHECK(sh_obj_get(www, "readonly")->sn_bool);
+	CHECK(!sh_obj_get(www, "exec")->sn_bool);
 	CHECK(sh_recipe_layer(&r, "containers/nginx.conf") == NULL);
 	/* import is the cascade's, not the recipe's */
 	CHECK(M("import") == NULL);
@@ -406,7 +406,7 @@ test_collections(void)
 		"datasets { var {} }\n"
 		"commands { a = \"1\"; b = \"2\"; }\n",
 		"common/f.conf",
-		"datasets { www { readonly = true; compression = \"lz4\"; } "
+		"datasets { www { exec = false; compression = \"lz4\"; } "
 		"cache {} }\n"
 		"commands { c = \"3\"; a = \"1b\"; }\n",
 		"containers/x.conf",
@@ -424,8 +424,8 @@ test_collections(void)
 	resolves(mkroot("co", co), "containers/x");
 	CHECK(is(keys(M("datasets")), "var www cache db"));
 	www = sh_obj_get(M("datasets"), "www");
-	CHECK(is(keys(www), "readonly compression"));
-	CHECK(sh_obj_get(www, "readonly")->sn_bool);
+	CHECK(is(keys(www), "exec compression"));
+	CHECK(!sh_obj_get(www, "exec")->sn_bool);
 	pr = sh_obj_find(www, "compression");
 	CHECK(is(pr->pr_val->sn_str, "zstd"));
 	CHECK(is(pr->pr_from, "common/f.conf"));
@@ -456,7 +456,7 @@ test_collections(void)
 	CHECK(is(keys(M("datasets")), "var www cache x"));
 	www = sh_obj_get(M("datasets"), "www");
 	CHECK(www->sn_type == SH_OBJECT);
-	CHECK(sh_obj_get(www, "readonly")->sn_bool);
+	CHECK(!sh_obj_get(www, "exec")->sn_bool);
 	CHECK(sh_obj_get(M("datasets"), "x")->sn_type == SH_BOOL);
 }
 

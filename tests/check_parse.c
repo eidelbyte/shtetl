@@ -319,7 +319,7 @@ test_files(void)
 	/* CP22: every node and key of a parsed file is from that file */
 	cap_reset(&c);
 	n = sh_parse_file(scratch_write("x.conf",
-	    "pkg = [ \"a\", \"b\" ];\ndatasets { www { readonly = true; } }\n"),
+	    "pkg = [ \"a\", \"b\" ];\ndatasets { www { exec = false; } }\n"),
 	    name, &c.c_err);
 	CHECK(n != NULL);
 	CHECK(c.c_err.se_count == 0);

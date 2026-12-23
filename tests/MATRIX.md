@@ -326,7 +326,7 @@ object, string}; entry key syntax per collection; error reporting
 | CK9 | import: an array of strings, or one string; a non-string element or a bad path refused | covered: check_schema.c |
 | CK11 | pkg: array shorthand; entries true; false refused (dropping values is illegal); an entry with fields refused; bad names (empty, leading `-`, a space) refused | covered: check_schema.c |
 | CK12 | datasets: paths by ZFS's characters; leading or trailing `/`, `//`, `.`, `..`, `@` refused | covered: check_schema.c |
-| CK13 | dataset entries: true, or properties with string or bool values; false refused; a number refused (must be a quoted string); mountpoint, canmount and shtetl:* refused; a bad property name refused | covered: check_schema.c |
+| CK13 | dataset entries: true, or properties with string or bool values; false refused; a number refused (must be a quoted string); mountpoint, canmount and shtetl:* refused, and readonly too (ruled 2026-12-23); a bad property name refused | covered: check_schema.c |
 | CK14 | commands and commands-external: a string; true, false, an object or an array of names refused; an empty string refused; label syntax | covered: check_schema.c |
 | CK15 | derivations: {source, command}, both, in one file; false, an unknown field, a non-string field, half an entry refused; key path syntax | covered: check_schema.c |
 | CK16 | requires: container names, array shorthand; false and a bad name refused | covered: check_schema.c |

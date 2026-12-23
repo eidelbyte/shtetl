@@ -42,7 +42,7 @@ const char *sh_syn_relpath(const char *s);
 /*
  * A ZFS property the configuration may set: a native name
  * (userquota@x included) or a user property (it has a ':'). Not
- * mountpoint, canmount or shtetl:*, which are shtetl's own. Whether
+ * mountpoint, canmount, readonly or shtetl:*, which are shtetl's own. Whether
  * a native name is one this ZFS knows is libzfs's to say, on the box.
  */
 const char *sh_syn_prop(const char *s);

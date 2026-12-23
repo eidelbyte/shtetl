@@ -662,7 +662,11 @@ Who may read and write inside the shared data is left to the views
 and to the files' owners (ruled 2026-12-23, 18, Q-N1). A view is
 read-write only for the dataset's own house, and read-only for every
 other house that sees it. A change to another house's data is made by
-that house's own recipe, in its commands. Inside the data, the files'
+that house's own recipe, in its commands. A recipe cannot make a
+dataset read-only: `readonly` is refused among its properties, as
+`mountpoint` and `canmount` are, so shtetl on the host can always
+write, and a nested start can always make its directory (ruled
+2026-12-23, 18). Inside the data, the files'
 owners and modes decide, as they do anywhere, and the recipe's create
 commands set them. nginx and apache24 both run as www, uid 80 in the
 base system, so the uids agree between their jails.
