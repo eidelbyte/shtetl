@@ -993,6 +993,7 @@ held_seen() {
 revert() {
 	_ap=$(dir $RC)/$J2
 	_q19=$(newest $DA/$J2/www)
+	_g3=$(prop guid "$RD@$AF3")
 	# NS15's pair: s2php made; s2app restarted when next idle, to see
 	# s2php's dataset in its www (NS10); s2php frozen, so that the queue
 	# leaves it at box's rolls to come
@@ -1023,10 +1024,21 @@ revert() {
 	cell O30 "saved, beamed: W16's version the lake's alone" \
 	    "$(beamed) $(has $RC/$AV2) $(has $LC/$AV2) $(has $LC/$AV3)" \
 	    "beam converged no yes yes"
+	cell Y24 "the save's www on the lake, on Q19's version's line" \
+	    "$(zfs get -H -r -t snapshot -o value shtetl:on $LDA/$J2/www |
+	    grep -cx "$_g3")" 1
 
-	# O19: stopped while the stream is under way, as a crash would
+	# O19: stopped while the stream is under way, as a crash would: once
+	# the receive has made the version's top, which the status's send
+	# can be ahead of (build run 2026-12-23)
 	x "$SH" restore $J2 $AV2
 	if streaming $AV2; then
+		_i=0
+		until zfs list -H -o name $RC/$AV2 >/dev/null 2>&1 ||
+		    [ $_i -ge 100 ]; do
+			sleep 0.1
+			_i=$((_i + 1))
+		done
 		kill -TERM "$(cat /var/run/shtetl.pid)"
 	else
 		echo "O19: no stream seen: $("$SH" status 2>&1 | tr '\n' ' ')"
@@ -1093,8 +1105,8 @@ revert() {
 	    "# prune $RC/$AV3 # prune $LC/$AV3 "
 	cell Y24 "the lake's www trimmed to the run's at the convergence" \
 	    "$(prop guid "$(newest $LDA/$J2/www)") $(zfs get -H -r -t snapshot \
-	    -o value shtetl:on $LDA/$J2/www | grep -cx "$(prop guid \
-	    "$RD@$AF3")")" "$(prop guid "$(newest $DA/$J2/www)") 0"
+	    -o value shtetl:on $LDA/$J2/www | grep -cx "$_g3")" \
+	    "$(prop guid "$(newest $DA/$J2/www)") 0"
 	cell O30 "the lake's copy given the restore's update snapshot" \
 	    "$(prop guid "$(newest $LC/$AV2)") $(prop shtetl:kind \
 	    "$(newest $LC/$AV2)")" "$(prop guid "$(newest $RC/$AV2)") update"
