@@ -27,9 +27,16 @@
 # rolled by the queue, its derived files remade (E16), frozen through
 # an arrival (Q11), rolled from a terminal, a tmux pane, the daemon
 # stopped at the picker (W21), and rolled from it again, the picker
-# answered there (E10, W19). Its rolls but those two are asked from no
-# terminal, so none waits on a person. The first build takes hours;
-# nothing here asks anything, so start it and leave it.
+# answered there (E10, W19). s2app's www is its own data (m5-own-line),
+# outside every version: a roll's piece that writes into it is refused
+# by the read-only view (Y10), the views go when a roll fails part way
+# (Y23), and the revert rolls www back along its one line, the lake's
+# copy trimmed after (Y24). s2php (m5-nest), made before the revert,
+# requires s2app's www and nests its own www/php in it; it is held while
+# s2app goes back to a snapshot from before its directory (NS15). Its
+# rolls but those two are asked from no terminal, so none waits on a
+# person. The first build takes hours; nothing here asks anything, so
+# start it and leave it.
 #
 #   make freebsd && sudo sh tests/box/build.sh
 #   sudo sh tests/box/build.sh --clean      the pool and its file gone
@@ -37,9 +44,10 @@
 # What a run keeps for the next: the pool's file in IMGDIR, the pool
 # exported between runs, holding zbuild's checkout and box's obj cache,
 # so later builds are incremental. Each run destroys what the last
-# made, box, its copy, the stand-ins, s2web and s2app, and writes
-# zconfig anew. The daemon runs from /usr/local/sbin, put there by make
-# install, and by service(8), as rc runs it. The jails and their blocks
+# made, box, its copy, the stand-ins, s2web, s2app and s2php and their
+# own data, and writes zconfig anew. The daemon runs from
+# /usr/local/sbin, put there by make install, and by service(8), as rc
+# runs it. The jails and their blocks
 # in /etc/jail.conf.d are taken away before the pool is exported: the
 # daemon's stop leaves a jail running (ruled 2026-11-05), and a jail
 # holds the pool busy. A roll runs zfs_rebase, which must be installed
@@ -74,6 +82,9 @@ BEAMLOG=/var/log/shtetl/beam.log
 J=s2web
 JC=/etc/jail.conf.d/$J.conf
 J2=s2app
+J3=s2php
+DA=$P/run/data
+LDA=$P/lake/data
 
 # the person's terminal for the attended rolls: a tmux server of its own
 tm() { tmux -L shtetl-box "$@"; }
@@ -88,7 +99,7 @@ daemon_down() {
 # are not ZFS under the pool, a jail's devfs among them.
 pool_export() {
 	tm kill-server >/dev/null 2>&1
-	for _j in $J $J2; do
+	for _j in $J $J2 $J3; do
 		if jls -j $_j >/dev/null 2>&1; then
 			jail -f "/etc/jail.conf.d/$_j.conf" -r $_j >/dev/null \
 			    2>&1 || jail -R $_j
@@ -166,8 +177,9 @@ cell() {	# CELL WHAT GOT WANT
 
 # The pool, made the first time, imported after; what the last run
 # left gone: the house stand-ins, s2web and their copies, clones of
-# box's versions, then box's copy on the run, which a new box shares
-# nothing with and the beam leaves standing (plan 8.1), then box;
+# box's versions, the houses' own data in both spaces, then box's copy
+# on the run, which a new box shares nothing with and the beam leaves
+# standing (plan 8.1), then box;
 # zconfig written anew, the run keeping 1 version of a house and the
 # lake 2; zbuild and the obj caches kept.
 pool_up() {
@@ -192,14 +204,21 @@ pool_up() {
 			x zfs_rebase --abort $_d
 		fi
 	done
-	# a version's own data may be a clone of another version's (O22),
-	# and every one goes: each with what is cloned from it
+	# a version a run before m5-own-line made may hold own data that is
+	# a clone of another version's (O22, retired), and every one goes:
+	# each with what is cloned from it
 	for _d in $(for _r in $LC $RC; do
 	    zfs list -H -o name -d 1 -t filesystem $_r 2>/dev/null |
 	    tail -n +2; done); do
 		if zfs list -H -o name $_d >/dev/null 2>&1; then
 			x zfs destroy -R $_d || return 1
 		fi
+	done
+	# the houses' own data, outside every version (m5-own-line)
+	for _d in $(for _r in $LDA $DA; do
+	    zfs list -H -o name -d 1 -t filesystem $_r 2>/dev/null |
+	    tail -n +2; done); do
+		x zfs destroy -r $_d || return 1
 	done
 	for _d in $RD $FD; do
 		if zfs list -H -o name $_d >/dev/null 2>&1; then
@@ -649,7 +668,8 @@ said() {	# FROM
 	    sed 's/.*shtetl\[[0-9]*\]: //'
 }
 
-# s2app's recipe: www, a dataset of its own (O22); command pieces of its
+# s2app's recipe: www, its own data (m5-own-line), outside every version
+# at /data/s2app/www and seen at /www through a view; command pieces of its
 # own, run once, at its create, so that its first save holds what they
 # wrote and every roll's clone form replays it: its motd, operator's
 # line of master.passwd (E16, W21), and 3 GiB no foundation version
@@ -699,6 +719,7 @@ hroll() {
 	# version's dev: the version destroyed all the same, devfs
 	# released, the old version's jail started again, stalled
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
 	app_recipe 'h20 = "exit 1";'
 	x "$SH" roll $J2 </dev/null
 	cell H20 "stalled at the piece" "$(house_settled $J2)" \
@@ -712,6 +733,29 @@ hroll() {
 	cell H20 "the old version's jail started again" \
 	    "$(jls -j $J2 path 2>&1) $(devfs_at "$_ap")" "$_ap devfs"
 	cell H20 "the run's copy unmounted" "$(prop mounted $RD)" no
+	# Y23: www's view was mounted for the piece, read-only, and went
+	# with the version, released before ZFS unmounted it
+	cell Y23 "www's view mounted for the piece, then released" \
+	    "$(tail -n "+$_lfrom" "/var/log/shtetl/$J2.log" |
+	    grep -q '^# view$' && echo yes || echo no) $(mount -p |
+	    awk -v d="$(dir $RC)/$_nv/" '$3 == "nullfs" && index($2, d) == 1' |
+	    wc -l | tr -d ' ')" "yes 0"
+
+	# Y10: a piece that writes into www, which a roll's commands see
+	# read-only: refused there, the roll stalled as H20's, nothing
+	# written in www
+	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
+	app_recipe 'y10 = "echo y10 > /www/y10";'
+	x "$SH" roll $J2 </dev/null
+	cell Y10 "stalled at the piece that writes into www" \
+	    "$(house_settled $J2 | sed -E 's/exited [0-9]+/exited N/')" \
+	    "house $J2 stalled commands: y10: exited N"
+	cell Y10 "the view refused it: a read-only file system" \
+	    "$(tail -n "+$_lfrom" "/var/log/shtetl/$J2.log" |
+	    grep -q 'Read-only file system' && echo yes || echo no)" yes
+	cell Y10 "nothing in www, the old version's jail started again" \
+	    "$(ls "$(dir $DA/$J2/www)" | tr '\n' ' ')/$(jls -j $J2 path 2>&1)" \
+	    "/$_ap"
 
 	# W16: the piece taken out; what the container writes, in its root
 	# and in www; rolled by shtetl roll, which clears the stall
@@ -729,6 +773,8 @@ hroll() {
 	    "$RD@${_n#*@} $_ap"
 	cell W16 "what the container wrote, carried over" \
 	    "$(jexec $J2 cat /root/w16 2>&1)" w16
+	cell Y2 "www no dataset of the version; what was written there kept" \
+	    "$(has $RC/$_nv/www) $(cat "$(dir $DA/$J2/www)/t" 2>&1)" "no t"
 	cell W16 "what its command wrote, carried over" \
 	    "$(jexec $J2 cat /etc/motd.template 2>&1)" $J2
 	cell W16 "the jail at its path, devfs there once" \
@@ -894,17 +940,84 @@ held() {
 	    [ -e $f ] && printf "%s " $f; done'
 }
 
+# s2php's recipe (m5-nest): s2app's www required, which its jail sees
+# read-only, and its own www/php nested in it; no command, no package.
+php_recipe() {
+	printf '%s\n' "requires { $J2 { datasets = [ \"www\" ]; } }" \
+	    'datasets { "www/php" {} }' >"$CONF/containers/$J3.conf"
+}
+
+# Whether DIR is a directory: yes or no.
+isdir() {	# DIR
+	[ -d "$1" ] && echo yes || echo no
+}
+
+# Whether the jail NAME may write FILE: rw, or ro where it is refused.
+rw() {		# NAME FILE
+	jexec "$1" sh -c "echo x > $2" 2>/dev/null && echo rw || echo ro
+}
+
+# While s2app is restored: "house s2php held s2app" once that is s2php's
+# status; else s2php's line once s2app is past the restore unseen.
+held_seen() {
+	while :; do
+		_l=$("$SH" status 2>&1)
+		case $_l in
+		*"house $J3 held $J2"*)
+			echo "house $J3 held $J2"
+			return 0
+			;;
+		*"house $J2 restoring"*)
+			sleep 0.5
+			;;
+		*)
+			echo "$_l" | grep "^house $J3 "
+			return 1
+			;;
+		esac
+	done
+}
+
 # A revert (m5-revert, O30), after Q19: s2app's second version, W16's,
 # which the lake alone holds (the run keeps 1), restored over its third,
-# Q19's, once something is written in both its datasets and saved.
-# First the restore's first stream, which holds s2app's 3 GiB, cut by the
-# daemon's stop: the start takes the partial version away (O19, O12's
-# box half). Asked again: frozen on W16's version, the third destroyed
-# on the run and then the lake at the convergence, W16's www promoted
-# off the third's (O16, O22, O30); then shtetl roll, a fresh build onto
-# box's third version under the third version's name.
+# Q19's, once something is written in its root and its www and saved.
+# First s2php is made, nested in s2app's www (m5-nest), after Q19, so
+# that the www the revert goes back to, Q19's final save, has no php
+# directory: P7.7's case. Then the restore's first stream, which holds
+# s2app's 3 GiB, cut by the daemon's stop: the start takes the partial
+# version away (O19, O12's box half). Asked again: s2php held, frozen on
+# W16's version, www rolled back along its line, the third destroyed on
+# the run and then the lake at the convergence, the lake's www trimmed
+# (O16, O30, Y24, NS15); then shtetl roll, a fresh build onto box's third
+# version under the third version's name.
 revert() {
 	_ap=$(dir $RC)/$J2
+	_q19=$(newest $DA/$J2/www)
+	# NS15's pair: s2php made; s2app restarted when next idle, to see
+	# s2php's dataset in its www (NS10); s2php frozen, so that the queue
+	# leaves it at box's rolls to come
+	php_recipe
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	x "$SH" create $J3 --on $F
+	cell NS2 "s2php made on box, its www/php nested in s2app's www" \
+	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/www/php)" \
+	    "house $J3 active $V-DATE-$J3 $J2"
+	cell NS10 "s2app restarted to see it" "$(house_settled $J2) $(grep -c \
+	    '^# restart$' "/var/log/shtetl/$J2.log")" \
+	    "house $J2 active $V-DATE-$J2 1"
+	x jexec $J3 sh -c 'echo a > /www/php/a'
+	cell NS5 "what s2php writes in www/php, s2app's jail sees, read-only" \
+	    "$(jexec $J2 cat /www/php/a 2>&1) $(rw $J2 /www/php/b)" "a ro"
+	cell NS4 "s2php sees s2app's www read-only, its own read-write" \
+	    "$(rw $J3 /www/x) $(rw $J3 /www/php/c)" "ro rw"
+	_w=$(dir $DA/$J2/www)
+	cell NS15 "the php directory in s2app's www, not in Q19's save" \
+	    "$(isdir "$_w/php") $(isdir "$_w/.zfs/snapshot/${_q19#*@}/php")" \
+	    "yes no"
+	x "$SH" freeze $J3
+	cell NS15 "s2php frozen" "$(house_settled $J3)" \
+	    "house $J3 stalled frozen"
+	cell NS15 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 	x jexec $J2 sh -c 'echo after > /root/after; echo u > /www/u'
 	x "$SH" save $J2
 	cell O30 "saved, beamed: W16's version the lake's alone" \
@@ -939,14 +1052,31 @@ revert() {
 	cell O19 "the jail on Q19's version, as it was" \
 	    "$(jls -j $J2 path 2>&1) $(held)" \
 	    "$_ap /root/w16 /www/t /root/after /www/u "
+	cell NS15 "s2php started with the daemon, its hold gone with it" \
+	    "$(house_settled $J3)" "house $J3 stalled frozen"
 	cell O19 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 
 	# O30: asked again
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
 	_bfrom=$(($(wc -l <$BEAMLOG) + 1))
+	_jid=$(jls -j $J3 jid 2>&1)
 	x "$SH" restore $J2 $AV2
+	_held=$(held_seen)
 	cell O30 "restored: frozen" "$(house_settled $J2)" \
 	    "house $J2 stalled frozen"
+	cell NS15 "s2php held while s2app was reverted" "$_held" \
+	    "house $J3 held $J2"
+	cell Y24 "www rolled back along its line to Q19's save, no marker" \
+	    "$(newest $DA/$J2/www) $(prop shtetl:trim $DA/$J2/www)" "$_q19 -"
+	cell NS15 "s2php's jail stopped and started again, by its own job" \
+	    "$(house_settled $J3) $(grep -c '^# restart$' \
+	    "/var/log/shtetl/$J3.log") $([ "$(jls -j $J3 jid 2>&1)" != \
+	    "$_jid" ] && echo new || echo same)" \
+	    "house $J3 stalled frozen 1 new"
+	cell NS15 "both jails up, both views there, the php directory again" \
+	    "$(jls -j $J2 name 2>&1) $(jls -j $J3 name 2>&1) $(jexec $J2 \
+	    cat /www/php/a 2>&1) $(rw $J3 /www/php/d) $(rw $J3 /www/y) $(isdir \
+	    "$(dir $DA/$J2/www)/php")" "$J2 $J3 a rw ro yes"
 	cell O30 "on W16's version, shtetl:stall frozen there" \
 	    "$(active) $(prop shtetl:stall $RC/$AV2)" "$RC/$AV2 frozen"
 	cell O16 "a clone of box's copy at W16's foundation version" \
@@ -961,9 +1091,10 @@ revert() {
 	    "$(tail -n "+$_bfrom" $BEAMLOG | grep -x -e "# prune $RC/$AV3" \
 	    -e "# prune $LC/$AV3" | tr '\n' ' ')" \
 	    "# prune $RC/$AV3 # prune $LC/$AV3 "
-	cell O22 "W16's www promoted, holding what it held" \
-	    "$(prop origin $RC/$AV2/www) $(jexec $J2 ls /www | tr '\n' ' ')" \
-	    "- t "
+	cell Y24 "the lake's www trimmed to the run's at the convergence" \
+	    "$(prop guid "$(newest $LDA/$J2/www)") $(zfs get -H -r -t snapshot \
+	    -o value shtetl:on $LDA/$J2/www | grep -cx "$(prop guid \
+	    "$RD@$AF3")")" "$(prop guid "$(newest $DA/$J2/www)") 0"
 	cell O30 "the lake's copy given the restore's update snapshot" \
 	    "$(prop guid "$(newest $LC/$AV2)") $(prop shtetl:kind \
 	    "$(newest $LC/$AV2)")" "$(prop guid "$(newest $RC/$AV2)") update"
@@ -1169,6 +1300,9 @@ trap 'pool_down; exit 130' INT TERM
 	echo
 	echo "s2app's log, its last lines:"
 	tail -n 60 "/var/log/shtetl/$J2.log"
+	echo
+	echo "s2php's log, /var/log/shtetl/$J3.log:"
+	cat "/var/log/shtetl/$J3.log"
 } >"$OUT" 2>&1
 ok=$(grep -c '^ok ' "$OUT")
 failed=$(grep -c '^FAIL ' "$OUT")
