@@ -185,6 +185,24 @@
     "completed": "tested",
     "note": "2026-10-18 720760e: P4.1-P4.8, three runs; outer space reports through s2probe:* properties on the disk pool; stage 1 always starts over. VM run owed. Worklog issue-docs/probe-outer-space.md. 2026-10-20: run in the VM probes/vm.sh makes, after P3; see probes/README.md. 2026-10-21 VM run 1 (3ae9d48, results eb1e88b): 10/10; P4.1 3.3 GB root, 7g memory disk, 3 s send; P4.7 7.56 GB usermem. Tested."
   },
+  "probe-own-views": {
+    "description": "P7, for the ruling of 2026-12-22 (plan 18, Q-R4): a house's own data in datasets of its own outside every container's root, each jail seeing it through nullfs mounts its block names. Two jails on the run pool: nginx's stand-in owns data/ng/www, and apache's stand-in requires it and owns data/ap/www/apache, nested at /www/apache in both jails. Cells: whether a nullfs view shows a filesystem mounted below its source (P7.1); both views in both jails with the right read and write access (P7.2, P7.3); the mountpoint directory made in nginx's www (P7.4); apache's dataset rolled back while both jails run (P7.5); nginx's www rolled back with apache running, to a snapshot with the directory (P7.6) and to one from before it (P7.7, an answer); jail -r removing only its own views (P7.8). Verify: the probe's cells green on the dev VM.",
+    "requires": [
+      "probe-harness"
+    ],
+    "epic": "probes",
+    "milestone": "M5",
+    "expected_changed_files": [
+      "probes/P7-own-views.sh",
+      "probes/results/20261223T051709Z/P7.log",
+      "probes/results/20261223T051709Z/summary.txt",
+      "sprints/sprint-1/implementation-plan.md"
+    ],
+    "provides": "Evidence for plan 7.1, 7.3 and 7.5: own data seen through nullfs views rolls back under running jails, except where a rollback removes the directory a nested view sits on.",
+    "estimated_size": "small",
+    "completed": "tested",
+    "note": "2026-12-22 c15fe24: P7.1-P7.8 written. Dev VM run 1 (results 20261223T051709Z): 16 ok, 0 failed. P7.1: a nullfs view does not show a submount, so each dataset a jail sees needs its own view. P7.7, the finding: nginx's www rolled back to before the apache directory existed, with apache's jail running, leaves apache's nested view unreachable; jail -r cannot unmount it (Device busy) and the jail cannot start again. Plan 7.5 proposes that a revert stops the jails of the houses that require the reverted house's datasets first; asked as Q-N2. Worklog issue-docs/probe-own-views.md."
+  },
   "rulings-1": {
     "description": "The M0 ruling. The author's answers to the fourteen questions are in (plan section 18, 2026-10-18); what is left: the probes' results folded into the plan where they confirm or overturn a section (each PROPOSAL marker settled one way or the other), the answers to the four questions now in open-questions.md, and the issues of M1 to M7 written into this file with requires, files and verification, in C. Verify: the author reads the folded plan and says go.",
     "requires": [

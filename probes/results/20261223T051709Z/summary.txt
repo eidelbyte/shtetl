@@ -1,0 +1,36 @@
+shtetl c15fe24 probes on box 2026-12-23T05:17:09Z
+host: 15.1-RELEASE amd64
+zfs: zfs-2.4.2-1-FreeBSD_g6330a45b0 zfs-kmod-2.4.2-1-FreeBSD_g6330a45b0 
+zfs_rebase: /usr/local/sbin/zfs_rebase
+
+P7 a house's own data, mounted outside every jail and seen through nullfs, rolls back alone
+P7 answer P7.1 through one view, sub/f: cat: /tmp/shtetl-probes/p7view/sub/f: No such file or directory
+P7 ok P7.2 ng's jail reads
+P7 ok P7.2 ap's jail reads
+P7 ok P7.2 the views
+P7 ok P7.3 ng writes /www/x
+P7 ok P7.3 ng writes /www/apache/x
+P7 ok P7.3 ap writes /www/apache/y
+P7 ok P7.3 ap writes /www/y
+P7 ok P7.4 the directory in ng's www@n1
+P7 ok P7.5 ng's jail reads
+P7 ok P7.5 ap's jail reads
+P7 ok P7.5 ap's snapshots
+P7 ok P7.5 ng's snapshots
+P7 ok P7.8 the views after ng's jail -r
+P7 ok P7.6 ap's jail reads
+P7 ok P7.6 ap's snapshots
+P7 ok P7.6 ng's jail reads
+P7 answer P7.7 rollback to n0, exit: 0
+P7 answer P7.7 ap's jail: ls /www: /www/f
+P7 answer P7.7 ap's jail: cat /www/apache/f: cat: /www/apache/f: No such file or directory
+P7 answer P7.7 the views: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
+P7 answer P7.7 jail -r of ap's jail, exit: 1
+P7 answer P7.7 the views after it: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
+P7 answer P7.7 ng's jail started again, exit: 0
+P7 answer P7.7 ng's jail reads: ng0 ap0 
+P7 answer P7.7 ap's jail started again, exit: 1
+P7 answer P7.7 ap's jail reads: jexec: jail "s2p7a" not found 
+P7 answer P7.7 the views after both jail -r: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
+
+== 16 ok, 0 failed

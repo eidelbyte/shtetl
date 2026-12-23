@@ -834,10 +834,19 @@ header, are its matrix.
 - P5 the house's own data. www cloned onto the next version from the
   final save, promoted, the old version destroyed, through two rolls;
   the lake following by the guid rule before and after each promote.
+  The ruling of 2026-12-22 (18, Q-R4) replaced this model, and P7
+  tests the one that replaced it.
 - P6 the replay. A house's saves replayed onto a new foundation
   version as 7.2 step 3 does it, a conflict answered, the result held
   equal to one rebase of the final save, and the replay timed: the
   house is down for it.
+- P7 own data through views (added 2026-12-22). Two jails, one for
+  nginx, which owns www, and one for apache, which requires nginx's
+  www and owns www/apache. Their datasets sit side by side outside
+  both jails' roots, and each jail sees them through nullfs mounts.
+  The probe checks each view's access, rolls each dataset back while
+  the other house's jail runs, and checks that jail -r removes only
+  its own views.
 
 Then the ruling: the probes' results folded into this plan, and the
 issues of M1 to M7 written.
@@ -925,6 +934,28 @@ P4: 25 ok, 0 failed. zfs-2.4.2.
   real reboot came up on the new bootfs; set back and cleaned up.
   Answer (P4.7): 7.56 GB of user memory in outer space, of the VM's
   8G. 7.3 stands.
+
+Dev VM run 1 of P7: the dev VM, 2026-12-23 05:17 UTC, at c15fe24
+(results 20261223T051709Z), FreeBSD 15.1-RELEASE with zfs-2.4.2. The
+count was 16 ok and 0 failed.
+
+- P7.1 answers that a nullfs view does not show a filesystem mounted
+  below its source on the host. Each dataset that a jail sees
+  therefore needs a view of its own (7.5).
+- P7.2 to P7.6 and P7.8 pass. Each jail sees both datasets and can
+  write only through its read-write views. A dataset rolls back while
+  other jails see it through views, even with a file in it held open.
+  nginx's www rolls back with apache's jail running, as long as the
+  snapshot still holds the directory that apache's nested view sits
+  on. jail -r removes only the views of its own jail.
+- P7.7 is a finding. nginx's www was rolled back to a snapshot from
+  before that directory existed, while apache's jail ran. The
+  rollback succeeded, but apache's view of its own data was left on a
+  removed directory. Nothing could reach the view by its path, jail -r
+  could not unmount it, and apache's jail could not start again. So a
+  revert stops the jails of the houses that require the reverted
+  house's datasets before it rolls them back (7.5, PROPOSAL; asked as
+  Q-N2).
 
 
 ## 15. Verification

@@ -1,0 +1,108 @@
+# zfs create -o mountpoint=/containers s2run/containers
+# zfs create -o mountpoint=/data -o canmount=off s2run/data
+# zfs create -o canmount=off s2run/data/ng
+# zfs create -o canmount=noauto s2run/data/ng/www
+# zfs create -o canmount=off s2run/data/ap
+# zfs create -o canmount=off s2run/data/ap/www
+# zfs create -o canmount=noauto s2run/data/ap/www/apache
+# zfs mount s2run/data/ng/www
+# zfs mount s2run/data/ap/www/apache
+# zfs snapshot s2run/data/ng/www@n0
+# zfs create -o canmount=noauto -o mountpoint=/data/ng/www/sub s2run/data/ap/sub
+# zfs mount s2run/data/ap/sub
+# mkdir -p /tmp/shtetl-probes/p7view
+# mount -t nullfs -o ro /tmp/shtetl-probes/data/ng/www /tmp/shtetl-probes/p7view
+P7 answer P7.1 through one view, sub/f: cat: /tmp/shtetl-probes/p7view/sub/f: No such file or directory
+# umount /tmp/shtetl-probes/p7view
+# zfs destroy s2run/data/ap/sub
+# rmdir /tmp/shtetl-probes/data/ng/www/sub
+# zfs create -o canmount=noauto s2run/containers/ng
+# zfs mount s2run/containers/ng
+# mkdir -p /tmp/shtetl-probes/containers/ng/bin /tmp/shtetl-probes/containers/ng/dev
+# cp /rescue/sh /tmp/shtetl-probes/containers/ng/bin/sh
+# cp /rescue/cat /tmp/shtetl-probes/containers/ng/bin/cat
+# cp /rescue/sleep /tmp/shtetl-probes/containers/ng/bin/sleep
+# zfs create -o canmount=noauto s2run/containers/ap
+# zfs mount s2run/containers/ap
+# mkdir -p /tmp/shtetl-probes/containers/ap/bin /tmp/shtetl-probes/containers/ap/dev
+# cp /rescue/sh /tmp/shtetl-probes/containers/ap/bin/sh
+# cp /rescue/cat /tmp/shtetl-probes/containers/ap/bin/cat
+# cp /rescue/sleep /tmp/shtetl-probes/containers/ap/bin/sleep
+# zfs create -o mountpoint=/w s2run/w
+s2p7n {
+	path = "/tmp/shtetl-probes/containers/ng";
+	mount.devfs;
+	persist;
+	exec.prepare = "mkdir -p /tmp/shtetl-probes/containers/ng/www /tmp/shtetl-probes/data/ng/www/apache";
+	mount += "/tmp/shtetl-probes/data/ng/www /tmp/shtetl-probes/containers/ng/www nullfs rw 0 0";
+	mount += "/tmp/shtetl-probes/data/ap/www/apache /tmp/shtetl-probes/containers/ng/www/apache nullfs ro 0 0";
+}
+s2p7a {
+	path = "/tmp/shtetl-probes/containers/ap";
+	mount.devfs;
+	persist;
+	exec.prepare = "mkdir -p /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/data/ng/www/apache";
+	mount += "/tmp/shtetl-probes/data/ng/www /tmp/shtetl-probes/containers/ap/www nullfs ro 0 0";
+	mount += "/tmp/shtetl-probes/data/ap/www/apache /tmp/shtetl-probes/containers/ap/www/apache nullfs rw 0 0";
+}
+# jail -f /tmp/shtetl-probes/w/jails.conf -c s2p7n
+s2p7n: created
+# jail -f /tmp/shtetl-probes/w/jails.conf -c s2p7a
+s2p7a: created
+P7 ok P7.2 ng's jail reads
+P7 ok P7.2 ap's jail reads
+P7 ok P7.2 the views
+P7 ok P7.3 ng writes /www/x
+P7 ok P7.3 ng writes /www/apache/x
+P7 ok P7.3 ap writes /www/apache/y
+P7 ok P7.3 ap writes /www/y
+# zfs snapshot s2run/data/ng/www@n1
+P7 ok P7.4 the directory in ng's www@n1
+# zfs snapshot s2run/data/ap/www/apache@a1
+# zfs snapshot s2run/data/ap/www/apache@a2
+# zfs rollback -r s2run/data/ap/www/apache@a1
+P7 ok P7.5 ng's jail reads
+P7 ok P7.5 ap's jail reads
+P7 ok P7.5 ap's snapshots
+P7 ok P7.5 ng's snapshots
+# zfs snapshot s2run/data/ng/www@n2
+# jail -f /tmp/shtetl-probes/w/jails.conf -r s2p7n
+s2p7n: removed
+P7 ok P7.8 the views after ng's jail -r
+# zfs rollback -r s2run/data/ng/www@n1
+P7 ok P7.6 ap's jail reads
+P7 ok P7.6 ap's snapshots
+# jail -f /tmp/shtetl-probes/w/jails.conf -c s2p7n
+s2p7n: created
+P7 ok P7.6 ng's jail reads
+# jail -f /tmp/shtetl-probes/w/jails.conf -r s2p7n
+s2p7n: removed
+# zfs rollback -r s2run/data/ng/www@n0
+P7 answer P7.7 rollback to n0, exit: 0
+P7 answer P7.7 ap's jail: ls /www: /www/f
+P7 answer P7.7 ap's jail: cat /www/apache/f: cat: /www/apache/f: No such file or directory
+P7 answer P7.7 the views: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
+# jail -f /tmp/shtetl-probes/w/jails.conf -r s2p7a
+s2p7a: removed
+jail: s2p7a: mount: /tmp/shtetl-probes/containers/ap/www/apache: No such file or directory
+umount: unmount of /tmp/shtetl-probes/containers/ap/www failed: Device busy
+jail: s2p7a: /sbin/umount -t nullfs /tmp/shtetl-probes/containers/ap/www: failed
+-> exit 1
+P7 answer P7.7 jail -r of ap's jail, exit: 1
+P7 answer P7.7 the views after it: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
+# jail -f /tmp/shtetl-probes/w/jails.conf -c s2p7n
+s2p7n: created
+P7 answer P7.7 ng's jail started again, exit: 0
+P7 answer P7.7 ng's jail reads: ng0 ap0 
+# jail -f /tmp/shtetl-probes/w/jails.conf -c s2p7a
+mount_nullfs: /tmp/shtetl-probes/containers/ap/www: Resource deadlock avoided
+jail: s2p7a: /sbin/mount -t nullfs -o ro /tmp/shtetl-probes/data/ng/www /tmp/shtetl-probes/containers/ap/www: failed
+-> exit 1
+P7 answer P7.7 ap's jail started again, exit: 1
+P7 answer P7.7 ap's jail reads: jexec: jail "s2p7a" not found 
+# jail -f /tmp/shtetl-probes/w/jails.conf -r s2p7n
+s2p7n: removed
+# jail -f /tmp/shtetl-probes/w/jails.conf -r s2p7a
+jail: "s2p7a" not found
+-> exit 1
+P7 answer P7.7 the views after both jail -r: /tmp/shtetl-probes/containers/ap/www /tmp/shtetl-probes/containers/ap/www/apache 
