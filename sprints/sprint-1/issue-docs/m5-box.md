@@ -115,8 +115,10 @@ changes before them:
   stream cut part way kept its -o property (Z19's note was of a whole
   stream and canmount). The marker made the start take it away either
   way.
-- zfs_rebase loses a stop asked before its picker opens (the tool's,
-  freebsd-development; not filed there yet). In m5-box's second run
+- zfs_rebase loses a stop asked before its picker opens (the tool's;
+  filed in freebsd-development as lost-stop on 2026-12-23, and fixed
+  on the tool's branch lost-stop as ec4ae72, which waits for the
+  author's merge). In m5-box's second run
   W21's stop hung for half an hour: service shtetl onestop waited on the
   daemon, the daemon in sh_job_stop's waitpid on zfs_rebase -c -m -i,
   zfs_rebase waiting on its picker, the picker reading the pane. The
@@ -211,5 +213,7 @@ revert, and 108 s for E10's attended roll.
 
 - W22, as above.
 - zfs_rebase's lost stop, to the tool's project, as the author ruled
-  on 2026-12-23 (plan 18). The author also ruled that pw's userlog
+  on 2026-12-23 (plan 18). Filed there the same day as lost-stop and
+  fixed on the tool's branch lost-stop (ec4ae72); what is owed is the
+  author's merge and a tool release shtetl's box then runs. The author also ruled that pw's userlog
   conflict (Gotchas) is to be reasoned about later.
