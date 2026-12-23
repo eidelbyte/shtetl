@@ -59,7 +59,8 @@ off it touches nothing that runs. Nothing is built yet; the box test
 expects a clean convergence and fails three cells until this is
 ruled (O30 in tests/box/build.sh).
 
-Drawn in q-r4-www.html, beside this file: the box run's www through
-the revert, step by step, and the one-line model the author asked
-for after it was asked (one www per house, a revert a `zfs
-rollback`).
+The page q-r4-www.html, which sits beside this file, draws this
+question. It follows s2app's www through the box run's revert one
+step at a time. It also draws the design that the author asked for
+afterward, in which each house has a single www dataset and a revert
+is an ordinary `zfs rollback`.
