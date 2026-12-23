@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shtetl v2 roadmap</title>
+<style>
+  :root { --ink: #0f172a; --muted: #475569; --line: #e2e8f0;
+    --accent: #2563eb; --soft: #f1f5f9;
+    --s1: #84b9f3; --s2: #257de0; --s3: #0f4a96; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8fafc; color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif; }
+  main { max-width: 1020px; margin: 0 auto; padding: 32px 24px 80px; }
+  header h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 18px; }
+  h2 { font-size: 23px; margin: 46px 0 10px; padding-top: 10px;
+    border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 0 0 4px; }
+  h3.sub3 { margin: 28px 0 6px; font-size: 19px; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  code { font: 14.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #eef2f7; padding: 1px 4px; border-radius: 4px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 7px 0; }
+  ol.steps { padding-left: 24px; }
+  ol.steps li { margin: 8px 0; }
+  .tiles { display: grid; gap: 12px; margin: 14px 0 6px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .tile { background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 16px; font-size: 15.5px;
+    color: var(--muted); }
+  .tile .big { font-size: 26px; font-weight: 700; color: var(--ink);
+    line-height: 1.2; margin-bottom: 4px; }
+  .grid { display: grid; gap: 14px; margin: 14px 0;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 18px; }
+  .card.wide { grid-column: 1 / -1; }
+  .card p { font-size: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px;
+    margin: 12px 0; background: #fff; border: 1px solid var(--line); }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px;
+    border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; background: var(--soft); }
+  tr:last-child td { border-bottom: none; }
+  table.small { font-size: 15px; }
+  table.small td:first-child { white-space: nowrap; }
+  table.counts td:nth-child(n+3) { text-align: right;
+    font-variant-numeric: tabular-nums; }
+  table.counts td:last-child { white-space: nowrap; }
+  figure.chart { position: relative; background: #fff;
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 20px 12px; margin: 16px 0; }
+  .legend { display: flex; gap: 18px; font-size: 14.5px;
+    color: #666666; margin-bottom: 10px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px;
+    border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  i.s1, .seg.s1 { background: var(--s1); }
+  i.s2, .seg.s2 { background: var(--s2); }
+  i.s3, .seg.s3 { background: var(--s3); }
+  .row { display: grid; grid-template-columns: 250px 1fr 34px;
+    align-items: center; gap: 10px; margin: 6px 0; }
+  .rl { font-size: 15px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+  .rn { font-size: 14px; color: #666666;
+    font-variant-numeric: tabular-nums; }
+  .track { position: relative; height: 24px;
+    background: repeating-linear-gradient(90deg, transparent 0,
+    transparent calc(100% / 7 - 1px), #e7e7e7 calc(100% / 7 - 1px),
+    #e7e7e7 calc(100% / 7)); border-left: 1px solid #c2c2c2; }
+  .bar { display: flex; gap: 2px; height: 100%; }
+  .seg { height: 100%; display: flex; align-items: center;
+    justify-content: center; min-width: 4px; cursor: default;
+    outline-offset: 2px; }
+  .seg:first-child { border-radius: 0 0 0 0; }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .seg b { font-size: 12.5px; font-weight: 600; color: #fff; }
+  .seg.s1 b { color: #0f172a; }
+  .seg:hover, .seg:focus { filter: brightness(1.12); }
+  .axis .track { background: none; border-left: none; height: 18px; }
+  .ticks span { position: absolute; transform: translateX(-50%);
+    font-size: 12.5px; color: #666666; top: 0; }
+  figcaption { color: var(--muted); font-size: 14.5px; margin-top: 8px; }
+  #tip { position: absolute; pointer-events: none; background: #0f172a;
+    color: #fff; font-size: 13.5px; padding: 6px 10px; border-radius: 6px;
+    white-space: nowrap; z-index: 3; }
+  .foot { color: var(--muted); font-size: 14px; margin-top: 48px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 110px 1fr 28px; }
+    .rl span { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>shtetl v2: where it stands and what is left</h1>
+<p class="sub">This page reads the sprint's tracker, plan, open questions and future work as they stand on 2026-12-23, after the box run that passed all 160 of its cells. It covers the v2 line only; the first history on <code>main</code> is frozen.</p>
+</header>
+<nav class="sub"><a href="#glance">At a glance</a> &middot; <a href="#works">What works today</a> &middot; <a href="#m5">What closes M5</a> &middot; <a href="#left">What is left</a> &middot; <a href="#future">After this sprint</a> &middot; <a href="#watch">Things to watch</a></nav>
+<h2 id="glance">At a glance</h2>
+<div class="tiles">
+<div class="tile"><div class="big">41 of 49</div><div>issues are tested and closed.</div></div>
+<div class="tile"><div class="big">M0 to M4</div><div>are finished. They are the probes, the skeleton, the recipe language, foundations, and the beam and prune.</div></div>
+<div class="tile"><div class="big">M5</div><div>is finished except for two issues, which wait only on four rulings.</div></div>
+<div class="tile"><div class="big">M6 and M7</div><div>have not started. They hold 6 issues.</div></div>
+</div>
+<figure class="chart" aria-label="Issues by milestone and status">
+<div class="legend"><span><i class="s3"></i>Tested</span><span><i class="s2"></i>In testing</span><span><i class="s1"></i>Not started</span></div>
+<div class="row"><div class="rl"><strong>M0</strong> The probes</div><div class="track"><div class="bar" style="width:64.286%"><span class="seg s3" style="flex:9" data-tip="M0, The probes: 9 of 9 issues are tested" tabindex="0"><b>9</b></span></div></div><div class="rn">9</div></div>
+<div class="row"><div class="rl"><strong>M1</strong> The skeleton</div><div class="track"><div class="bar" style="width:35.714%"><span class="seg s3" style="flex:5" data-tip="M1, The skeleton: 5 of 5 issues are tested" tabindex="0"><b>5</b></span></div></div><div class="rn">5</div></div>
+<div class="row"><div class="rl"><strong>M2</strong> The recipe language</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s3" style="flex:3" data-tip="M2, The recipe language: 3 of 3 issues are tested" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M3</strong> Foundations</div><div class="track"><div class="bar" style="width:57.143%"><span class="seg s3" style="flex:8" data-tip="M3, Foundations: 8 of 8 issues are tested" tabindex="0"><b>8</b></span></div></div><div class="rn">8</div></div>
+<div class="row"><div class="rl"><strong>M4</strong> Beam and prune</div><div class="track"><div class="bar" style="width:28.571%"><span class="seg s3" style="flex:4" data-tip="M4, Beam and prune: 4 of 4 issues are tested" tabindex="0"><b>4</b></span></div></div><div class="rn">4</div></div>
+<div class="row"><div class="rl"><strong>M5</strong> Containers</div><div class="track"><div class="bar" style="width:100.000%"><span class="seg s3" style="flex:12" data-tip="M5, Containers: 12 of 14 issues are tested" tabindex="0"><b>12</b></span><span class="seg s2" style="flex:2" data-tip="M5, Containers: 2 of 14 issues are in testing" tabindex="0"><b>2</b></span></div></div><div class="rn">14</div></div>
+<div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s1" style="flex:3" data-tip="M6, Systems: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M7</strong> Status, notifier and clock</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s1" style="flex:3" data-tip="M7, Status, notifier and clock: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row axis"><div class="rl"></div><div class="track ticks"><span style="left:0.000%">0</span><span style="left:14.286%">2</span><span style="left:28.571%">4</span><span style="left:42.857%">6</span><span style="left:57.143%">8</span><span style="left:71.429%">10</span><span style="left:85.714%">12</span><span style="left:100.000%">14</span></div><div class="rn"></div></div>
+<figcaption>Each bar shows one milestone's issues, and the number at its end is the milestone's total. Hover over a segment to read it. The table below gives the same numbers.</figcaption>
+<div id="tip" role="tooltip" hidden></div>
+</figure>
+<table class="counts"><thead><tr><th>milestone</th><th>what it delivers</th><th>tested</th><th>in testing</th><th>not started</th><th>finished</th></tr></thead>
+<tbody>
+<tr><td><strong>M0</strong> The probes</td><td>Probes tested the design on real ZFS before it was built, and the plan holds their results.</td><td>9</td><td>0</td><td>0</td><td>2026-11-03</td></tr>
+<tr><td><strong>M1</strong> The skeleton</td><td>It gives the C tree with its tests, the ZFS layer and its fake, the four spaces, and the daemon with its command socket.</td><td>5</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
+<tr><td><strong>M2</strong> The recipe language</td><td>It gives the recipe language, the recipe repositories, and the shaken recipe that is written into each version.</td><td>3</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
+<tr><td><strong>M3</strong> Foundations</td><td>It builds foundations from FreeBSD's source, stalls a failed build, upgrades packages, and gives builds one turn at a time.</td><td>8</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
+<tr><td><strong>M4</strong> Beam and prune</td><td>It beams versions between the lake and the run in both directions, resumes a cut stream, and prunes old versions once the beam has them.</td><td>4</td><td>0</td><td>0</td><td>2026-11-03</td></tr>
+<tr><td><strong>M5</strong> Containers</td><td>It makes, saves, rolls, freezes, restores and reverts containers, and rolls a real jail across foundation versions on the box.</td><td>12</td><td>2</td><td>0</td><td>-</td></tr>
+<tr><td><strong>M6</strong> Systems</td><td>It will make systems as boot environments and roll them through a reboot, tested on a VM.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
+<tr><td><strong>M7</strong> Status, notifier and clock</td><td>It will complete status and syslog, add a pluggable notifier, and add the clock that schedules builds.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
+</tbody></table>
+<p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 6 issues left, one is large (m6-outer-space), three are medium and two are small.</p>
+<h2 id="works">What works today</h2>
+<p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 21 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 146 cells, and <code>tests/box/build.sh</code> passes 160 cells, which includes building FreeBSD itself.</p>
+<div class="grid">
+<div class="card"><h3>M0: the probes</h3>
+<p>Seven probes tested the design on real ZFS before any of it was built. They covered resuming a cut stream (P1), mounting only the active version (P2), boot environments and the outer-space reboot on a VM (P3 and P4), a house's data across versions (P5), replaying saves with zfs_rebase (P6), and, this month, own data seen through nullfs (P7). The plan holds their results.</p>
+</div>
+<div class="card"><h3>M1: the skeleton</h3>
+<p>The C tree builds with plain make and has its gate and tests. The ZFS layer runs over libzfs and has a fake for the tests. The four spaces (config, build, lake and run) are found by a ZFS property. The daemon runs each foundation and house as an actor, rebuilds its state from ZFS after a crash, and takes commands over a socket.</p>
+</div>
+<div class="card"><h3>M2: the recipe language</h3>
+<p>Recipes are read, checked, stacked and shown, with every problem reported at once. Recipe repositories are cloned from their remotes. A merged recipe is "shaken" into one file and written into each version it builds. The companion page <a href="../docs/recipes.html">Writing shtetl recipes</a> explains the language.</p>
+</div>
+<div class="card"><h3>M3: foundations</h3>
+<p><code>shtetl roll F</code> checks out FreeBSD's source, applies patches, builds world and kernel over a kept object cache, installs, installs packages and runs commands, and snapshots a new version in the lake. A failed build rolls back and stalls the foundation until a person restarts it. <code>shtetl pkg F</code> upgrades packages only.</p>
+</div>
+<div class="card"><h3>M4: beam and prune</h3>
+<p>The beam sends every version between the lake and the run, in both directions, and resumes a cut stream. The prune keeps the configured number of versions in each space and never removes something the other space still lacks.</p>
+</div>
+<div class="card"><h3>M5: containers</h3>
+<p>A container is made on a foundation, runs as a jail, and can be saved and have its packages upgraded. When its foundation's next version arrives, it rolls onto it by itself: its jail stops, its saves are replayed with zfs_rebase, conflicts are settled or remade from derivations, and the jail starts on the new version. A failed roll stalls only that container. <code>shtetl restore</code> reverts a container to an older version. A container's own data now keeps one line of snapshots outside its versions, and one container can share its data with others that nest their own data inside it.</p>
+</div>
+</div>
+<p>The box measured how long a container is down while it rolls. The test container holds 3 GiB of its own writes, and it was down for 35 seconds for a plain roll, 65 seconds for a fresh roll after a revert, and 108 seconds for a roll in which a person answered a conflict.</p>
+<h2 id="m5">What closes M5</h2>
+<p>m5-own-line and m5-nest are built and pass on the box. They stay in testing only because four questions about them are open. Each one has a recommendation, and the code already does what the recommendation says, so ruling each one as recommended closes M5 with no more code. The full text of each question is in <a href="sprint-1/open-questions.md">open-questions.md</a>.</p>
+<table class=""><thead><tr><th>question</th><th>what it asks</th><th>recommended, and built</th></tr></thead>
+<tbody>
+<tr><td><strong>Q-N1</strong> who may read and write shared data</td><td>When apache nests its data inside nginx's, the views already make it read-only for everyone but its owner. Should shtetl also set owners and modes, or check that user ids agree between jails?</td><td>(a) Do nothing more. The create's commands can run <code>chown</code> where a service needs it.</td></tr>
+<tr><td><strong>Q-N2</strong> a revert of a house that another nests in</td><td>Rolling nginx's data back to a snapshot from before apache existed removes the directory that apache's view sits on, as probe P7 showed. How should a revert protect apache?</td><td>(a) Stop the jails of every house that requires the reverted data, and start them again afterwards. The box passed this case.</td></tr>
+<tr><td><strong>Q-N3</strong> a new nested house and the running jails</td><td>When apache is made, nginx's running jail cannot see apache's data until it restarts. When should it restart?</td><td>(a) Restart nginx as soon as it is idle, which takes a second or two.</td></tr>
+<tr><td><strong>Q-L1</strong> a crash in the middle of trimming the lake</td><td>A crash at one exact moment, followed by a refused rollback, could leave the lake's copy of some data refusing sends until a person rolls it back by hand. Is that acceptable?</td><td>(a) Accept it and document it, with a ZFS hold as the fix if it is ever seen.</td></tr>
+</tbody></table>
+<p>A few smaller things that M5's work found were written down rather than built, because each would add a special case. They can wait, but each is worth a decision at some point.</p>
+<ul>
+<li>A rolling container whose new recipe newly requires a reverted container's data is not held during that revert. The window is narrow (m5-nest, finding 1).</li>
+<li>A dataset that another container nests inside must not be read-only on the host, because the nested start has to make a directory in it (m5-nest, finding 3).</li>
+<li>A recipe that lists <code>www/x</code> before <code>www</code> turns <code>www</code> into a placeholder and loses its properties. Making datasets in path order would fix it (m5-own-line).</li>
+<li>Cell W22, the daemon stopped at one exact point of a roll, is tested over the fake but not on the box, because nothing outside the daemon can stop it there. It needs a fault point.</li>
+<li>zfs_rebase loses a stop that arrives before its conflict picker opens. The fix belongs to zfs_rebase, and it is not filed there yet.</li>
+<li>pw(8) writes <code>/var/log/userlog</code>, so a foundation and a container that both run pw conflict on that file at every roll. A recipe has to remove the file in its own commands.</li>
+</ul>
+<h2 id="left">What is left in this sprint</h2>
+<p>Six issues have not started. They fall into two independent groups. M6 needs a scratch FreeBSD VM with its root on ZFS, as probes P3 and P4 used. M7 needs nothing new and could start now.</p>
+<div class="grid">
+<div class="card wide"><h3>M6: systems</h3>
+<p>A <strong>system</strong> is a whole machine whose root is a version of a foundation, kept as a ZFS boot environment. The recipes are already read and checked. What is missing is making, rolling and booting systems.</p>
+<table class="small"><thead><tr><th>issue</th><th>size</th><th>what it builds</th></tr></thead>
+<tbody>
+<tr><td>m6-boot-envs</td><td>medium</td><td>It keeps a system's versions as boot environments under <code>run/systems</code>. The active version is the one the pool's <code>bootfs</code> names, and switching versions is setting <code>bootfs</code>.</td></tr>
+<tr><td>m6-outer-space</td><td>large</td><td>Rolling a system means stopping it. shtetl copies the running root into a memory-disk pool, reroots into it with <code>reboot -r</code>, rolls the system from there, and then reboots for real into the new version. A failed roll reboots into the old one.</td></tr>
+<tr><td>m6-vm</td><td>medium</td><td>It tests the two on a VM. A system is made, booted and rolled through a reboot, and a roll that fails comes back up on the old version.</td></tr>
+</tbody></table>
+</div>
+<div class="card wide"><h3>M7: status, notifier and clock</h3>
+<table class="small"><thead><tr><th>issue</th><th>size</th><th>what it builds</th></tr></thead>
+<tbody>
+<tr><td>m7-status</td><td>medium</td><td><code>shtetl status</code> already shows each foundation and house and what it is doing. This issue completes it with the foundation versions a house has waiting, a stall's step and reason, and the beam's lag, and it logs every event to syslog exactly once.</td></tr>
+<tr><td>m7-clock</td><td>small</td><td>It adds a schedule key to a foundation's recipe, so that the clock starts a build at the times it gives. This is the only schedule shtetl will have. Its form is to be proposed with the issue.</td></tr>
+<tr><td>m7-notifier</td><td>small</td><td>It adds a pluggable notifier that hears of every stall and hands it to whatever the site plugs in. What a plug-in is, for example a program that reads the stall on its standard input, is a question for you when the issue starts.</td></tr>
+</tbody></table>
+</div>
+</div>
+<h3 class="sub3">A suggested order</h3>
+<ol class="steps">
+<li>Rule Q-N1, Q-N2, Q-N3 and Q-L1. That closes M5 without more code.</li>
+<li>Build m7-status and m7-clock. They need no VM, they depend only on finished work, and status is what a person reads every day.</li>
+<li>Bring up the scratch VM and build M6 in its own order: m6-boot-envs, then m6-outer-space, then the m6-vm run. This is the largest remaining piece, and the one with the most risk, since a mistake there leaves a machine that does not boot.</li>
+<li>Build m7-notifier last, once you have said what a plug-in should be.</li>
+</ol>
+<p>This order is my suggestion. M6 and M7 do not depend on each other, so they can also be done the other way around.</p>
+<h2 id="future">After this sprint</h2>
+<p>These are ideas you have asked for that no plan holds yet. Each one is described in <a href="future-work.md">future-work.md</a>, and moves into a sprint's plan when it is ruled.</p>
+<div class="grid">
+<div class="card"><h3>Container requirements</h3>
+<p>A container's recipe would state what it needs, such as a version, kernel options or build options, instead of only a <code>ver</code>. Every foundation that meets them would be offered when the container is made, and the check would refuse one that does not.</p>
+</div>
+<div class="card"><h3>Foundations on demand</h3>
+<p>You would ask only for containers and systems. shtetl would build the foundations they need behind the scenes, and remove a foundation from both spaces once nothing relies on it.</p>
+</div>
+<div class="card"><h3>A startup tree</h3>
+<p>Containers would start in the order their <code>requires</code> gives, and stop in the reverse order, probably through rc scripts that rcorder(8) sorts. It would also close the one crash case that can still strand a nested container's views.</p>
+</div>
+<div class="card"><h3>Derived files at each step</h3>
+<p>A roll would remake a file such as <code>etc/pwd.db</code> at each replay step instead of once at the end. This waits on two features of zfs_rebase: one run over a dataset and its children, and <code>--continue --partial</code>.</p>
+</div>
+<div class="card"><h3>A keep for own data</h3>
+<p>A container's own data keeps every snapshot for the life of the container, so its line grows with every save. A keep, by count or by age, would bound it without taking a snapshot that a kept version still needs.</p>
+</div>
+</div>
+<p>Some things are out of scope by ruling. They are several run hosts sharing one lake, a lake on another host, shtetl updating the recipe repositories, a TUI, moving a container to another foundation recipe, and dropping a foundation's datasets.</p>
+<h2 id="watch">Things to watch</h2>
+<ul>
+<li>A container is down for its whole roll, and the time grows with how much its saves changed. The box's 3 GiB container took 35 to 108 seconds.</li>
+<li>Systems need the run space on the boot pool, because <code>bootfs</code> is a property of the pool.</li>
+<li>Each container keeps <code>run.keep</code> versions on the run, and each version holds on to its foundation version, so space use grows with the number of containers and foundations.</li>
+<li>An active version whose foundation never moves collects saves without bound, and so does each container's own data until a keep exists.</li>
+</ul>
+
+<p class="foot">The counts and statuses come from sprints/sprint-1/shtetl-sprint-1.json at origin/v2 d21a446. To rebuild the page after the tracker changes, edit this file by hand or ask for it to be regenerated.</p>
+</main>
+<script>
+(function () {
+  var fig = document.querySelector('figure.chart');
+  var tip = document.getElementById('tip');
+  function show(e) {
+    var s = e.target.closest('.seg');
+    if (!s) { return; }
+    tip.textContent = s.dataset.tip;
+    tip.hidden = false;
+    var f = fig.getBoundingClientRect(), r = s.getBoundingClientRect();
+    var x = r.left - f.left + r.width / 2 - tip.offsetWidth / 2;
+    x = Math.max(8, Math.min(x, f.width - tip.offsetWidth - 8));
+    tip.style.left = x + 'px';
+    tip.style.top = (r.top - f.top - tip.offsetHeight - 6) + 'px';
+  }
+  function hide() { tip.hidden = true; }
+  fig.addEventListener('mouseover', show);
+  fig.addEventListener('focusin', show);
+  fig.addEventListener('mouseout', hide);
+  fig.addEventListener('focusout', hide);
+})();
+</script>
+</body>
+</html>
