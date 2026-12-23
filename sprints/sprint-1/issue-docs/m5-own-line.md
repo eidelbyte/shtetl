@@ -223,3 +223,6 @@ the box passed its cells on 2026-12-23 (m5-box).
 
 The matrix (a3e11e5), and this issue's code, tests, docs, plan and
 tracker in one commit after it (1ecf0b3).
+roll_derive's comment still said the own datasets were cloned before
+the derivations ran; it was corrected on 2026-12-23 in a commit of its
+own.

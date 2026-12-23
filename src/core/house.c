@@ -2509,17 +2509,17 @@ owed(const struct sh_hroll *r, const struct sh_node *dv, size_t i)
 }
 
 /*
- * Once the replay is over and the house's own datasets are cloned: each
- * distinct command of the derivations its conflicts owe (roll_gate),
- * once, the step named for the first derived path it makes, in a chroot
- * of the new version's tree, devfs mounted on its dev as for the
- * recipe's commands: every dataset is mounted there and every answer
- * carried out, so a source in another dataset and one answered from are
- * as any other (plan 7.2 step 3, PROPOSAL). Then what the recipe gained
- * since the old version was made (step 4): a command piece its
- * house.conf holds alike not run again, its own packages installed;
- * then house.conf, the update snapshot, the swap, the start and the copy
- * unmounted.
+ * Once the replay is over: each distinct command of the derivations its
+ * conflicts owe (roll_gate), once, the step named for the first derived
+ * path it makes, in a chroot of the new version's tree, devfs mounted
+ * on its dev and the house's own data seen read-only through its views,
+ * as for the recipe's commands (m5-own-line): every dataset of the
+ * version is mounted there and every answer carried out, so a source in
+ * another dataset and one answered from are as any other (plan 7.2 step
+ * 3, PROPOSAL). Then what the recipe gained since the old version was
+ * made (step 4): a command piece its house.conf holds alike not run
+ * again, its own packages installed; then house.conf, the update
+ * snapshot, the swap, the start and the copy unmounted.
  */
 static int
 roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
