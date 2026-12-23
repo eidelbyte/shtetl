@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing shtetl recipes</title>
+<style>
+  :root { --ink: #0f172a; --muted: #475569; --line: #e2e8f0;
+    --accent: #2563eb; --warm: #d97706; --soft: #f1f5f9;
+    --green: #16a34a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #f8fafc; color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif; }
+  main { max-width: 1020px; margin: 0 auto; padding: 32px 24px 80px; }
+  header h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 18px; }
+  h2 { font-size: 23px; margin: 44px 0 10px; padding-top: 10px;
+    border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 0; }
+  h3.sub3 { margin: 30px 0 6px; font-size: 19px; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  code { font: 14.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #eef2f7; padding: 1px 4px; border-radius: 4px; }
+  .card { background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px 22px; margin: 16px 0; }
+  .note { background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 10px; padding: 4px 16px; margin: 14px 0; }
+  .note.warn { background: #fffbeb; border-color: #fde68a; }
+  .code { margin: 12px 0; border-radius: 10px; overflow: hidden;
+    border: 1px solid #1e293b; background: #0f172a; }
+  .code.console { border-color: #334155; background: #111827; }
+  .code.plain { background: #1e293b; }
+  .ctitle { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo,
+    monospace; color: #94a3b8; padding: 7px 12px 0; }
+  .code pre { margin: 0; padding: 8px 12px 12px; overflow-x: auto;
+    color: #e2e8f0; font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo,
+    monospace; }
+  .code.console pre { color: #d1fae5; }
+  .files { display: grid; gap: 0 14px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start; }
+  .files .code { margin: 8px 0; }
+  .files .code.wide { grid-column: 1 / -1; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px;
+    margin: 12px 0; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; }
+  table.narrow { width: auto; min-width: 50%; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px;
+    border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; background: var(--soft); }
+  tr:last-child td { border-bottom: none; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px;
+    background: #f8fafc; padding: 12px 0 0; margin-top: 28px;
+    border-bottom: 2px solid var(--line); }
+  .tabs button { font: 600 17px/1 -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif; color: var(--muted);
+    background: transparent; border: 1px solid transparent;
+    border-bottom: none; border-radius: 10px 10px 0 0;
+    padding: 12px 20px; cursor: pointer; margin-bottom: -2px; }
+  .tabs button[aria-selected="true"] { color: var(--ink);
+    background: #fff; border-color: var(--line);
+    border-bottom: 2px solid #fff; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs .skip { margin-left: auto; align-self: center; font-size: 15px;
+    padding-bottom: 8px; }
+  .panel { background: #fff; border: 1px solid var(--line);
+    border-top: none; border-radius: 0 0 12px 12px;
+    padding: 8px 26px 26px; }
+  .panel[hidden] { display: none; }
+  .panel h2:first-of-type { border-top: none; margin-top: 18px; }
+  .toc { font-size: 15px; color: var(--muted); padding: 14px 0 4px; }
+  .field { border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 18px 8px; margin: 18px 0; background: #fcfdff;
+    scroll-margin-top: 70px; }
+  .fhead { display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; }
+  .fhead code { font-size: 17px; background: #dbeafe; color: #1e3a8a;
+    padding: 2px 8px; }
+  .tag { font-size: 13px; color: var(--muted); border: 1px solid
+    var(--line); border-radius: 999px; padding: 1px 10px;
+    background: #fff; }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr;
+    gap: 4px 14px; margin: 10px 0 4px; font-size: 15.5px; }
+  dl.facts dt { color: var(--muted); font-weight: 600; }
+  dl.facts dd { margin: 0; }
+  ol.steps { padding-left: 24px; }
+  ol.steps li { margin: 8px 0; }
+  figure.layers { margin: 16px 0; }
+  figure.layers ol { list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 6px; }
+  figure.layers li { display: grid; grid-template-columns: 34px 1fr;
+    gap: 12px; align-items: center; padding: 10px 14px;
+    border-radius: 10px; border: 1px solid var(--line); margin: 0; }
+  figure.layers li span { color: var(--muted); font-size: 15px; }
+  figure.layers .ln { width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--ink); color: #fff; font-weight: 600;
+    font-size: 14px; }
+  li.lo { background: #dbeafe; border-color: #93c5fd; }
+  li.li { background: #e0f2fe; border-color: #bae6fd; }
+  li.ld { background: #fef3c7; border-color: #fde68a; }
+  li.lf { background: #dcfce7; border-color: #bbf7d0; }
+  figcaption { color: var(--muted); font-size: 14.5px; margin-top: 8px; }
+  #both { scroll-margin-top: 70px; }
+  .both { margin-top: 36px; }
+  .both > h1 { font-size: 26px; margin: 0 0 4px; }
+  .foot { color: var(--muted); font-size: 14px; margin-top: 48px; }
+  @media (max-width: 640px) { .panel { padding: 4px 14px 18px; }
+    .tabs button { padding: 10px 12px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Writing shtetl recipes</h1>
+<p class="sub">A recipe is a small text file that says what a foundation or a container should hold. This page explains every field a recipe can give, the default file that every recipe starts from, and how the files of a recipe add up to one result.</p>
+</header>
+<section class="card intro">
+<p>shtetl manages FreeBSD jails over ZFS. A <strong>foundation</strong> is a FreeBSD base system that shtetl builds from source, and each build becomes a new version of it. A <strong>container</strong> is a jail that runs on a version of a foundation. When a new version of its foundation arrives, the container moves onto it by itself, and keeps everything it has written. A third kind, the <strong>system</strong>, is a whole machine booted from a foundation; its recipes are read and checked already, but building and booting systems is still to come (milestone M6).</p>
+<p>Each foundation and each container has one recipe. The recipes live in the configuration space, a ZFS filesystem that you mark with <code>shtetl:space=config</code>. shtetl reads it where it is mounted, and its layout looks like this:</p>
+<div class="code plain wide"><div class="ctitle">the configuration root</div><pre>&lt;config root&gt;/
+    shtetl.conf            the site's settings, and the default recipe
+    foundations/F.conf     a foundation's recipe
+    containers/X.conf      a container's recipe
+    systems/S.conf         a system's recipe
+    any/other.conf         files that recipes import
+    REPO/                  a recipe repository, laid out as the top</pre></div>
+<p>A recipe is named by its path without <code>.conf</code>, such as <code>foundations/generic</code> or <code>containers/nginx</code>. The directory says what kind of recipe it is. The name after it is used as a ZFS dataset name, a jail name and a file name all at once, so it may contain only letters, digits, <code>-</code> and <code>_</code>, and it must begin with a letter or a digit. A name made only of digits is refused, because jail(8) would read it as a jail number.</p>
+<p>Recipes are written in UCL, the configuration language that FreeBSD's pkg uses. A key is followed by <code>=</code> and a value and ends with <code>;</code>, and a group of keys sits inside braces. To see what a recipe adds up to, run <code>shtetl show RECIPE</code>. It prints the merged recipe and marks each value with the file it came from.</p>
+<div class="note"><p>Use the tabs below to read about one kind at a time. The section after the tabs, <a href="#both">Rules for both kinds</a>, explains the default file <code>shtetl.conf</code>, how files are stacked, and the messages shtetl prints. Every example on this page comes from <a href="configuration.md">configuration.md</a>, where <code>make doc</code> runs each one and checks that shtetl prints exactly what is shown.</p>
+</div>
+</section>
+
+<div class="tabs" role="tablist">
+<button role="tab" data-tab="containers" aria-selected="true">Containers</button>
+<button role="tab" data-tab="foundations" aria-selected="false">Foundations</button>
+<a class="skip" href="#both">Rules for both kinds</a>
+</div>
+<section class="panel" id="containers" role="tabpanel">
+<nav class="toc">On this tab: <a href="#c-life">a container's life</a> &middot; <a href="#c-example">an example</a> &middot; <a href="#c-fields">the fields</a> &middot; <a href="#c-layers">where values come from</a> &middot; <a href="#c-not">keys a container cannot give</a></nav>
+<h2 id="c-life">A container's life</h2>
+<p>A container's recipe lives at <code>containers/X.conf</code>, and X becomes the jail's name and its hostname. The recipe never names a foundation. You pick one when you make the container, and shtetl checks that the pick meets the recipe's <code>ver</code>:</p>
+<div class="code console"><pre>shtetl create nginx --on generic</pre></div>
+<ol class="steps">
+<li>shtetl clones the newest version of the foundation that the recipe's <code>ver</code> allows. The clone is the container's first version. It is named after the foundation version it was cloned from, followed by the container's name, such as <code>15.1-releng-2026-12-23T07_31_53Z-nginx</code>.</li>
+<li>It makes the container's datasets. Those the foundation also has are part of the version. Those the foundation lacks are the container's <strong>own data</strong>, which lives outside every version.</li>
+<li>It runs the recipe's <code>commands-external</code> on the host, then installs the packages and runs the <code>commands</code> in a chroot of the new version, before the jail has ever started.</li>
+<li>It writes the merged recipe into the version as <code>/var/db/shtetl/house.conf</code>, takes the version's first snapshot, writes the jail's block to <code>/etc/jail.conf.d/X.conf</code>, and starts the jail.</li>
+</ol>
+<p>From then on the container follows its foundation. When a new version of the foundation reaches the run, the container <strong>rolls</strong> onto it. Its jail stops, shtetl takes a final save, replays every save onto a clone of the new foundation version, runs any command pieces that were added to the recipe since, swaps the new version in, and starts the jail again. The container's own data is not copied, because it is not part of any version. <code>shtetl save X</code> snapshots the container, <code>shtetl pkg X</code> upgrades its packages, and <code>shtetl restore X VERSION</code> puts it back on an older version and rolls its own data back to match.</p>
+<h2 id="c-example">An example</h2>
+<p>Here is a container with every key a container can give, except <code>import</code>, <code>commands-external</code> and <code>derivations</code>, which have examples of their own below. The site's <code>shtetl.conf</code> holds the shipped default.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">shtetl.conf</div><pre>ver = "&gt;=15.1";
+kernconf = "GENERIC";</pre></div>
+<div class="code ucl"><div class="ctitle">containers/nginx.conf</div><pre>ver = "&lt;16";
+requires = [ "db" ];
+pkg = [ "nginx" ];
+datasets {
+    www { readonly = true; }
+}
+commands {
+    nginx = &lt;&lt;EOD
+sysrc nginx_enable=YES
+EOD
+}
+jailconf = &lt;&lt;EOD
+allow.raw_sockets;
+EOD</pre></div>
+<div class="code ucl"><div class="ctitle">containers/db.conf</div><pre>pkg = [ "postgresql16-server" ];</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/nginx
+# containers/nginx.conf: a container's recipe, its layers merged
+# layers, nearest last: shtetl.conf, containers/nginx.conf
+ver = [
+    "&gt;=15.1",  # shtetl.conf
+    "&lt;16"  # containers/nginx.conf
+]
+requires {
+    db = true;  # containers/nginx.conf
+}
+pkg {
+    nginx = true;  # containers/nginx.conf
+}
+datasets {
+    www {  # containers/nginx.conf
+        readonly = true;  # containers/nginx.conf
+    }
+}
+commands {
+    nginx {  # containers/nginx.conf
+        "containers/nginx.conf" = "sysrc nginx_enable=YES";
+    }
+}
+jailconf {
+    "containers/nginx.conf" = "allow.raw_sockets;";
+}</pre></div>
+<p>The output shows only the container's own files and the default. The foundation's recipe joins the stack when the container is made on a foundation, as <a href="#c-layers">where values come from</a> shows. Because <code>db</code> is required, <code>containers/db.conf</code> must exist.</p>
+<h2 id="c-fields">The fields</h2>
+<section class="field" id="c-import">
+<div class="fhead"><h3><code>import</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is the path of a file in the configuration root, or a list of such paths.</dd><dt>Across files</dt><dd>Each file is merged in before this one.</dd></dl>
+<p><code>import = "common/web.conf";</code> or <code>import = [ "common/web.conf", "common/backup.conf" ];</code> brings other files into the recipe. Each path is relative to the configuration root, includes <code>.conf</code>, is never absolute, and has no <code>.</code> or <code>..</code> part. An imported file is checked as part of a container recipe, so it may give only the keys a container takes. The section <a href="#stack">How the files of a recipe stack</a> explains the order.</p>
+</section>
+<section class="field" id="c-ver">
+<div class="fhead"><h3><code>ver</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a version constraint such as <code>"&gt;=15"</code>, or a list of them.</dd><dt>Across files</dt><dd>Every constraint from every file is kept, and all of them must hold.</dd></dl>
+<p><code>ver</code> says which FreeBSD versions the recipe fits. A constraint is one of <code>&gt;=</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&lt;</code> or <code>=</code>, followed by a version written <code>N</code> or <code>N.N</code>. A bare <code>N</code> stands for every <code>N.x</code>, as the table shows.</p>
+<table class="narrow"><thead><tr><th>constraint</th><th>the versions it allows</th></tr></thead>
+<tbody>
+<tr><td><code>"=15"</code></td><td>every 15.x</td></tr>
+<tr><td><code>"=15.1"</code></td><td>only 15.1</td></tr>
+<tr><td><code>"&gt;=15"</code></td><td>15.0 and later</td></tr>
+<tr><td><code>"&gt;15"</code></td><td>16.0 and later</td></tr>
+<tr><td><code>"&gt;15.1"</code></td><td>15.2 and later</td></tr>
+<tr><td><code>"&lt;=15"</code></td><td>up to the last 15.x</td></tr>
+<tr><td><code>"&lt;=15.1"</code></td><td>up to 15.1</td></tr>
+<tr><td><code>"&lt;15"</code></td><td>everything before 15.0</td></tr>
+<tr><td><code>"&lt;15.1"</code></td><td>everything before 15.1</td></tr>
+</tbody></table>
+<p>A container's <code>ver</code> is checked against the foundation you pick, together with the <code>ver</code> that the foundation's own recipe gave. A container rolls only onto a foundation version that its <code>ver</code> allows, so a version that does not fit is passed over.</p>
+<p>A set of constraints that no version can meet is refused when the recipe is read, and the message names the two constraints and their files, for example <code>ver: &gt;=15 in common/new.conf conflicts with &lt;14 in containers/never.conf</code>.</p>
+</section>
+<section class="field" id="c-pkg">
+<div class="fhead"><h3><code>pkg</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a list of package names, or an object of <code>name = true</code> entries.</dd><dt>Across files</dt><dd>The lists join. A package listed again adds nothing.</dd></dl>
+<p><code>pkg = [ "nginx", "git" ];</code> installs packages when the container is made, before its commands run. A name may use letters, digits and <code>-_.+@/</code>, and may not begin with <code>-</code>. A package the foundation already installed is not installed again. A package added to the recipe later is installed at the container's next roll. <code>shtetl pkg X</code> runs <code>pkg upgrade</code> in the running jail and takes a snapshot.</p>
+</section>
+<section class="field" id="c-datasets">
+<div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
+<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>.</p>
+<div class="code ucl wide"><pre>datasets {
+    tmp {}
+    "usr/local" {}
+    www { readonly = true; recordsize = "1M"; }
+}</pre></div>
+<p>A container keeps every dataset of its foundation. A property it gives to one of them is set on each new version of the container.</p>
+<p>A dataset that the foundation does not have is the container's <strong>own data</strong>. It is not part of any version. It lives at <code>&lt;run&gt;/data/X/&lt;path&gt;</code> and is mounted on the host at <code>/data/X/&lt;path&gt;</code>, and the jail sees it at its path through a nullfs mount. Every snapshot of the container's active version takes the own data in the same instant, so the two always match. A restore rolls the own data back to what it held when the restored version was last saved. The commands of the create see the own data read-write. The commands that a roll runs see it read-only, so a roll's command that tries to write there fails instead of writing somewhere no jail will look.</p>
+</section>
+<section class="field" id="c-requires">
+<div class="fhead"><h3><code>requires</code></h3><span class="tag">containers only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a list of container names, or an object keyed by container name.</dd><dt>Across files</dt><dd>The entries join. A dataset list for one container may be given in only one file.</dd></dl>
+<p><code>requires = [ "db" ];</code> names containers that this one needs. Each must be a container recipe that exists, and a container may not require itself. For now that check is all the list form does. Starting containers in the order their requirements give is planned work.</p>
+<p>An entry can also ask to <strong>share another container's own data</strong>. In the example below, apache requires nginx's <code>www</code>. apache's jail then sees nginx's <code>www</code> at <code>/www</code>, read-only. apache also gives its own dataset <code>www/apache</code>. Because that path lies inside a dataset it requires, it is <strong>nested</strong>: every jail that sees nginx's <code>www</code> also sees <code>www/apache</code> inside it. apache can write to it, and every other container can only read it. In ZFS the two datasets sit side by side under <code>&lt;run&gt;/data</code>, and apache's carries the property <code>shtetl:in nginx</code>. On the host, each start makes the directory <code>apache</code> inside nginx's <code>www</code>, because the inner view needs a directory to sit on.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">containers/nginx.conf</div><pre>datasets { www {} }</pre></div>
+<div class="code ucl"><div class="ctitle">containers/apache.conf</div><pre>requires { nginx { datasets = [ "www" ]; } }
+datasets { "www/apache" {} }</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/apache
+# containers/apache.conf: a container's recipe, its layers merged
+# layers, nearest last: containers/apache.conf
+requires {
+    nginx {  # containers/apache.conf
+        datasets = [
+            "www"  # containers/apache.conf
+        ]
+    }
+}
+datasets {
+    "www/apache" {}  # containers/apache.conf
+}</pre></div>
+<ul>
+<li>When apache is made, shtetl refuses a required dataset that nginx does not have on the run, and it refuses two datasets that would be seen at the same path.</li>
+<li>Once apache is made, nginx's jail is restarted the next time nginx is idle, so that it gets the new view.</li>
+<li>When nginx is reverted with <code>shtetl restore</code>, apache's jail is stopped first and started again afterwards. <code>shtetl status</code> shows apache as <code>held</code> meanwhile. This keeps apache safe even when nginx goes back to a snapshot taken before the <code>apache</code> directory existed.</li>
+<li>Who may write which files inside the shared data is up to the files' owners and modes, which the create's commands can set. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>
+</ul>
+<div class="note warn"><p>Three questions about shared data are still open for the author (Q-N1 to Q-N3), and the behavior above is what is built until they are ruled. One limit is known: a dataset that others nest in must not be read-only on the host, because the nested start has to make its directory there.</p>
+</div>
+</section>
+<section class="field" id="c-commands">
+<div class="fhead"><h3><code>commands</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by label, and each value is sh(1) text.</dd><dt>Across files</dt><dd>Labels join. A label given in several files keeps a piece from each file, run in file order.</dd></dl>
+<p><code>commands</code> holds shell text that runs once, when the container is made, after its packages are installed. It runs with <code>/bin/sh -e</code> in a chroot of the new version, before the jail has ever started, so a command should set things up and start nothing. The jail's rc starts whatever <code>rc.conf</code> enables. A label may use letters, digits, <code>-</code>, <code>_</code> and <code>.</code>.</p>
+<div class="code ucl"><pre>commands {
+    nginx = &lt;&lt;EOD
+sysrc nginx_enable=YES
+EOD
+}</pre></div>
+<p>Labels run in the order they were first given. A piece added to the recipe later runs once, at the container's next roll, and no piece ever runs twice. A piece that the foundation already ran, with the same label, file and text, is skipped, so the default's pieces run only once, when the foundation is built.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">common/web.conf</div><pre>commands {
+    setup = &lt;&lt;EOD
+sysrc apache24_enable=YES
+EOD
+}</pre></div>
+<div class="code ucl"><div class="ctitle">containers/web.conf</div><pre>import = "common/web.conf";
+commands {
+    setup = &lt;&lt;EOD
+sysrc apache24_flags="-DSSL"
+EOD
+    motd = "echo web &gt; /etc/motd";
+}</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/web
+# containers/web.conf: a container's recipe, its layers merged
+# layers, nearest last: common/web.conf, containers/web.conf
+commands {
+    setup {  # common/web.conf
+        "common/web.conf" = "sysrc apache24_enable=YES";
+        "containers/web.conf" = "sysrc apache24_flags=\"-DSSL\"";
+    }
+    motd {  # containers/web.conf
+        "containers/web.conf" = "echo web &gt; /etc/motd";
+    }
+}</pre></div>
+<p><code>setup</code> is one label with two pieces, run in file order, and it runs before <code>motd</code> because it was given first.</p>
+</section>
+<section class="field" id="c-external">
+<div class="fhead"><h3><code>commands-external</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by label, and each value is sh(1) text.</dd><dt>Across files</dt><dd>It stacks the same way as <code>commands</code>.</dd></dl>
+<p>These pieces run once when the container is made, like <code>commands</code>, but on the host, outside the container, and before anything runs inside it. The container's root, as mounted, is in <code>$SHTETL_ROOT</code>, its name is in <code>$SHTETL_NAME</code>, and its kind is in <code>$SHTETL_KIND</code>. This example sits in a <code>container</code> block of <code>shtetl.conf</code>, so it reaches every container:</p>
+<div class="code ucl wide"><pre>container {
+    commands-external {
+        resolv = &lt;&lt;EOD
+[ -e "$SHTETL_ROOT/etc/resolv.conf" ] ||
+    cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"
+EOD
+    }
+}</pre></div>
+</section>
+<section class="field" id="c-derivations">
+<div class="fhead"><h3><code>derivations</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by the derived file's path, and each entry gives <code>source</code> and <code>command</code>.</dd><dt>Across files</dt><dd>The entries join. Each derivation is given whole, in one file.</dd></dl>
+<p>Some files are made from others, such as <code>etc/pwd.db</code>, which <code>pwd_mkdb</code> builds from <code>etc/master.passwd</code>. When a roll replays the container's saves onto a new foundation version, such a file can conflict even though its source merges cleanly. A derivation tells shtetl to keep the file through the replay and then make it again by running the command in a chroot of the new version.</p>
+<div class="code ucl wide"><pre>derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";
+    }
+}</pre></div>
+<p>A derivation that the foundation's recipe or <code>shtetl.conf</code> gives reaches every container on that foundation.</p>
+</section>
+<section class="field" id="c-jailconf">
+<div class="fhead"><h3><code>jailconf</code></h3><span class="tag">containers only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is text, usually written as a heredoc.</dd><dt>Across files</dt><dd>Each file that gives it adds a piece, in file order.</dd></dl>
+<p>shtetl writes the jail's block itself, whole, to <code>/etc/jail.conf.d/X.conf</code> each time the container starts. The block gives the jail's path, its hostname, rc's start and stop, <code>exec.clean</code>, <code>mount.devfs</code> with <code>devfs_ruleset = 4</code>, the host's network, and the nullfs views of the container's own data and of the data it requires. <code>jailconf</code> adds options after those, each line indented by a tab.</p>
+<div class="code ucl"><pre>jailconf = &lt;&lt;EOD
+allow.raw_sockets;
+ip4.addr = "10.0.0.5";
+EOD</pre></div>
+<p>If two files give the same option, jail(8) settles it, not shtetl. The block is written from the recipe as it was when the container's version was made, so a change to <code>jailconf</code> reaches a container at its next roll.</p>
+</section>
+<h2 id="c-layers">Where a container's values come from</h2>
+<p>A container's recipe is built from several layers, merged in order. Each layer adds to the ones before it, and the container's own file is merged last, so it sits at the top of the figure.</p>
+<figure class="layers"><ol><li class="lo"><span class="ln">6</span><div><strong><code>containers/X.conf</code></strong><br><span>The container's own file is merged last.</span></div></li>
+<li class="li"><span class="ln">5</span><div><strong>The files the recipe imports</strong><br><span>They are merged in the order given, and each one comes after the files it imports in turn.</span></div></li>
+<li class="ld"><span class="ln">4</span><div><strong>The <code>container</code> block of <code>shtetl.conf</code></strong><br><span>Keys inside <code>container { }</code> reach containers only.</span></div></li>
+<li class="ld"><span class="ln">3</span><div><strong><code>shtetl.conf</code></strong><br><span>Its recipe keys are the default for every recipe. Its settings sections are not part of any recipe.</span></div></li>
+<li class="ld"><span class="ln">2</span><div><strong>The files that <code>shtetl.conf</code> imports</strong><br><span>These belong to the default, like <code>shtetl.conf</code> itself.</span></div></li>
+<li class="lf"><span class="ln">1</span><div><strong>The foundation version's recipe</strong><br><span>This is <code>/var/db/shtetl/foundation.conf</code>, the merged recipe that the foundation version was built from. It joins when the container is made on that version.</span></div></li>
+</ol><figcaption>The numbers give the order in which the layers are merged. Layer 1, at the bottom, is merged first, and the recipe's own file, at the top, is merged last.</figcaption></figure>
+<p>Because the foundation's recipe is the first layer, a container keeps everything its foundation has. Their <code>ver</code> constraints must both hold, their package lists join, and a command piece that the foundation ran is not run again. The section <a href="#both">Rules for both kinds</a> explains how two layers that give the same key are combined.</p>
+<h2 id="c-not">Keys a container cannot give</h2>
+<p><code>src_branch</code>, <code>kernconf</code>, <code>buildopts</code> and <code>patches</code> describe how a foundation is built, so a container's recipe and the files it imports may not give them. shtetl refuses them with a message such as <code>src_branch: valid only in foundation recipe</code>. A container takes none of these from <code>shtetl.conf</code> either; it simply skips them.</p>
+
+</section>
+<section class="panel" id="foundations" role="tabpanel">
+<nav class="toc">On this tab: <a href="#f-life">a foundation's build</a> &middot; <a href="#f-example">an example</a> &middot; <a href="#f-fields">the fields</a> &middot; <a href="#f-layers">where values come from</a> &middot; <a href="#f-not">keys a foundation cannot give</a></nav>
+<h2 id="f-life">A foundation's build</h2>
+<p>A foundation's recipe lives at <code>foundations/F.conf</code>. The foundation is one ZFS dataset in the lake, and each build of it is a snapshot of that dataset, so its versions form a single line. <code>shtetl roll F</code> starts a build, which goes through these steps in order:</p>
+<ol class="steps">
+<li>shtetl resets its checkout of FreeBSD's source to the head of the recipe's <code>src_branch</code>.</li>
+<li>It applies the recipe's <code>patches</code>, in order. A patch that merges three ways without a conflict is fine; any other failure stops the build before anything is compiled.</li>
+<li>It runs buildworld and buildkernel, using the foundation's object cache so that a rebuild compiles only what changed. <code>buildopts</code> becomes the build's <code>src.conf</code>, and <code>kernconf</code> becomes its kernel config.</li>
+<li>It installs the world and the kernel into the foundation, after making any dataset of the recipe's <code>datasets</code> that is missing.</li>
+<li>It runs <code>commands-external</code> on the host, then installs the packages and runs the <code>commands</code> in a chroot of the new build.</li>
+<li>It writes the merged recipe into the build as <code>/var/db/shtetl/foundation.conf</code>, together with the source commit and the patches applied.</li>
+<li>It takes the snapshot, named for the version, the date and the kind of build, such as <code>F@15.1-releng-2026-12-23T07_31_53Z-update</code>.</li>
+</ol>
+<p>The beam then carries the new version from the lake to the run, and every container on the foundation rolls onto it. If any step fails, the foundation is rolled back to its newest snapshot, which is the last version that worked, and it is <strong>stalled</strong> until you fix the cause and run <code>shtetl roll F</code> again. <code>shtetl pkg F</code> is a shorter build that only upgrades the packages the newest version lists and takes a snapshot.</p>
+<h2 id="f-example">An example</h2>
+<p>Here is a foundation with most of the keys a foundation can give. The site's <code>shtetl.conf</code> holds the shipped default, so the foundation starts from the <code>GENERIC</code> kernel and adds two lines to it.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">shtetl.conf</div><pre>ver = "&gt;=15.1";
+kernconf = "GENERIC";</pre></div>
+<div class="code ucl wide"><div class="ctitle">foundations/generic.conf</div><pre>src_branch = "releng/15.1";
+kernconf = &lt;&lt;EOD
+nooptions INVARIANTS
+nooptions WITNESS
+EOD
+buildopts = &lt;&lt;EOD
+WITHOUT_LIB32=yes
+EOD
+patches {
+    "github.com/eidelbyte/freebsd-patches" { ref = "releng-15.1"; }
+}
+datasets {
+    tmp {}
+    var {}
+    "usr/local" { compression = "zstd-9"; }
+}
+pkg = [ "sudo" ];
+derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";
+    }
+}</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show foundations/generic
+# foundations/generic.conf: a foundation's recipe, its layers merged
+# layers, nearest last: shtetl.conf, foundations/generic.conf
+ver = [
+    "&gt;=15.1"  # shtetl.conf
+]
+kernconf {
+    file = "GENERIC";  # shtetl.conf
+    lines {
+        "foundations/generic.conf" = &lt;&lt;EOD
+nooptions INVARIANTS
+nooptions WITNESS
+EOD
+    }
+}
+src_branch = "releng/15.1";  # foundations/generic.conf
+buildopts {
+    "foundations/generic.conf" = "WITHOUT_LIB32=yes";
+}
+patches {
+    "github.com/eidelbyte/freebsd-patches" {  # foundations/generic.conf
+        ref = "releng-15.1";  # foundations/generic.conf
+    }
+}
+datasets {
+    tmp {}  # foundations/generic.conf
+    var {}  # foundations/generic.conf
+    "usr/local" {  # foundations/generic.conf
+        compression = "zstd-9";  # foundations/generic.conf
+    }
+}
+pkg {
+    sudo = true;  # foundations/generic.conf
+}
+derivations {
+    "etc/pwd.db" {  # foundations/generic.conf
+        source = "etc/master.passwd";  # foundations/generic.conf
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";  # foundations/generic.conf
+    }
+}</pre></div>
+<h2 id="f-fields">The fields</h2>
+<section class="field" id="f-import">
+<div class="fhead"><h3><code>import</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is the path of a file in the configuration root, or a list of such paths.</dd><dt>Across files</dt><dd>Each file is merged in before this one.</dd></dl>
+<p><code>import = "common/web.conf";</code> or <code>import = [ "common/web.conf", "common/backup.conf" ];</code> brings other files into the recipe. Each path is relative to the configuration root, includes <code>.conf</code>, is never absolute, and has no <code>.</code> or <code>..</code> part. An imported file is checked as part of a foundation recipe, so it may give only the keys a foundation takes. The section <a href="#stack">How the files of a recipe stack</a> explains the order.</p>
+</section>
+<section class="field" id="f-branch">
+<div class="fhead"><h3><code>src_branch</code></h3><span class="tag">foundations only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is <code>"releng/N.M"</code>, <code>"stable/N"</code> or <code>"main"</code>.</dd><dt>Across files</dt><dd>It has one value. Several files may give it if they all give the same value.</dd></dl>
+<p><code>src_branch</code> is the FreeBSD branch the foundation is built from, and every foundation must have one, from some file. Any other form is refused. The branch names the version: <code>releng/15.1</code> gives <code>15.1-releng</code>, <code>stable/15</code> gives <code>15-stable</code>, and <code>main</code> gives <code>16-current</code>, read from the source's own revision.</p>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show foundations/other
+shtetl: foundations/other.conf: src_branch: stable/15 conflicts with releng/15.1 in common/branch.conf</pre></div>
+</section>
+<section class="field" id="f-ver">
+<div class="fhead"><h3><code>ver</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a version constraint such as <code>"&gt;=15"</code>, or a list of them.</dd><dt>Across files</dt><dd>Every constraint from every file is kept, and all of them must hold.</dd></dl>
+<p><code>ver</code> says which FreeBSD versions the recipe fits. A constraint is one of <code>&gt;=</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&lt;</code> or <code>=</code>, followed by a version written <code>N</code> or <code>N.N</code>. A bare <code>N</code> stands for every <code>N.x</code>, as the table shows.</p>
+<table class="narrow"><thead><tr><th>constraint</th><th>the versions it allows</th></tr></thead>
+<tbody>
+<tr><td><code>"=15"</code></td><td>every 15.x</td></tr>
+<tr><td><code>"=15.1"</code></td><td>only 15.1</td></tr>
+<tr><td><code>"&gt;=15"</code></td><td>15.0 and later</td></tr>
+<tr><td><code>"&gt;15"</code></td><td>16.0 and later</td></tr>
+<tr><td><code>"&gt;15.1"</code></td><td>15.2 and later</td></tr>
+<tr><td><code>"&lt;=15"</code></td><td>up to the last 15.x</td></tr>
+<tr><td><code>"&lt;=15.1"</code></td><td>up to 15.1</td></tr>
+<tr><td><code>"&lt;15"</code></td><td>everything before 15.0</td></tr>
+<tr><td><code>"&lt;15.1"</code></td><td>everything before 15.1</td></tr>
+</tbody></table>
+<p>A foundation's version comes from its <code>src_branch</code>. shtetl checks the branch against <code>ver</code> before it checks the source out, and checks the source's own revision after.</p>
+<p>A set of constraints that no version can meet is refused when the recipe is read, and the message names the two constraints and their files, for example <code>ver: &gt;=15 in common/new.conf conflicts with &lt;14 in containers/never.conf</code>.</p>
+</section>
+<section class="field" id="f-kernconf">
+<div class="fhead"><h3><code>kernconf</code></h3><span class="tag">foundations only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a config's name or path as a quoted string, or lines as a heredoc.</dd><dt>Across files</dt><dd>The config is given by one file of the stack. Lines add a piece from each file.</dd></dl>
+<p>shtetl writes the kernel config itself: an <code>include</code> of the config to start from, its own <code>ident</code>, and then any extra lines. <code>kernconf</code> gives one or the other, depending on how it is written.</p>
+<ul>
+<li>A quoted string is the config to start from. A bare name such as <code>"GENERIC"</code> or <code>"MINIMAL"</code> is a config in the source tree's <code>conf</code> directory. A name with a <code>/</code> is a file in the configuration root, and it must exist. The shipped <code>shtetl.conf</code> gives <code>"GENERIC"</code>, and a foundation may override that with a warning.</li>
+<li>A heredoc is lines added after the include, and each file that gives lines adds a piece. A heredoc is lines even when it holds only one line.</li>
+</ul>
+<div class="code ucl"><pre>kernconf = &lt;&lt;EOD
+nooptions INVARIANTS
+device vmm
+EOD</pre></div>
+<p>A single file gives <code>kernconf</code> only once. So a foundation that starts from a config of its own and also adds lines gives one of the two in a file it imports.</p>
+</section>
+<section class="field" id="f-buildopts">
+<div class="fhead"><h3><code>buildopts</code></h3><span class="tag">foundations only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is text, usually written as a heredoc.</dd><dt>Across files</dt><dd>Each file that gives it adds a piece, in file order.</dd></dl>
+<p><code>buildopts</code> holds make(1) variables, which become the lines of the <code>src.conf</code> that shtetl writes for the build.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">common/build.conf</div><pre>buildopts = "WITHOUT_LIB32=yes";
+kernconf = &lt;&lt;EOD
+nooptions INVARIANTS
+EOD</pre></div>
+<div class="code ucl"><div class="ctitle">foundations/lean.conf</div><pre>import = "common/build.conf";
+src_branch = "releng/15.1";
+buildopts = &lt;&lt;EOD
+WITHOUT_TESTS=yes
+WITH_META_MODE=yes
+EOD
+kernconf = &lt;&lt;EOD
+nooptions WITNESS
+EOD</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show foundations/lean
+# foundations/lean.conf: a foundation's recipe, its layers merged
+# layers, nearest last: common/build.conf, foundations/lean.conf
+buildopts {
+    "common/build.conf" = "WITHOUT_LIB32=yes";
+    "foundations/lean.conf" = &lt;&lt;EOD
+WITHOUT_TESTS=yes
+WITH_META_MODE=yes
+EOD
+}
+kernconf {
+    lines {
+        "common/build.conf" = "nooptions INVARIANTS";
+        "foundations/lean.conf" = "nooptions WITNESS";
+    }
+}
+src_branch = "releng/15.1";  # foundations/lean.conf</pre></div>
+<p>Both files add a piece to <code>buildopts</code> and to <code>kernconf</code>'s lines, and shtetl writes the pieces in file order.</p>
+</section>
+<section class="field" id="f-patches">
+<div class="fhead"><h3><code>patches</code></h3><span class="tag">foundations only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by location, and each entry is <code>{}</code> or gives <code>ref</code> and <code>dir</code>.</dd><dt>Across files</dt><dd>The locations join. Each field of an entry may be given only once.</dd></dl>
+<p><code>patches</code> lists patch files to apply to the source before the build, keyed by where they come from.</p>
+<div class="code ucl wide"><pre>patches {
+    "github.com/eidelbyte/freebsd-patches" { ref = "releng-15.1"; }
+    "https://git.example.org/patches.git" { dir = "15"; }
+    "patches/local" {}
+}</pre></div>
+<ul>
+<li>A location can be a URL with a scheme, such as <code>https://...</code> or <code>ssh://...</code>.</li>
+<li>It can be a host and a path, such as <code>github.com/owner/repo</code>. A first part that contains a <code>.</code> is taken as a host and fetched over https.</li>
+<li>It can be a directory in the configuration root, such as <code>patches/local</code>, whose first part has no <code>.</code>. The directory must exist.</li>
+<li>An scp-style address such as <code>git@host:path</code> is refused. Write it as an <code>ssh://</code> URL instead.</li>
+</ul>
+<p><code>ref</code> is the git ref to fetch, which can be a branch, a tag or a commit; without it shtetl uses the remote's HEAD. <code>dir</code> is the directory inside the source that holds the patches; without it shtetl uses the top. Sources apply in the order the recipe gives them, and each source's <code>*.patch</code> files apply in natural order. A patch that does not apply cleanly, even after a three-way merge, stops the build and stalls the foundation.</p>
+</section>
+<section class="field" id="f-datasets">
+<div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
+<p><code>datasets</code> lists the foundation's child datasets by path, such as <code>tmp</code>, <code>var</code> or <code>usr/local</code>. shtetl makes them at the first build, before anything is installed, and makes any that are missing at each later build. An entry is <code>{}</code> or a set of ZFS properties written as strings. A list is short for <code>path {}</code> each.</p>
+<p>Every container on the foundation keeps these datasets as part of each of its versions, and it may set its own properties on them. Dropping a dataset from a foundation that is already built is not supported.</p>
+</section>
+<section class="field" id="f-pkg">
+<div class="fhead"><h3><code>pkg</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is a list of package names, or an object of <code>name = true</code> entries.</dd><dt>Across files</dt><dd>The lists join. A package listed again adds nothing.</dd></dl>
+<p><code>pkg = [ "sudo" ];</code> installs packages into each build, after <code>commands-external</code> and before <code>commands</code>. Every container on the foundation has them, and none installs them again. <code>shtetl pkg F</code> upgrades them later without a full build.</p>
+</section>
+<section class="field" id="f-commands">
+<div class="fhead"><h3><code>commands</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by label, and each value is sh(1) text.</dd><dt>Across files</dt><dd>Labels join. A label given in several files keeps a piece from each file, run in file order.</dd></dl>
+<p><code>commands</code> holds shell text that runs with <code>/bin/sh -e</code> in a chroot of the new build, after its packages, with devfs mounted. Unlike a container's commands, a foundation's commands run again at <strong>every</strong> build, because the install puts a fresh <code>etc</code> in place each time. The default's command pieces run here, in the foundation, and the containers on it skip them.</p>
+</section>
+<section class="field" id="f-external">
+<div class="fhead"><h3><code>commands-external</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by label, and each value is sh(1) text.</dd><dt>Across files</dt><dd>It stacks the same way as <code>commands</code>.</dd></dl>
+<p>These pieces run on the host after the world and kernel are installed and before the packages. The build's root is in <code>$SHTETL_ROOT</code>, the foundation's name is in <code>$SHTETL_NAME</code>, and <code>$SHTETL_KIND</code> is <code>foundation</code>.</p>
+</section>
+<section class="field" id="f-derivations">
+<div class="fhead"><h3><code>derivations</code></h3><span class="tag">every kind</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by the derived file's path, and each entry gives <code>source</code> and <code>command</code>.</dd><dt>Across files</dt><dd>The entries join. Each derivation is given whole, in one file.</dd></dl>
+<p>A foundation is built fresh each time, so it never needs a derivation itself. A derivation in a foundation's recipe is for its containers. Their recipes stack on the foundation's, so each container's roll uses it to remake a file such as <code>etc/pwd.db</code> after the replay. The container tab <a href="#c-derivations">describes derivations</a> in full.</p>
+</section>
+<h2 id="f-layers">Where a foundation's values come from</h2>
+<p>A foundation's recipe is built from fewer layers than a container's, because nothing lies beneath it. Each layer adds to the ones before it, and the foundation's own file is merged last, at the top of the figure.</p>
+<figure class="layers"><ol><li class="lo"><span class="ln">5</span><div><strong><code>foundations/F.conf</code></strong><br><span>The foundation's own file is merged last.</span></div></li>
+<li class="li"><span class="ln">4</span><div><strong>The files the recipe imports</strong><br><span>They are merged in the order given, and each one comes after the files it imports in turn.</span></div></li>
+<li class="ld"><span class="ln">3</span><div><strong>The <code>foundation</code> block of <code>shtetl.conf</code></strong><br><span>Keys inside <code>foundation { }</code> reach foundations only.</span></div></li>
+<li class="ld"><span class="ln">2</span><div><strong><code>shtetl.conf</code></strong><br><span>Its recipe keys are the default for every recipe. Its settings sections, such as <code>build.make_jobs</code>, are not part of any recipe, though they shape the build.</span></div></li>
+<li class="ld"><span class="ln">1</span><div><strong>The files that <code>shtetl.conf</code> imports</strong><br><span>These belong to the default, like <code>shtetl.conf</code> itself.</span></div></li>
+</ol><figcaption>The numbers give the order in which the layers are merged. Layer 1, at the bottom, is merged first, and the recipe's own file, at the top, is merged last.</figcaption></figure>
+<p>A change to a foundation's recipe takes effect at its next build. Every version carries the recipe it was built from, in <code>foundation.conf</code>, so an old version keeps the recipe it was made with.</p>
+<h2 id="f-not">Keys a foundation cannot give</h2>
+<p><code>requires</code> and <code>jailconf</code> describe a container's jail, so a foundation's recipe and the files it imports may not give them. A foundation takes neither from <code>shtetl.conf</code>; it simply skips them.</p>
+
+</section>
+<section class="both" id="both">
+<h1>Rules for both kinds</h1>
+<p>These rules apply to foundations and containers alike, and to systems once they are built.</p>
+
+<h2 id="default">The default file, shtetl.conf</h2>
+<p><code>shtetl.conf</code> sits at the top of the configuration root and does two jobs. Its sections <code>properties</code>, <code>build</code>, <code>roll</code>, <code>run</code>, <code>lake</code> and <code>remotes</code> are the <strong>site's settings</strong>, which describe this machine and never a recipe. Every other key at its top belongs to the <strong>default recipe</strong>, which every recipe starts from. The shipped file gives this default:</p>
+<div class="code ucl"><div class="ctitle">the shipped default</div><pre>ver = "&gt;=15.1";
+kernconf = "GENERIC";</pre></div>
+<p>The default is the one file that a recipe may override, and it follows four rules.</p>
+<ul>
+<li>It may give any kind's keys, and each recipe takes only those of its own kind. A container takes no <code>kernconf</code> from it, and a foundation takes no <code>jailconf</code>.</li>
+<li>Where a recipe gives a different value for something the default gave once, the recipe's value wins, and shtetl prints a warning that names the value it replaced. This applies to <code>src_branch</code>, the <code>kernconf</code> config, a derivation for the same path, a field of an entry, and a dataset property. Giving the same value again is not an override and prints nothing.</li>
+<li>Whatever stacks also stacks with the default. Its <code>ver</code>, packages, datasets, texts and commands reach every recipe of the kinds that take them, and a recipe cannot take them away. To be rid of one, take it out of <code>shtetl.conf</code>.</li>
+<li>The files that <code>shtetl.conf</code> imports are part of the default too. They may hold recipe keys only, since the settings belong to <code>shtetl.conf</code> alone.</li>
+</ul>
+<div class="files">
+<div class="code ucl wide"><div class="ctitle">shtetl.conf</div><pre>run { keep = 3; }
+import = "common/site.conf";
+ver = "&gt;=15.1";
+kernconf = "GENERIC";
+jailconf = "allow.raw_sockets;";
+pkg = [ "sudo" ];
+datasets {
+    var { compression = "zstd"; }
+}
+derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";
+    }
+}</pre></div>
+<div class="code ucl"><div class="ctitle">common/site.conf</div><pre>pkg = [ "tmux" ];</pre></div>
+<div class="code ucl"><div class="ctitle">foundations/small.conf</div><pre>src_branch = "releng/15.1";
+kernconf = "MINIMAL";</pre></div>
+<div class="code ucl wide"><div class="ctitle">containers/app.conf</div><pre>pkg = [ "nginx" ];
+datasets {
+    var { compression = "lz4"; }
+}
+derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p /etc/master.passwd";
+    }
+}</pre></div>
+<div class="code ucl"><div class="ctitle">containers/old.conf</div><pre>ver = "&lt;15";</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show foundations/small
+shtetl: warning: foundations/small.conf: kernconf: MINIMAL overrides GENERIC from shtetl.conf
+# foundations/small.conf: a foundation's recipe, its layers merged
+# layers, nearest last: common/site.conf, shtetl.conf, foundations/small.conf
+pkg {
+    tmux = true;  # common/site.conf
+    sudo = true;  # shtetl.conf
+}
+ver = [
+    "&gt;=15.1"  # shtetl.conf
+]
+kernconf {
+    file = "MINIMAL";  # foundations/small.conf, over shtetl.conf
+}
+datasets {
+    var {  # shtetl.conf
+        compression = "zstd";  # shtetl.conf
+    }
+}
+derivations {
+    "etc/pwd.db" {  # shtetl.conf
+        source = "etc/master.passwd";  # shtetl.conf
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";  # shtetl.conf
+    }
+}
+src_branch = "releng/15.1";  # foundations/small.conf
+$ shtetl show containers/app
+shtetl: warning: containers/app.conf: datasets.var.compression: lz4 overrides zstd from shtetl.conf
+shtetl: warning: containers/app.conf: derivations."etc/pwd.db": overrides shtetl.conf
+# containers/app.conf: a container's recipe, its layers merged
+# layers, nearest last: common/site.conf, shtetl.conf, containers/app.conf
+pkg {
+    tmux = true;  # common/site.conf
+    sudo = true;  # shtetl.conf
+    nginx = true;  # containers/app.conf
+}
+ver = [
+    "&gt;=15.1"  # shtetl.conf
+]
+jailconf {
+    "shtetl.conf" = "allow.raw_sockets;";
+}
+datasets {
+    var {  # shtetl.conf
+        compression = "lz4";  # containers/app.conf, over shtetl.conf
+    }
+}
+derivations {
+    "etc/pwd.db" {  # containers/app.conf, over shtetl.conf
+        source = "etc/master.passwd";  # containers/app.conf
+        command = "pwd_mkdb -p /etc/master.passwd";  # containers/app.conf
+    }
+}
+$ shtetl show containers/old
+shtetl: containers/old.conf: ver: &gt;=15.1 in shtetl.conf conflicts with &lt;15 in containers/old.conf</pre></div>
+<p>The foundation overrides the <code>kernconf</code> config with a warning and takes no <code>jailconf</code>. The container takes <code>jailconf</code> and no <code>kernconf</code>, overrides the property and the derivation with a warning for each, and keeps <code>sudo</code> and <code>tmux</code>. Because <code>ver</code> stacks, <code>containers/old</code> cannot be read with this <code>shtetl.conf</code> at all.</p>
+<h3 class="sub3">Blocks for one kind</h3>
+<p>A file of the default may hold a block for each kind: <code>foundation { }</code>, <code>container { }</code> and <code>system { }</code>. A recipe of that kind takes the block, and only that block, while the keys outside every block reach every kind that takes them. A block is a layer of its own, placed just after the file that holds it, and <code>shtetl show</code> credits its values to <code>container in shtetl.conf</code>. So a block stacks with its file the way a nearer file would. It can add a package, add a piece of its own to a commands label, or override a one-value key with a warning. A block holds its own kind's keys only, and no <code>import</code>.</p>
+<p>This matters for commands. <code>shtetl.conf</code>'s own command pieces reach the foundation, which runs them, so the containers on it skip them. The pieces in a <code>container</code> block reach no foundation, so they run in every container.</p>
+<div class="files">
+<div class="code ucl wide"><div class="ctitle">shtetl.conf</div><pre>pkg = [ "sudo" ];
+commands { motd = "echo shtetl &gt; /etc/motd.template"; }
+foundation { kernconf = "GENERIC"; }
+container {
+    pkg = [ "ca_root_nss" ];
+    commands { hosts = "echo 127.0.0.1 localhost &gt; /etc/hosts"; }
+}</pre></div>
+<div class="code ucl"><div class="ctitle">containers/web.conf</div><pre>pkg = [ "nginx" ];</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/web
+# containers/web.conf: a container's recipe, its layers merged
+# layers, nearest last: shtetl.conf, container in shtetl.conf, containers/web.conf
+pkg {
+    sudo = true;  # shtetl.conf
+    ca_root_nss = true;  # container in shtetl.conf
+    nginx = true;  # containers/web.conf
+}
+commands {
+    motd {  # shtetl.conf
+        "shtetl.conf" = "echo shtetl &gt; /etc/motd.template";
+    }
+    hosts {  # container in shtetl.conf
+        "container in shtetl.conf" = "echo 127.0.0.1 localhost &gt; /etc/hosts";
+    }
+}</pre></div>
+<p>(The example in configuration.md also has a <code>system</code> block, which is left out here.)</p>
+<h3 class="sub3">The site's settings</h3>
+<p>The settings have built-in values, and a setting that <code>shtetl.conf</code> gives replaces the built-in one, key by key. <code>shtetl show</code> with no recipe prints them, each marked with where it came from.</p>
+<table class=""><thead><tr><th>setting</th><th>built-in value</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td><code>properties.default</code></td><td><code>atime = "off"</code>, <code>compression = "zstd"</code>, <code>aclmode = "passthrough"</code></td><td>ZFS properties set on every dataset shtetl makes, in every space.</td></tr>
+<tr><td><code>properties.lake</code>, <code>.run</code>, <code>.config</code>, <code>.build</code></td><td>none</td><td>ZFS properties for one space, over <code>properties.default</code>.</td></tr>
+<tr><td><code>build.make_jobs</code></td><td><code>0</code></td><td>make's <code>-j</code> for a foundation's build. The value 0 means the number of CPUs.</td></tr>
+<tr><td><code>roll.depth</code></td><td><code>0</code></td><td>How many saves a container's roll replays, as a count or an interval such as <code>"90d"</code>. The value 0 means every save.</td></tr>
+<tr><td><code>run.keep</code></td><td><code>2</code></td><td>How many versions of each container the run keeps, the active one included. It must be less than <code>lake.keep</code>.</td></tr>
+<tr><td><code>lake.keep</code></td><td><code>5</code></td><td>How many versions of each container the lake keeps. Each one can be made active again with <code>shtetl restore</code>.</td></tr>
+<tr><td><code>remotes.src</code></td><td><code>"https://git.freebsd.org/src.git"</code></td><td>The FreeBSD source repository that foundations are built from.</td></tr>
+<tr><td><code>remotes.recipes</code></td><td>none</td><td>Recipe repositories by name. shtetl clones each one into the directory of that name in the configuration root, and never updates it, so a recipe changes only when you change it.</td></tr>
+</tbody></table>
+<h2 id="stack">How the files of a recipe stack</h2>
+<p>A recipe's files are merged in three steps.</p>
+<ol class="steps">
+<li>The default comes first. It is <code>shtetl.conf</code>, merged after the files it imports and followed by its block for the recipe's kind.</li>
+<li>Each file that the recipe names in <code>import</code> comes next, in the order given. Each one is merged after the files it imports in turn.</li>
+<li>The recipe's own file comes last.</li>
+</ol>
+<p>A container's recipe then sits on top of its foundation version's recipe, by the same rules. A file is merged once, at the first place it is reached, and reaching it again adds nothing. A cycle of imports is refused and named, an import of a file that does not exist is refused, and imports may nest at most 16 deep.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">shtetl.conf</div><pre>pkg = [ "sudo" ];</pre></div>
+<div class="code ucl"><div class="ctitle">common/base.conf</div><pre>pkg = [ "tmux" ];</pre></div>
+<div class="code ucl"><div class="ctitle">common/web.conf</div><pre>import = "common/base.conf";
+pkg = [ "apache24" ];</pre></div>
+<div class="code ucl"><div class="ctitle">common/tls.conf</div><pre>import = [ "common/base.conf" ];
+pkg = [ "py311-certbot" ];</pre></div>
+<div class="code ucl wide"><div class="ctitle">containers/www.conf</div><pre>import = [ "common/web.conf", "common/tls.conf" ];
+pkg = [ "nginx" ];</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/www
+# containers/www.conf: a container's recipe, its layers merged
+# layers, nearest last: shtetl.conf, common/base.conf, common/web.conf, common/tls.conf, containers/www.conf
+pkg {
+    sudo = true;  # shtetl.conf
+    tmux = true;  # common/base.conf
+    apache24 = true;  # common/web.conf
+    py311-certbot = true;  # common/tls.conf
+    nginx = true;  # containers/www.conf
+}</pre></div>
+<p><code>common/base.conf</code> is imported twice but merged once, before <code>common/web.conf</code>, where it was first reached.</p>
+<h3 class="sub3">Everything stacks, and nothing is taken away</h3>
+<p>Each file adds to what the files before it gave. No file takes anything away and no file replaces another, so <code>false</code> as an entry is refused with <code>dropping values is illegal</code>. To be rid of a package that an imported file gives, take it out of that file or stop importing it. The table shows how each key stacks.</p>
+<table class=""><thead><tr><th>key</th><th>what happens when two files give it</th></tr></thead>
+<tbody>
+<tr><td><code>pkg</code>, <code>requires</code></td><td>The lists join. An entry listed again adds nothing.</td></tr>
+<tr><td><code>datasets</code>, <code>patches</code></td><td>The entries join by key, and their fields combine. Each field may be given once, except that a dataset's property may be given again, and the nearer file wins with a warning.</td></tr>
+<tr><td><code>derivations</code></td><td>The entries join by path. Each derivation is given whole, in one file.</td></tr>
+<tr><td><code>commands</code>, <code>commands-external</code></td><td>The labels join. A label's text keeps a piece from each file.</td></tr>
+<tr><td><code>ver</code></td><td>Every constraint is kept, and all of them must hold.</td></tr>
+<tr><td><code>buildopts</code>, <code>jailconf</code>, <code>kernconf</code>'s lines</td><td>Each file adds a piece, in file order.</td></tr>
+<tr><td><code>src_branch</code></td><td>There is one value. Files that give it must give the same one.</td></tr>
+<tr><td><code>kernconf</code>'s config</td><td>Only one file of the stack gives it.</td></tr>
+</tbody></table>
+<p>A file may not give again what another file already gave, because two files that need the same thing defined two ways cannot both be right. So a second value for a one-value key, a derivation given in two files, or a field of an entry given twice is refused, even when the two are alike, and the message names both files. Listing an entry again with nothing new is not a redefinition. Two things may be given again: a dataset property, which the nearer file overrides with a warning, and a commands label, whose texts stack. Within one file, a list may not name the same entry twice.</p>
+<div class="files">
+<div class="code ucl wide"><div class="ctitle">common/data.conf</div><pre>datasets {
+    www { readonly = true; }
+    db { recordsize = "16k"; }
+}
+derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";
+    }
+}</pre></div>
+<div class="code ucl"><div class="ctitle">containers/app.conf</div><pre>import = "common/data.conf";
+datasets {
+    www { compression = "lz4"; }
+    db { recordsize = "8k"; }
+    cache {}
+}</pre></div>
+<div class="code ucl wide"><div class="ctitle">containers/redo.conf</div><pre>import = "common/data.conf";
+derivations {
+    "etc/pwd.db" {
+        source = "etc/master.passwd";
+        command = "pwd_mkdb -p /etc/master.passwd";
+    }
+}</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/app
+shtetl: warning: containers/app.conf: datasets.db.recordsize: 8k overrides 16k from common/data.conf
+# containers/app.conf: a container's recipe, its layers merged
+# layers, nearest last: common/data.conf, containers/app.conf
+datasets {
+    www {  # common/data.conf
+        readonly = true;  # common/data.conf
+        compression = "lz4";  # containers/app.conf
+    }
+    db {  # common/data.conf
+        recordsize = "8k";  # containers/app.conf, over common/data.conf
+    }
+    cache {}  # containers/app.conf
+}
+derivations {
+    "etc/pwd.db" {  # common/data.conf
+        source = "etc/master.passwd";  # common/data.conf
+        command = "pwd_mkdb -p -d /etc /etc/master.passwd";  # common/data.conf
+    }
+}
+$ shtetl show containers/redo
+shtetl: containers/redo.conf: derivations."etc/pwd.db": already defined in common/data.conf</pre></div>
+<p><code>www</code> gets <code>readonly</code> from one file and <code>compression</code> from the other, and the two combine. <code>db</code>'s <code>recordsize</code> is given twice, so the nearer file's value stands with a warning, and the recipe still resolves. A derivation given again is refused.</p>
+<h3 class="sub3">Summary: when two files give the same thing</h3>
+<table class=""><thead><tr><th>two files give</th><th>the result</th></tr></thead>
+<tbody>
+<tr><td>the same package, container or patch source</td><td>There is one entry, credited to the first file.</td></tr>
+<tr><td>one dataset with different properties</td><td>The dataset has both properties.</td></tr>
+<tr><td>one dataset property with two values</td><td>The nearer value wins, with a warning.</td></tr>
+<tr><td>one field of an entry, such as a patch's <code>ref</code>, alike or not</td><td>shtetl refuses it.</td></tr>
+<tr><td>one derivation</td><td>shtetl refuses it.</td></tr>
+<tr><td>one commands label</td><td>Both pieces run, in file order.</td></tr>
+<tr><td>text (<code>buildopts</code>, <code>jailconf</code>, <code>kernconf</code>'s lines)</td><td>Both pieces are kept, in file order.</td></tr>
+<tr><td><code>ver</code></td><td>Both constraints are kept, and shtetl refuses them if no version meets both.</td></tr>
+<tr><td><code>src_branch</code>, the same in both</td><td>There is one value.</td></tr>
+<tr><td><code>src_branch</code>, different</td><td>shtetl refuses it.</td></tr>
+<tr><td><code>kernconf</code>'s config, alike or not</td><td>shtetl refuses it.</td></tr>
+<tr><td>anything, where one of the two is the default</td><td>The recipe's value overrides the default's with a warning, or stacks with it.</td></tr>
+<tr><td><code>false</code> as an entry</td><td>shtetl refuses it, because a file may not take a value away.</td></tr>
+</tbody></table>
+<h2 id="reading">Reading rules</h2>
+<p>Each file is read alone, by libucl, under rules that are stricter than UCL's own.</p>
+<table class=""><thead><tr><th>rule</th><th>why</th></tr></thead>
+<tbody>
+<tr><td>A key written twice in one file is an error.</td><td>UCL would quietly make a list of the two, or merge two objects.</td></tr>
+<tr><td>Macros such as <code>.include</code> and <code>.priority</code> are refused.</td><td>An include with priorities makes the result depend on numbers scattered across files, and <code>import</code> does the same job in the open.</td></tr>
+<tr><td>There are no variables, and <code>$</code> is just a character.</td><td>Nothing is expanded behind the reader's back.</td></tr>
+<tr><td>A file holds keys at its top, not a bare value.</td><td>A recipe is an object.</td></tr>
+<tr><td>A file is at most 4 MiB, is nested at most 64 deep, and has no NUL byte.</td><td>A configuration file is small.</td></tr>
+</tbody></table>
+<p>UCL reads an unquoted <code>15.1</code> as a number, <code>1M</code> as 1000000 and <code>30d</code> as a number of seconds. Where shtetl wants a string, a number is refused with <code>must be a quoted string</code>, so quote versions and sizes. Text, such as a command or <code>buildopts</code>, is usually written as a heredoc that begins with <code>&lt;&lt;EOD</code> and ends with a line holding only <code>EOD</code>. A string is never empty.</p>
+<h2 id="checks">Checks after the merge</h2>
+<p>Some things can only be checked once every file is merged.</p>
+<table class=""><thead><tr><th>check</th><th>the message when it fails</th></tr></thead>
+<tbody>
+<tr><td>A foundation has a <code>src_branch</code>.</td><td><code>missing src_branch</code></td></tr>
+<tr><td>Every <code>ver</code> holds together.</td><td><code>A in FILE conflicts with B in FILE</code></td></tr>
+<tr><td>A <code>kernconf</code> config with a <code>/</code> exists in the configuration root.</td><td><code>PATH: no such file</code></td></tr>
+<tr><td>A <code>patches</code> directory exists in the configuration root.</td><td><code>PATH: no such directory</code></td></tr>
+<tr><td>Each <code>requires</code> entry is a container recipe and not the container itself.</td><td><code>no such container</code> or <code>requires itself</code></td></tr>
+</tbody></table>
+<h2 id="messages">Messages and exit status</h2>
+<p>Every problem in every file is reported, not only the first, and nothing is done when there is one. A problem in a value reads <code>shtetl: FILE: KEY.PATH: what is wrong</code>, and a problem in the text itself, such as a duplicate key or a syntax error, reads <code>shtetl: FILE:LINE: what is wrong</code>. The exit status is then 1. A warning reads <code>shtetl: warning: FILE: KEY.PATH: ...</code>, and the command goes on and exits 0. A usage error prints the usage and exits 2.</p>
+<div class="files">
+<div class="code ucl"><div class="ctitle">containers/many.conf</div><pre>ver = 15.1;
+pkgs = [ "nginx" ];
+src_branch = "releng/15.1";
+requires = [ "web.1" ];
+pkg { nginx = true; git = false; }
+datasets { www { recordsize = 1M; } }</pre></div>
+</div>
+<div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/many
+shtetl: containers/many.conf: ver: must be a quoted string
+shtetl: containers/many.conf: pkgs: invalid key
+shtetl: containers/many.conf: src_branch: valid only in foundation recipe
+shtetl: containers/many.conf: requires[0]: invalid container name: only letters, digits, - and _ allowed
+shtetl: containers/many.conf: pkg.git: dropping values is illegal
+shtetl: containers/many.conf: datasets.www.recordsize: must be a quoted string
+$ echo $?
+1</pre></div>
+<p><code>shtetl show</code> prints UCL that reads back as the merged recipe. Each value carries a comment that names the file it came from. A comment such as <code># containers/app.conf, over common/data.conf</code> names the file that set the value and then the file that first gave the key. Text and commands print as an object of pieces, keyed by the file that gave each piece.</p>
+
+</section>
+<p class="foot">This page follows docs/configuration.md on shtetl's v2 line as of 2026-12-23, which is the full reference. Its examples are checked against shtetl's own output by <code>make doc</code>.</p>
+</main>
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.tabs button');
+  var panels = document.querySelectorAll('.panel');
+  function show(name, scroll) {
+    tabs.forEach(function (t) {
+      t.setAttribute('aria-selected', t.dataset.tab === name);
+    });
+    panels.forEach(function (p) { p.hidden = p.id !== name; });
+    if (scroll) {
+      document.querySelector('.tabs').scrollIntoView();
+    }
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      show(t.dataset.tab, false);
+      history.replaceState(null, '', '#' + t.dataset.tab);
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'containers' || h === 'foundations') {
+      show(h, true);
+      return;
+    }
+    var el = h ? document.getElementById(h) : null;
+    var p = el ? el.closest('.panel') : null;
+    show(p ? p.id : 'containers', false);
+    if (el) { el.scrollIntoView(); }
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>
