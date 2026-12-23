@@ -112,6 +112,32 @@ out:
 	return (r);
 }
 
+int
+sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e)
+{
+	const char *last;
+	int dfd, fd;
+
+	if ((dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) {
+		sh_errf(e, "%s: %s", dir, strerror(errno));
+		return (-1);
+	}
+	if ((dfd = beneath(dfd, rel, 1, &last, e)) < 0)
+		return (-1);
+	if (mkdirat(dfd, last, 0755) != 0 && errno != EEXIST)
+		fd = -1;
+	else
+		fd = openat(dfd, last, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
+		    O_CLOEXEC);
+	if (fd < 0)
+		sh_errf(e, "%s: %s", rel, whynot(dfd, last, errno));
+	(void) close(dfd);
+	if (fd < 0)
+		return (-1);
+	(void) close(fd);
+	return (0);
+}
+
 struct sh_node *
 sh_shaken_read(const char *dir, const char *snap, const char *rel,
     const char *name, struct sh_err *e)

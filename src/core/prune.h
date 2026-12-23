@@ -1,6 +1,7 @@
 /*
  * The prune (plan 8.2): what neither space needs any more, destroyed,
- * after each convergence of the beam, with both spaces read anew.
+ * at the end of each convergence of the beam, with both spaces read
+ * anew; and the houses' lines, at its start (sh_prune_line).
  *
  *   - the run, a house's versions: the newest RUN_KEEP complete ones,
  *     the active counted; an older one once its copy on the lake has
@@ -20,11 +21,11 @@
  * arrived, when a snapshot of it holds shtetl:kind create or update. A
  * house's versions are ordered by the createtxg of that snapshot, the
  * newest such of each (m5-restore, PROPOSAL), a foundation's by their
- * own. A house
- * version goes by promoting every filesystem of its space that is a
- * clone of one of its snapshots, the newer version's own data (7.1),
- * then destroying it, children first; a foundation's version is its
- * snapshot on every dataset of the foundation.
+ * own. A house version goes by destroying it, children first, nothing
+ * being a clone of it (m5-own-line); a foundation's version is its
+ * snapshot on every dataset of the foundation. The keeps take nothing
+ * of a house's own data, below <space>/data: the run keeps one line of
+ * it for the life of the house, and the lake its copy.
  *
  * Each version pruned is a line of LOG, "# prune NAME". A refusal is
  * said to E and leaves that version as it stands; the rest go on, and
@@ -43,5 +44,23 @@
 
 int sh_prune(struct sh_zfs *z, const char *lake, const char *run,
     int64_t run_keep, int64_t lake_keep, FILE *log, struct sh_err *e);
+
+/*
+ * The houses' lines (plan 8.2), at the start of each convergence,
+ * before the beam's first look; both spaces read anew. First the
+ * lake's copies of the houses' own data, below <lake>/data: each
+ * dataset trimmed back to the newest snapshot its owner on the run
+ * holds (trim.h), so that the run's next save goes onto it as an
+ * incremental. The run's own data loses snapshots only to the start's
+ * trim, so what the owner no longer holds is what a restore went back
+ * from. Then, of each house whose active version, the newest complete
+ * one on the run, is a clone of a foundation version the run's copy
+ * holds, every version past its line, on a later foundation version,
+ * from both spaces whatever the keeps, the latest first, the run's
+ * complete ones first, then the lake's copies whose name the run holds
+ * no version of. Said and refused as sh_prune is.
+ */
+int sh_prune_line(struct sh_zfs *z, const char *lake, const char *run,
+    FILE *log, struct sh_err *e);
 
 #endif	/* SH_PRUNE_H */

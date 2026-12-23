@@ -1,6 +1,7 @@
 # Sprint 1: open questions
 
-Three are open, Q-N1, Q-N2 and Q-N3 (2026-12-22, m5-nest). The
+Four are open, Q-N1, Q-N2 and Q-N3 (2026-12-22, m5-nest), and Q-L1
+(2026-12-22, m5-own-line). The
 eighteen asked on 2026-10-18, the two the issues of M1 to M7 raised,
 the beam's first review, Q-B1 (2026-10-20), the five of 2026-11-03,
 Q-P1, Q-P2 and Q-F1 among them, Q-J1 and Q-H1 (2026-11-05), Q-A1
@@ -105,3 +106,39 @@ and nginx sees apache's data from its next start.
 Recommendation: (a). It reuses the stop and start that every roll
 already does, and the same restart serves the revert of Q-N2. m5-nest
 builds (a) until this is ruled.
+
+## Q-L1 (2026-12-22): a crash in the middle of trimming the lake's copy
+
+After a restore, the run's copy of a house's own data is rolled back
+along its line, and the snapshots it went back from are destroyed
+there (plan 7.1). The lake still holds those snapshots in its copy,
+so at the start of the next convergence the house's line trims the
+lake's copy too (plan 8.2). It destroys the snapshots that the run no
+longer holds, and then it rolls the copy back to the newest one left.
+The rollback matters: a copy whose contents changed since its newest
+snapshot refuses the run's next incremental send, and destroying a
+snapshot leaves its contents in the copy until the rollback.
+
+The trim writes a marker on the copy, `shtetl:trim`, before it
+destroys anything, and it removes the marker after the rollback. If
+the daemon stops between the destroys and the rollback, the next
+convergence finds the marker and finishes the rollback, since the line
+runs before the beam looks at anything. There is one narrow case
+left. If that second rollback is also refused, the beam's look then
+removes the marker, because the look makes every `shtetl:` property
+of a copy match its owner on the run, and the owner has no marker.
+From then on, the copy refuses the run's sends of that dataset, the
+beam says so at every convergence, and a person must roll the copy
+back by hand.
+
+The choice: (a) Accept the case and say it in the docs; it needs a
+crash at one exact moment and then a refused rollback at the next
+convergence. (b) Mark the trim with a ZFS hold on the target snapshot
+instead of a property, since the look copies properties but never
+touches holds. This adds hold and release calls to src/core/zfs.h,
+its FreeBSD layer and the fake. (c) Let the look leave `shtetl:trim`
+alone on a copy. This is one branch for one property in the code that
+copies properties, a special case.
+
+Recommendation: (a) for now, with (b) as the fix if the case is ever
+seen. m5-own-line builds (a) until this is ruled.

@@ -17,6 +17,7 @@
 #include "check.h"
 #include "core/beam.h"
 #include "core/job.h"
+#include "core/prune.h"
 #include "core/spaces.h"
 #include "core/zfs.h"
 #include "zfake.h"
@@ -423,6 +424,23 @@ pruned(void *arg, struct sh_err *e)
 	return (-1);
 }
 
+/*
+ * The houses' lines the beam begins each convergence with (Y19): the
+ * real ones with LINE_REAL, else counted, with whether a stream had
+ * been sent by then.
+ */
+static int lines, line_real, line_late;
+
+static int
+lined(void *arg, struct sh_err *e)
+{
+	(void) arg;
+	lines++;
+	if (strstr(logbuf + logmark, "# send ") != NULL)
+		line_late = 1;
+	return (line_real ? sh_prune_line(z, LAKE, RUN, logf, e) : 0);
+}
+
 /* What a pull's asker was told, and the prunes counted by then. */
 static int told_n, told_prunes;
 static char told_copy[300], told_why[300];
@@ -584,6 +602,7 @@ main(void)
 	env.be_period = 60000;
 	env.be_retry = 60000;
 	env.be_done = pruned;
+	env.be_line = lined;
 
 	/*
 	 * B1: a foundation the run does not hold: nothing sent, as no
@@ -1145,6 +1164,77 @@ main(void)
 	CHECK(is(cap_text(&sys), "beam: prune: tank/x: busy\n") &&
 	    count("# failed: prune: tank/x: busy\n") == 1);
 	CHECK(is(again(), "beam converged\n") && prunes == 3);
+	done();
+
+	/*
+	 * Y18: a house's own data, data/h a placeholder and data/h/www,
+	 * with no create snapshot: a create's under way, nothing sent; then
+	 * created: full streams, the parent first, its shtetl:* and its
+	 * snapshots' made the owner's, arrived. Y19: the line told first,
+	 * before any stream
+	 */
+	beamed();
+	{
+		static const struct sh_zprop h[2] = {
+			{ "shtetl:house", "h" }, { "canmount", "off" }
+		};
+
+		CHECK(sh_zfs_create(z, RUN "/data/h", h, 2, &c.c_err) == 0);
+	}
+	mk(RUN "/data/h/www");
+	mark();
+	lines = line_late = 0;
+	CHECK(is(again(), "beam converged\n") && !there(LAKE "/data/h") &&
+	    lines == 1);
+	take(RUN "/data/h", "c", "create");
+	CHECK(sh_zfs_set(z, RUN "/data/h/www@c", "shtetl:on", "42",
+	    &c.c_err) == 0);
+	mark();
+	CHECK(is(again(), "beam converged\n") && lines == 2 && !line_late);
+	CHECK(same(RUN "/data/h@c", LAKE "/data/h@c") &&
+	    same(RUN "/data/h/www@c", LAKE "/data/h/www@c") &&
+	    before("# send " RUN "/data/h@c\n",
+	    "# send " RUN "/data/h/www@c\n"));
+	CHECK(is(user(LAKE "/data/h", "shtetl:house"), "h") &&
+	    is(user(LAKE "/data/h/www@c", "shtetl:on"), "42") &&
+	    is(user(LAKE "/data/h/www@c", "shtetl:kind"), "create") &&
+	    count("# arrived " LAKE "/data/h@c\n") == 1);
+	/* and a save after it, an incremental */
+	take(RUN "/data/h", "s1", "save");
+	CHECK(is(again(), "beam converged\n") &&
+	    same(RUN "/data/h/www@s1", LAKE "/data/h/www@s1"));
+	/*
+	 * Y20: a revert: the run's own data trimmed back to c by the
+	 * house's start, then saved, s2: the next convergence's line trims
+	 * the lake's copy back to c first, and s2 goes onto it as an
+	 * incremental; nothing fails
+	 */
+	CHECK(sh_zfs_destroy(z, RUN "/data/h/www@s1", &c.c_err) == 0 &&
+	    sh_zfs_destroy(z, RUN "/data/h@s1", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h/www", "c", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h", "c", &c.c_err) == 0);
+	take(RUN "/data/h", "s2", "save");
+	line_real = 1;
+	mark();
+	cap_reset(&sys);
+	CHECK(is(again(), "beam converged\n") && is(cap_text(&sys), ""));
+	CHECK(!there(LAKE "/data/h/www@s1") && !there(LAKE "/data/h@s1") &&
+	    same(RUN "/data/h/www@s2", LAKE "/data/h/www@s2") &&
+	    same(RUN "/data/h/www@c", LAKE "/data/h/www@c"));
+	line_real = 0;
+	/* Y22: the line's refusal said as the prune's */
+	CHECK(sh_zfs_destroy(z, RUN "/data/h/www@s2", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h/www", "c", &c.c_err) == 0);
+	line_real = 1;
+	zfake_fail("destroy");
+	cap_reset(&sys);
+	CHECK(strncmp(again(), "beam failing prune: zfake: destroy failed",
+	    41) == 0);
+	CHECK(strncmp(cap_text(&sys), "beam: prune: zfake: destroy failed",
+	    34) == 0 && there(LAKE "/data/h/www@s2"));
+	CHECK(is(again(), "beam converged\n") &&
+	    !there(LAKE "/data/h/www@s2"));
+	line_real = 0;
 	done();
 
 	(void) close(env.be_kq);

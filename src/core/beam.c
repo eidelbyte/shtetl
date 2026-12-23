@@ -16,6 +16,12 @@
  * complete is neither sent nor given its properties, so a restore's
  * and a roll's under way are left alone.
  *
+ * The houses' own data (m5-own-line) is the run's, below <run>/data,
+ * and goes to the lake as a house version does, once its top holds a
+ * create snapshot. A convergence begins with the houses' lines
+ * (be_line), which trim the lake's copies of it back to what the run
+ * holds, before its first look.
+ *
  * A pass runs the look's streams one at a time, in the order planned,
  * each a job of one forked call. One that fails is said; one that
  * needs a stream that failed is not run; neither holds up the rest. A
@@ -134,7 +140,8 @@ static const struct {
 } pairs[] = {
 	{ 1, "foundations" },
 	{ 0, "containers" },
-	{ 0, "systems" }
+	{ 0, "systems" },
+	{ 0, "data" }		/* the houses' own data (m5-own-line) */
 };
 
 #define	NPAIRS	(sizeof (pairs) / sizeof (pairs[0]))
@@ -536,10 +543,11 @@ top_of(const struct bspace *s, const struct bfs *f, const char *root)
 }
 
 /*
- * Each top below ROOT in S, a house version on the run, marked part
- * where no snapshot of it holds shtetl:kind create or update: one not
- * complete is its roll's or its restore's (plan 8.2), and the beam
- * leaves it alone. 0, or -1 said to E.
+ * Each top below ROOT in S, a house version on the run or a house's own
+ * data, marked part where no snapshot of it holds shtetl:kind create or
+ * update: a version not complete is its roll's or its restore's (plan
+ * 8.2), and own data with no create snapshot is a create's under way;
+ * the beam leaves either alone. 0, or -1 said to E.
  */
 static int
 parts(struct sh_zfs *z, struct bspace *s, const char *root,
@@ -950,26 +958,23 @@ restored(struct sh_beam *b)
 }
 
 /*
- * The convergence over: the pulls and the restores told, then the
- * prune, its refusal a failure of it; the next one's wait, and the
- * next, at once when B was told meanwhile or a pull waits.
+ * The hook HOOK, the daemon's, called with ARG; its refusal a failure
+ * of the convergence, "prune: why".
  */
 static void
-beam_end(struct sh_beam *b)
+hook(struct sh_beam *b, int (*hook)(void *, struct sh_err *), void *arg)
 {
-	const struct sh_beamenv *env = b->b_env;
 	char *buf = NULL, *why;
-	struct kevent ev;
 	struct sh_err e;
 	size_t len = 0;
 	FILE *f;
 	int rc;
 
-	pulls(b);
-	restored(b);
+	if (hook == NULL)
+		return;
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&e, f, "");
-	rc = env->be_done(env->be_darg, &e);
+	rc = hook(arg, &e);
 	(void) fclose(f);
 	if (rc != 0) {
 		buf[strcspn(buf, "\n")] = '\0';
@@ -978,6 +983,22 @@ beam_end(struct sh_beam *b)
 		free(why);
 	}
 	free(buf);
+}
+
+/*
+ * The convergence over: the pulls and the restores told, then the
+ * prune, its refusal a failure of it; the next one's wait, and the
+ * next, at once when B was told meanwhile or a pull waits.
+ */
+static void
+beam_end(struct sh_beam *b)
+{
+	const struct sh_beamenv *env = b->b_env;
+	struct kevent ev;
+
+	pulls(b);
+	restored(b);
+	hook(b, env->be_done, env->be_darg);
 	b->b_busy = 0;
 	if (b->b_now.bl_n == 0)
 		b->b_wait = env->be_period;
@@ -1126,10 +1147,15 @@ out:
 	beam_next(b);
 }
 
+/*
+ * A convergence begun: the houses' lines first (plan 8.2), the daemon's
+ * hook, then the first look.
+ */
 static void
 beam_go(struct sh_beam *b)
 {
 	b->b_busy = 1;
+	hook(b, b->b_env->be_line, b->b_env->be_darg);
 	beam_look(b);
 }
 

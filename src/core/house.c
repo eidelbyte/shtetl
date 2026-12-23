@@ -5,24 +5,27 @@
  * the version's clones made at once, inside that telling and so before
  * the convergence's prune; then a job: the version mounted at its own
  * path, the house's recipe stacked on the shaken foundation recipe read
- * from the clone, its own datasets, its packages and command pieces,
- * house.conf, the create snapshot, the version placed at
- * <containers>/<house>, and the start. A start is the jail's block
- * written from the shaken recipe in the active version's create or
- * update snapshot, then jail -cm; the actor's start runs one for each
- * house. A restore (m5-restore) is the beam's bringing a version the
- * lake keeps back to the run, then a job: its placeholders, the jail
- * stopped, the final save, the house frozen on the restored version and
- * its update snapshot, the swap and the start; it is a revert, and the
- * prune takes what it went back from (m5-revert). The version a roll
- * or a restore makes is named
- * on the active version's root, shtetl:making, before zfs_rebase or
- * the beam is asked to make it, and let go at the swap or its undoing
- * (m5-owned): a start after a crash finds it by that name, whatever
- * its own properties say.
+ * from the clone, its own datasets below <run>/data/<house>, outside
+ * the version (m5-own-line), its packages and command pieces, which see
+ * them through views, house.conf, the create snapshot, which takes
+ * them too, the version placed at <containers>/<house>, and the start.
+ * A start is the own data trimmed back to the active version's line
+ * (plan 7.1), then the jail's block written from the shaken recipe in
+ * the active version's create or update snapshot, the own data its
+ * views, then jail -cm; the actor's start runs one for each house. A
+ * restore (m5-restore) is the beam's bringing a version the lake keeps
+ * back to the run, then a job: its placeholders, the jail stopped, the
+ * final save, the house frozen on the restored version and its update
+ * snapshot, the swap and the start; it is a revert, and the prune takes
+ * what it went back from (m5-revert). The version a roll or a restore
+ * makes is named on the active version's root, shtetl:making, before
+ * zfs_rebase or the beam is asked to make it, and let go at the swap or
+ * its undoing (m5-owned): a start after a crash finds it by that name,
+ * whatever its own properties say.
  */
 
 #include <sys/param.h>
+#include <sys/ucred.h>
 #include <sys/mount.h>
 
 #include <errno.h>
@@ -47,7 +50,15 @@
 #include "core/site.h"
 #include "core/syntax.h"
 #include "core/tree.h"
+#include "core/trim.h"
 #include "core/zfs.h"
+
+/* Views of a house's own data, and the strings they point to. */
+struct views {
+	struct sh_view	*vw_v;
+	char		**vw_s;
+	size_t		vw_n;
+};
 
 /* A create under way. */
 struct sh_hmake {
@@ -66,6 +77,8 @@ struct sh_hmake {
 	struct sh_node		*hm_under;	/* foundation.conf */
 	struct sh_recipe	hm_recipe;
 	struct sh_commands	hm_cm;
+	struct views		*hm_views;	/* the commands' */
+	int			hm_data;	/* data/H made */
 };
 
 /* Names, as a walk finds them. */
@@ -128,6 +141,7 @@ struct sh_hroll {
 	struct hident		**hr_ids;
 	size_t			hr_nids;
 	struct names		hr_owed;	/* derived paths, to make */
+	struct views		*hr_views;	/* the own data, read-only */
 };
 
 static int
@@ -171,6 +185,27 @@ join(const char *a, const char *b, const char *c)
 	return (s);
 }
 
+/* Where the house NAME's own data is: <run>/data/<name>, allocated. */
+static char *
+data_of(const struct sh_houseenv *env, const char *name)
+{
+	return (join(env->he_run, "/data/", name));
+}
+
+static void
+views_free(struct views *w)
+{
+	size_t i;
+
+	if (w == NULL)
+		return;
+	for (i = 0; i < 2 * w->vw_n; i++)
+		free(w->vw_s[i]);
+	free(w->vw_s);
+	free(w->vw_v);
+	free(w);
+}
+
 /* ROOT and every filesystem below it into N, each before its children. */
 static int
 tree(struct sh_zfs *z, const char *root, struct names *n, struct sh_err *e)
@@ -207,24 +242,57 @@ tree_mount(struct sh_zfs *z, const char *root, struct sh_err *e)
 }
 
 /*
- * ROOT's tree unmounted, children first; first the devfs the commands'
- * chroot mounts on its dev (commands.h), which a failure part way
- * leaves there and which ZFS will not unmount ROOT under, released by
- * the system's call, as sh_foundation_idle releases a head's; where
- * there is none, it says so to no one.
+ * Every devfs and nullfs mounted below AT released, the deepest first:
+ * the commands' chroot's devfs and views (commands.h), which a failure
+ * part way leaves there and which ZFS will not unmount AT's dataset
+ * under (H20, Y23), by the system's call, as sh_foundation_idle
+ * releases a head's; a refusal says so to no one.
+ */
+static void
+release(const char *at)
+{
+	struct statfs *m;
+	size_t i, k, n = strlen(at), best;
+	int c, *done;
+
+	if ((c = getmntinfo(&m, MNT_NOWAIT)) <= 0)
+		return;
+	done = sh_calloc((size_t)c, sizeof (*done));
+	for (k = 0; k < (size_t)c; k++) {
+		best = (size_t)c;
+		for (i = 0; i < (size_t)c; i++) {
+			if (done[i] || strncmp(m[i].f_mntonname, at, n) != 0 ||
+			    m[i].f_mntonname[n] != '/' ||
+			    (strcmp(m[i].f_fstypename, "devfs") != 0 &&
+			    strcmp(m[i].f_fstypename, "nullfs") != 0))
+				continue;
+			if (best == (size_t)c ||
+			    strlen(m[i].f_mntonname) >
+			    strlen(m[best].f_mntonname))
+				best = i;
+		}
+		if (best == (size_t)c)
+			break;
+		done[best] = 1;
+		(void) unmount(m[best].f_mntonname, MNT_FORCE);
+	}
+	free(done);
+}
+
+/*
+ * ROOT's tree unmounted, children first; first whatever is mounted
+ * below it that is not its own (release).
  */
 static int
 tree_unmount(struct sh_zfs *z, const char *root, struct sh_err *e)
 {
 	struct names t;
-	char at[1024], dev[1100];
+	char at[1024];
 	size_t i;
 	int r;
 
-	if ((r = sh_zfs_mounted(z, root, at, sizeof (at), e)) == 1) {
-		(void) snprintf(dev, sizeof (dev), "%s/dev", at);
-		(void) unmount(dev, MNT_FORCE);
-	}
+	if ((r = sh_zfs_mounted(z, root, at, sizeof (at), e)) == 1)
+		release(at);
 	if (r < 0)
 		return (-1);
 	r = tree(z, root, &t, e);
@@ -485,36 +553,126 @@ shaken(struct sh_house *h, const char *rel, char **layer, char *root,
 	return (read_shaken(z, h->h_active, snap, rel, *layer, root, len, e));
 }
 
-/* The jail's block written from the active version's house.conf. */
+/*
+ * The views of the house's own data below DATA, into *WP (m5-own-line,
+ * plan 7.3): each dataset of its tree but a placeholder, mounted on the
+ * host where it is not, seen at its path below DATA, read-only where
+ * RO, in the tree's order, each before any below it.
+ */
+static int
+own_views(struct sh_zfs *z, const char *data, int ro, struct views **wp,
+    struct sh_err *e)
+{
+	struct views *w = sh_calloc(1, sizeof (*w));
+	char cm[16], at[1024];
+	struct names t;
+	size_t i;
+	int r;
+
+	r = tree(z, data, &t, e);
+	for (i = 1; r == 0 && i < t.n_n; i++) {
+		if ((r = sh_zfs_native(z, t.n_v[i], "canmount", cm,
+		    sizeof (cm), e)) != 0 || strcmp(cm, "off") == 0)
+			continue;
+		if ((r = sh_zfs_mount(z, t.n_v[i], e)) != 0 ||
+		    (r = sh_zfs_mounted(z, t.n_v[i], at, sizeof (at),
+		    e)) != 1) {
+			r = -1;
+			continue;
+		}
+		r = 0;
+		w->vw_v = sh_realloc(w->vw_v, (w->vw_n + 1) *
+		    sizeof (*w->vw_v));
+		w->vw_s = sh_realloc(w->vw_s, (2 * w->vw_n + 2) *
+		    sizeof (*w->vw_s));
+		w->vw_s[2 * w->vw_n] = sh_strdup(at);
+		w->vw_s[2 * w->vw_n + 1] = sh_strdup(t.n_v[i] +
+		    strlen(data) + 1);
+		w->vw_v[w->vw_n].v_src = w->vw_s[2 * w->vw_n];
+		w->vw_v[w->vw_n].v_rel = w->vw_s[2 * w->vw_n + 1];
+		w->vw_v[w->vw_n].v_ro = ro;
+		w->vw_n++;
+	}
+	names_free(&t);
+	if (r != 0) {
+		views_free(w);
+		w = NULL;
+	}
+	*wp = w;
+	return (r);
+}
+
+/*
+ * The jail's block written from the active version's house.conf, the
+ * house's own data its views: each one's directory made in the
+ * version's tree first, never through a link (plan 7.3).
+ */
 static int
 start_block(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_house *h = arg;
-	char root[1024], file[1024], *layer;
+	char root[1024], file[1024], *layer, *data;
+	struct views *w = NULL;
 	struct sh_node *n;
+	size_t i;
 	int r = -1;
 
 	(void) j;
 	if ((n = shaken(h, SH_SHAKEN_HOUSE, &layer, root, sizeof (root),
 	    e)) != NULL) {
+		data = data_of(h->h_env, h->h_name);
+		r = own_views(h->h_env->he_z, data, 0, &w, e);
+		for (i = 0; r == 0 && i < w->vw_n; i++)
+			r = sh_shaken_mkdir(root, w->vw_v[i].v_rel, e);
 		block_path(h, file, sizeof (file));
-		r = sh_jail_write(file, h->h_name, root,
-		    sh_obj_get(n, "jailconf"), e);
+		if (r == 0)
+			r = sh_jail_write(file, h->h_name, root,
+			    sh_obj_get(n, "jailconf"), w->vw_v, w->vw_n, e);
 		if (r == 0 && h->h_make != NULL)
 			h->h_make->hm_block = 1;
+		views_free(w);
+		free(data);
 		sh_node_free(n);
 	}
 	free(layer);
 	return (r);
 }
 
-/* A start's steps added to H's job: the block, then jail -cm. */
+/*
+ * The trim (plan 7.1, PROPOSAL): each dataset of the house's own data
+ * trimmed back to its active version's line, before its jail starts.
+ * Only a revert leaves anything past it.
+ */
+static int
+start_trim(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_house *h = arg;
+	struct sh_zfs *z = h->h_env->he_z;
+	char *data = data_of(h->h_env, h->h_name);
+	struct names t = { NULL, 0 };
+	struct sh_line l;
+	size_t i;
+	int r;
+
+	(void) j;
+	if ((r = sh_line_read(z, h->h_active, &l, e)) >= 0)
+		r = tree(z, data, &t, e);
+	for (i = 0; r == 0 && i < t.n_n; i++)
+		r = sh_trim(z, t.n_v[i], sh_line_later, &l, e);
+	names_free(&t);
+	sh_line_free(&l);
+	free(data);
+	return (r);
+}
+
+/* A start's steps added to H's job: the trim, the block, jail -cm. */
 static void
 start_steps(struct sh_house *h)
 {
 	char file[1024];
 
 	block_path(h, file, sizeof (file));
+	sh_job_call(&h->h_job, "trim", start_trim, h);
 	sh_job_call(&h->h_job, "block", start_block, h);
 	sh_jail_start(&h->h_job, file, h->h_name);
 }
@@ -724,6 +882,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 	struct names tops = { NULL, 0 }, cut = { NULL, 0 };
 	struct names cuth = { NULL, 0 }, copies = { NULL, 0 };
 	struct names own = { NULL, 0 }, mk = { NULL, 0 };
+	struct names datas = { NULL, 0 };
 	struct hver *v = NULL;
 	struct sh_house *h;
 	struct sh_err he;
@@ -822,6 +981,26 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 		sh_err_init(&he, env->he_err->se_out, pfx);
 		(void) tree_destroy(z, cut.n_v[i], &he);
 	}
+	/*
+	 * The own data of a house with no complete version, a create cut
+	 * short, destroyed with it (m5-own-line, Y7)
+	 */
+	free(c);
+	c = join(env->he_run, "/data", "");
+	if (r == 0 && sh_zfs_children(z, c, name_add, &datas,
+	    env->he_err) == 0) {
+		for (i = 0; i < datas.n_n; i++) {
+			if (sh_zfs_user(z, datas.n_v[i], "shtetl:house", house,
+			    sizeof (house), env->he_err) != 0 ||
+			    house_of(*hp, *np, house) != NULL)
+				continue;
+			(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ",
+			    env->he_err->se_prefix, house);
+			sh_err_init(&he, env->he_err->se_out, pfx);
+			(void) tree_destroy(z, datas.n_v[i], &he);
+		}
+	}
+	names_free(&datas);
 	for (i = 0; r == 0 && i < *np; i++) {
 		h = (*hp)[i];
 		if (h->h_state == SH_H_FAILED)
@@ -903,6 +1082,7 @@ make_free(struct sh_hmake *m)
 	free(m->hm_head);
 	sh_node_free(m->hm_under);
 	sh_recipe_free(&m->hm_recipe);
+	views_free(m->hm_views);
 	free(m);
 }
 
@@ -917,7 +1097,7 @@ make_end(struct sh_job *j, const char *why, void *arg)
 	struct sh_hmake *m = arg;
 	struct sh_house *h = m->hm_h;
 	const struct sh_houseenv *env = h->h_env;
-	char file[1024];
+	char file[1024], *data;
 
 	(void) j;
 	h->h_make = NULL;
@@ -939,6 +1119,10 @@ make_end(struct sh_job *j, const char *why, void *arg)
 	if (m->hm_root != NULL &&
 	    tree_destroy(env->he_z, m->hm_root, &h->h_lerr) != 0)
 		sh_errf(&h->h_lerr, "not destroyed");
+	data = data_of(env, h->h_name);
+	if (m->hm_data && tree_destroy(env->he_z, data, &h->h_lerr) != 0)
+		sh_errf(&h->h_lerr, "%s: not destroyed", data);
+	free(data);
 	act_over(h);
 	house_drop(m->hm_list, m->hm_n, h);
 	make_free(m);
@@ -966,36 +1150,54 @@ make_props(const struct sh_node *def, size_t *n)
 	return (p);
 }
 
+static int make_inject(struct sh_job *j, void *arg, struct sh_err *e);
+static int make_snapshot(struct sh_job *j, void *arg, struct sh_err *e);
+static int make_place(struct sh_job *j, void *arg, struct sh_err *e);
+
 /*
- * The house's own datasets: each the recipe gives that the version
- * lacks, made with its properties, a parent it does not give made
- * first as a placeholder, canmount=off; each mounted.
+ * The house's own datasets (m5-own-line, plan 4): data/H first, a
+ * placeholder, shtetl:house H; then each dataset the recipe gives that
+ * the version lacks, below it at its path, with its properties, a
+ * parent it does not give made first as a placeholder, canmount=off;
+ * each mounted on the host. Then the rest of the create, the commands
+ * seeing the own data through views in the version's tree.
  */
 static int
 make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_hmake *m = arg;
-	struct sh_zfs *z = m->hm_h->h_env->he_z;
+	const struct sh_houseenv *env = m->hm_h->h_env;
+	struct sh_zfs *z = env->he_z;
 	const struct sh_node *dss;
 	const struct sh_pair *pr;
-	struct sh_zprop *p;
-	struct names have;
-	char name[1024];
+	struct sh_zprop *p, top[2];
+	struct names have = { NULL, 0 }, own = { NULL, 0 };
+	char name[1024], *data;
 	size_t i, k, n;
 	int r;
 
-	(void) j;
 	dss = sh_obj_get(m->hm_recipe.sr_merged, "datasets");
-	r = tree(z, m->hm_root, &have, e);
+	data = data_of(env, m->hm_h->h_name);
+	top[0] = off;
+	top[1].zp_name = "shtetl:house";
+	top[1].zp_value = m->hm_h->h_name;
+	if ((r = sh_zfs_create(z, data, top, 2, e)) == 0)
+		m->hm_data = 1;
+	if (r == 0)
+		r = tree(z, m->hm_root, &have, e);
 	for (i = 0; r == 0 && dss != NULL && i < dss->sn_obj.ob_n; i++) {
 		pr = &dss->sn_obj.ob_v[i];
+		(void) snprintf(name, sizeof (name), "%s/%s", m->hm_root,
+		    pr->pr_key);
+		if (names_have(&have, name))
+			continue;
 		for (k = 0; r == 0; k++) {
 			if (pr->pr_key[k] != '/' && pr->pr_key[k] != '\0')
 				continue;
-			(void) snprintf(name, sizeof (name), "%s/%.*s",
-			    m->hm_root, (int)k, pr->pr_key);
-			if (!names_have(&have, name)) {
+			(void) snprintf(name, sizeof (name), "%s/%.*s", data,
+			    (int)k, pr->pr_key);
+			if (!names_have(&own, name)) {
 				if (pr->pr_key[k] == '\0') {
 					p = make_props(pr->pr_val, &n);
 					if ((r = sh_zfs_create(z, name, p, n,
@@ -1005,14 +1207,34 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 				} else {
 					r = sh_zfs_create(z, name, &off, 1, e);
 				}
-				(void) name_add(&have, name);
+				(void) name_add(&own, name);
 			}
 			if (pr->pr_key[k] == '\0')
 				break;
 		}
 	}
 	names_free(&have);
-	return (r);
+	names_free(&own);
+	if (r == 0)
+		r = own_views(z, data, 0, &m->hm_views, e);
+	free(data);
+	if (r != 0)
+		return (-1);
+	m->hm_cm.cm_head = m->hm_head;
+	m->hm_cm.cm_name = m->hm_h->h_name;
+	m->hm_cm.cm_kind = "container";
+	m->hm_cm.cm_ran = m->hm_under->sn_from;
+	m->hm_cm.cm_recipe = &m->hm_recipe;
+	m->hm_cm.cm_pkgs = sh_obj_get(m->hm_recipe.sr_merged, "pkg");
+	m->hm_cm.cm_resolv = env->he_resolv;
+	m->hm_cm.cm_views = m->hm_views->vw_v;
+	m->hm_cm.cm_nviews = m->hm_views->vw_n;
+	sh_commands_steps(j, &m->hm_cm);
+	sh_job_call(j, "house.conf", make_inject, m);
+	sh_job_call(j, "snapshot", make_snapshot, m);
+	sh_job_call(j, "place", make_place, m);
+	start_steps(m->hm_h);
+	return (0);
 }
 
 /* house.conf in the version at HEAD: REC shaken, read-only, FLAGS. */
@@ -1072,23 +1294,45 @@ resolve(const char *config, const char **repos, const char *name,
 
 /*
  * ROOT's tree snapshotted at once, every dataset of it, <date>-KIND,
- * shtetl:kind KIND: a create's, a save, a pkg upgrade's.
+ * shtetl:kind KIND: a create's, a save, a pkg upgrade's, an update's.
+ * With DATA, the house's own data, ROOT being its active version, its
+ * tree too, in the same transaction, every snapshot carrying shtetl:on,
+ * the guid of ROOT's origin, where it is a clone (m5-own-line, plan
+ * 7.1).
  */
 static int
-take(struct sh_zfs *z, const char *root, const char *kind,
+take(struct sh_zfs *z, const char *root, const char *data, const char *kind,
     struct sh_err *e)
 {
-	struct sh_zprop p = { "shtetl:kind", kind };
-	struct names t, s = { NULL, 0 };
-	char date[32], name[1100];
+	struct sh_zprop p[2] = { { "shtetl:kind", kind }, { "shtetl:on", "" } };
+	struct names t = { NULL, 0 }, s = { NULL, 0 };
+	char date[32], name[1100], o[1024], on[32];
 	time_t now = time(NULL);
+	uint64_t g, txg;
 	struct tm tm;
-	size_t i;
+	size_t i, np = 1;
 	int r;
 
 	(void) strftime(date, sizeof (date), "%Y-%m-%dT%H_%M_%SZ",
 	    gmtime_r(&now, &tm));
 	r = tree(z, root, &t, e);
+	if (r == 0 && data != NULL) {
+		for (i = 0; i < t.n_n; i++)
+			(void) name_add(&s, t.n_v[i]);
+		names_free(&t);
+		r = tree(z, data, &t, e);
+		for (i = 0; i < s.n_n; i++)
+			(void) name_add(&t, s.n_v[i]);
+		names_free(&s);
+		if (r == 0 && (r = sh_zfs_origin(z, root, o, sizeof (o),
+		    e)) == 1 && (r = sh_zfs_snapinfo(z, o, &g, &txg,
+		    e)) == 0) {
+			(void) snprintf(on, sizeof (on), "%ju", (uintmax_t)g);
+			p[1].zp_value = on;
+			np = 2;
+		}
+		r = r < 0 ? -1 : 0;
+	}
 	for (i = 0; r == 0 && i < t.n_n; i++) {
 		(void) snprintf(name, sizeof (name), "%s@%s-%s", t.n_v[i],
 		    date, kind);
@@ -1096,20 +1340,27 @@ take(struct sh_zfs *z, const char *root, const char *kind,
 	}
 	if (r == 0)
 		r = sh_zfs_snapshot(z, (const char *const *)s.n_v, s.n_n,
-		    &p, 1, e);
+		    p, np, e);
 	names_free(&s);
 	names_free(&t);
 	return (r);
 }
 
-/* The create snapshot, -r over the version, kind create, taken last. */
+/*
+ * The create snapshot, -r over the version and the house's own data,
+ * kind create, taken last.
+ */
 static int
 make_snapshot(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_hmake *m = arg;
+	char *data = data_of(m->hm_h->h_env, m->hm_h->h_name);
+	int r;
 
 	(void) j;
-	return (take(m->hm_h->h_env->he_z, m->hm_root, "create", e));
+	r = take(m->hm_h->h_env->he_z, m->hm_root, data, "create", e);
+	free(data);
+	return (r);
 }
 
 /*
@@ -1135,13 +1386,12 @@ make_place(struct sh_job *j, void *arg, struct sh_err *e)
 /*
  * The house's recipe resolved on the shaken foundation recipe read
  * from the clone, which nothing has run yet: ver held, the recipe's
- * words where not; then the rest of the steps.
+ * words where not; then its datasets, which add the rest of the steps.
  */
 static int
 make_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_hmake *m = arg;
-	const struct sh_houseenv *env = m->hm_h->h_env;
 	char target[512];
 
 	/* the layer named as the foundation version is: its pieces ran */
@@ -1153,18 +1403,6 @@ make_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 	    &m->hm_recipe, e) != 0)
 		return (-1);
 	sh_job_call(j, "datasets", make_datasets, m);
-	m->hm_cm.cm_head = m->hm_head;
-	m->hm_cm.cm_name = m->hm_h->h_name;
-	m->hm_cm.cm_kind = "container";
-	m->hm_cm.cm_ran = m->hm_under->sn_from;
-	m->hm_cm.cm_recipe = &m->hm_recipe;
-	m->hm_cm.cm_pkgs = sh_obj_get(m->hm_recipe.sr_merged, "pkg");
-	m->hm_cm.cm_resolv = env->he_resolv;
-	sh_commands_steps(j, &m->hm_cm);
-	sh_job_call(j, "house.conf", make_inject, m);
-	sh_job_call(j, "snapshot", make_snapshot, m);
-	sh_job_call(j, "place", make_place, m);
-	start_steps(m->hm_h);
 	return (0);
 }
 
@@ -1382,12 +1620,24 @@ busy(const struct sh_house *h, struct sh_err *e)
 	return (-1);
 }
 
+/* A snapshot of H's active version and its own data, kind KIND. */
+static int
+take_active(struct sh_house *h, const char *kind, struct sh_err *e)
+{
+	char *data = data_of(h->h_env, h->h_name);
+	int r;
+
+	r = take(h->h_env->he_z, h->h_active, data, kind, e);
+	free(data);
+	return (r);
+}
+
 int
 sh_house_save(struct sh_house *h, struct sh_err *e)
 {
 	const struct sh_houseenv *env = h->h_env;
 
-	if (busy(h, e) != 0 || take(env->he_z, h->h_active, "save", e) != 0)
+	if (busy(h, e) != 0 || take_active(h, "save", e) != 0)
 		return (-1);
 	env->he_beam(env->he_parg);
 	return (0);
@@ -1397,10 +1647,8 @@ sh_house_save(struct sh_house *h, struct sh_err *e)
 static int
 pkg_snapshot(struct sh_job *j, void *arg, struct sh_err *e)
 {
-	struct sh_house *h = arg;
-
 	(void) j;
-	return (take(h->h_env->he_z, h->h_active, "pkg", e));
+	return (take_active(arg, "pkg", e));
 }
 
 /*
@@ -1474,6 +1722,7 @@ roll_free(struct sh_hroll *r)
 	free(r->hr_next);
 	free(r->hr_new);
 	names_free(&r->hr_saves);
+	views_free(r->hr_views);
 	for (i = 0; i < r->hr_nds; i++)
 		free(r->hr_ds[i].d_rel);
 	free(r->hr_ds);
@@ -1632,7 +1881,7 @@ roll_save(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_hroll *r = arg;
 
 	(void) j;
-	return (take(r->hr_h->h_env->he_z, r->hr_h->h_active, "save", e));
+	return (take_active(r->hr_h, "save", e));
 }
 
 /*
@@ -1865,7 +2114,7 @@ roll_update(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_hroll *r = arg;
 
 	(void) j;
-	if (take(r->hr_h->h_env->he_z, r->hr_new, "update", e) != 0)
+	if (take(r->hr_h->h_env->he_z, r->hr_new, NULL, "update", e) != 0)
 		return (-1);
 	r->hr_complete = 1;
 	return (0);
@@ -1975,10 +2224,18 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 	const struct sh_node *dv = sh_obj_get(r->hr_recipe.sr_merged,
 	    "derivations");
 	const char *argv[7], *cmd, *was;
-	char *dev, *step;
+	char *dev, *step, *data;
 	size_t i, k, n = 0;
+	int rc;
 
-	(void) e;
+	data = data_of(env, h->h_name);
+	rc = own_views(env->he_z, data, 1, &r->hr_views, e);
+	free(data);
+	if (rc != 0)
+		return (-1);
+	r->hr_cm.cm_head = r->hr_head;
+	r->hr_cm.cm_views = r->hr_views->vw_v;
+	r->hr_cm.cm_nviews = r->hr_views->vw_n;
 	dev = join(r->hr_head, "/dev", "");
 	argv[0] = "mount";
 	argv[1] = "-t";
@@ -1996,8 +2253,10 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 		}
 		if (k < i)
 			continue;
-		if (n++ == 0)
+		if (n++ == 0) {
 			sh_job_child(j, "devfs", argv);
+			sh_commands_views(j, &r->hr_cm, 1);
+		}
 		argv[0] = "chroot";
 		argv[1] = r->hr_head;
 		argv[2] = "/bin/sh";
@@ -2010,13 +2269,13 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 		free(step);
 	}
 	if (n > 0) {
+		sh_commands_views(j, &r->hr_cm, 0);
 		argv[0] = "umount";
 		argv[1] = dev;
 		argv[2] = NULL;
 		sh_job_child(j, "devfs", argv);
 	}
 	free(dev);
-	r->hr_cm.cm_head = r->hr_head;
 	r->hr_cm.cm_name = h->h_name;
 	r->hr_cm.cm_kind = "container";
 	r->hr_cm.cm_ran = r->hr_under->sn_from;
@@ -2052,59 +2311,15 @@ from_foundation(struct sh_hroll *r, const char *ds, struct sh_err *e)
 }
 
 /*
- * The house's own datasets, those of the old version that came from no
- * foundation, cloned from the final save, canmount noauto and mounted
- * (plan 7.2 step 6; probe P5), their placeholders made again,
- * canmount off: before what the recipe gained runs, as a create makes
- * them before its commands.
- */
-static int
-roll_own(struct sh_job *j, void *arg, struct sh_err *e)
-{
-	static const struct sh_zprop off = { "canmount", "off" };
-	static const struct sh_zprop noauto = { "canmount", "noauto" };
-	struct sh_hroll *r = arg;
-	struct sh_house *h = r->hr_h;
-	struct sh_zfs *z = h->h_env->he_z;
-	const char *final = r->hr_saves.n_v[r->hr_saves.n_n - 1];
-	struct names old;
-	char cm[16], *to, *snap;
-	size_t i, n = strlen(h->h_active);
-	int rc;
-
-	(void) j;
-	rc = tree(z, h->h_active, &old, e);
-	for (i = 1; rc == 0 && i < old.n_n; i++) {
-		if ((rc = from_foundation(r, old.n_v[i], e)) != 0) {
-			rc = rc < 0 ? -1 : 0;
-			continue;
-		}
-		to = join(r->hr_new, old.n_v[i] + n, "");
-		if ((rc = sh_zfs_native(z, old.n_v[i], "canmount", cm,
-		    sizeof (cm), e)) == 0 && strcmp(cm, "off") == 0) {
-			rc = sh_zfs_create(z, to, &off, 1, e);
-		} else if (rc == 0) {
-			snap = join(old.n_v[i], "@", final);
-			if ((rc = sh_zfs_clone(z, snap, to, &noauto, 1,
-			    e)) == 0)
-				rc = sh_zfs_mount(z, to, e);
-			free(snap);
-		}
-		free(to);
-	}
-	names_free(&old);
-	return (rc);
-}
-
-/*
  * The plan, once the old version holds its final save: the saves,
  * roll.depth deep; the new version named, and named on the old one's
  * root, shtetl:making, before anything of it is made, so that it is
  * the house's from the start (m5-owned); then the recipe, read once
  * the copy is mounted, and for each dataset of the foundation's next
  * version, parent first, its copy mounted, since zfs_rebase reads
- * every side through a mounted dataset, and its steps; then the
- * house's own datasets and the rest of the roll. A placeholder's copy
+ * every side through a mounted dataset, and its steps; then the rest
+ * of the roll. The house's own data is no version's, and nothing of it
+ * is copied (m5-own-line, plan 7.2 step 6). A placeholder's copy
  * is not mounted: a copy is noauto, its owner's placeholders too, and
  * one mounted would hide the directories below it that its children
  * mount on (build run 13). A dataset the old version took from the
@@ -2192,10 +2407,8 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	names_free(&cp);
 	names_free(&old);
-	if (rc == 0) {
-		sh_job_call(j, "own", roll_own, r);
+	if (rc == 0)
 		sh_job_call(j, "derivations", roll_derive, r);
-	}
 	return (rc);
 }
 
@@ -2459,7 +2672,7 @@ restore_save(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_hrestore *s = arg;
 
 	(void) j;
-	return (take(s->rs_h->h_env->he_z, s->rs_h->h_active, "save", e));
+	return (take_active(s->rs_h, "save", e));
 }
 
 /*
@@ -2477,7 +2690,8 @@ restore_update(struct sh_job *j, void *arg, struct sh_err *e)
 
 	(void) j;
 	if (sh_zfs_set(h->h_env->he_z, s->rs_new, "shtetl:stall", "frozen",
-	    e) != 0 || take(h->h_env->he_z, s->rs_new, "update", e) != 0)
+	    e) != 0 || take(h->h_env->he_z, s->rs_new, NULL, "update",
+	    e) != 0)
 		return (-1);
 	s->rs_complete = 1;
 	free(h->h_stall);

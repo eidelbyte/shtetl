@@ -39,10 +39,15 @@ static const struct {
 	    { { "mountpoint", "none" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_LAKE, "systems",
 	    { { "mountpoint", "none" }, { "readonly", "on" } }, 2 },
+	/* the houses' own data (m5-own-line, plan 4) */
+	{ SH_SP_LAKE, "data",
+	    { { "mountpoint", "none" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_RUN, "foundations",
 	    { { "canmount", "off" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_RUN, "containers", { { "mountpoint", "/containers" } }, 1 },
-	{ SH_SP_RUN, "systems", { { "canmount", "off" } }, 1 }
+	{ SH_SP_RUN, "systems", { { "canmount", "off" } }, 1 },
+	{ SH_SP_RUN, "data",
+	    { { "mountpoint", "/data" }, { "canmount", "off" } }, 2 }
 };
 
 /* Every root of every space the walk found, before the rules. */

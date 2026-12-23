@@ -41,4 +41,13 @@ int sh_shaken_write(const char *dir, const char *rel, const char *text,
 struct sh_node *sh_shaken_read(const char *dir, const char *snap,
     const char *rel, const char *name, struct sh_err *e);
 
+/*
+ * REL made a directory in the tree at DIR, each directory on the way
+ * too, 0755, where it is missing: a view's mountpoint in a version's
+ * tree (m5-own-line, plan 7.3), which a jail can write. Refused: a
+ * link on the way or at REL itself, "PATH: a link"; what the system
+ * says.
+ */
+int sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e);
+
 #endif	/* SH_SHAKE_H */

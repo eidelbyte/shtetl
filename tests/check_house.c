@@ -38,7 +38,7 @@ static struct sh_houseenv env;
 static struct sh_house **hs;
 static size_t nh;
 static char config[1024], conts[1024], logdir[1024], resolv[1024];
-static char jails[1024], store[1024];
+static char jails[1024], store[1024], owns[1024];
 
 /* How often the beam was told a version or a snapshot was made. */
 static int beamed;
@@ -411,13 +411,13 @@ fresh(void)
 	static const struct sh_zprop run = { "shtetl:space", "run" };
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_spaces sp;
-	char cmd[3300];
+	char cmd[4400];
 
 	sh_houses_free(hs, nh);
 	hs = NULL;
 	nh = 0;
-	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s'", conts,
-	    jails, store);
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s'", conts,
+	    jails, store, owns);
 	CHECK(system(cmd) == 0 && mkdir(jails, 0755) == 0);
 	zfake_reset();
 	zfake_pool("tank");
@@ -430,6 +430,7 @@ fresh(void)
 	CHECK(sh_spaces_skeleton(z, &sp, &c.c_err) == 0);
 	sh_spaces_free(&sp);
 	CHECK(sh_zfs_set(z, RC, "mountpoint", conts, &c.c_err) == 0);
+	CHECK(sh_zfs_set(z, RUN "/data", "mountpoint", owns, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g", NULL, 0, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr", &off, 1, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr/local", NULL, 0, &c.c_err) == 0);
@@ -466,8 +467,9 @@ main(void)
 	    "datasets { www { compression = \"lz4\"; } }\n"
 	    "commands { site = \"echo web\"; }\n"
 	    "jailconf = \"allow.raw_sockets;\";\n");
+	/* Y4: an own dataset below a path the foundation lacks */
 	(void) scratch_write("config/containers/app.conf",
-	    "pkg = [ \"x\" ];\n");
+	    "pkg = [ \"x\" ];\ndatasets { \"var/db/x\" {} }\n");
 	/* V5: no package of its own: tmux, its only one, the foundation's */
 	(void) scratch_write("config/containers/bare.conf",
 	    "pkg = [ \"tmux\" ];\n");
@@ -477,6 +479,7 @@ main(void)
 	(void) snprintf(conts, sizeof (conts), "%s",
 	    scratch_path("containers"));
 	(void) snprintf(jails, sizeof (jails), "%s", scratch_path("jails"));
+	(void) snprintf(owns, sizeof (owns), "%s", scratch_path("data"));
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
@@ -517,9 +520,30 @@ main(void)
 	CHECK(is(native(RC "/" VWEB, "canmount"), "noauto") &&
 	    is(native(RC "/" VWEB "/usr", "canmount"), "off") &&
 	    is(native(RC "/" VWEB "/usr/local", "canmount"), "noauto"));
-	/* H5: its own dataset, the recipe's properties, canmount noauto */
-	CHECK(is(zfake_local(RC "/" VWEB "/www", "compression"), "lz4") &&
-	    is(native(RC "/" VWEB "/www", "canmount"), "noauto"));
+	/*
+	 * H5, Y2: its own dataset below data/web, outside the version, the
+	 * recipe's properties, canmount noauto, mounted on the host; data/web
+	 * a placeholder, the house's
+	 */
+	CHECK(is(native(RC "/" VWEB "/www", "canmount"), "(refused)"));
+	CHECK(is(native(RUN "/data/web", "canmount"), "off") &&
+	    is(user(RUN "/data/web", "shtetl:house"), "web"));
+	CHECK(is(zfake_local(RUN "/data/web/www", "compression"), "lz4") &&
+	    is(native(RUN "/data/web/www", "canmount"), "noauto"));
+	(void) snprintf(want, sizeof (want), "%s/web/www", owns);
+	CHECK(sh_zfs_mounted(z, RUN "/data/web/www", path, sizeof (path),
+	    &c.c_err) == 1 && is(path, want));
+	/*
+	 * Y5: the commands see it read-write in the version's tree, after
+	 * devfs and before it goes
+	 */
+	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/" VWEB
+	    "/dev\nmount -t nullfs %s/web/www %s/" VWEB "/www\n", conts, owns,
+	    conts);
+	CHECK((text = slurp("fake.log")) != NULL && strstr(text, want) != NULL);
+	(void) snprintf(want, sizeof (want), "umount %s/" VWEB "/www\n"
+	    "umount %s/" VWEB "/dev\n", conts, conts);
+	CHECK(strstr(text, want) != NULL);
 	/* H6: nginx installed, resolv.conf lent, no tmux; site run, no base */
 	CHECK((text = slurp("fake.log")) != NULL);
 	CHECK(strstr(text, "install -y -- nginx (resolv.conf)\n") != NULL &&
@@ -548,8 +572,25 @@ main(void)
 			(void) snprintf(snap, sizeof (snap), "%s", s.v[0]);
 			names_free(&s);
 		}
-		CHECK(kinds == (int)t.n && t.n == 5);
+		CHECK(kinds == (int)t.n && t.n == 4);
 		names_free(&t);
+		/* Y6: the own data's too, shtetl:on the origin's guid */
+		{
+			uint64_t g, txg;
+			char on[32];
+
+			CHECK(sh_zfs_snapinfo(z, RF "/g@" V, &g, &txg,
+			    &c.c_err) == 0);
+			(void) snprintf(on, sizeof (on), "%ju", (uintmax_t)g);
+			(void) snprintf(path, sizeof (path), RUN "/data/web@%s",
+			    snap);
+			CHECK(is(user(path, "shtetl:kind"), "create") &&
+			    is(user(path, "shtetl:on"), on));
+			(void) snprintf(path, sizeof (path),
+			    RUN "/data/web/www@%s", snap);
+			CHECK(is(user(path, "shtetl:kind"), "create") &&
+			    is(user(path, "shtetl:on"), on));
+		}
 	}
 	/* placed: mounted at <containers>/web, its children below */
 	CHECK(is(where(RC "/" VWEB), "/web") &&
@@ -562,8 +603,14 @@ main(void)
 	 * holding none of it; jail -cm the last step
 	 */
 	(void) snprintf(want, sizeof (want), "\tpath = \"%s/web\";\n", conts);
-	CHECK((text = block("web")) != NULL && strstr(text, want) != NULL &&
-	    strstr(text, "\tallow.raw_sockets;\n}\n") != NULL);
+	CHECK((text = block("web")) != NULL && strstr(text, want) != NULL);
+	/* Y11: the own data's view after the jailconf, its directory made */
+	(void) snprintf(want, sizeof (want), "\tallow.raw_sockets;\n"
+	    "\tmount += \"%s/web/www %s/web/www nullfs rw 0 0\";\n}\n", owns,
+	    conts);
+	CHECK(strstr(text, want) != NULL);
+	CHECK(stat(scratch_path("containers/web/www"), &st) == 0 &&
+	    S_ISDIR(st.st_mode));
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	CHECK((text = slurp("fake.log")) != NULL &&
@@ -604,15 +651,34 @@ main(void)
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	CHECK(is(slurp("fake.log"), want));
-	/* H12: unmounted, mounted again at the start */
+	/*
+	 * H12, Y11: unmounted, mounted again at the start, the own data
+	 * by the block, on the host
+	 */
 	CHECK(sh_zfs_unmount(z, RC "/" VWEB "/usr/local", &c.c_err) == 0 &&
-	    sh_zfs_unmount(z, RC "/" VWEB "/www", &c.c_err) == 0 &&
 	    sh_zfs_unmount(z, RC "/" VWEB "/var", &c.c_err) == 0 &&
-	    sh_zfs_unmount(z, RC "/" VWEB, &c.c_err) == 0);
+	    sh_zfs_unmount(z, RC "/" VWEB, &c.c_err) == 0 &&
+	    sh_zfs_unmount(z, RUN "/data/web/www", &c.c_err) == 0);
 	restart();
-	CHECK(nh == 1 && is(where(RC "/" VWEB), "/web") &&
-	    is(where(RC "/" VWEB "/www"), "/web/www"));
+	CHECK(nh == 1 && is(where(RC "/" VWEB), "/web"));
 	CHECK(is(settle(), "house web active " VWEB "\n"));
+	(void) snprintf(want, sizeof (want), "%s/web/www", owns);
+	CHECK(sh_zfs_mounted(z, RUN "/data/web/www", path, sizeof (path),
+	    &c.c_err) == 1 && is(path, want));
+	/* Y12: a link where the view's directory goes: refused, no jail */
+	CHECK(rmdir(scratch_path("containers/web/www")) == 0 &&
+	    symlink("/tmp", scratch_path("containers/web/www")) == 0);
+	(void) unlink(scratch_path("fake.log"));
+	cap_reset(&sys);
+	restart();
+	(void) settle();
+	CHECK(is(cap_text(&sys), "house web: block: www: a link\n") &&
+	    slurp("fake.log") == NULL);
+	CHECK(unlink(scratch_path("containers/web/www")) == 0);
+	cap_reset(&sys);
+	restart();
+	CHECK(is(settle(), "house web active " VWEB "\n") &&
+	    is(cap_text(&sys), ""));
 
 	/*
 	 * H13: an incomplete version beside a complete one, cut short by a
@@ -625,6 +691,23 @@ main(void)
 	restart();
 	CHECK(nh == 1 && is(settle(), "house web active " VWEB "\n") &&
 	    !there(RC "/cut-web"));
+	/*
+	 * Y7: the own data of a create cut short before any version was
+	 * complete: destroyed at the start; web's kept
+	 */
+	{
+		static const struct sh_zprop cut[] = {
+			{ "shtetl:house", "cut" }, { "canmount", "off" }
+		};
+
+		CHECK(sh_zfs_create(z, RUN "/data/cut", cut, 2,
+		    &c.c_err) == 0 && sh_zfs_create(z, RUN "/data/cut/www",
+		    NULL, 0, &c.c_err) == 0);
+		restart();
+		CHECK(nh == 1 && is(settle(), "house web active " VWEB
+		    "\n") && !there(RUN "/data/cut") &&
+		    there(RUN "/data/web/www"));
+	}
 
 	/*
 	 * N13, N9: two houses started again, web's house.conf gone from
@@ -641,6 +724,17 @@ main(void)
 	deliver(NULL);
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
 	    "house web active " VWEB "\n"));
+	/*
+	 * Y4: var/db/x below placeholders, var the version's: its view at
+	 * var/db/x, its directory made in the version's var
+	 */
+	CHECK(is(native(RUN "/data/app/var", "canmount"), "off") &&
+	    is(native(RUN "/data/app/var/db", "canmount"), "off") &&
+	    is(native(RUN "/data/app/var/db/x", "canmount"), "noauto"));
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/app/var/db/x "
+	    "%s/app/var/db/x nullfs rw 0 0\";\n}\n", owns, conts);
+	CHECK((text = block("app")) != NULL && strstr(text, want) != NULL);
+	CHECK(stat(scratch_path("containers/app/var/db/x"), &st) == 0);
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
 	    "snapshot/%s/db/shtetl/house.conf", snap);
@@ -725,6 +819,8 @@ main(void)
 	/* V1: saved: every dataset at once, kind save; the beam told */
 	CHECK(sh_house_save(house("web"), &c.c_err) == 0 && beamed == 2 &&
 	    kinds_all(RC "/" VWEB, "create save "));
+	/* Y8: the own data's with it */
+	CHECK(kinds_all(RUN "/data/web", "create save "));
 	/*
 	 * V4: upgraded: house.conf and foundation.conf read from the
 	 * create snapshot; nginx its own, tmux the foundation's; the
@@ -740,7 +836,8 @@ main(void)
 	CHECK(is(settle(), "house web active " VWEB "\n") && beamed == 3 &&
 	    is(cap_text(&sys), ""));
 	CHECK(is(slurp("fake.log"), "pkg -j web upgrade -y -- nginx\n") &&
-	    kinds_all(RC "/" VWEB, "create save pkg "));
+	    kinds_all(RC "/" VWEB, "create save pkg ") &&
+	    kinds_all(RUN "/data/web", "create save pkg "));
 	/* V6: pkg failing: said once, no snapshot, active; nothing told */
 	CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
 	CHECK(sh_house_pkg(house("web"), &c.c_err) == 0);
@@ -765,6 +862,20 @@ main(void)
 	CHECK(is(settle(), "house bare active 15.1-releng-T-bare\n"
 	    "house web active " VWEB "\n") && slurp("fake.log") == NULL &&
 	    kinds_all(RC "/15.1-releng-T-bare", "create pkg "));
+	/*
+	 * Y3: no own dataset: data/bare a placeholder all the same, taken
+	 * with every snapshot; no view in its block
+	 */
+	{
+		struct names t;
+
+		tree(RUN "/data/bare", &t);
+		CHECK(t.n == 1 && is(native(RUN "/data/bare", "canmount"),
+		    "off") && kinds_all(RUN "/data/bare", "create pkg "));
+		names_free(&t);
+	}
+	CHECK((text = block("bare")) != NULL &&
+	    strstr(text, "mount +=") == NULL);
 	/* V6: foundation.conf not in the create snapshot: said, no pkg */
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
@@ -799,7 +910,8 @@ main(void)
 	CHECK(create("web") == 0);
 	lay(VWEB);
 	deliver(NULL);
-	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB));
+	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB) &&
+	    !there(RUN "/data/web"));
 	CHECK(is(cap_text(&sys), "house web: jail: exited 1\n") &&
 	    block("web") == NULL);
 	CHECK(unsetenv("FAKE_FAIL") == 0);
@@ -835,7 +947,8 @@ main(void)
 	CHECK(create("web") == 0);
 	lay(VWEB);
 	deliver(NULL);
-	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB));
+	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB) &&
+	    !there(RUN "/data/web"));
 	CHECK(strstr(cap_text(&sys), "house web: pkg: ") != NULL &&
 	    block("web") == NULL);
 	CHECK(unsetenv("FAKE_FAIL") == 0);
@@ -844,7 +957,8 @@ main(void)
 	lay(VWEB);
 	zfake_fail("snapshot");
 	deliver(NULL);
-	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB));
+	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB) &&
+	    !there(RUN "/data/web"));
 	CHECK(strstr(cap_text(&sys), "house web: snapshot: ") != NULL);
 
 	sh_houses_free(hs, nh);

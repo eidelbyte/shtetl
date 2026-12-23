@@ -1,8 +1,10 @@
 /*
  * The prune: both spaces read whole, every filesystem with its origin
- * and its snapshots with their guids and createtxgs; then the houses'
- * versions, each house's line first (m5-revert), the run's before the
- * lake's copies, then the foundations', the run's copies before the
+ * and its snapshots with their guids and createtxgs. The houses' lines
+ * (m5-revert, m5-own-line), at the start of a convergence: the lake's
+ * copies of each house's own data trimmed, then the versions past the
+ * line, the run's before the lake's copies. The keeps, at its end: the
+ * houses' versions, then the foundations', the run's copies before the
  * lake's, so that what one destroys frees what the next would keep,
  * within one prune.
  */
@@ -15,6 +17,7 @@
 #include "core/err.h"
 #include "core/mem.h"
 #include "core/prune.h"
+#include "core/trim.h"
 #include "core/zfs.h"
 
 /* A snapshot: ds@snap, its guid and createtxg. */
@@ -315,25 +318,13 @@ tree_destroy(struct prune *p, struct pspace *sp, const char *top)
 }
 
 /*
- * The house version TOP of SP pruned: each filesystem of SP outside it
- * that is a clone of one of its snapshots promoted, then it destroyed.
+ * The house version TOP of SP pruned, destroyed. Nothing is a clone of
+ * a house version's snapshot, since the house's own data lives outside
+ * every version (m5-own-line, plan 4), so nothing is promoted first.
  */
 static void
 house_prune(struct prune *p, struct pspace *sp, struct pfs *top)
 {
-	struct pfs *f;
-	size_t i;
-
-	for (i = 0; i < sp->pp_n; i++) {
-		f = &sp->pp_fs[i];
-		if (!f->pf_gone && f->pf_origin != NULL &&
-		    in(f->pf_origin, top->pf_name) &&
-		    !in(f->pf_name, top->pf_name) &&
-		    sh_zfs_promote(p->p_z, f->pf_name, p->p_e) != 0) {
-			p->p_rc = -1;
-			return;
-		}
-	}
 	if (tree_destroy(p, sp, top->pf_name) != 0)
 		p->p_rc = -1;
 }
@@ -452,18 +443,83 @@ past(const struct prune *p, int w, const struct pver *v, size_t n,
 	return (got);
 }
 
+/* What a lake copy of own data is trimmed by: its owner on the run. */
+struct owner {
+	struct prune	*o_p;
+	const struct pfs *o_own;
+};
+
+/*
+ * Whether SNAP, a snapshot of a lake copy of own data, is past its
+ * owner's line: the owner on the run, ARG, holds no snapshot of its
+ * guid. The run's own data loses a snapshot only to the start's trim
+ * (plan 7.1), so a copy's snapshot the owner no longer holds is one a
+ * restore went back from, tagged or not yet.
+ */
+static int
+gone_from_run(struct sh_zfs *z, void *arg, const char *snap,
+    struct sh_err *e)
+{
+	const struct owner *o = arg;
+	const struct psnap *s;
+	size_t k;
+
+	(void) z;
+	(void) e;
+	if ((s = snap_of(&o->o_p->p_sp[LAKE], snap)) == NULL)
+		return (0);
+	for (k = 0; k < o->o_own->pf_n; k++) {
+		if (o->o_own->pf_snaps[k].ps_guid == s->ps_guid)
+			return (0);
+	}
+	return (1);
+}
+
+/*
+ * The lake's copies of the houses' own data, below <lake>/data, each
+ * dataset trimmed back to the newest snapshot its owner on the run
+ * holds (trim.h), so that the run's next save goes onto it as an
+ * incremental (m5-own-line, plan 8.2). A copy whose owner the run no
+ * longer holds is left as it is. A refusal stops the trim there, for
+ * the next convergence.
+ */
+static void
+lake_data(struct prune *p)
+{
+	struct pspace *sp = &p->p_sp[LAKE];
+	char *root = join(p->p_root[LAKE], "/data", ""), *name;
+	struct owner o = { p, NULL };
+	const struct pfs *f;
+	size_t i;
+
+	for (i = 0; i < sp->pp_n; i++) {
+		f = &sp->pp_fs[i];
+		if (f->pf_gone || strcmp(f->pf_name, root) == 0 ||
+		    !in(f->pf_name, root))
+			continue;
+		name = join(p->p_root[RUN], f->pf_name +
+		    strlen(p->p_root[LAKE]), "");
+		o.o_own = fs_of(&p->p_sp[RUN], name);
+		free(name);
+		if (o.o_own != NULL && sh_trim(p->p_z, f->pf_name,
+		    gone_from_run, &o, p->p_e) != 0) {
+			p->p_rc = -1;
+			break;
+		}
+	}
+	free(root);
+}
+
 /*
  * Each house's line (m5-revert, ruled 2026-11-29, Q-R1): its versions,
  * each on a later foundation version than the one before it, end at
  * its active one, the newest complete of the N of the run, V; a
  * restore makes an older version the end. Every version of the house
- * past the end, on a later foundation version, is the one the person
- * went back from, and goes from both spaces, whatever the keeps: the
- * latest first, as the prune takes any, so that the restored version's
- * own data, a clone of a newer one's, is promoted before that one goes;
- * the run's first, then the lake's copies, C, of NC, below ROOT. A
- * refusal stops the house's line in that space, for the next prune.
- * An active version standing nowhere has no line.
+ * past the end, on a later foundation version, which is the one the
+ * person went back from, goes from both spaces whatever the keeps: the
+ * latest first, the run's first, then the lake's copies, C, of NC,
+ * below ROOT. A refusal stops the house's line in that space, for the
+ * next convergence. An active version standing nowhere has no line.
  */
 static void
 line(struct prune *p, const struct pver *v, size_t n, const struct pver *c,
@@ -491,10 +547,34 @@ line(struct prune *p, const struct pver *v, size_t n, const struct pver *c,
 }
 
 /*
- * The houses' versions: each house's line; then the run's complete
- * versions beyond RUN_KEEP whose copy has arrived at their newest, and
- * the lake's arrived copies beyond LAKE_KEEP that the run holds no
- * more.
+ * The houses' lines: first the lake's copies of their own data, then
+ * each house's line of versions, of each pair's root.
+ */
+static void
+lines(struct prune *p)
+{
+	char *root[2];
+	struct pver *v, *c;
+	size_t k, n, nc;
+
+	lake_data(p);
+	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
+		root[LAKE] = join(p->p_root[LAKE], "/", kinds[k]);
+		root[RUN] = join(p->p_root[RUN], "/", kinds[k]);
+		n = versions(p, &p->p_sp[RUN], root[RUN], &v);
+		nc = versions(p, &p->p_sp[LAKE], root[LAKE], &c);
+		line(p, v, n, c, nc, root);
+		versions_free(v, n);
+		versions_free(c, nc);
+		free(root[LAKE]);
+		free(root[RUN]);
+	}
+}
+
+/*
+ * The houses' versions: the run's complete versions beyond RUN_KEEP
+ * whose copy has arrived at their newest, and the lake's arrived
+ * copies beyond LAKE_KEEP that the run holds no more.
  */
 static void
 houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
@@ -511,7 +591,6 @@ houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
 		root[RUN] = join(p->p_root[RUN], "/", kinds[k]);
 		n = versions(p, run, root[RUN], &v);
 		nc = versions(p, lake, root[LAKE], &c);
-		line(p, v, n, c, nc, root);
 		for (i = 0; i < n; i++) {
 			if (v[i].pv_txg == 0 || v[i].pv_top->pf_gone)
 				continue;
@@ -628,8 +707,12 @@ foundations(struct prune *p, int own)
 	free(root);
 }
 
-int
-sh_prune(struct sh_zfs *z, const char *lake, const char *run,
+/*
+ * A prune of the spaces LAKE and RUN: with BYLINE the houses' lines,
+ * else the keeps, RUN_KEEP and LAKE_KEEP.
+ */
+static int
+prune(struct sh_zfs *z, const char *lake, const char *run, int byline,
     int64_t run_keep, int64_t lake_keep, FILE *log, struct sh_err *e)
 {
 	struct prune p;
@@ -640,15 +723,31 @@ sh_prune(struct sh_zfs *z, const char *lake, const char *run,
 	p.p_e = e;
 	p.p_root[LAKE] = lake;
 	p.p_root[RUN] = run;
-	if (space_read(&p, lake, &p.p_sp[LAKE]) == 0 &&
-	    space_read(&p, run, &p.p_sp[RUN]) == 0) {
+	if (space_read(&p, lake, &p.p_sp[LAKE]) != 0 ||
+	    space_read(&p, run, &p.p_sp[RUN]) != 0) {
+		p.p_rc = -1;
+	} else if (byline) {
+		lines(&p);
+	} else {
 		houses(&p, run_keep, lake_keep);
 		foundations(&p, RUN);
 		foundations(&p, LAKE);
-	} else {
-		p.p_rc = -1;
 	}
 	space_free(&p.p_sp[LAKE]);
 	space_free(&p.p_sp[RUN]);
 	return (p.p_rc);
+}
+
+int
+sh_prune_line(struct sh_zfs *z, const char *lake, const char *run,
+    FILE *log, struct sh_err *e)
+{
+	return (prune(z, lake, run, 1, 0, 0, log, e));
+}
+
+int
+sh_prune(struct sh_zfs *z, const char *lake, const char *run,
+    int64_t run_keep, int64_t lake_keep, FILE *log, struct sh_err *e)
+{
+	return (prune(z, lake, run, 0, run_keep, lake_keep, log, e));
 }

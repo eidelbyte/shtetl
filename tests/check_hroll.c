@@ -84,7 +84,7 @@ static struct cap sys;		/* the houses' error sink, syslog's */
 static struct sh_zfs *z;
 static struct sh_houseenv env;
 static char conts[1024], copies[1024], logdir[1024];
-static char resolv[1024], jails[1024], store[1024];
+static char resolv[1024], jails[1024], store[1024], owns[1024];
 
 /* How often the beam was told a version or a snapshot was made. */
 static int beamed;
@@ -506,13 +506,14 @@ fresh(void)
 	static const struct sh_zprop run = { "shtetl:space", "run" };
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_spaces sp;
-	char cmd[6000];
+	char cmd[7200];
 
 	sh_houses_free(hs, nh);
 	hs = NULL;
 	nh = 0;
-	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s'",
-	    conts, copies, jails, store, scratch_path("fake.log.jails"));
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s' "
+	    "'%s'", conts, copies, jails, store, owns,
+	    scratch_path("fake.log.jails"));
 	CHECK(system(cmd) == 0 && mkdir(jails, 0755) == 0);
 	zfake_reset();
 	rbfake_reset();
@@ -528,6 +529,7 @@ fresh(void)
 	sh_spaces_free(&sp);
 	CHECK(sh_zfs_set(z, RC, "mountpoint", conts, &c.c_err) == 0);
 	CHECK(sh_zfs_set(z, RF, "mountpoint", copies, &c.c_err) == 0);
+	CHECK(sh_zfs_set(z, RUN "/data", "mountpoint", owns, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g", NULL, 0, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr", &off, 1, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr/local", NULL, 0, &c.c_err) == 0);
@@ -597,8 +599,9 @@ static char *plogbuf;
 static size_t ploglen;
 
 /*
- * A convergence's prune, as the beam runs it at its end (family O, the
- * revert): the run keeping 2, the lake 5. 0, or -1 said to c.
+ * A convergence's prune, as the beam runs it (family O, the revert):
+ * the houses' lines at its start, then the keeps at its end, the run
+ * keeping 2, the lake 5. 0, or -1 said to c.
  */
 static int
 pruned(void)
@@ -606,7 +609,9 @@ pruned(void)
 	int r;
 
 	cap_reset(&c);
-	r = sh_prune(z, LAKE, RUN, 2, 5, plog, &c.c_err);
+	r = sh_prune_line(z, LAKE, RUN, plog, &c.c_err);
+	if (sh_prune(z, LAKE, RUN, 2, 5, plog, &c.c_err) != 0)
+		r = -1;
 	(void) fflush(plog);
 	return (r);
 }
@@ -825,6 +830,11 @@ rolled(void)
 	cap_reset(&c);
 	cap_reset(&sys);
 	beamed = 0;
+	/*
+	 * a restore's final save named by the second, as the roll's is:
+	 * the own data takes both (m5-own-line)
+	 */
+	(void) sleep(1);
 }
 
 /* sh_house_restore of web's version VN on the lake: 0, or -1. */
@@ -863,21 +873,20 @@ gone(const char *top)
 }
 
 /*
- * OLD pruned from the run as the prune leaves it, NEW's own data
- * promoted; then laid again as sh_beam_restore leaves it before it
- * tells the house: the copy's datasets clones of g's at V, the own
- * data clones of NEW's at OLD's final save FIN, each canmount=noauto,
- * the top web's, one snapshot of no kind; OLD's house.conf laid where
- * its var mounts at its own path, the fake keeping no files in a clone.
+ * OLD pruned from the run as the prune leaves it, then laid again as
+ * sh_beam_restore leaves it before it tells the house: the copy's
+ * datasets clones of g's at V, each canmount=noauto, the top web's, one
+ * snapshot of no kind; OLD's house.conf laid where its var mounts at
+ * its own path, the fake keeping no files in a clone. A version holds
+ * none of the house's own data (m5-own-line).
  */
 static void
-lake_only(const char *fin)
+lake_only(void)
 {
 	static const struct sh_zprop born[2] = {
 		{ "canmount", "noauto" }, { "shtetl:house", "web" }
 	};
 	static const struct sh_zprop noauto = { "canmount", "noauto" };
-	static const char *const own[] = { "/www", "/srv/db" };
 	static const char *const cp[] = { "", "/usr", "/usr/local", "/var" };
 	static char snap[16][300];
 	char a[600], b[600], conf[8192];
@@ -892,10 +901,6 @@ lake_only(const char *fin)
 	(void) snprintf(conf, sizeof (conf), "%s", text);
 	CHECK(sh_zfs_unmount(z, OLD "/var", &c.c_err) == 0 &&
 	    sh_zfs_unmount(z, OLD, &c.c_err) == 0);
-	for (i = 0; i < 2; i++) {
-		(void) snprintf(a, sizeof (a), NEW "%s", own[i]);
-		CHECK(sh_zfs_promote(z, a, &c.c_err) == 0);
-	}
 	gone(OLD);
 	for (i = 0; i < 4; i++) {
 		(void) snprintf(a, sizeof (a), RF "/g%s@" V, cp[i]);
@@ -903,11 +908,6 @@ lake_only(const char *fin)
 		CHECK(sh_zfs_clone(z, a, b, i == 0 ? born : &noauto,
 		    i == 0 ? 2 : 1, &c.c_err) == 0);
 	}
-	(void) snprintf(a, sizeof (a), NEW "/www@%s", fin);
-	CHECK(sh_zfs_clone(z, a, OLD "/www", &noauto, 1, &c.c_err) == 0);
-	CHECK(sh_zfs_create(z, OLD "/srv", &noauto, 1, &c.c_err) == 0);
-	(void) snprintf(a, sizeof (a), NEW "/srv/db@%s", fin);
-	CHECK(sh_zfs_clone(z, a, OLD "/srv/db", &noauto, 1, &c.c_err) == 0);
 	tree(OLD, &t);
 	for (i = 0; i < t.n; i++) {
 		(void) snprintf(snap[i], sizeof (snap[i]), "%s@r1", t.v[i]);
@@ -916,8 +916,6 @@ lake_only(const char *fin)
 	CHECK(sh_zfs_snapshot(z, v, t.n, NULL, 0, &c.c_err) == 0);
 	names_free(&t);
 	relay("containers/15.1-releng-T-web/var/db/shtetl/house.conf", conf);
-	/* NEW's www holds OLD's final save, named by the second, as is NEW's */
-	(void) sleep(1);
 }
 
 int
@@ -941,6 +939,7 @@ main(void)
 	    scratch_path("containers"));
 	(void) snprintf(copies, sizeof (copies), "%s", scratch_path("copies"));
 	(void) snprintf(jails, sizeof (jails), "%s", scratch_path("jails"));
+	(void) snprintf(owns, sizeof (owns), "%s", scratch_path("data"));
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
@@ -1013,29 +1012,56 @@ main(void)
 	/*
 	 * W2: the new version: named for V2 less its kind, then web; a
 	 * clone of the copy at V2, each dataset of it, opt new in V2 too;
-	 * web's own, www and srv/db, clones of the final save, their
-	 * placeholder srv made again; shtetl:house; canmount noauto, the
-	 * placeholders off; nothing of the clone form's left set; its
-	 * snapshots the replayed saves' but the last, then the update,
-	 * kind update
+	 * shtetl:house; canmount noauto, the placeholders off; nothing of
+	 * the clone form's left set; its snapshots the replayed saves' but
+	 * the last, then the update, kind update
 	 */
 	CHECK(is(origin(NEW), RF "/g@" V2) &&
 	    is(origin(NEW "/usr"), RF "/g/usr@" V2) &&
 	    is(origin(NEW "/usr/local"), RF "/g/usr/local@" V2) &&
 	    is(origin(NEW "/var"), RF "/g/var@" V2) &&
 	    is(origin(NEW "/opt"), RF "/g/opt@" V2));
-	(void) snprintf(l[0], sizeof (l[0]), "%s/www@%s", OLD, fin);
-	CHECK(is(origin(NEW "/www"), l[0]));
-	(void) snprintf(l[0], sizeof (l[0]), "%s/srv/db@%s", OLD, fin);
-	CHECK(is(origin(NEW "/srv/db"), l[0]) && is(origin(NEW "/srv"), "") &&
-	    is(native(NEW "/srv", "canmount"), "off") &&
-	    is(where(NEW "/srv/db"), "/web/srv/db"));
 	CHECK(is(user(NEW, "shtetl:house"), "web"));
 	CHECK(is(native(NEW, "canmount"), "noauto") &&
 	    is(native(NEW "/usr", "canmount"), "off") &&
 	    is(native(NEW "/usr/local", "canmount"), "noauto") &&
-	    is(native(NEW "/opt", "canmount"), "noauto") &&
-	    is(native(NEW "/www", "canmount"), "noauto"));
+	    is(native(NEW "/opt", "canmount"), "noauto"));
+	/*
+	 * Y9: the own data no version's, nothing of it cloned: its line
+	 * the create's and the final save's, both on V, and no update; the
+	 * gained command saw it read-only in the new version's tree
+	 */
+	CHECK(!there(NEW "/www") && !there(NEW "/srv"));
+	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+	CHECK(is(snaps(RUN "/data/web/www"), want) &&
+	    is(snaps(RUN "/data/web/srv/db"), want) &&
+	    is(snaps(RUN "/data/web"), want));
+	{
+		uint64_t g, txg;
+		char on[32];
+
+		CHECK(sh_zfs_snapinfo(z, RF "/g@" V, &g, &txg, &c.c_err) == 0);
+		(void) snprintf(on, sizeof (on), "%ju", (uintmax_t)g);
+		(void) snprintf(l[0], sizeof (l[0]), RUN "/data/web/www@%s",
+		    fin);
+		CHECK(is(user(l[0], "shtetl:kind"), "save") &&
+		    is(user(l[0], "shtetl:on"), on));
+	}
+	(void) snprintf(l[0], sizeof (l[0]), "mount -t nullfs -o ro "
+	    "%s/web/www %s/15.1-releng-U-web/www\n", owns, conts);
+	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs -o ro "
+	    "%s/web/srv/db %s/15.1-releng-U-web/srv/db\n", owns, conts);
+	(void) snprintf(l[2], sizeof (l[2]), "umount "
+	    "%s/15.1-releng-U-web/srv/db\n", conts);
+	(void) snprintf(l[3], sizeof (l[3]), "umount "
+	    "%s/15.1-releng-U-web/www\n", conts);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = "-c echo more\n";
+	v[3] = l[2];
+	v[4] = l[3];
+	v[5] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
 	CHECK(zfake_local(NEW, "readonly") == NULL &&
 	    zfake_local(NEW, "mountpoint") != NULL &&
 	    zfake_local(NEW "/var", "mountpoint") == NULL &&
@@ -1045,8 +1071,7 @@ main(void)
 	(void) snprintf(want, sizeof (want), "%s %s ", cr, up);
 	CHECK(is(snaps(NEW), want) && is(snaps(NEW "/var"), want));
 	(void) snprintf(want, sizeof (want), "%s ", up);
-	CHECK(is(snaps(NEW "/usr"), want) && is(snaps(NEW "/opt"), want) &&
-	    is(snaps(NEW "/www"), want) && is(snaps(NEW "/srv"), want));
+	CHECK(is(snaps(NEW "/usr"), want) && is(snaps(NEW "/opt"), want));
 	(void) snprintf(l[0], sizeof (l[0]), "%s@%s", NEW, up);
 	CHECK(is(user(l[0], "shtetl:kind"), "update"));
 	/*
@@ -1054,7 +1079,7 @@ main(void)
 	 * the marker let go there, on neither version
 	 */
 	(void) snprintf(want, sizeof (want), "%s/15.1-releng-T-web", conts);
-	CHECK(is(where(NEW), "/web") && is(where(NEW "/www"), "/web/www") &&
+	CHECK(is(where(NEW), "/web") &&
 	    is(where(NEW "/opt"), "/web/opt") && is(where(OLD), "") &&
 	    is(native(OLD, "mountpoint"), want));
 	CHECK(marker(OLD) == NULL && marker(NEW) == NULL);
@@ -1066,14 +1091,62 @@ main(void)
 	(void) snprintf(want, sizeof (want), "\tpath = \"%s/web\";\n", conts);
 	CHECK((text = slurp("jails/web.conf")) != NULL &&
 	    strstr(text, want) != NULL);
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/web/www "
+	    "%s/web/www nullfs rw 0 0\";\n", owns, conts);
+	CHECK(strstr(text, want) != NULL);
 
 	/*
 	 * W13: started again, two complete versions: the newest active,
-	 * the other left unmounted at its own path
+	 * the other left unmounted at its own path. Y14: the trim finds
+	 * nothing past the line, the own data's snapshots on V, older
+	 * than V2: no rollback asked, which the fake would refuse
 	 */
+	zfake_fail("rollback");
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
-	    is(where(OLD), "") && is(where(NEW), "/web"));
+	    is(where(OLD), "") && is(where(NEW), "/web") &&
+	    is(cap_text(&sys), ""));
+	/*
+	 * Y14: a snapshot whose shtetl:on is a guid the run's copy does not
+	 * hold, and one with none: on the line, kept, no rollback
+	 */
+	{
+		static const struct sh_zprop odd = { "shtetl:on", "12345" };
+		const char *const x[] = { RUN "/data/web/www@x" };
+		const char *const y[] = { RUN "/data/web/www@y" };
+
+		CHECK(sh_zfs_snapshot(z, x, 1, &odd, 1, &c.c_err) == 0 &&
+		    sh_zfs_snapshot(z, y, 1, NULL, 0, &c.c_err) == 0);
+		zfake_fail("rollback");
+		restart();
+		CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+		    is(cap_text(&sys), "") && there(x[0]) && there(y[0]));
+		/* the failure asked still armed: no start asked a rollback */
+		CHECK(sh_zfs_rollback(z, RUN "/data/web/www", "y",
+		    &c.c_err) == -1);
+		/*
+		 * Y15: a trim cut short, the marker naming fin: what is
+		 * newer destroyed, rolled back, the marker let go
+		 */
+		(void) snprintf(l[0], sizeof (l[0]), RUN "/data/web/www@%s",
+		    fin);
+		{
+			uint64_t g, txg;
+			char mk[32];
+
+			CHECK(sh_zfs_snapinfo(z, l[0], &g, &txg,
+			    &c.c_err) == 0);
+			(void) snprintf(mk, sizeof (mk), "%ju", (uintmax_t)g);
+			CHECK(sh_zfs_set(z, RUN "/data/web/www", "shtetl:trim",
+			    mk, &c.c_err) == 0);
+		}
+		restart();
+		CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+		    is(cap_text(&sys), "") && !there(x[0]) && !there(y[0]) &&
+		    zfake_local(RUN "/data/web/www", "shtetl:trim") == NULL);
+		(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+		CHECK(is(snaps(RUN "/data/web/www"), want));
+	}
 	/*
 	 * W13, H14: a swap a crash cut short, the old version placed again
 	 * and the new at its own path, both unmounted: the newest placed
@@ -1516,10 +1589,15 @@ main(void)
 	made();
 	next();
 	third("releng/15.1");
-	/* the second roll a second after the first, or their updates collide */
+	/*
+	 * the second roll a second after the first, or their updates
+	 * collide, and its final save a second after the first's, or the
+	 * own data's two collide (m5-own-line)
+	 */
 	snap_at(OLD, 0, cr, sizeof (cr));
 	(void) snprintf(l[0], sizeof (l[0]), RC "/15.1-releng-W-web@%s", cr);
 	rbfake_end(l[0], -2);
+	rbfake_end(NEW, -2);
 	converged();
 	CHECK(is(settle(), "house web active 15.1-releng-W-web\n") &&
 	    there(NEW) && is(origin(NEW), RF "/g@" V2) &&
@@ -1915,11 +1993,21 @@ main(void)
 	/* O18: let go at the swap */
 	CHECK(marker(NEW) == NULL && marker(OLD) == NULL);
 	(void) snprintf(want, sizeof (want), "%s/15.1-releng-U-web", conts);
-	CHECK(is(where(OLD), "/web") && is(where(OLD "/www"), "/web/www") &&
+	CHECK(is(where(OLD), "/web") &&
 	    is(where(OLD "/usr"), "") && is(where(NEW), "") &&
 	    is(native(NEW, "mountpoint"), want));
-	CHECK(is(newest_kind(OLD), "update") && is(newest_kind(NEW), "save") &&
-	    is(newest_kind(OLD "/srv/db"), "update"));
+	CHECK(is(newest_kind(OLD), "update") && is(newest_kind(NEW), "save"));
+	/*
+	 * Y17, Y13: the own data's final save taken with NEW's, on V2, and
+	 * trimmed by the start: its line back to OLD's final save, the
+	 * marker let go; no update snapshot of it
+	 */
+	snap_at(OLD, 1, fin, sizeof (fin));
+	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+	CHECK(is(snaps(RUN "/data/web/www"), want) &&
+	    is(snaps(RUN "/data/web"), want) &&
+	    zfake_local(RUN "/data/web/www", "shtetl:trim") == NULL &&
+	    zfake_local(RUN "/data/web", "shtetl:trim") == NULL);
 	CHECK((text = slurp("jails/web.conf")) != NULL &&
 	    strstr(text, "allow.raw_sockets;") != NULL &&
 	    strstr(text, "allow.mlock;") == NULL);
@@ -2032,7 +2120,7 @@ main(void)
 	rolled();
 	snap_at(OLD, 0, cr, sizeof (cr));
 	snap_at(OLD, 1, fin, sizeof (fin));
-	lake_only(fin);
+	lake_only();
 	CHECK(is(native(OLD "/usr", "canmount"), "noauto") &&
 	    is(user(OLD, "shtetl:kind"), "(unset)"));
 	CHECK(restore("15.1-releng-T-web") == 0);
@@ -2040,31 +2128,29 @@ main(void)
 	CHECK(is(settle(), "house web stalled frozen\n") &&
 	    is(cap_text(&sys), ""));
 	CHECK(is(native(OLD "/usr", "canmount"), "off") &&
-	    is(native(OLD "/srv", "canmount"), "off") &&
 	    is(native(OLD "/usr/local", "canmount"), "noauto") &&
 	    is(where(OLD "/usr"), "") &&
-	    is(where(OLD "/usr/local"), "/web/usr/local") &&
-	    is(where(OLD "/srv/db"), "/web/srv/db"));
+	    is(where(OLD "/usr/local"), "/web/usr/local"));
 	CHECK(is(newest_kind(OLD), "update") &&
 	    (text = slurp("jails/web.conf")) != NULL &&
 	    strstr(text, "allow.raw_sockets;") != NULL);
 	restart();
 	CHECK(is(settle(), "house web stalled frozen\n"));
 	/*
-	 * O22: the convergence's prune: OLD's own data, clones of NEW's,
-	 * promoted before NEW goes: each holds OLD's snapshots to the
-	 * final save, its own after, and nothing of NEW's; NEW gone
+	 * Y17, Y21: OLD from the lake, the own data from the run: its line
+	 * trimmed back to OLD's final save; the convergence's prune: NEW
+	 * gone, nothing promoted, the own data's line as the trim left it
 	 */
-	(void) snprintf(l[0], sizeof (l[0]), OLD "/www@%s", cr);
-	(void) snprintf(l[1], sizeof (l[1]), OLD "/srv/db@%s", fin);
-	CHECK(is(origin(OLD "/www"), "") == 0 && there(NEW));
+	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+	CHECK(is(snaps(RUN "/data/web/www"), want) && there(NEW));
 	CHECK(pruned() == 0 && is(cap_text(&c), "") && !there(NEW) &&
-	    is(origin(OLD "/www"), "") && is(origin(OLD "/srv/db"), "") &&
-	    there(l[0]) && there(l[1]) && times(snaps(OLD "/www"), " ") == 4 &&
-	    times(snaps(OLD "/srv/db"), " ") == 4);
+	    is(snaps(RUN "/data/web/www"), want) &&
+	    is(snaps(RUN "/data/web/srv/db"), want));
 	restart();
+	(void) snprintf(want, sizeof (want), "%s/web/www", owns);
 	CHECK(is(settle(), "house web stalled frozen\n") &&
-	    is(where(OLD "/www"), "/web/www"));
+	    sh_zfs_mounted(z, RUN "/data/web/www", path, sizeof (path),
+	    &c.c_err) == 1 && is(path, want));
 
 	/*
 	 * O12: the daemon stopped after the transfer, the jail stopping:
@@ -2072,7 +2158,7 @@ main(void)
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
-	lake_only(fin);
+	lake_only();
 	CHECK(restore("15.1-releng-T-web") == 0);
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(strncmp(status(), "house web restoring ", 20) == 0);
@@ -2132,12 +2218,42 @@ main(void)
 	    is(where(NEW), "/web") && marker(NEW) == NULL);
 
 	/*
+	 * Y16, Y15: the restore's trim refused at data/web's rollback,
+	 * after its destroy: said once, the jail not started, the marker
+	 * left; the next start rolls back to the snapshot it names, lets it
+	 * go, and trims the rest by the line
+	 */
+	rolled();
+	snap_at(OLD, 0, cr, sizeof (cr));
+	snap_at(OLD, 1, fin, sizeof (fin));
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("rollback");
+	rest.done(rest.arg, OLD, NULL);
+	(void) settle();
+	CHECK(is(cap_text(&sys), "house web: trim: zfake: rollback failed "
+	    "as asked\n") && is(where(OLD), "/web"));
+	CHECK(zfake_local(RUN "/data/web", "shtetl:trim") != NULL &&
+	    zfake_local(RUN "/data/web/www", "shtetl:trim") == NULL);
+	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+	CHECK(is(snaps(RUN "/data/web"), want) &&
+	    !is(snaps(RUN "/data/web/www"), want));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -cm web") == NULL);
+	cap_reset(&sys);
+	restart();
+	CHECK(is(settle(), "house web stalled frozen\n") &&
+	    is(cap_text(&sys), "") &&
+	    zfake_local(RUN "/data/web", "shtetl:trim") == NULL &&
+	    is(snaps(RUN "/data/web"), want) &&
+	    is(snaps(RUN "/data/web/www"), want));
+
+	/*
 	 * O3: the beam's failure: said once, OLD as far as it came
 	 * destroyed, the jail never stopped; O18: the marker let go
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
-	lake_only(fin);
+	lake_only();
 	CHECK(restore("15.1-releng-T-web") == 0);
 	rest.done(rest.arg, NULL, "send x: broken");
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
@@ -2153,7 +2269,7 @@ main(void)
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
-	lake_only(fin);
+	lake_only();
 	CHECK(restore("15.1-releng-T-web") == 0);
 	zfake_fail("snapshot");
 	rest.done(rest.arg, OLD, NULL);
@@ -2168,15 +2284,15 @@ main(void)
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    there(OLD) && is(where(OLD), "") && marker(NEW) == NULL);
 	/*
-	 * O13, O26: the freeze refused, the third set of the job after the
-	 * two placeholders': a step before the switch as any, OLD
+	 * O13, O26: the freeze refused, the second set of the job after the
+	 * placeholder usr's: a step before the switch as any, OLD
 	 * destroyed, nothing switched, at the next start either
 	 */
 	rolled();
 	snap_at(OLD, 1, fin, sizeof (fin));
-	lake_only(fin);
+	lake_only();
 	CHECK(restore("15.1-releng-T-web") == 0);
-	zfake_fail_nth("set", 3);
+	zfake_fail_nth("set", 2);
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "house web: update: zfake: set failed as "

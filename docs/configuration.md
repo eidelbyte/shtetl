@@ -490,6 +490,18 @@ datasets add to its foundation's, which it keeps. A property a
 house gives one of its foundation's datasets is its own version's:
 shtetl sets it on the clone each time a version is made (plan 7.2).
 
+The datasets a container's recipe gives and its foundation does not
+have are the house's own data (plan 4). They are not part of any
+version. They live below `<run>/data/<house>`, at the same path, and
+are mounted on the host at `/data/<house>/<path>`. The jail sees each
+one at its path through a nullfs mount that its block names, so a
+roll or a restore never copies them. Every snapshot of the active
+version takes them in the same instant, and a restore rolls them back
+to what they held when the restored version was last saved. The
+create's commands see them read-write; the commands a roll runs, and
+its derivations, see them read-only, so that a command that writes to
+them fails rather than writing where no jail will look.
+
 ### pkg
 
 Packages installed when the recipe is made, keyed by name:

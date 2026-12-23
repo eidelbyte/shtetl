@@ -324,6 +324,15 @@ main(void)
 	static const struct sh_zprop dbhouse[] = {
 		{ "shtetl:house", "db" }, { "canmount", "noauto" }
 	};
+	static const struct sh_zprop dweb[] = {
+		{ "shtetl:house", "web" }, { "canmount", "off" }
+	};
+	static const struct sh_zprop ddb[] = {
+		{ "shtetl:house", "db" }, { "canmount", "off" }
+	};
+	struct sh_zprop data[2] = {
+		{ "mountpoint", NULL }, { "canmount", "off" }
+	};
 	static const struct sh_zprop created = { "shtetl:kind", "create" };
 	static const struct sh_zprop updated = { "shtetl:kind", "update" };
 	static const char *const made[] = { "fast/run/containers/v1-web@c" };
@@ -399,6 +408,12 @@ main(void)
 	    "\"allow.sysvipc;\"; }\n");
 	(void) scratch_write("containers/db/var/db/shtetl/house.conf",
 	    "jailconf { x = \"allow.mount;\"; }\n");
+
+	/* each house's place for its own data (m5-own-line): none in it */
+	data[0].zp_value = scratch_path("data");
+	CHECK(sh_zfs_create(z, "fast/run/data", data, 2, &c.c_err) == 0 &&
+	    sh_zfs_create(z, "fast/run/data/web", dweb, 2, &c.c_err) == 0 &&
+	    sh_zfs_create(z, "fast/run/data/db", ddb, 2, &c.c_err) == 0);
 
 	/* D12: a socket's path holding what a dead daemon left */
 	scratch_write("sock", "left\n");
@@ -716,6 +731,9 @@ main(void)
 		static const struct sh_zprop created = {
 			"shtetl:kind", "create"
 		};
+		static const struct sh_zprop dapp[] = {
+			{ "shtetl:house", "app" }, { "canmount", "off" }
+		};
 		const char *const s1[] = { "fast/run/foundations/af@s1" };
 		const char *const s2[] = { "fast/run/foundations/af@s2" };
 		const char *const c1[] = { "fast/run/containers/v1-app@c" };
@@ -753,6 +771,8 @@ main(void)
 		CHECK(sh_zfs_clone(z, s1[0], "fast/run/containers/v1-app",
 		    app, 2, &c.c_err) == 0);
 		CHECK(sh_zfs_snapshot(z, c1, 1, &created, 1, &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "fast/run/data/app", dapp, 2,
+		    &c.c_err) == 0);
 		(void) scratch_write("conts2/app/.zfs/snapshot/c/var/db/shtetl/"
 		    "house.conf", "src_branch = \"releng/15.1\";\n");
 		(void) scratch_write("zconfig/containers/app.conf",

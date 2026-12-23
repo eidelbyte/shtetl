@@ -1,8 +1,8 @@
 /*
- * Family N of tests/MATRIX.md, N1 - N6 and N19: a container's jail's
- * block and its steps (src/core/jail.h). jail(8) and jls(8) are
- * tests/bin's, which log their words. Where the block's jailconf
- * comes from is check_house's.
+ * Family N of tests/MATRIX.md, N1 - N6 and N19, and Y11's block
+ * (m5-own-line): a container's jail's block and its steps
+ * (src/core/jail.h). jail(8) and jls(8) are tests/bin's, which log
+ * their words. Where the block's jailconf comes from is check_house's.
  */
 
 #include <sys/types.h>
@@ -73,7 +73,27 @@ write_from(const char *text)
 		CHECK((n = sh_parse_buf(text, strlen(text), "house.conf",
 		    &c.c_err)) != NULL);
 	CHECK(sh_jail_write(file, "web", "/containers/web",
-	    n != NULL ? sh_obj_get(n, "jailconf") : NULL, &c.c_err) == 0);
+	    n != NULL ? sh_obj_get(n, "jailconf") : NULL, NULL, 0,
+	    &c.c_err) == 0);
+	sh_node_free(n);
+}
+
+/* Two views, the second below the first. */
+static const struct sh_view views[] = {
+	{ "/data/web/www", "www", 0 },
+	{ "/data/app/www/app", "www/app", 1 }
+};
+
+/* The block written from TEXT's jailconf with the two views. */
+static void
+write_views(const char *text)
+{
+	struct sh_node *n;
+
+	CHECK((n = sh_parse_buf(text, strlen(text), "house.conf",
+	    &c.c_err)) != NULL);
+	CHECK(sh_jail_write(file, "web", "/containers/web",
+	    sh_obj_get(n, "jailconf"), views, 2, &c.c_err) == 0);
 	sh_node_free(n);
 }
 
@@ -161,7 +181,17 @@ main(void)
 	(void) snprintf(want, sizeof (want), "%s: No such file or directory\n",
 	    scratch_path("none/web.conf"));
 	CHECK(sh_jail_write(scratch_path("none/web.conf"), "web", "/x", NULL,
-	    &c.c_err) == -1 && strcmp(cap_text(&c), want) == 0);
+	    NULL, 0, &c.c_err) == -1 && strcmp(cap_text(&c), want) == 0);
+
+	/*
+	 * Y11: the views (m5-own-line), after the jailconf, so that its
+	 * mount = drops none, in their order, read-write or read-only
+	 */
+	write_views("jailconf { x = \"mount = \\\"\\\";\"; }\n");
+	CHECK(block_is("\tmount = \"\";\n"
+	    "\tmount += \"/data/web/www /containers/web/www nullfs rw 0 0\";\n"
+	    "\tmount += \"/data/app/www/app /containers/web/www/app nullfs ro"
+	    " 0 0\";\n}\n"));
 
 	/* N5: the start's and the stop's children, both named jail */
 	CHECK((logf = open_memstream(&logbuf, &loglen)) != NULL);

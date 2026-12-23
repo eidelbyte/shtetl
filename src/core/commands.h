@@ -7,7 +7,8 @@
  * SHTETL_KIND; then in a chroot of the
  * head, devfs mounted on its dev and the host's resolv.conf lent for
  * pkg where the head has none, the packages (pkg -c HEAD install) and
- * the commands, each piece by /bin/sh -e; devfs unmounted and the
+ * the commands, each piece by /bin/sh -e, the house's own data seen
+ * through CM_VIEWS (sh_commands_views); devfs unmounted and the
  * resolv.conf taken back. Every label and piece in the recipe's order,
  * but those of the layer CM_RAN, a house's foundation's, which ran when
  * the foundation was built (plan 5), and in a house's roll those that
@@ -24,6 +25,7 @@
 #define	SH_COMMANDS_H
 
 #include "core/cascade.h"
+#include "core/jail.h"
 #include "core/job.h"
 
 struct sh_commands {
@@ -37,7 +39,18 @@ struct sh_commands {
 	const char		*cm_resolv;	/* the host's resolv.conf */
 	int			cm_upgrade;	/* a pkg roll's: pkg upgrade */
 	int			cm_lent;	/* resolv.conf lent */
+	const struct sh_view	*cm_views;	/* a house's own data, */
+	size_t			cm_nviews;	/* seen in the chroot */
 };
+
+/*
+ * CM's views mounted in the tree at CM_HEAD, steps added to J
+ * (m5-own-line, plan 7.2): each one's directory made beneath the head,
+ * never through a link, then mount -t nullfs from its source, -o ro
+ * where it says, each before any below it; with UP 0, each unmounted,
+ * the last first. Nothing where CM has none.
+ */
+void sh_commands_views(struct sh_job *j, struct sh_commands *cm, int up);
 
 /*
  * CM's steps added to J; CM outlives them. An upgrade's are the

@@ -370,7 +370,9 @@ version's origin forward (8.2). Only a revert leaves anything to trim
 (8.1); on every other start the trim finds nothing to do. A refusal,
 for example because the beam is sending one of the snapshots that the
 trim must destroy, fails the start as any refusal does (ruled
-2026-11-05, Q-H1), and the next start trims again.
+2026-11-05, Q-H1), and the next start trims again. As built
+(m5-own-line), the trim is src/core/trim.c, which the lake's side of
+the house's line shares with its own mark (8.2).
 
 Probe P7 tested this layout (14.1). The clone and promote that probe
 P5 tested are no longer used. A house made before this change keeps
@@ -810,21 +812,35 @@ of the run's copy's snapshot of its origin's guid, is past it, what a
 restore went back from. The line runs at the start of each
 convergence, before the beam's first look (PROPOSAL, the
 implementer's, which Q-R4 offered as its choice (b); ruled 2026-12-22,
-18). On zlake it first destroys each snapshot of the copies of the
-house's own data whose `shtetl:on` names a foundation version later
-than the active version's origin, newest first, as the start's trim
-does on the run (7.1). If the copies kept those snapshots, the run's
-next save would be sent as an incremental onto a copy whose newest
-snapshot is not the stream's base, and the receive would refuse it.
+18). On zlake it first trims the copies of the houses' own data (as
+built, m5-own-line, PROPOSAL): each dataset of a copy goes back to the
+newest snapshot that its owner on zrun still holds. Every snapshot
+newer than that one is destroyed, newest first, and the copy is then
+rolled back to it, under the same `shtetl:trim` marker that the start
+uses (7.1). The run's own data loses snapshots only to the start's
+trim, so what the owner no longer holds is exactly what a restore went
+back from. The copies are not judged by `shtetl:on`, as the plan first
+said, because the beam copies a snapshot's properties in a later look,
+from its owner: a snapshot that the beam sent before the run's trim
+destroyed it would never receive its tag, and it would stay. The
+rollback is needed because the beam's receives are not forced, and a
+copy whose contents changed since its newest snapshot refuses an
+incremental. If the copies kept those snapshots, the run's next save
+would be sent as an incremental onto a copy whose newest snapshot is
+not the stream's base, and the receive would refuse it. A crash
+between a copy's destroys and its rollback leaves the marker, which
+the next convergence's line finds before the beam's look. If that
+rollback is refused as well, the look lets the marker go, since the
+owner does not hold it, and the copy refuses the run's next
+incremental until a person rolls it back (Q-L1).
 Then each version past the line goes from both spaces whatever the
-keeps, the latest first, pruned as any house version is (below):
-from zrun first, complete ones only (one not complete is its roll's),
-then the copies on zlake, complete or not (one the beam had not
-finished), once zrun holds no version of the name, or the beam would
-send it back. A refusal stops the house's line in that space until
-the next convergence; a version that is a clone of nothing the run's
-copy holds has no line. Then, at the end of the convergence, what
-each keeps:
+keeps, the latest first, pruned as any house version is (below): from
+zrun first, complete ones only (one not complete is its roll's), then
+the copies on zlake, complete or not (one the beam had not finished),
+once zrun holds no version of the name, or the beam would send it
+back. A refusal stops the house's line in that space until the next
+convergence; a version that is a clone of nothing the run's copy holds
+has no line. Then, at the end of the convergence, what each keeps:
 
 - zrun, a house's versions: the newest run.keep complete ones, the
   active counted; an older one goes once its copy on zlake has

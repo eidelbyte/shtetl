@@ -75,7 +75,13 @@ struct sh_beamenv {
 	 * is a failure of the convergence, "prune: why".
 	 */
 	int		(*be_done)(void *arg, struct sh_err *e);
-	void		*be_darg;
+	/*
+	 * Told that a convergence begins, before its first look: the
+	 * houses' lines (prune.h, sh_prune_line), the daemon's; NULL for
+	 * none. Its refusal is said as be_done's is.
+	 */
+	int		(*be_line)(void *arg, struct sh_err *e);
+	void		*be_darg;	/* both hooks' */
 };
 
 struct sh_beam;

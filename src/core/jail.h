@@ -17,13 +17,28 @@
 #include "core/tree.h"
 
 /*
+ * A nullfs view the jail's block names (m5-own-line, plan 7.3): the
+ * host's directory SRC seen at REL below the jail's root, read-only
+ * where RO.
+ */
+struct sh_view {
+	const char	*v_src;
+	const char	*v_rel;
+	int		v_ro;
+};
+
+/*
  * The block of the jail NAME, its root at PATH, written whole to FILE,
  * replacing what is there: CONF's pieces after the fixed lines, each
  * line a tab in, blank ones left out; CONF is the shaken recipe's
- * jailconf, or NULL. Refused: "FILE: why".
+ * jailconf, or NULL. Then the N VIEWS, in their order, each before any
+ * below it, a `mount +=` line each, which jail -c mounts and jail -r
+ * unmounts; after the jailconf, so that its `mount =` cannot drop
+ * them. Refused: "FILE: why".
  */
 int sh_jail_write(const char *file, const char *name, const char *path,
-    const struct sh_node *conf, struct sh_err *e);
+    const struct sh_node *conf, const struct sh_view *views, size_t n,
+    struct sh_err *e);
 
 /*
  * A step of J, a child named jail: jail -f FILE -cm NAME, which makes

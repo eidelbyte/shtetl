@@ -70,7 +70,7 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/job.o $(BUILD)/builder.o $(BUILD)/src.o $(BUILD)/roll.o \
 	$(BUILD)/install.o $(BUILD)/commands.o $(BUILD)/beam.o \
 	$(BUILD)/prune.o $(BUILD)/house.o $(BUILD)/jail.o \
-	$(BUILD)/resolution.o
+	$(BUILD)/resolution.o $(BUILD)/trim.o
 # src/core/zfs.h has two implementations, picked at the link: the
 # FreeBSD layer over libzfs, and tests/zfake.c for the tests. The mac
 # has no ZFS to link a program against, so the portable flavor
@@ -140,8 +140,8 @@ $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/roll.c
 $(BUILD)/commands.o: src/core/commands.c src/core/commands.h \
-	src/core/cascade.h src/core/err.h src/core/job.h src/core/mem.h \
-	src/core/root.h src/core/tree.h
+	src/core/cascade.h src/core/err.h src/core/jail.h src/core/job.h \
+	src/core/mem.h src/core/root.h src/core/shake.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/commands.c
 $(BUILD)/install.o: src/core/install.c src/core/install.h \
 	src/core/cascade.h src/core/err.h src/core/job.h src/core/mem.h \
@@ -157,7 +157,7 @@ $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
 	src/core/commands.h src/core/err.h src/core/jail.h src/core/job.h \
 	src/core/mem.h src/core/rebase.h src/core/resolution.h \
 	src/core/shake.h src/core/show.h src/core/site.h src/core/syntax.h \
-	src/core/tree.h src/core/zfs.h
+	src/core/tree.h src/core/trim.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
 	src/core/job.h src/core/tree.h
@@ -166,8 +166,11 @@ $(BUILD)/resolution.o: src/core/resolution.c src/core/resolution.h \
 	src/core/err.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/resolution.c
 $(BUILD)/prune.o: src/core/prune.c src/core/prune.h src/core/err.h \
-	src/core/mem.h src/core/zfs.h
+	src/core/mem.h src/core/trim.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/prune.c
+$(BUILD)/trim.o: src/core/trim.c src/core/trim.h src/core/err.h \
+	src/core/mem.h src/core/zfs.h
+	$(CC) $(CFLAGS) -c -o $@ src/core/trim.c
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
 $(BUILD)/src.o: src/core/src.c src/core/src.h src/core/cascade.h \

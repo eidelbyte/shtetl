@@ -127,6 +127,11 @@ main(void)
 	    is("fast/run/foundations", "readonly", "on") &&
 	    is("fast/run/containers", "mountpoint", "/containers") &&
 	    is("fast/run/systems", "canmount", "off"));
+	/* S13, Y1: the own data's rows (m5-own-line) */
+	CHECK(is("tank/lake/data", "mountpoint", "none") &&
+	    is("tank/lake/data", "readonly", "on") &&
+	    is("fast/run/data", "mountpoint", "/data") &&
+	    is("fast/run/data", "canmount", "off"));
 
 	/* S9: there already: left as it is, nothing said */
 	CHECK(sh_spaces_skeleton(z, &sp, &c.c_err) == 0);

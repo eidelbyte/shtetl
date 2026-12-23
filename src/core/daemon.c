@@ -525,6 +525,19 @@ pruned(void *arg, struct sh_err *e)
 }
 
 /*
+ * A convergence of the beam begun: the houses' lines (plan 8.2), each
+ * version and snapshot pruned in beam.log.
+ */
+static int
+lined(void *arg, struct sh_err *e)
+{
+	struct daemon *d = arg;
+
+	return (sh_prune_line(d->d_zfs, d->d_benv.be_lake, d->d_benv.be_run,
+	    d->d_benv.be_log, e));
+}
+
+/*
  * A house's act over: every house asked to take the next version
  * waiting, that one and any that waited its turn on its copy, where
  * zconfig is mounted; where it is not, the convergence's prune says so.
@@ -891,6 +904,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_benv.be_period = SH_BEAM_PERIOD;
 		d.d_benv.be_retry = SH_BEAM_RETRY;
 		d.d_benv.be_done = pruned;
+		d.d_benv.be_line = lined;
 		d.d_benv.be_darg = &d;
 		d.d_beam = sh_beam_start(&d.d_benv);
 	}

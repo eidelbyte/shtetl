@@ -3,6 +3,7 @@
  */
 
 #include <errno.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -13,7 +14,8 @@
 
 int
 sh_jail_write(const char *file, const char *name, const char *path,
-    const struct sh_node *conf, struct sh_err *e)
+    const struct sh_node *conf, const struct sh_view *views, size_t n,
+    struct sh_err *e)
 {
 	const char *l, *nl;
 	size_t i;
@@ -40,6 +42,10 @@ sh_jail_write(const char *file, const char *name, const char *path,
 				(void) fprintf(f, "\t%.*s\n", (int)(nl - l), l);
 		}
 	}
+	for (i = 0; i < n; i++)
+		(void) fprintf(f, "\tmount += \"%s %s/%s nullfs %s 0 0\";\n",
+		    views[i].v_src, path, views[i].v_rel,
+		    views[i].v_ro ? "ro" : "rw");
 	(void) fputs("}\n", f);
 	bad = ferror(f);
 	if (fclose(f) != 0 || bad) {

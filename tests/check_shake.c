@@ -148,6 +148,21 @@ main(void)
 	CHECK(sh_shaken_read(scratch_path("t3"), NULL, SH_SHAKEN_HOUSE, "t3",
 	    &c.c_err) == NULL && cap_has(&c, "var/db: a link"));
 
+	/* I16: a view's directory (m5-own-line): made, a link refused */
+	mktree("t16");
+	cap_reset(&c);
+	CHECK(sh_shaken_mkdir(tree, "var/db/x", &c.c_err) == 0);
+	CHECK(lstat(in("var/db/x"), &st) == 0 && S_ISDIR(st.st_mode) &&
+	    (st.st_mode & 07777) == 0755);
+	CHECK(sh_shaken_mkdir(tree, "var/db/x", &c.c_err) == 0);
+	CHECK(mkdir(in("elsewhere"), 0755) == 0);
+	CHECK(symlink(in("elsewhere"), in("www")) == 0);
+	CHECK(sh_shaken_mkdir(tree, "www", &c.c_err) == -1 &&
+	    cap_has(&c, "www: a link"));
+	CHECK(sh_shaken_mkdir(tree, "www/apache", &c.c_err) == -1 &&
+	    cap_has(&c, "www: a link"));
+	CHECK(lstat(in("elsewhere/apache"), &st) != 0);
+
 	/* the flags off, or the scratch directory will not go */
 	(void) chflags(scratch_path("t1/" SH_SHAKEN_HOUSE), 0);
 	(void) chflags(scratch_path("t4/" SH_SHAKEN_HOUSE), 0);

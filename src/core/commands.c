@@ -19,6 +19,7 @@
 #include "core/job.h"
 #include "core/mem.h"
 #include "core/root.h"
+#include "core/shake.h"
 #include "core/tree.h"
 
 /* A, SEP and B, allocated. */
@@ -177,6 +178,57 @@ cm_return(struct sh_job *j, void *arg, struct sh_err *e)
 	return (r);
 }
 
+/* CM's views' directories made beneath its head, never through a link. */
+static int
+cm_dirs(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_commands *cm = arg;
+	size_t i;
+
+	(void) j;
+	for (i = 0; i < cm->cm_nviews; i++) {
+		if (sh_shaken_mkdir(cm->cm_head, cm->cm_views[i].v_rel,
+		    e) != 0)
+			return (-1);
+	}
+	return (0);
+}
+
+void
+sh_commands_views(struct sh_job *j, struct sh_commands *cm, int up)
+{
+	const struct sh_view *v;
+	const char *words[8];
+	size_t k, w;
+	char *at;
+
+	if (cm->cm_nviews == 0)
+		return;
+	if (up)
+		sh_job_call(j, "views", cm_dirs, cm);
+	for (k = 0; k < cm->cm_nviews; k++) {
+		v = &cm->cm_views[up ? k : cm->cm_nviews - 1 - k];
+		at = sh_root_path(cm->cm_head, v->v_rel);
+		w = 0;
+		if (up) {
+			words[w++] = "mount";
+			words[w++] = "-t";
+			words[w++] = "nullfs";
+			if (v->v_ro) {
+				words[w++] = "-o";
+				words[w++] = "ro";
+			}
+			words[w++] = v->v_src;
+		} else {
+			words[w++] = "umount";
+		}
+		words[w++] = at;
+		words[w] = NULL;
+		sh_job_child(j, "view", words);
+		free(at);
+	}
+}
+
 void
 sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 {
@@ -212,6 +264,7 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 	words[4] = dev;
 	words[5] = NULL;
 	sh_job_child(j, "devfs", words);
+	sh_commands_views(j, cm, 1);
 	if (n > 0) {
 		sh_job_call(j, "resolv.conf", cm_lend, cm);
 		argv = sh_calloc(n + 9, sizeof (*argv));
@@ -238,6 +291,7 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 		words[4] = "-c";
 		cm_pieces(j, cm, "commands", "commands", words, 5);
 	}
+	sh_commands_views(j, cm, 0);
 	words[0] = "umount";
 	words[1] = dev;
 	words[2] = NULL;

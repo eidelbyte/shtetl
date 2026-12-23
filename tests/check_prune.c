@@ -1,9 +1,11 @@
 /*
  * Family P of tests/MATRIX.md: the prune (src/core/prune.h) over the
- * fake. The spaces are made as the beam leaves them: g on the lake, its
- * run copy pulled and brought up to date by hand, house versions on the
- * run cloned from the copy, and their copies on the lake sent as clone
- * streams, each arrived when its top's snapshots hold shtetl:kind.
+ * fake, and the houses' lines (O21, O23, Y19, Y21, Y22). The spaces are
+ * made as the beam leaves them: g on the lake, its run copy pulled and
+ * brought up to date by hand, house versions on the run cloned from the
+ * copy, and their copies on the lake sent as clone streams, each
+ * arrived when its top's snapshots hold shtetl:kind. A house's own
+ * data, below <run>/data, is a filesystem of no version (m5-own-line).
  */
 
 #include <stdint.h>
@@ -198,12 +200,11 @@ foundation(void)
 
 /*
  * The house HOUSE's version V on the run, cloned from g's copy at FV:
- * V and V/var the copy's, V/www the house's own, cloned from WWW where
- * a version came before; its update snapshot uN and a save sN.
+ * V and V/var the copy's; its update snapshot uN and a save sN.
  */
 static void
 version(const char *root, const char *v, const char *fv,
-    const char *house, const char *www, int n)
+    const char *house, int n)
 {
 	struct sh_zprop h = { "shtetl:house", house };
 	char a[300], b[300];
@@ -214,11 +215,6 @@ version(const char *root, const char *v, const char *fv,
 	(void) snprintf(a, sizeof (a), RF "/g/var@%s", fv);
 	(void) snprintf(b, sizeof (b), "%s/%s/var", root, v);
 	CHECK(sh_zfs_clone(z, a, b, NULL, 0, &c.c_err) == 0);
-	(void) snprintf(b, sizeof (b), "%s/%s/www", root, v);
-	if (www != NULL)
-		CHECK(sh_zfs_clone(z, www, b, NULL, 0, &c.c_err) == 0);
-	else
-		mk(b);
 	(void) snprintf(b, sizeof (b), "%s/%s", root, v);
 	(void) snprintf(a, sizeof (a), "u%d", n);
 	take(b, a, n == 1 ? "create" : "update");
@@ -234,7 +230,7 @@ version(const char *root, const char *v, const char *fv,
 static void
 chain(int n)
 {
-	char fv[8], v[8], www[64];
+	char fv[8], v[8], top[64];
 	int i;
 
 	fresh();
@@ -247,11 +243,9 @@ chain(int n)
 			send(LF "/g", 0);
 		}
 		(void) snprintf(v, sizeof (v), "V%d", i);
-		(void) snprintf(www, sizeof (www), RC "/V%d/www@s%d", i - 1,
-		    i - 1);
-		version(RC, v, fv, "h", i > 1 ? www : NULL, i);
-		(void) snprintf(www, sizeof (www), RC "/%s", v);
-		send(www, 1);
+		version(RC, v, fv, "h", i);
+		(void) snprintf(top, sizeof (top), RC "/%s", v);
+		send(top, 1);
 	}
 }
 
@@ -297,21 +291,13 @@ there(const char *name)
 	return (r);
 }
 
-static const char *
-origin(const char *ds)
-{
-	static char buf[300];
-
-	buf[0] = '\0';
-	CHECK(sh_zfs_origin(z, ds, buf, sizeof (buf), &c.c_err) >= 0);
-	return (buf);
-}
-
 static int
 prune(int64_t run_keep, int64_t lake_keep)
 {
-	int r = sh_prune(z, LAKE, RUN, run_keep, lake_keep, logf, &c.c_err);
+	int r = sh_prune_line(z, LAKE, RUN, logf, &c.c_err);
 
+	if (sh_prune(z, LAKE, RUN, run_keep, lake_keep, logf, &c.c_err) != 0)
+		r = -1;
 	(void) fflush(logf);
 	return (r);
 }
@@ -340,23 +326,58 @@ before(const char *a, const char *b)
 }
 
 /*
- * V1 brought back to the run as the beam's restore brings it, the run
- * having pruned it and V2's www holding its snapshots since (P4): V1
- * and V1/var clones of g's copy at v1, V1/www a clone of V2's at s1,
- * the newest of its history the run holds; then its update snapshot r,
- * the switch.
+ * h's own data on the run, data/h/www below the placeholder data/h,
+ * snapshotted at each of h's versions' foundation versions v1 to vN as
+ * dN, shtetl:on the guid of the run's copy's vN, and sent to the lake,
+ * arrived (m5-own-line).
  */
 static void
-back(void)
+own(int n)
 {
-	static const struct sh_zprop h = { "shtetl:house", "h" };
+	static const struct sh_zprop h[2] = {
+		{ "shtetl:house", "h" }, { "canmount", "off" }
+	};
+	struct sh_zprop p[2] = { { "shtetl:kind", "save" },
+	    { "shtetl:on", NULL } };
+	const char *v[2];
+	char a[64], b[64], on[32], fv[64];
+	uint64_t g, x;
+	int i;
 
-	CHECK(sh_zfs_clone(z, RF "/g@v1", RC "/V1", &h, 1, &c.c_err) == 0);
-	CHECK(sh_zfs_clone(z, RF "/g/var@v1", RC "/V1/var", NULL, 0,
-	    &c.c_err) == 0);
-	CHECK(sh_zfs_clone(z, RC "/V2/www@s1", RC "/V1/www", NULL, 0,
-	    &c.c_err) == 0);
-	take(RC "/V1", "r", "update");
+	CHECK(sh_zfs_create(z, RUN "/data/h", h, 2, &c.c_err) == 0);
+	mk(RUN "/data/h/www");
+	for (i = 1; i <= n; i++) {
+		(void) snprintf(fv, sizeof (fv), RF "/g@v%d", i);
+		CHECK(sh_zfs_snapinfo(z, fv, &g, &x, &c.c_err) == 0);
+		(void) snprintf(on, sizeof (on), "%ju", (uintmax_t)g);
+		p[1].zp_value = on;
+		(void) snprintf(a, sizeof (a), RUN "/data/h@d%d", i);
+		(void) snprintf(b, sizeof (b), RUN "/data/h/www@d%d", i);
+		v[0] = a;
+		v[1] = b;
+		CHECK(sh_zfs_snapshot(z, v, 2, p, 2, &c.c_err) == 0);
+	}
+	send(RUN "/data/h", 1);
+}
+
+/* DS's snapshots, "a b ", oldest first. */
+static const char *
+snaps(const char *ds)
+{
+	static char buf[512];
+	struct names s;
+	size_t i;
+
+	s.n = 0;
+	buf[0] = '\0';
+	CHECK(sh_zfs_snapshots(z, ds, name_add, &s, &c.c_err) == 0);
+	for (i = 0; i < s.n; i++) {
+		(void) strlcat(buf, strchr(s.v[i], '@') != NULL ?
+		    strchr(s.v[i], '@') + 1 : s.v[i], sizeof (buf));
+		(void) strlcat(buf, " ", sizeof (buf));
+	}
+	names_free(&s);
+	return (buf);
 }
 
 int
@@ -367,8 +388,8 @@ main(void)
 	CHECK(sh_zfs_open(&z, &c.c_err) == 0);
 
 	/*
-	 * P1, P2, P3, P4: the run keeps 1; V3 the newest, V2's copy short
-	 * of its newest snapshot, V1's arrived, V4 not complete
+	 * P1, P2, P3: the run keeps 1; V3 the newest, V2's copy short of
+	 * its newest snapshot, V1's arrived, V4 not complete
 	 */
 	chain(3);
 	take(RC "/V2", "late", "save");
@@ -377,9 +398,6 @@ main(void)
 	CHECK(prune(1, 5) == 0 && is(cap_text(&c), ""));
 	CHECK(!there(RC "/V1") && there(RC "/V2") && there(RC "/V3") &&
 	    there(RC "/V4"));
-	/* P4: V2's www promoted, the snapshots it was cloned from its own */
-	CHECK(is(origin(RC "/V2/www"), "") && there(RC "/V2/www@s1") &&
-	    there(RC "/V2/www@u1"));
 	CHECK(logged(RC "/V1") && !logged(RC "/V2"));
 	/* P6: the lake's copies within its keep, kept */
 	CHECK(there(LC "/V1") && there(LC "/V2") && there(LC "/V3"));
@@ -394,13 +412,12 @@ main(void)
 
 	/*
 	 * P5, P16: the lake keeps 2; V1 beyond it and gone from the run:
-	 * promoted, destroyed; v1 then nothing's clone and older than the
-	 * run's newest: destroyed on every dataset
+	 * destroyed; v1 then nothing's clone and older than the run's
+	 * newest: destroyed on every dataset
 	 */
 	CHECK(sh_zfs_destroy(z, RC "/V2@late", &c.c_err) == 0);
 	CHECK(prune(1, 2) == 0 && is(cap_text(&c), ""));
-	CHECK(!there(LC "/V1") && there(LC "/V2") && is(origin(LC "/V2/www"),
-	    "") && there(LC "/V2/www@s1"));
+	CHECK(!there(LC "/V1") && there(LC "/V2"));
 	CHECK(!there(RC "/V2") && there(RC "/V3"));
 	CHECK(!there(LF "/g@v1") && !there(LF "/g/var@v1") &&
 	    !there(LF "/g/usr@v1") && logged(LF "/g@v1"));
@@ -437,7 +454,7 @@ main(void)
 
 	/* P10, P19: k's one version on v1 keeps v1 and v2 on the run */
 	chain(3);
-	version(RC, "W1", "v1", "k", NULL, 1);
+	version(RC, "W1", "v1", "k", 1);
 	send(RC "/W1", 1);
 	CHECK(prune(1, 5) == 0);
 	CHECK(!there(RC "/V1") && !there(RC "/V2") && there(RC "/V3") &&
@@ -468,7 +485,7 @@ main(void)
 	send(LF "/g", 0);
 	take(LF "/g", "v2", "update");
 	send(LF "/g", 0);
-	version(RC, "V1", "v1", "h", NULL, 1);
+	version(RC, "V1", "v1", "h", 1);
 	CHECK(prune(2, 5) == 0);
 	CHECK(there(LF "/g@v1") && there(RF "/g@v1"));
 
@@ -479,7 +496,7 @@ main(void)
 	fresh();
 	foundation();
 	send(LF "/g", 0);
-	version(RC, "V1", "v1", "h", NULL, 1);
+	version(RC, "V1", "v1", "h", 1);
 	send(RC "/V1", 1);
 	take(LF "/g", "v2", "update");
 	take(LF "/g", "v3", "update");
@@ -499,9 +516,9 @@ main(void)
 	send(LF "/g", 0);
 	take(LF "/g", "v2", "update");
 	send(LF "/g", 0);
-	version(RC, "Z", "v1", "h", NULL, 1);
+	version(RC, "Z", "v1", "h", 1);
 	send(RC "/Z", 1);
-	version(RC, "A", "v2", "h", RC "/Z/www@s1", 2);
+	version(RC, "A", "v2", "h", 2);
 	send(RC "/A", 1);
 	take(RC "/Z", "r", "update");
 	send(RC "/Z", 1);
@@ -515,8 +532,11 @@ main(void)
 	 * the beam leaves one it had not finished. The run keeping 3, the
 	 * lake 5: V3 and V2, past the end of h's line, pruned on the run,
 	 * the latest first, then their copies on the lake, complete or not;
-	 * V1 kept in both, its www as it held it; g's v2 and v3 kept on the
-	 * run's copy, later than V1's v1, for the next roll (O27)
+	 * V1 kept in both; g's v2 and v3 kept on the run's copy, later than
+	 * V1's v1, for the next roll (O27). Y19: h's own data on the lake
+	 * trimmed back to what the run's holds, the run's trimmed by h's
+	 * start as it went back: d3 and d2 gone, d1 kept; the run's own data
+	 * not touched by the prune
 	 */
 	chain(3);
 	take(RC "/V3", "fin", "save");
@@ -526,13 +546,22 @@ main(void)
 	    sh_zfs_inherit(z, LC "/V3@fin", "shtetl:kind", &c.c_err) == 0);
 	take(RC "/V1", "r", "update");
 	send(RC "/V1", 1);
+	own(3);
+	CHECK(sh_zfs_destroy(z, RUN "/data/h@d3", &c.c_err) == 0 &&
+	    sh_zfs_destroy(z, RUN "/data/h/www@d3", &c.c_err) == 0 &&
+	    sh_zfs_destroy(z, RUN "/data/h@d2", &c.c_err) == 0 &&
+	    sh_zfs_destroy(z, RUN "/data/h/www@d2", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h", "d1", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h/www", "d1", &c.c_err) == 0);
 	CHECK(prune(3, 5) == 0 && is(cap_text(&c), ""));
 	CHECK(there(RC "/V1") && !there(RC "/V2") && !there(RC "/V3") &&
 	    there(LC "/V1") && !there(LC "/V2") && !there(LC "/V3"));
 	CHECK(before(RC "/V3", RC "/V2") && before(RC "/V2", LC "/V3") &&
 	    before(LC "/V3", LC "/V2"));
-	CHECK(is(origin(RC "/V1/www"), "") && there(RC "/V1/www@s1") &&
-	    there(RC "/V1/www@r"));
+	CHECK(is(snaps(LAKE "/data/h/www"), "d1 ") &&
+	    is(snaps(LAKE "/data/h"), "d1 ") &&
+	    is(snaps(RUN "/data/h/www"), "d1 ") &&
+	    zfake_local(LAKE "/data/h/www", "shtetl:trim") == NULL);
 	CHECK(there(RF "/g@v1") && there(RF "/g@v2") && there(RF "/g@v3") &&
 	    there(LF "/g@v2") && there(LF "/g@v3"));
 	/*
@@ -544,23 +573,41 @@ main(void)
 	CHECK(prune(3, 5) == 0 && there(RC "/V2"));
 
 	/*
-	 * O22: V1 the lake's alone, pruned from the run with V2's www
-	 * promoted (P4), then brought back as the beam's restore brings it,
-	 * its www a clone of V2's: V3 and V2 pruned, V1's www promoted
-	 * before V2 goes: it holds u1 and s1 and its own r, V2's u2 and s2
-	 * gone with it ("www-U"); every copy past the end gone from the lake
+	 * Y19: a lake copy's snapshot past what the run holds, its
+	 * shtetl:on not yet copied, as the beam leaves a stream it sent
+	 * before the run's trim: past all the same, gone; one the run still
+	 * holds, untagged on the lake, kept; Y21: the keeps take nothing of
+	 * the own data in either space
 	 */
-	chain(3);
-	CHECK(prune(2, 5) == 0 && !there(RC "/V1") &&
-	    is(origin(RC "/V2/www"), ""));
-	back();
-	CHECK(is(origin(RC "/V1/www"), RC "/V2/www@s1"));
-	CHECK(prune(2, 5) == 0 && is(cap_text(&c), ""));
-	CHECK(there(RC "/V1") && !there(RC "/V2") && !there(RC "/V3") &&
-	    there(LC "/V1") && !there(LC "/V2") && !there(LC "/V3"));
-	CHECK(is(origin(RC "/V1/www"), "") && there(RC "/V1/www@u1") &&
-	    there(RC "/V1/www@s1") && there(RC "/V1/www@r") &&
-	    !there(RC "/V1/www@u2") && !there(RC "/V1/www@s2"));
+	chain(2);
+	own(2);
+	CHECK(sh_zfs_inherit(z, LAKE "/data/h/www@d2", "shtetl:on",
+	    &c.c_err) == 0 && sh_zfs_inherit(z, LAKE "/data/h/www@d1",
+	    "shtetl:on", &c.c_err) == 0);
+	CHECK(prune(1, 1) == 0 && is(cap_text(&c), "") &&
+	    is(snaps(LAKE "/data/h/www"), "d1 d2 ") &&
+	    is(snaps(RUN "/data/h/www"), "d1 d2 "));
+	CHECK(sh_zfs_destroy(z, RUN "/data/h/www@d2", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h/www", "d1", &c.c_err) == 0);
+	CHECK(prune(1, 1) == 0 && is(cap_text(&c), "") &&
+	    is(snaps(LAKE "/data/h/www"), "d1 ") &&
+	    is(snaps(LAKE "/data/h"), "d1 d2 "));
+	/*
+	 * Y22, Y15: the lake's trim refused at its rollback, after its
+	 * destroy: said as the prune's refusals are, the marker left on the
+	 * copy; the next line rolls back to the snapshot it names, though
+	 * nothing newer is left, and lets it go
+	 */
+	CHECK(sh_zfs_destroy(z, RUN "/data/h@d2", &c.c_err) == 0 &&
+	    sh_zfs_rollback(z, RUN "/data/h", "d1", &c.c_err) == 0);
+	zfake_fail("rollback");
+	CHECK(prune(1, 1) == -1 &&
+	    is(cap_text(&c), "zfake: rollback failed as asked\n") &&
+	    is(snaps(LAKE "/data/h"), "d1 ") &&
+	    zfake_local(LAKE "/data/h", "shtetl:trim") != NULL);
+	cap_reset(&c);
+	CHECK(prune(1, 1) == 0 && is(cap_text(&c), "") &&
+	    zfake_local(LAKE "/data/h", "shtetl:trim") == NULL);
 
 	/*
 	 * O23: the lake's createtxgs are not the run's: g's v1, v2 and v3
@@ -574,30 +621,13 @@ main(void)
 	take(LF "/g", "v2", "update");
 	take(LF "/g", "v3", "update");
 	send(LF "/g", 0);
-	version(RC, "V1", "v1", "h", NULL, 1);
+	version(RC, "V1", "v1", "h", 1);
 	send(RC "/V1", 1);
-	version(RC, "V3", "v3", "h", RC "/V1/www@s1", 3);
+	version(RC, "V3", "v3", "h", 3);
 	send(RC "/V3", 1);
 	take(RC "/V1", "r", "update");
 	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") && !there(RC "/V3") &&
 	    !there(LC "/V3") && there(LC "/V1"));
-
-	/*
-	 * O24: a promote refused part way: V3 pruned, V2, whose snapshot
-	 * V1's www is a clone of, kept whole, and its copy on the lake with
-	 * it, so the beam has nothing to send back; V3's copy pruned, the
-	 * run holding no V3. The next prune takes it up
-	 */
-	chain(3);
-	CHECK(prune(2, 5) == 0);
-	back();
-	zfake_fail("promote");
-	CHECK(prune(2, 5) == -1 && strstr(cap_text(&c), "promote") != NULL);
-	CHECK(!there(RC "/V3") && there(RC "/V2") && there(RC "/V2/www@s2") &&
-	    !there(LC "/V3") && there(LC "/V2"));
-	cap_reset(&c);
-	CHECK(prune(2, 5) == 0 && !there(RC "/V2") && !there(LC "/V2") &&
-	    is(origin(RC "/V1/www"), ""));
 
 	/*
 	 * O24: a destroy refused on the run: said; nothing of the lake's
@@ -638,7 +668,7 @@ main(void)
 	send(LF "/g", 0);
 	take(LF "/g", "v2", "update");
 	send(LF "/g", 0);
-	version(RC, "A", "v2", "h", NULL, 2);
+	version(RC, "A", "v2", "h", 2);
 	send(RC "/A", 1);
 	{
 		static const struct sh_zprop h = { "shtetl:house", "h" };
@@ -656,7 +686,7 @@ main(void)
 	fresh();
 	foundation();
 	send(LF "/g", 0);
-	version(RC, "V1", "v1", "h", NULL, 1);
+	version(RC, "V1", "v1", "h", 1);
 	send(RC "/V1", 1);
 	gone(RC "/V1");
 	CHECK(prune(2, 5) == 0);
@@ -668,13 +698,13 @@ main(void)
 	send(LF "/g", 0);
 	take(LF "/g", "v2", "update");
 	send(LF "/g", 0);
-	version(RS, "S1", "v1", "box", NULL, 1);
+	version(RS, "S1", "v1", "box", 1);
 	send(RS "/S1", 1);
-	version(RS, "S2", "v2", "box", RS "/S1/www@s1", 2);
+	version(RS, "S2", "v2", "box", 2);
 	send(RS "/S2", 1);
 	CHECK(prune(1, 5) == 0);
 	CHECK(!there(RS "/S1") && there(RS "/S2") &&
-	    there(LAKE "/systems/S1") && is(origin(RS "/S2/www"), ""));
+	    there(LAKE "/systems/S1"));
 
 	/*
 	 * P20: a destroy refused part way: said, -1, what is left left;
