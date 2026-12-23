@@ -385,7 +385,8 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 	}
 	(void) snprintf(top, sizeof (top), "%s/containers/%s",
 	    d->d_benv.be_lake, argv[2]);
-	return (sh_house_restore(h, top, e) != 0);
+	return (sh_house_restore(&d->d_houses, &d->d_nhouses, h, top,
+	    e) != 0);
 }
 
 /* shtetl save CONTAINER: the house's active version saved */

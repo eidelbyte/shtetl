@@ -806,16 +806,16 @@ newest_kind(const char *ds)
 
 /*
  * Family O: web made, its jailconf allow.raw_sockets, then rolled onto
- * V2 with its recipe's jailconf allow.mlock: OLD the previous version,
- * NEW the active; OLD's copy on the lake as the beam leaves it, a
- * stand-in holding its shtetl:house, which is all the house reads.
+ * V2 with its recipe's jailconf allow.mlock, the houses' status WANT
+ * after: OLD the previous version, NEW the active; OLD's copy on the
+ * lake as the beam leaves it, a stand-in holding its shtetl:house,
+ * which is all the house reads.
  */
 static void
-rolled(void)
+onto_v2(const char *want)
 {
 	static const struct sh_zprop h = { "shtetl:house", "web" };
 
-	made();
 	next();
 	relay("config/containers/web.conf", "ver = \"<16\";\n"
 	    "pkg = [ \"nginx\" ];\n"
@@ -823,7 +823,7 @@ rolled(void)
 	    "commands { site = \"echo web\"; }\n"
 	    "jailconf = \"allow.mlock;\";\n");
 	CHECK(roll() == 0);
-	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));
+	CHECK(is(settle(), want));
 	CHECK(sh_zfs_create(z, LC "/15.1-releng-T-web", &h, 1, &c.c_err) ==
 	    0);
 	(void) unlink(scratch_path("fake.log"));
@@ -837,6 +837,13 @@ rolled(void)
 	(void) sleep(1);
 }
 
+static void
+rolled(void)
+{
+	made();
+	onto_v2("house web active 15.1-releng-U-web\n");
+}
+
 /* sh_house_restore of web's version VN on the lake: 0, or -1. */
 static int
 restore(const char *vn)
@@ -845,7 +852,7 @@ restore(const char *vn)
 
 	(void) snprintf(top, sizeof (top), LC "/%s", vn);
 	cap_reset(&c);
-	return (sh_house_restore(house("web"), top, &c.c_err));
+	return (sh_house_restore(&hs, &nh, house("web"), top, &c.c_err));
 }
 
 /* TOP's tree destroyed by hand, children first, snapshots first. */
@@ -916,6 +923,188 @@ lake_only(void)
 	CHECK(sh_zfs_snapshot(z, v, t.n, NULL, 0, &c.c_err) == 0);
 	names_free(&t);
 	relay("containers/15.1-releng-T-web/var/db/shtetl/house.conf", conf);
+}
+
+/*
+ * Family NS (m5-nest): web made, then app on V beside it, requiring
+ * web's www and nesting its own www/app in it; web restarted, as the
+ * queue would when it is next idle; then web rolled onto V2 as family
+ * O has it.
+ */
+static void
+nested(void)
+{
+	made();
+	relay("config/containers/app.conf",
+	    "requires { web { datasets = [ \"www\" ]; } }\n"
+	    "datasets { \"www/app\" {} }\n");
+	app_made();
+	sh_house_next(&hs, &nh, house("web"), config);
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web active 15.1-releng-T-web\n") && is(cap_text(&sys), ""));
+	onto_v2("house app active 15.1-releng-T-app\n"
+	    "house web active 15.1-releng-U-web\n");
+}
+
+/* The four jail lines of a revert of web holding app, in their order. */
+static int
+held_order(void)
+{
+	char l[4][1024];
+	const char *v[5];
+
+	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/app.conf -r app\n",
+	    jails);
+	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/web.conf -r web\n",
+	    jails);
+	(void) snprintf(l[2], sizeof (l[2]), "jail -f %s/web.conf -cm web\n",
+	    jails);
+	(void) snprintf(l[3], sizeof (l[3]), "jail -f %s/app.conf -cm app\n",
+	    jails);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = l[2];
+	v[3] = l[3];
+	v[4] = NULL;
+	return (in_order(slurp("fake.log"), v));
+}
+
+/* Family NS: a revert of web holds app; one of app holds no one. */
+static void
+test_hold(void)
+{
+	static const struct sh_zprop app = { "shtetl:house", "app" };
+	char want[2048], l[4][1024];
+	const char *v[6], *text;
+
+	/*
+	 * NS9: app rolled onto V2, a command gained: it sees web's www and
+	 * its own www/app read-only, in path order, taken away the other
+	 * way round
+	 */
+	nested();
+	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n"
+	    "requires { web { datasets = [ \"www\" ]; } }\n"
+	    "datasets { \"www/app\" {} }\n"
+	    "commands { more = \"echo app\"; }\n");
+	lay("15.1-releng-U-app", "releng/16.0");
+	cap_reset(&c);
+	CHECK(sh_house_roll(&hs, &nh, house("app"), config, NULL,
+	    &c.c_err) == 0);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web active 15.1-releng-U-web\n") && is(cap_text(&sys), ""));
+	(void) snprintf(l[0], sizeof (l[0]), "mount -t nullfs -o ro "
+	    "%s/web/www %s/15.1-releng-U-app/www\n", owns, conts);
+	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs -o ro "
+	    "%s/app/www/app %s/15.1-releng-U-app/www/app\n", owns, conts);
+	(void) snprintf(l[2], sizeof (l[2]), "umount "
+	    "%s/15.1-releng-U-app/www/app\n", conts);
+	(void) snprintf(l[3], sizeof (l[3]), "umount "
+	    "%s/15.1-releng-U-app/www\n", conts);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = "-c echo app\n";
+	v[3] = l[2];
+	v[4] = l[3];
+	v[5] = NULL;
+	CHECK(in_order(slurp("fake.log"), v));
+
+	/*
+	 * NS12: app busy, its upgrade of x, gained by the roll, under way:
+	 * refused, the beam not asked
+	 */
+	cap_reset(&c);
+	CHECK(sh_house_pkg(house("app"), &c.c_err) == 0);
+	CHECK(restore("15.1-releng-T-web") == -1 &&
+	    is(cap_text(&c), "web: app is upgrading\n") && is(rest.top, "") &&
+	    marker(NEW) == NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web active 15.1-releng-U-web\n"));
+	/* the revert's final save named by the second, after the upgrade's */
+	(void) sleep(1);
+
+	/*
+	 * NS11: web reverted: app held from the ask, its acts refused, the
+	 * queue taking nothing for it; NS16: a create that requires web's
+	 * data refused meanwhile
+	 */
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(restore("15.1-releng-T-web") == 0 &&
+	    is(status(), "house app held web\nhouse web restoring beam\n"));
+	cap_reset(&c);
+	CHECK(sh_house_save(house("app"), &c.c_err) == -1 &&
+	    is(cap_text(&c), "app: held\n"));
+	sh_house_next(&hs, &nh, house("app"), config);
+	CHECK(is(status(), "house app held web\nhouse web restoring beam\n"));
+	relay("config/containers/php.conf",
+	    "requires { web { datasets = [ \"www\" ]; } }\n");
+	cap_reset(&c);
+	CHECK(sh_house_create(&hs, &nh, "php", LF "/g", V, &env, config,
+	    &c.c_err) == -1 &&
+	    is(cap_text(&c), "requires.web: web is restoring\n") && nh == 2);
+	/*
+	 * app's jail stopped before web's, web started first, then app by
+	 * a job of its own, its views as they were
+	 */
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web stalled frozen\n") && is(cap_text(&sys), ""));
+	CHECK(held_order());
+	CHECK(times(slurp("logs/app.log"), "# restart\n") == 1);
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/web/www "
+	    "%s/app/www nullfs ro 0 0\";\n\tmount += \"%s/app/www/app "
+	    "%s/app/www/app nullfs rw 0 0\";\n}\n", owns, conts, owns, conts);
+	CHECK(ends(slurp("jails/app.conf"), want));
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/app/www/app "
+	    "%s/web/www/app nullfs ro 0 0\";\n}\n", owns, conts);
+	CHECK(ends(slurp("jails/web.conf"), want));
+
+	/* NS13: the beam refusing: app let go and started again all the same */
+	nested();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, NULL, "refused");
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house web: restore: refused\n") &&
+	    times(slurp("logs/app.log"), "# restart\n") == 1);
+	/* NS13: the final save refused, app's jail stopped already */
+	nested();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("snapshot");
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    strstr(cap_text(&sys), "house web: save: ") != NULL);
+	CHECK(held_order() && times(slurp("logs/app.log"), "# restart\n") == 1);
+	/* NS13: the trim refused, after the update snapshot */
+	nested();
+	CHECK(restore("15.1-releng-T-web") == 0);
+	zfake_fail("rollback");
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web stalled frozen\n") &&
+	    is(cap_text(&sys), "house web: trim: zfake: rollback failed as "
+	    "asked\n"));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -r app\n") != NULL && ends(text, "-cm app\n") &&
+	    times(slurp("logs/app.log"), "# restart\n") == 1);
+
+	/*
+	 * NS14: app reverted: no one held, web's view of app's dataset
+	 * surviving its rollback (P7.5); the beam refusing it, undone
+	 */
+	nested();
+	CHECK(sh_zfs_create(z, LC "/15.1-releng-S-app", &app, 1,
+	    &c.c_err) == 0);
+	cap_reset(&c);
+	CHECK(sh_house_restore(&hs, &nh, house("app"), LC "/15.1-releng-S-app",
+	    &c.c_err) == 0 && is(status(), "house app restoring beam\n"
+	    "house web active 15.1-releng-U-web\n"));
+	rest.done(rest.arg, NULL, "refused");
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house app: restore: refused\n") &&
+	    times(slurp("logs/web.log"), "# restart\n") == 1);
 }
 
 int
@@ -1055,11 +1244,12 @@ main(void)
 	    "%s/15.1-releng-U-web/srv/db\n", conts);
 	(void) snprintf(l[3], sizeof (l[3]), "umount "
 	    "%s/15.1-releng-U-web/www\n", conts);
-	v[0] = l[0];
-	v[1] = l[1];
+	/* sorted by path, srv/db first (m5-nest) */
+	v[0] = l[1];
+	v[1] = l[0];
 	v[2] = "-c echo more\n";
-	v[3] = l[2];
-	v[4] = l[3];
+	v[3] = l[3];
+	v[4] = l[2];
 	v[5] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
 	CHECK(zfake_local(NEW, "readonly") == NULL &&
@@ -2353,6 +2543,8 @@ main(void)
 	    is(user(OLD, "shtetl:stall"), "frozen") && is(cap_text(&sys), ""));
 	restart();
 	CHECK(is(settle(), "house web stalled frozen\n"));
+
+	test_hold();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

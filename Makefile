@@ -141,7 +141,7 @@ $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	$(CC) $(CFLAGS) -c -o $@ src/core/roll.c
 $(BUILD)/commands.o: src/core/commands.c src/core/commands.h \
 	src/core/cascade.h src/core/err.h src/core/jail.h src/core/job.h \
-	src/core/mem.h src/core/root.h src/core/shake.h src/core/tree.h
+	src/core/mem.h src/core/root.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/commands.c
 $(BUILD)/install.o: src/core/install.c src/core/install.h \
 	src/core/cascade.h src/core/err.h src/core/job.h src/core/mem.h \
@@ -160,7 +160,7 @@ $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
 	src/core/tree.h src/core/trim.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
-	src/core/job.h src/core/tree.h
+	src/core/job.h src/core/shake.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/jail.c
 $(BUILD)/resolution.o: src/core/resolution.c src/core/resolution.h \
 	src/core/err.h src/core/mem.h

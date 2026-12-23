@@ -1,0 +1,160 @@
+# m5-nest: data one container shares with another
+
+## What was built
+
+Plan 7.5, the ruling of 2026-12-22 (plan 18, Q-R4) in outline, with
+its details PROPOSAL and Q-N1 to Q-N3 built as their recommendations
+until they are ruled. The author's example is nginx, which gives
+www, and apache, which requires nginx's www and gives its own
+www/apache. tests/MATRIX.md family NS (NS1 to NS16) and row CK25
+were written first (615ab45); CC53 was added when the merge was
+tested. Built on the mac; the box is owed (m5-box, NS15).
+
+1. The language (schema.c). An entry of requires may now be an
+   object as well as true. Its one field, datasets, is a list of
+   dataset paths, each checked as a datasets key is (CK25). The list
+   form, `requires = [ "nginx" ]`, keeps its meaning, a container and
+   none of its data. Across layers, the list form over an entry with
+   datasets keeps the datasets, and datasets given in two files is
+   refused as "already defined", as every field but a dataset's
+   property is (CC53). shtetl show writes the list inside the entry,
+   and house.conf reads it back.
+2. The views (house.c house_views, which replaces own_views). A
+   jail's views are now computed from every house's data below
+   <run>/data. They are the house's own datasets, read-write at a
+   start and read-only in a roll; each dataset that its requires asks
+   for, read-only; and every dataset nested in one it sees,
+   read-only. A dataset is nested in a seen one when its path lies
+   below the seen one's path and it is either of the same house or
+   tagged shtetl:in with that house's name. The rule repeats until
+   nothing more is added, so a chain of nestings is followed. Each
+   source is mounted on the host where it is not, whosever it is, so
+   the houses can start in any order (NS7). The views are sorted by
+   path, which puts each view before any inside it. Two views at one
+   path are refused, "PATH: seen from two datasets" (NS3). A required
+   dataset that the other house does not have on the run, or has only
+   as a placeholder, is refused, "requires.O: D: no such dataset"
+   (NS1).
+3. The tag (house.c make_datasets, nested_in). An own dataset whose
+   path lies below a dataset that its house requires gets shtetl:in,
+   the name of the house whose dataset holds it nearest (NS2). That
+   lets nginx's start find apache's dataset among the run's data
+   without reading apache's recipe. The shtetl:house that each
+   dataset reports is the one inherited from data/H.
+4. The directories (jail.c sh_views_dirs). Each view's directory is
+   made, never through a link, inside the source of the nearest view
+   before it that holds its path, or beneath the root where none does
+   (NS4). For apache that is /data/nginx/www/apache, inside nginx's
+   www on the host. The commands' chroot (cm_dirs) and the jail's
+   block (start_block) both use it, so the create's commands see
+   nginx's www read-only with their own dataset read-write inside it
+   (NS8). commands.c no longer needs shake.h, and jail.c now does.
+5. The restarts (Q-N3, house.c owe_restarts and house_restart). When
+   a create ends well, every other house whose views now include one
+   of the new house's datasets is owed a restart. sh_house_next takes
+   the restart first, before any roll and whether the house is
+   stalled or not: the jail is stopped, the block is written again,
+   and the jail is started, by a job of the house's own, with
+   "# restart" in its log (NS10, NS5). A house that sees none of the
+   new datasets is not restarted (NS6). A house being made is skipped,
+   since its own start computes its views.
+6. The holds (Q-N2, house.c holds, restored, let_go). A revert's ask
+   now takes the list of houses. Every other house whose recipe asks
+   for one of the reverted house's datasets is held. A house being
+   made counts by the recipe its ask resolved, which sh_house_create
+   now keeps (hm_check), and any other house by its active
+   house.conf. A held house shows "house K held H" and refuses what a
+   busy house refuses, "K: held"; the queue takes nothing for it
+   (NS11). The ask is refused while one of those houses is busy, "H:
+   K is upgrading", and nothing is held or asked of the beam then
+   (NS12). The revert's job stops each held jail just before its own.
+   When the revert ends, however it ends, each held house starts
+   again by a job of its own, which stops its jail first where it
+   runs (NS13). A create that requires the data of a house being
+   reverted is refused at its ask, "requires.O: O is restoring"
+   (NS16), which closes the window between that ask and its views. A
+   revert of the nested house holds no one, since a view survives the
+   rollback of its own source (P7.5, NS14). When the daemon stops a
+   revert, its held houses are let go and their jails are left as
+   they are.
+
+## Changes from the plan
+
+- The plan said the cascade would refuse a required dataset that the
+  other recipe does not give. As built, the check reads the run's
+  datasets when the views are computed, at the create and at every
+  start, because the run is authoritative and the other house may
+  have been made from an older recipe. cascade.c is not changed.
+  Plan 7.5 now says so.
+- The plan said each held house stops its jail in a job of its own
+  and the revert waits for them. As built, the revert's own job stops
+  their jails as steps, so that no job waits on another, and each
+  held house starts again in a job of its own. Plan 7.5 now says so.
+- The views are sorted by path instead of the tree's order. Y9's
+  check of a roll's views in check_hroll was changed to the new
+  order (srv/db before www).
+- sh_house_roll's comment in house.h still said that a roll clones
+  the own datasets from the final save, which m5-own-line removed.
+  The comment was fixed here. house.h's opening comment now names
+  the own data and the sharing.
+- check_house's env had no he_lake, which the queue's roll check
+  reads. The daemon always sets it, so the test now does too.
+
+## Findings, not built
+
+1. A house that is rolling when another is reverted is held only if
+   its active house.conf asks for the reverted house's data. If the
+   roll's new recipe adds the requirement, the house is not held, and
+   its start could compute its views while the revert's trim runs.
+   This is a narrow window. A fix would check the roll's recipe as
+   well, and I have not added that branch without asking.
+2. A crash during a revert leaves the trim to the daemon's next
+   start, which starts every house at once. A house that nests in
+   the reverted one may then start before the trim and be stranded
+   as in P7.7. Plan 7.5 already says this, and the startup tree is
+   to order those starts (future work).
+3. If the outer dataset has readonly=on, such as a recipe's
+   `www { readonly = true; }`, the nested house's start cannot make
+   its directory inside it, and that start fails. Nesting needs the
+   outer dataset to be writable on the host.
+4. A held house is restarted even when its jail was never stopped,
+   for example after the beam refused the revert. That costs a few
+   seconds of downtime. I kept one rule rather than a branch on
+   whether the stop step ran.
+5. A house owed a restart whose own act writes its block anyway, such
+   as a roll's start, is still restarted once more when it is next
+   idle. This is harmless.
+6. Every start now reads the tree of every house's data, so the cost
+   of a start grows with the number of houses. With a handful of
+   houses it is nothing.
+7. Once, while I was testing a mutation, check_house failed at its
+   H6 check of the fake pkg's log. That check predates this issue. It
+   did not fail again in 30 runs of the real code, so I have left it.
+
+## Tests
+
+- check_schema test_requires_patches: CK25.
+- check_cascade test_requires: CC53.
+- check_jail: NS4's directories in a view's source, a sibling path
+  that is not nested, and a link refused.
+- check_house test_nest: NS1 (three ways), NS2, NS3, NS4, NS5, NS6,
+  NS7, NS8 and NS10, with the daemon's ask on idle.
+- check_hroll test_hold: NS9 (a roll of the nested house), NS11,
+  NS12, NS13 (the beam's refusal, a failed final save, a failed trim
+  after the update snapshot), NS14 and NS16.
+- I checked that the tests can fail by breaking the code four times.
+  Nested views made read-write fail NS5, a dataset made without
+  shtetl:in fails NS2, a revert that holds no one fails NS11, and
+  held houses let go without a restart fail NS13.
+
+## Verification
+
+make check passes all 21 programs, with doccheck at "39 commands, 17
+examples". make gate is clean on 91 files, and
+tools/xcheck-freebsd.sh passes every source. The box is owed: m5-box
+with a nested pair, NS15.
+
+## Commits
+
+The matrix (615ab45), and this issue's code, tests, docs, plan and
+tracker in one commit after it.

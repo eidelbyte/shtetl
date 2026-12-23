@@ -599,13 +599,19 @@ The language gains a way to require another container's datasets:
 `requires = [ "nginx" ];`, keeps its meaning, which is a container and
 none of its data. A container sees each dataset it requires
 read-only, at the path that the dataset has in its owner's jail. A
-required dataset that the other container's recipe does not give is
-refused when the container is made.
+required dataset that the other house does not have on the run, or
+has only as a placeholder there, is refused when the container is
+made, and at every start. As built, this check reads the run's
+datasets and not the other recipe, because the run is authoritative
+and the other house may have been made from an older recipe.
 
 An own dataset whose path lies below a dataset that its house
 requires is nested in that dataset. apache's www/apache is nested in
 nginx's www. In ZFS it is not nested: it is data/apache/www/apache,
-with data/apache/www a placeholder, beside data/nginx/www. So no walk
+with data/apache/www a placeholder, beside data/nginx/www. It
+carries shtetl:in, the name of the house it is nested in, so that
+nginx's start can find it among the run's data without reading
+apache's recipe. So no walk
 of nginx's datasets reaches apache's, no property of nginx's www is
 inherited by apache's, and a rollback of either one touches only that
 one. The nesting exists only in the jails' views.
@@ -617,7 +623,9 @@ therefore sees its www read-write at /www and apache's dataset
 read-only at /www/apache. apache's jail sees nginx's www read-only at
 /www and its own dataset read-write at /www/apache. A start mounts on
 the host every dataset that its jail's views come from, where it is
-not mounted already, so that the houses can start in any order. A
+not mounted already, so that the houses can start in any order. The
+views are sorted by path, so that each comes before any view inside
+it, and two views at one path are refused. A
 nested view's directory is made in the outer dataset on the host, at
 /data/nginx/www/apache, by the start of each house whose jail has the
 view. That directory is the only thing that one house's start writes
@@ -633,10 +641,14 @@ removes the directory on which a running jail's nested view sits,
 that view can no longer be reached, jail -r cannot unmount it, and the
 jail cannot start again (P7.7). So a revert first stops the jails of
 every house that requires one of the reverted house's datasets, and
-starts them again after its own start (asked as Q-N2). Each of those
-houses stops and starts its jail in a job of its own, and the revert
-waits until all of them have stopped. While a house is held so, it
-takes no roll and refuses what a busy house refuses. A crash between
+starts them again after its own start (asked as Q-N2). As built, the
+revert's own job stops those jails, as steps just before it stops its
+own, so that no job waits on another. When the revert ends, whether
+it succeeded or failed, each held house starts again in a job of its
+own. While a house is held so, it takes no roll and refuses what a
+busy house refuses. A revert is refused while one of those houses is
+busy, and a create that requires the data of a house being reverted
+is refused at its ask. A crash between
 a revert's update snapshot and its start leaves the trim to the
 daemon's next start, which starts every house at once (Q-H1). A house
 that requires the reverted one may then start first, and the trim

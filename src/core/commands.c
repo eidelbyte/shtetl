@@ -19,7 +19,6 @@
 #include "core/job.h"
 #include "core/mem.h"
 #include "core/root.h"
-#include "core/shake.h"
 #include "core/tree.h"
 
 /* A, SEP and B, allocated. */
@@ -178,20 +177,14 @@ cm_return(struct sh_job *j, void *arg, struct sh_err *e)
 	return (r);
 }
 
-/* CM's views' directories made beneath its head, never through a link. */
+/* CM's views' directories made, beneath its head or in a view's source. */
 static int
 cm_dirs(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_commands *cm = arg;
-	size_t i;
 
 	(void) j;
-	for (i = 0; i < cm->cm_nviews; i++) {
-		if (sh_shaken_mkdir(cm->cm_head, cm->cm_views[i].v_rel,
-		    e) != 0)
-			return (-1);
-	}
-	return (0);
+	return (sh_views_dirs(cm->cm_head, cm->cm_views, cm->cm_nviews, e));
 }
 
 void

@@ -38,7 +38,7 @@ enum sh_coll {
 	SH_C_DATASETS,		/* dataset path: true, or properties */
 	SH_C_COMMANDS,		/* label: sh */
 	SH_C_DERIVATIONS,	/* derived path: {source, command} */
-	SH_C_REQUIRES,		/* container name: true */
+	SH_C_REQUIRES,		/* container name: true, or {datasets} */
 	SH_C_PATCHES		/* location: true, or {ref, dir} */
 };
 

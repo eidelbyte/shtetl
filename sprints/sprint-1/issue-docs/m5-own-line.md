@@ -224,4 +224,4 @@ is owed (m5-box).
 ## Commits
 
 The matrix (a3e11e5), and this issue's code, tests, docs, plan and
-tracker in one commit after it.
+tracker in one commit after it (1ecf0b3).

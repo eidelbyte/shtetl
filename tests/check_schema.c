@@ -294,7 +294,7 @@ test_commands(void)
 	bad("derivations { x = false; }", C, "dropping values is illegal");
 }
 
-/* CK16, CK17: requires, and patch sources. */
+/* CK16, CK17, CK25: requires, and patch sources. */
 static void
 test_requires_patches(void)
 {
@@ -309,7 +309,18 @@ test_requires_patches(void)
 	/* N16 */
 	bad("requires = [ \"123\" ];", C, "requires[0]: invalid container "
 	    "name: digits only");
-	bad("requires { db { x = 1; } }", C, "requires.db: must be true");
+	/* CK25: another container's datasets (m5-nest) */
+	ok("requires { nginx { datasets = [ \"www\", \"usr/local\" ]; } }", C);
+	ok("requires { nginx { datasets = [ ]; } db = true; }", C);
+	bad("requires { db { x = 1; } }", C, "requires.db.x: invalid key");
+	bad("requires { db { datasets = \"www\"; } }", C,
+	    "requires.db.datasets: must be a list of dataset paths");
+	bad("requires { db { datasets = [ \"/www\" ]; } }", C,
+	    "requires.db.datasets[0]: invalid dataset path");
+	bad("requires { db { datasets = [ 1 ]; } }", C,
+	    "requires.db.datasets[0]: must be a quoted string");
+	bad("requires { db = \"x\"; }", C, "requires.db: must be true or an "
+	    "object");
 
 	ok("patches = [ \"github.com/eidelbyte/freebsd-patches\", "
 	    "\"https://git.example.org/p.git\", \"patches/generic\" ];", F);

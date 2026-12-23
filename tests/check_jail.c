@@ -1,12 +1,14 @@
 /*
- * Family N of tests/MATRIX.md, N1 - N6 and N19, and Y11's block
- * (m5-own-line): a container's jail's block and its steps
+ * Family N of tests/MATRIX.md, N1 - N6 and N19, Y11's block
+ * (m5-own-line) and NS4's directories (m5-nest): a container's jail's
+ * block, its views' directories and its steps
  * (src/core/jail.h). jail(8) and jls(8) are tests/bin's, which log
  * their words. Where the block's jailconf comes from is check_house's.
  */
 
 #include <sys/types.h>
 #include <sys/event.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 
 #include "check.h"
@@ -192,6 +194,52 @@ main(void)
 	    "\tmount += \"/data/web/www /containers/web/www nullfs rw 0 0\";\n"
 	    "\tmount += \"/data/app/www/app /containers/web/www/app nullfs ro"
 	    " 0 0\";\n}\n"));
+
+	/*
+	 * NS4: each view's directory beneath the root, or in the source of
+	 * the nearest view before it that holds its path: www/apache in
+	 * www's, www-old beside www held by none; a link on the way refused
+	 */
+	{
+		char root[1024], www[1024], old[1024], ap[1024];
+		struct sh_view v[3];
+		struct stat st;
+
+		(void) snprintf(root, sizeof (root), "%s",
+		    scratch_path("vroot"));
+		(void) snprintf(www, sizeof (www), "%s",
+		    scratch_path("vsrc/www"));
+		(void) snprintf(old, sizeof (old), "%s",
+		    scratch_path("vsrc/old"));
+		(void) snprintf(ap, sizeof (ap), "%s",
+		    scratch_path("vsrc/apache"));
+		CHECK(mkdir(root, 0755) == 0 &&
+		    mkdir(scratch_path("vsrc"), 0755) == 0 &&
+		    mkdir(www, 0755) == 0 && mkdir(old, 0755) == 0 &&
+		    mkdir(ap, 0755) == 0);
+		v[0].v_src = www;
+		v[0].v_rel = "www";
+		v[1].v_src = old;
+		v[1].v_rel = "www-old";
+		v[2].v_src = ap;
+		v[2].v_rel = "www-old/x";
+		cap_reset(&c);
+		CHECK(sh_views_dirs(root, v, 3, &c.c_err) == 0);
+		CHECK(stat(scratch_path("vroot/www"), &st) == 0 &&
+		    stat(scratch_path("vroot/www-old"), &st) == 0 &&
+		    stat(scratch_path("vsrc/old/x"), &st) == 0 &&
+		    stat(scratch_path("vroot/www-old/x"), &st) != 0);
+		v[1].v_src = ap;
+		v[1].v_rel = "www/apache";
+		CHECK(sh_views_dirs(root, v, 2, &c.c_err) == 0);
+		CHECK(stat(scratch_path("vsrc/www/apache"), &st) == 0 &&
+		    S_ISDIR(st.st_mode) &&
+		    stat(scratch_path("vroot/www/apache"), &st) != 0);
+		CHECK(symlink("/tmp", scratch_path("vsrc/www/l")) == 0);
+		v[1].v_rel = "www/l/x";
+		CHECK(sh_views_dirs(root, v, 2, &c.c_err) == -1 &&
+		    strcmp(cap_text(&c), "l: a link\n") == 0);
+	}
 
 	/* N5: the start's and the stop's children, both named jail */
 	CHECK((logf = open_memstream(&logbuf, &loglen)) != NULL);

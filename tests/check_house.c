@@ -35,9 +35,7 @@ static struct cap c;
 static struct cap sys;		/* the houses' error sink, syslog's */
 static struct sh_zfs *z;
 static struct sh_houseenv env;
-static struct sh_house **hs;
-static size_t nh;
-static char config[1024], conts[1024], logdir[1024], resolv[1024];
+static char conts[1024], logdir[1024], resolv[1024];
 static char jails[1024], store[1024], owns[1024];
 
 /* How often the beam was told a version or a snapshot was made. */
@@ -55,6 +53,21 @@ static void
 idle_none(void *arg)
 {
 	(void) arg;
+}
+
+static struct sh_house **hs;
+static size_t nh;
+static char config[1024];
+
+/* A house idle again: every house asked to take the next (m5-nest). */
+static void
+idle_next(void *arg)
+{
+	size_t i;
+
+	(void) arg;
+	for (i = 0; i < nh; i++)
+		sh_house_next(&hs, &nh, hs[i], config);
 }
 
 /* The pull asked, for the test to deliver. */
@@ -100,6 +113,37 @@ static int
 is(const char *a, const char *b)
 {
 	return (a != NULL && strcmp(a, b) == 0);
+}
+
+static int
+ends(const char *text, const char *end)
+{
+	return (text != NULL && strlen(text) >= strlen(end) &&
+	    strcmp(text + strlen(text) - strlen(end), end) == 0);
+}
+
+/* Whether TEXT holds each of the NULL-ended LINES, in their order. */
+static int
+in_order(const char *text, const char *const *lines)
+{
+	const char *at = text;
+
+	for (; at != NULL && *lines != NULL; lines++) {
+		if ((at = strstr(at, *lines)) != NULL)
+			at += strlen(*lines);
+	}
+	return (at != NULL);
+}
+
+/* How many times TEXT holds S. */
+static int
+times(const char *text, const char *s)
+{
+	int n = 0;
+
+	for (; text != NULL && (text = strstr(text, s)) != NULL; text++)
+		n++;
+	return (n);
 }
 
 /* Names, as a walk finds them. */
@@ -448,6 +492,186 @@ create(const char *name)
 	    &c.c_err));
 }
 
+/* NAME made on g at V, the pull delivered: the houses' status. */
+static const char *
+make(const char *name)
+{
+	char vn[300];
+
+	CHECK(create(name) == 0);
+	(void) snprintf(vn, sizeof (vn), "15.1-releng-T-%s", name);
+	lay(vn);
+	deliver(NULL);
+	return (settle());
+}
+
+/*
+ * Family NS (m5-nest, plan 7.5): nginx gives www; apache requires it
+ * and nests its own www/apache in it; php requires it and has no data.
+ */
+static void
+test_nest(void)
+{
+	char want[4096], l[6][1024], path[1024];
+	const char *v[8], *text;
+	struct stat st;
+
+	(void) scratch_write("config/containers/nginx.conf",
+	    "datasets { www {} }\ncommands { site = \"echo nginx\"; }\n");
+	(void) scratch_write("config/containers/apache.conf",
+	    "requires { nginx { datasets = [ \"www\" ]; } }\n"
+	    "datasets { \"www/apache\" {} }\n"
+	    "commands { site = \"echo apache\"; }\n");
+	(void) scratch_write("config/containers/php.conf",
+	    "requires { nginx { datasets = [ \"www\" ]; } }\n");
+	(void) scratch_write("config/containers/lost.conf",
+	    "requires { nginx { datasets = [ \"logs\" ]; } }\n");
+	(void) scratch_write("config/containers/ghost.conf", "\n");
+	(void) scratch_write("config/containers/haunt.conf",
+	    "requires { ghost { datasets = [ \"www\" ]; } }\n");
+	(void) scratch_write("config/containers/hollow.conf",
+	    "requires { apache { datasets = [ \"www\" ]; } }\n");
+	(void) scratch_write("config/containers/twice.conf",
+	    "requires { nginx { datasets = [ \"www\" ]; } }\n"
+	    "datasets { www {} }\n");
+	env.he_idle = idle_next;
+	fresh();
+	CHECK(is(make("nginx"), "house nginx active 15.1-releng-T-nginx\n"));
+
+	/*
+	 * NS1: a dataset nginx does not give, a house that is not there,
+	 * a placeholder: refused before the commands, nothing left
+	 */
+	cap_reset(&sys);
+	CHECK(is(make("lost"), "house nginx active 15.1-releng-T-nginx\n") &&
+	    is(cap_text(&sys), "house lost: datasets: requires.nginx: logs: "
+	    "no such dataset\n") && !there(RUN "/data/lost") &&
+	    !there(RC "/15.1-releng-T-lost"));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "15.1-releng-T-lost") == NULL);
+	cap_reset(&sys);
+	CHECK(is(make("haunt"), "house nginx active 15.1-releng-T-nginx\n") &&
+	    is(cap_text(&sys), "house haunt: datasets: requires.ghost: www: "
+	    "no such dataset\n") && !there(RUN "/data/haunt"));
+
+	/*
+	 * NS2: apache's www/apache below its placeholder www, shtetl:in
+	 * nginx; nothing of it below data/nginx but the view's directory
+	 */
+	(void) unlink(scratch_path("fake.log"));
+	cap_reset(&sys);
+	CHECK(is(make("apache"), "house apache active 15.1-releng-T-apache\n"
+	    "house nginx active 15.1-releng-T-nginx\n") &&
+	    is(cap_text(&sys), ""));
+	CHECK(is(native(RUN "/data/apache/www", "canmount"), "off") &&
+	    is(native(RUN "/data/apache/www/apache", "canmount"), "noauto") &&
+	    is(zfake_local(RUN "/data/apache/www/apache", "shtetl:in"),
+	    "nginx") && zfake_local(RUN "/data/apache/www", "shtetl:in") ==
+	    NULL && !there(RUN "/data/nginx/www/apache"));
+	(void) snprintf(path, sizeof (path), "%s/nginx/www/apache", owns);
+	CHECK(stat(path, &st) == 0 && S_ISDIR(st.st_mode));
+	/*
+	 * NS8: its commands see nginx's www read-only, then their own
+	 * read-write inside it; taken away the other way round
+	 */
+	(void) snprintf(l[0], sizeof (l[0]), "mount -t nullfs -o ro "
+	    "%s/nginx/www %s/15.1-releng-T-apache/www\n", owns, conts);
+	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs "
+	    "%s/apache/www/apache %s/15.1-releng-T-apache/www/apache\n", owns,
+	    conts);
+	(void) snprintf(l[2], sizeof (l[2]), "umount "
+	    "%s/15.1-releng-T-apache/www/apache\n", conts);
+	(void) snprintf(l[3], sizeof (l[3]), "umount "
+	    "%s/15.1-releng-T-apache/www\n", conts);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = "-c echo apache\n";
+	v[3] = l[2];
+	v[4] = l[3];
+	v[5] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
+	/* NS4: its jail's views, in path order, the directory in nginx's */
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
+	    "%s/apache/www nullfs ro 0 0\";\n\tmount += \"%s/apache/www/apache "
+	    "%s/apache/www/apache nullfs rw 0 0\";\n}\n", owns, conts, owns,
+	    conts);
+	CHECK(ends(block("apache"), want));
+	CHECK(stat(scratch_path("containers/apache/www"), &st) == 0 &&
+	    S_ISDIR(st.st_mode) &&
+	    stat(scratch_path("containers/apache/www/apache"), &st) != 0);
+	/*
+	 * NS10, NS5: nginx restarted when next idle, by a job of its own:
+	 * its jail stopped, its block written again with apache's dataset
+	 * read-only inside its own www, its jail started
+	 */
+	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/apache.conf -cm "
+	    "apache\n", jails);
+	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/nginx.conf -r "
+	    "nginx\n", jails);
+	(void) snprintf(l[2], sizeof (l[2]), "jail -f %s/nginx.conf -cm "
+	    "nginx\n", jails);
+	v[0] = l[0];
+	v[1] = l[1];
+	v[2] = l[2];
+	v[3] = NULL;
+	CHECK(in_order(slurp("fake.log"), v));
+	CHECK(times(slurp("logs/nginx.log"), "# restart\n") == 1);
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
+	    "%s/nginx/www nullfs rw 0 0\";\n\tmount += \"%s/apache/www/apache "
+	    "%s/nginx/www/apache nullfs ro 0 0\";\n}\n", owns, conts, owns,
+	    conts);
+	CHECK(ends(block("nginx"), want));
+
+	/* NS6: php sees nginx's www and apache's in it; no one restarted */
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(is(make("php"), "house apache active 15.1-releng-T-apache\n"
+	    "house nginx active 15.1-releng-T-nginx\n"
+	    "house php active 15.1-releng-T-php\n") && is(cap_text(&sys), ""));
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
+	    "%s/php/www nullfs ro 0 0\";\n\tmount += \"%s/apache/www/apache "
+	    "%s/php/www/apache nullfs ro 0 0\";\n}\n", owns, conts, owns,
+	    conts);
+	CHECK(ends(block("php"), want));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -r ") == NULL &&
+	    times(slurp("logs/nginx.log"), "# restart\n") == 1 &&
+	    times(slurp("logs/apache.log"), "# restart\n") == 0);
+
+	/*
+	 * NS3: an own dataset where a required one is seen; NS1: a
+	 * placeholder required
+	 */
+	cap_reset(&sys);
+	(void) make("twice");
+	CHECK(is(cap_text(&sys), "house twice: datasets: www: seen from two "
+	    "datasets\n") && !there(RUN "/data/twice") &&
+	    !there(RC "/15.1-releng-T-twice"));
+	cap_reset(&sys);
+	(void) make("hollow");
+	CHECK(is(cap_text(&sys), "house hollow: datasets: requires.apache: "
+	    "www: no such dataset\n") && !there(RUN "/data/hollow"));
+
+	/*
+	 * NS7: started again with the data unmounted on the host: each
+	 * start mounts what its views come from, whosever it is
+	 */
+	CHECK(sh_zfs_unmount(z, RUN "/data/nginx/www", &c.c_err) == 0 &&
+	    sh_zfs_unmount(z, RUN "/data/apache/www/apache", &c.c_err) == 0);
+	cap_reset(&sys);
+	restart();
+	CHECK(is(settle(), "house apache active 15.1-releng-T-apache\n"
+	    "house nginx active 15.1-releng-T-nginx\n"
+	    "house php active 15.1-releng-T-php\n") && is(cap_text(&sys), ""));
+	(void) snprintf(want, sizeof (want), "%s/nginx/www", owns);
+	CHECK(sh_zfs_mounted(z, RUN "/data/nginx/www", path, sizeof (path),
+	    &c.c_err) == 1 && is(path, want));
+	(void) snprintf(want, sizeof (want), "%s/apache/www/apache", owns);
+	CHECK(sh_zfs_mounted(z, RUN "/data/apache/www/apache", path,
+	    sizeof (path), &c.c_err) == 1 && is(path, want));
+	CHECK(strstr(block("php"), "/apache/www/apache ") != NULL);
+	env.he_idle = idle_none;
+}
+
 int
 main(void)
 {
@@ -483,6 +707,7 @@ main(void)
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
+	env.he_lake = LAKE;
 	env.he_run = RUN;
 	(void) snprintf(resolv, sizeof (resolv), "%s",
 	    scratch_path("resolv.conf"));
@@ -960,6 +1185,8 @@ main(void)
 	CHECK(is(settle(), "") && nh == 0 && !there(RC "/" VWEB) &&
 	    !there(RUN "/data/web"));
 	CHECK(strstr(cap_text(&sys), "house web: snapshot: ") != NULL);
+
+	test_nest();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

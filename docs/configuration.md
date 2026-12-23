@@ -567,6 +567,61 @@ A container's containers that must exist before it:
 `requires = [ "nginx" ];`. Each is a container recipe that exists,
 and not the container itself (section 7).
 
+An entry can also ask for another container's own data:
+`requires { nginx { datasets = [ "www" ]; } }`. Each path in the
+list is a dataset that the other container's recipe gives as its own
+data (plan 7.5). The jail sees it read-only, at the same path it has
+in the other container's jail. A container's own dataset whose path
+lies below one it requires, such as `www/apache` below nginx's
+`www`, is nested in it. In ZFS it is not nested: it lives at
+`<run>/data/apache/www/apache`, beside nginx's data, and it is tagged
+`shtetl:in nginx`. In the jails it is: every jail that sees nginx's
+`www` also sees `www/apache` inside it, read-write for apache and
+read-only for every other container. Each start makes the directory
+`apache` inside nginx's `www` on the host, since a view inside
+another is mounted on a directory of the outer one.
+
+When a container is made, a required dataset that the other house
+does not have on the run, or that is only a placeholder there, is
+refused, and so are two datasets that would be seen at one path.
+Once a nested container is made, every other container whose jail
+sees its data is restarted when it is next idle, so that its jail
+gets the new view. A revert of a container first stops the jail of
+every container that requires its data, which shows `held` in
+`shtetl status` meanwhile, and starts each one again after its own
+start. Who may write inside the shared data is left to the files'
+owners and modes, which the create's commands set; nginx and apache
+both run as `www`, uid 80 in the base system.
+
+<!-- example: requires-data -->
+
+```ucl
+# containers/nginx.conf
+datasets { www {} }
+```
+
+```ucl
+# containers/apache.conf
+requires { nginx { datasets = [ "www" ]; } }
+datasets { "www/apache" {} }
+```
+
+```console
+$ shtetl show containers/apache
+# containers/apache.conf: a container's recipe, its layers merged
+# layers, nearest last: containers/apache.conf
+requires {
+    nginx {  # containers/apache.conf
+        datasets = [
+            "www"  # containers/apache.conf
+        ]
+    }
+}
+datasets {
+    "www/apache" {}  # containers/apache.conf
+}
+```
+
 ### jailconf
 
 Text: the jail's options. shtetl writes the jail's block itself,

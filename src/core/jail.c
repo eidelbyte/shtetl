@@ -10,6 +10,7 @@
 #include "core/err.h"
 #include "core/jail.h"
 #include "core/job.h"
+#include "core/shake.h"
 #include "core/tree.h"
 
 int
@@ -72,4 +73,29 @@ sh_jail_stop(struct sh_job *j, const char *file, const char *name)
 	const char *argv[] = { "sh", "-c", script, "sh", name, file, NULL };
 
 	sh_job_child(j, "jail", argv);
+}
+
+int
+sh_views_dirs(const char *root, const struct sh_view *views, size_t n,
+    struct sh_err *e)
+{
+	const char *dir, *rel;
+	size_t i, k, len;
+
+	for (i = 0; i < n; i++) {
+		dir = root;
+		rel = views[i].v_rel;
+		for (k = i; k > 0; k--) {
+			len = strlen(views[k - 1].v_rel);
+			if (strncmp(views[i].v_rel, views[k - 1].v_rel,
+			    len) == 0 && views[i].v_rel[len] == '/') {
+				dir = views[k - 1].v_src;
+				rel = views[i].v_rel + len + 1;
+				break;
+			}
+		}
+		if (sh_shaken_mkdir(dir, rel, e) != 0)
+			return (-1);
+	}
+	return (0);
 }

@@ -924,25 +924,30 @@
     "epic": "houses",
     "milestone": "M5",
     "expected_changed_files": [
+      "Makefile",
       "src/core/schema.c",
       "src/core/schema.h",
-      "src/core/cascade.c",
+      "src/core/jail.c",
+      "src/core/jail.h",
+      "src/core/commands.c",
       "src/core/house.c",
       "src/core/house.h",
       "src/core/daemon.c",
-      "src/core/jail.c",
       "tests/check_schema.c",
       "tests/check_cascade.c",
+      "tests/check_jail.c",
       "tests/check_house.c",
       "tests/check_hroll.c",
-      "tests/check_daemon.c",
       "tests/MATRIX.md",
-      "docs/configuration.md"
+      "docs/configuration.md",
+      "sprints/sprint-1/implementation-plan.md",
+      "sprints/sprint-1/issue-docs/m5-nest.md",
+      "sprints/sprint-1/issue-docs/m5-own-line.md"
     ],
     "provides": "One container's data shared with another and nested in it by views alone, with a revert of the outer one that stops and starts the inner one around it.",
     "estimated_size": "large",
-    "completed": "not-started",
-    "note": "2026-12-22: filed from the ruling of Q-R4 (plan 18), the author's nginx and apache: \"apache would require nginx (require container dependency) and www (require dataset dependency) and would have its own dataset www/apache\". Q-N1, Q-N2 and Q-N3 are open; it builds the recommendations until they are ruled."
+    "completed": "testing",
+    "note": "2026-12-22: filed from the ruling of Q-R4 (plan 18), the author's nginx and apache: \"apache would require nginx (require container dependency) and www (require dataset dependency) and would have its own dataset www/apache\". Q-N1, Q-N2 and Q-N3 are open; it builds the recommendations until they are ruled. 2026-12-22: built (sprints/sprint-1/issue-docs/m5-nest.md). make check, gate and xcheck-freebsd pass. As built, a required dataset is checked against the run's datasets at the create and at every start, not by the cascade, and the revert's own job stops the held jails before its own; each held house starts again by a job of its own when the revert ends. The box is owed (m5-box: NS15)."
   },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",

@@ -12,6 +12,8 @@
 #ifndef	SH_JAIL_H
 #define	SH_JAIL_H
 
+#include <stddef.h>
+
 #include "core/err.h"
 #include "core/job.h"
 #include "core/tree.h"
@@ -50,5 +52,15 @@ int sh_jail_write(const char *file, const char *name, const char *path,
  */
 void sh_jail_start(struct sh_job *j, const char *file, const char *name);
 void sh_jail_stop(struct sh_job *j, const char *file, const char *name);
+
+/*
+ * The directory each of the N VIEWS, sorted by path, is mounted on,
+ * made where it is missing, never through a link (sh_shaken_mkdir):
+ * in the source of the nearest view before it that holds its path, the
+ * directory that view shows there (m5-nest, plan 7.5), or, where none
+ * does, beneath ROOT. Refused as sh_shaken_mkdir refuses.
+ */
+int sh_views_dirs(const char *root, const struct sh_view *views, size_t n,
+    struct sh_err *e);
 
 #endif	/* SH_JAIL_H */

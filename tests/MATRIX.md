@@ -431,6 +431,7 @@ spelling.
 | CC50 | commands: the shaken blocks' pieces keyed by their files; the default's piece given again, alike, one piece | covered: check_cascade.c test_stack |
 | CC51 | a dataset property the house gives again overrides the foundation's, with a warning; a derivation the default gives again, alike, says nothing | covered: check_cascade.c test_stack |
 | CC52 | a house's ver the foundation's cannot meet: refused naming the foundation version | covered: check_cascade.c test_stack |
+| CC53 | requires with another container's datasets across layers (m5-nest): the list form over an entry with datasets keeps them; datasets given again in another file refused, "already defined in F", as any field but a dataset's property is | covered: check_cascade.c test_requires |
 
 ### CW: what show prints (src/core/show.c)
 
@@ -1477,9 +1478,10 @@ taken by another dataset}; the other houses {idle, busy}.
 | NS7 | a start | every dataset its views come from mounted on the host where it is not, whatever house it is, so the houses start in any order | tests/check_house.c |
 | NS8 | the nested house's create commands | the same views as its jail, its own read-write and the rest read-only, the nested view's directory made in the outer dataset first | tests/check_house.c |
 | NS9 | a roll's commands and derivations | every view read-only, its own included (Y9) | tests/check_hroll.c |
-| NS10 | a nested create (Q-N3) | each other house whose jail sees one of the new house's datasets restarted, when it is next idle, by a job of its own: its jail stopped, its block written again with the new view, its jail started; one busy at the create's end restarted at its act's end | tests/check_house.c |
+| NS10 | a nested create (Q-N3) | each other house whose jail sees one of the new house's datasets owed a restart, taken when the daemon next asks it to take the next version (sh_house_next): its jail stopped, its block written again with the new view, its jail started, "# restart" in its log; a house that sees none of them not restarted | tests/check_house.c, an idle house; a house busy at the create's end is asked at its act's end, as every house is, and is not tested apart |
 | NS11 | a revert of the outer house (Q-N2) | from the ask, every house that requires one of its datasets held: "house H held O", its acts refused "H: held", the queue taking nothing for it; the revert's job stops each held house's jail before its own; after its own start, each held house started again by a job of its own (trim, block, jail -cm) and active | tests/check_hroll.c |
 | NS12 | a revert of the outer house with a house that requires its data busy | refused, "O: H is rolling", nothing asked of the beam | tests/check_hroll.c |
 | NS13 | a revert of the outer house that fails: the beam's refusal, a step before the update snapshot, one after | each held house let go and started again by a job of its own, after the reverted house's own start or its undoing | tests/check_hroll.c |
 | NS14 | a revert of the nested house | nothing held: the outer jail's view of the nested dataset survives its rollback (P7.5) | tests/check_hroll.c |
 | NS15 | the box: a nested pair made, the outer house reverted to a snapshot from before the nested directory existed (P7.7) | the nested house's jail stopped before the rollback and started after, both jails up, both views there | tests/box/build.sh (m5-box) |
+| NS16 | a create that requires a dataset of a house being reverted | refused at the ask, "requires.O: O is restoring", nothing made | tests/check_hroll.c |

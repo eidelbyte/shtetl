@@ -74,8 +74,8 @@ static const struct cdesc {
 	[SH_C_COMMANDS] = { "label", sh_syn_label, 0, E_STR, "a string" },
 	[SH_C_DERIVATIONS] = { "path", sh_syn_relpath, 0, E_OBJ,
 	    "an object" },
-	[SH_C_REQUIRES] = { "container name", sh_syn_name, 1, E_TRUE,
-	    "true" },
+	[SH_C_REQUIRES] = { "container name", sh_syn_name, 1,
+	    E_TRUE | E_OBJ, "true or an object" },
 	[SH_C_PATCHES] = { "patch location", cd_location, 1,
 	    E_TRUE | E_OBJ, "true or an object" }
 };
@@ -259,8 +259,30 @@ sh_schema_props(const struct sh_node *props, const char *file,
 }
 
 /*
- * The fields of a derivation, or of a patch source. A derivation is
- * given whole, in one file.
+ * A required container's datasets (m5-nest, plan 7.5): a list of
+ * dataset paths, each as a datasets key is.
+ */
+static void
+sc_required(struct sc *x, const struct sh_node *v)
+{
+	size_t i, was;
+
+	if (v->sn_type != SH_ARRAY) {
+		sc_type(x, "a list of dataset paths", v, 0);
+		return;
+	}
+	for (i = 0; i < v->sn_arr.ar_n; i++) {
+		was = sh_path_index(&x->sc_path, i);
+		if (sc_string(x, v->sn_arr.ar_v[i]))
+			(void) sc_syn(x, "dataset path",
+			    sh_syn_dataset(v->sn_arr.ar_v[i]->sn_str));
+		sh_path_pop(&x->sc_path, was);
+	}
+}
+
+/*
+ * The fields of a derivation, of a patch source, or of a required
+ * container. A derivation is given whole, in one file.
  */
 static void
 sc_fields(struct sc *x, enum sh_coll coll, const struct sh_node *entry)
@@ -278,6 +300,9 @@ sc_fields(struct sc *x, enum sh_coll coll, const struct sh_node *entry)
 		} else if (coll == SH_C_DERIVATIONS &&
 		    strcmp(pr->pr_key, "command") == 0) {
 			(void) sc_string(x, pr->pr_val);
+		} else if (coll == SH_C_REQUIRES &&
+		    strcmp(pr->pr_key, "datasets") == 0) {
+			sc_required(x, pr->pr_val);
 		} else if (coll == SH_C_PATCHES &&
 		    strcmp(pr->pr_key, "dir") == 0) {
 			sc_relpath(x, pr->pr_val, "path");

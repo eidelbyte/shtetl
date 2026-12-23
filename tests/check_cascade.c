@@ -980,6 +980,37 @@ test_stack(void)
 	free(text);
 }
 
+/*
+ * CC53: requires with another container's datasets (m5-nest): a list
+ * of names over an entry with fields keeps the fields; the field given
+ * again, refused, as any field but a dataset's property is
+ */
+static void
+test_requires(void)
+{
+	static const char *const rq[] = {
+		"shtetl.conf", "\n",
+		"containers/nginx.conf", "datasets { www {} logs {} }\n",
+		"common/r.conf",
+		"requires { nginx { datasets = [ \"www\" ]; } }\n",
+		"containers/a.conf",
+		"import = \"common/r.conf\";\nrequires = [ \"nginx\" ];\n",
+		"containers/b.conf",
+		"import = \"common/r.conf\";\n"
+		"requires { nginx { datasets = [ \"logs\" ]; } }\n",
+		NULL
+	};
+	const struct sh_node *ds;
+
+	resolves(mkroot("rq", rq), "containers/a");
+	ds = sh_obj_get(sh_obj_get(M("requires"), "nginx"), "datasets");
+	CHECK(ds != NULL && ds->sn_type == SH_ARRAY && ds->sn_arr.ar_n == 1 &&
+	    is(ds->sn_arr.ar_v[0]->sn_str, "www"));
+	CHECK(wc.c_err.se_count == 0);
+	refused(root, "containers/b", "containers/b.conf: "
+	    "requires.nginx.datasets: already defined in common/r.conf");
+}
+
 int
 main(void)
 {
@@ -996,6 +1027,7 @@ main(void)
 	test_targets();
 	test_layer_errors();
 	test_patches();
+	test_requires();
 	test_default();
 	test_site_checked();
 	test_blocks();
