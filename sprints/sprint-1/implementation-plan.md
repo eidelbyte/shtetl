@@ -353,11 +353,17 @@ it was active, and the newest of them is that version's last state.
 
 A house's start trims its own data before its jail starts (PROPOSAL,
 the implementer's). Every snapshot of its own datasets whose
-`shtetl:on` names a foundation version later than the active
-version's origin is destroyed, newest first, and each dataset is then
-rolled back to its newest remaining snapshot. A foundation version is
-later when the run's copy of the foundation holds its guid at a
-greater createtxg, which is how the house's line judges versions
+`shtetl:on` names a foundation version later than the active version's
+origin is destroyed, newest first, and each dataset is then rolled
+back to its newest remaining snapshot. Before it destroys anything of
+a dataset, the trim names on that dataset, `shtetl:trim`, the guid of
+the snapshot it will roll back to, and it lets the name go after the
+rollback. A crash between the destroys and the rollback therefore
+leaves the next start what it needs to finish, and a start that finds
+nothing past the line rolls nothing back, so that a jail which ran on
+through a restart of the daemon keeps what it wrote. A foundation
+version is later when the run's copy of the foundation holds its guid
+at a greater createtxg, which is how the house's line judges versions
 (8.2). A guid that the run's copy does not hold names an older
 version, because the copy keeps every version from the active
 version's origin forward (8.2). Only a revert leaves anything to trim
