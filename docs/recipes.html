@@ -234,7 +234,7 @@ jailconf {
 <section class="field" id="c-datasets">
 <div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
 <dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
-<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>.</p>
+<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>. shtetl makes the datasets in path order, so <code>www</code> is made before <code>www/x</code> whatever order the recipe gives them in.</p>
 <div class="code ucl wide"><pre>datasets {
     tmp {}
     "usr/local" {}
@@ -267,7 +267,7 @@ datasets {
     "www/apache" {}  # containers/apache.conf
 }</pre></div>
 <ul>
-<li>When apache is made, shtetl refuses a required dataset that nginx does not have on the run, and it refuses two datasets that would be seen at the same path.</li>
+<li>When apache is made, shtetl first checks that nginx has every dataset apache requires on the run, and refuses apache before it makes any dataset of apache's own if one is missing. It also refuses two datasets that would be seen at the same path.</li>
 <li>Once apache is made, nginx's jail is restarted the next time nginx is idle, so that it gets the new view.</li>
 <li>When nginx is reverted with <code>shtetl restore</code>, apache's jail is stopped first and started again afterwards. <code>shtetl status</code> shows apache as <code>held</code> meanwhile. This keeps apache safe even when nginx goes back to a snapshot taken before the <code>apache</code> directory existed.</li>
 <li>Only the container that owns a dataset can write to it. Every other container that sees it can only read it. A change to nginx's <code>www</code> is made by nginx's own recipe, in its commands. Inside a dataset, the files' owners and modes decide as they do anywhere, and the create's commands can set them. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>

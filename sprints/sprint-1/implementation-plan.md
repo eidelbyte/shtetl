@@ -169,6 +169,8 @@ foundation does not have, such as nginx's www. Each house has one
 place there, data/<house>, which is a placeholder. Below it there is
 one dataset for each of the house's own datasets, at the path that
 its recipe gives, with placeholders for the directories between.
+They are made in path order, a parent before its children, as a
+foundation's are (ruled 2026-12-23, 18).
 These datasets belong to no version. A roll never copies them, the
 prune never destroys them, and each one keeps a single line of
 snapshots for the life of the house (7.1). On the run they are
@@ -601,7 +603,8 @@ none of its data. A container sees each dataset it requires
 read-only, at the path that the dataset has in its owner's jail. A
 required dataset that the other house does not have on the run, or
 has only as a placeholder there, is refused when the container is
-made, and at every start. As built, this check reads the run's
+made, before any dataset of its own is made (ruled 2026-12-23, 18),
+and at every start. As built, this check reads the run's
 datasets and not the other recipe, because the run is authoritative
 and the other house may have been made from an older recipe.
 

@@ -540,13 +540,17 @@ test_nest(void)
 
 	/*
 	 * NS1: a dataset nginx does not give, a house that is not there,
-	 * a placeholder: refused before the commands, nothing left
+	 * a placeholder: refused before the commands, nothing left; and
+	 * before any dataset of its own is made (ruled 2026-12-23), so a
+	 * create set to fail is never reached
 	 */
 	cap_reset(&sys);
+	zfake_fail("create");
 	CHECK(is(make("lost"), "house nginx active 15.1-releng-T-nginx\n") &&
 	    is(cap_text(&sys), "house lost: datasets: requires.nginx: logs: "
 	    "no such dataset\n") && !there(RUN "/data/lost") &&
 	    !there(RC "/15.1-releng-T-lost"));
+	zfake_fail_nth("", 0);
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, "15.1-releng-T-lost") == NULL);
 	cap_reset(&sys);
@@ -691,9 +695,13 @@ main(void)
 	    "datasets { www { compression = \"lz4\"; } }\n"
 	    "commands { site = \"echo web\"; }\n"
 	    "jailconf = \"allow.raw_sockets;\";\n");
-	/* Y4: an own dataset below a path the foundation lacks */
+	/*
+	 * Y4: an own dataset below a path the foundation lacks; Y25: srv/x
+	 * given before srv
+	 */
 	(void) scratch_write("config/containers/app.conf",
-	    "pkg = [ \"x\" ];\ndatasets { \"var/db/x\" {} }\n");
+	    "pkg = [ \"x\" ];\ndatasets { \"var/db/x\" {} \"srv/x\" {} "
+	    "srv { compression = \"lz4\"; } }\n");
 	/* V5: no package of its own: tmux, its only one, the foundation's */
 	(void) scratch_write("config/containers/bare.conf",
 	    "pkg = [ \"tmux\" ];\n");
@@ -960,6 +968,10 @@ main(void)
 	    "%s/app/var/db/x nullfs rw 0 0\";\n}\n", owns, conts);
 	CHECK((text = block("app")) != NULL && strstr(text, want) != NULL);
 	CHECK(stat(scratch_path("containers/app/var/db/x"), &st) == 0);
+	/* Y25: made in path order, srv with its properties before srv/x */
+	CHECK(is(native(RUN "/data/app/srv", "canmount"), "noauto") &&
+	    is(zfake_local(RUN "/data/app/srv", "compression"), "lz4") &&
+	    is(native(RUN "/data/app/srv/x", "canmount"), "noauto"));
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
 	    "snapshot/%s/db/shtetl/house.conf", snap);

@@ -485,7 +485,9 @@ keyed by path below the recipe's own dataset: `www`, `usr/local`,
         www { readonly = true; recordsize = "1M"; }
     }
 
-A list of paths stands for `path = true` each. A container's
+A list of paths stands for `path = true` each. Datasets are made in
+path order, so `www` is made before `www/x` whatever order the
+recipe gives them in. A container's
 datasets add to its foundation's, which it keeps. A property a
 house gives one of its foundation's datasets is its own version's:
 shtetl sets it on the clone each time a version is made (plan 7.2).
@@ -589,7 +591,8 @@ another is mounted on a directory of the outer one.
 
 When a container is made, a required dataset that the other house
 does not have on the run, or that is only a placeholder there, is
-refused, and so are two datasets that would be seen at one path.
+refused before any dataset of its own is made, and so are two
+datasets that would be seen at one path.
 Once a nested container is made, every other container whose jail
 sees its data is restarted when it is next idle, so that its jail
 gets the new view. A revert of a container first stops the jail of

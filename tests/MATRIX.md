@@ -1445,6 +1445,7 @@ directory}.
 | Y22 | a refusal in the line's trim on the lake, a destroy or the rollback after one | said as the prune's refusals are, "beam: prune: why"; the trim stops there until the next convergence, whose line finds the marker on the copy and rolls back to the snapshot it names, though nothing newer is left (Q-L1) | tests/check_prune.c, tests/check_beam.c |
 | Y23 | a version's tree unmounted (the swap, an undoing, a cut create) | every nullfs and devfs mount below its mountpoint released first, the deepest first, so that a failure part way through the commands' views leaves nothing that ZFS will not unmount | box only: tests/box/build.sh (m5-box); the fake mounts nothing |
 | Y24 | the box: s2app reverted (O30) | its www rolled back along its one line on the run; the lake's copy trimmed at the next convergence's start; that convergence clean | tests/box/build.sh (m5-box) |
+| Y25 | a recipe that gives srv/x before srv (ruled 2026-12-23) | made in path order: srv with its properties, then srv/x below it; no placeholder in its place | tests/check_house.c |
 
 ## Family NS: data one container shares with another (m5-nest)
 
@@ -1469,7 +1470,7 @@ taken by another dataset}; the other houses {idle, busy}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| NS1 | a create that requires a dataset its owner does not give: no such house, no such dataset, or a placeholder | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails | tests/check_house.c |
+| NS1 | a create that requires a dataset its owner does not give: no such house, no such dataset, or a placeholder | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails; checked before any dataset of its own is made (ruled 2026-12-23) | tests/check_house.c |
 | NS2 | a create whose own dataset lies below a required one, www/apache below nginx's www | data/apache/www a placeholder, data/apache/www/apache the own dataset with shtetl:in nginx; nothing made below data/nginx but the view's directory | tests/check_house.c; on the box, s2php's www/php in s2app's www: tests/box/build.sh (m5-box) |
 | NS3 | a create whose own dataset and a required one, or two required ones, have the same path | refused, "PATH: seen from two datasets", nothing left | tests/check_house.c |
 | NS4 | the nested house's jail | views in path order: nginx's www read-only at www, its own www/apache read-write at www/apache; the nested view's directory made in the outer dataset on the host, /data/nginx/www/apache, never through a link | tests/check_house.c; on the box, s2php: tests/box/build.sh (m5-box) |

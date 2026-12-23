@@ -694,6 +694,58 @@ cand_cmp(const void *a, const void *b)
 }
 
 /*
+ * Each dataset of another house that REQ, a recipe's requires, asks
+ * for, marked read-only among the N candidates C. Refused: "requires.O:
+ * D: no such dataset", O having none at D but a placeholder.
+ */
+static int
+cands_want(struct cand *c, size_t n, const struct sh_node *req,
+    struct sh_err *e)
+{
+	const struct sh_node *ds;
+	const char *o, *d;
+	size_t i, k, m;
+
+	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
+		o = req->sn_obj.ob_v[i].pr_key;
+		ds = wants(req, o);
+		for (k = 0; ds != NULL && k < ds->sn_arr.ar_n; k++) {
+			d = ds->sn_arr.ar_v[k]->sn_str;
+			for (m = 0; m < n; m++) {
+				if (strcmp(c[m].c_house, o) == 0 &&
+				    strcmp(c[m].c_rel, d) == 0)
+					break;
+			}
+			if (m == n) {
+				sh_errf(e, "requires.%s: %s: no such dataset",
+				    o, d);
+				return (-1);
+			}
+			c[m].c_ro = 1;
+		}
+	}
+	return (0);
+}
+
+/*
+ * Whether every dataset REQ asks of another house is on RUN, checked
+ * before a create makes any dataset of its own (ruled 2026-12-23).
+ */
+static int
+required(struct sh_zfs *z, const char *run, const struct sh_node *req,
+    struct sh_err *e)
+{
+	struct cand *c = NULL;
+	size_t n = 0;
+	int r;
+
+	if ((r = cands(z, run, &c, &n, e)) == 0)
+		r = cands_want(c, n, req, e);
+	cands_free(c, n);
+	return (r);
+}
+
+/*
  * The views of the house NAME's jail, into *WP (plan 7.3, 7.5): its own
  * datasets, read-only where RO; each dataset of another house that REQ,
  * its recipe's requires, asks for, read-only; and every dataset nested
@@ -710,8 +762,6 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
     const struct sh_node *req, int ro, struct views **wp, struct sh_err *e)
 {
 	struct views *w = sh_calloc(1, sizeof (*w));
-	const struct sh_node *ds;
-	const char *o, *d;
 	struct cand *c = NULL, **v = NULL;
 	char at[1024];
 	size_t i, k, n = 0, nv = 0;
@@ -722,25 +772,8 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
 		if (strcmp(c[i].c_house, name) == 0)
 			c[i].c_ro = ro;
 	}
-	for (i = 0; r == 0 && req != NULL && i < req->sn_obj.ob_n; i++) {
-		o = req->sn_obj.ob_v[i].pr_key;
-		ds = wants(req, o);
-		for (k = 0; r == 0 && ds != NULL && k < ds->sn_arr.ar_n; k++) {
-			d = ds->sn_arr.ar_v[k]->sn_str;
-			for (nv = 0; nv < n; nv++) {
-				if (strcmp(c[nv].c_house, o) == 0 &&
-				    strcmp(c[nv].c_rel, d) == 0)
-					break;
-			}
-			if (nv < n) {
-				c[nv].c_ro = 1;
-			} else {
-				sh_errf(e, "requires.%s: %s: no such dataset",
-				    o, d);
-				r = -1;
-			}
-		}
-	}
+	if (r == 0)
+		r = cands_want(c, n, req, e);
 	for (more = r == 0; more; ) {
 		more = 0;
 		for (i = 0; i < n; i++) {
@@ -1429,15 +1462,25 @@ static int make_inject(struct sh_job *j, void *arg, struct sh_err *e);
 static int make_snapshot(struct sh_job *j, void *arg, struct sh_err *e);
 static int make_place(struct sh_job *j, void *arg, struct sh_err *e);
 
+static int
+pair_cmp(const void *a, const void *b)
+{
+	return (strcmp((*(const struct sh_pair *const *)a)->pr_key,
+	    (*(const struct sh_pair *const *)b)->pr_key));
+}
+
 /*
- * The house's own datasets (m5-own-line, plan 4): data/H first, a
- * placeholder, shtetl:house H; then each dataset the recipe gives that
- * the version lacks, below it at its path, with its properties, a
- * parent it does not give made first as a placeholder, canmount=off;
- * one below a dataset it requires of another house, shtetl:in that
- * house (m5-nest, plan 7.5); each mounted on the host. Then the rest
- * of the create, the commands seeing through views what its jail will
- * (house_views), its own read-write.
+ * The house's own datasets (m5-own-line, plan 4), once every dataset
+ * it requires of another house is seen to be there (required): data/H
+ * first, a placeholder, shtetl:house H; then each dataset the recipe
+ * gives that the version lacks, in path order, so a parent comes
+ * before its children (ruled 2026-12-23), below it at its path, with
+ * its properties, a parent it does not give made first as a
+ * placeholder, canmount=off; one below a dataset it requires of
+ * another house, shtetl:in that house (m5-nest, plan 7.5); each
+ * mounted on the host. Then the rest of the create, the commands
+ * seeing through views what its jail will (house_views), its own
+ * read-write.
  */
 static int
 make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
@@ -1447,25 +1490,33 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	const struct sh_houseenv *env = m->hm_h->h_env;
 	struct sh_zfs *z = env->he_z;
 	const struct sh_node *dss, *req;
-	const struct sh_pair *pr;
+	const struct sh_pair *pr, **sv = NULL;
 	struct sh_zprop *p, top[2];
 	struct names have = { NULL, 0 }, own = { NULL, 0 };
 	char name[1024], *data;
-	size_t i, k, n;
+	size_t i, k, n, nd;
 	int r;
 
 	dss = sh_obj_get(m->hm_recipe.sr_merged, "datasets");
 	req = sh_obj_get(m->hm_recipe.sr_merged, "requires");
+	nd = dss != NULL ? dss->sn_obj.ob_n : 0;
+	if (nd > 0) {
+		sv = sh_calloc(nd, sizeof (*sv));
+		for (i = 0; i < nd; i++)
+			sv[i] = &dss->sn_obj.ob_v[i];
+		qsort(sv, nd, sizeof (*sv), pair_cmp);
+	}
 	data = data_of(env, m->hm_h->h_name);
 	top[0] = off;
 	top[1].zp_name = "shtetl:house";
 	top[1].zp_value = m->hm_h->h_name;
-	if ((r = sh_zfs_create(z, data, top, 2, e)) == 0)
+	if ((r = required(z, env->he_run, req, e)) == 0 &&
+	    (r = sh_zfs_create(z, data, top, 2, e)) == 0)
 		m->hm_data = 1;
 	if (r == 0)
 		r = tree(z, m->hm_root, &have, e);
-	for (i = 0; r == 0 && dss != NULL && i < dss->sn_obj.ob_n; i++) {
-		pr = &dss->sn_obj.ob_v[i];
+	for (i = 0; r == 0 && i < nd; i++) {
+		pr = sv[i];
 		(void) snprintf(name, sizeof (name), "%s/%s", m->hm_root,
 		    pr->pr_key);
 		if (names_have(&have, name))
@@ -1494,6 +1545,7 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	names_free(&have);
 	names_free(&own);
+	free(sv);
 	if (r == 0)
 		r = house_views(z, env->he_run, m->hm_h->h_name, req, 0,
 		    &m->hm_views, e);

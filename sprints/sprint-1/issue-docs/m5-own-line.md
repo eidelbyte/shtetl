@@ -135,12 +135,15 @@ the box passed its cells on 2026-12-23 (m5-box).
 
 ## Findings, not built
 
-- A recipe that gives "www/x" before "www" makes www a placeholder,
-  since the datasets step walks the recipe in its own order and makes
-  a parent it meets first as a placeholder. www's properties are then
-  lost, and with the new views www itself is not seen by the jail.
-  The old code had the same order dependence. A fix would make the
-  datasets in path order. Not built, since no recipe does this yet.
+- A recipe that gave "www/x" before "www" made www a placeholder,
+  since the datasets step walked the recipe in its own order and made
+  a parent it met first as a placeholder. www's properties were then
+  lost, and with the new views www itself was not seen by the jail.
+  Ruled on 2026-12-23 (plan 18) and built then: make_datasets first
+  checks every dataset the house requires (required, the check that
+  house_views makes, now cands_want), and then makes its own datasets
+  in path order, as roll_mount does for a foundation. Y25 and NS1 in
+  check_house cover it, and each fails when its half is broken.
 - A foundation that later gains a dataset at a path where the house
   has own data: the jail's view of the own data covers the
   foundation's dataset at that path. Nothing breaks, and the house's
@@ -227,4 +230,5 @@ The matrix (a3e11e5), and this issue's code, tests, docs, plan and
 tracker in one commit after it (1ecf0b3).
 roll_derive's comment still said the own datasets were cloned before
 the derivations ran; it was corrected on 2026-12-23 in a commit of its
-own.
+own. The dataset order, as ruled on 2026-12-23, in a commit of its
+own after the ruling's.
