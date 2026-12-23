@@ -122,7 +122,7 @@ canmount=off, so an import or a boot mounts none of them; shtetl
 mounts what a step needs. A foundation is mounted by its roll, and its
 copy on zrun, a clone source, by nothing but what zfs_rebase needs
 (M5). One system is mounted at a time, the boot environment it runs
-as, and every running container's active version.
+as, and every running container's active version and own data.
 
     <lake root>/
         foundations/
@@ -132,6 +132,8 @@ as, and every running container's active version.
             generic/                    obj cache
         containers/<version>/           as many as lake.keep
         systems/<version>/
+        data/<house>/                   the copies of each house's own
+                                        data; never mounted
 
     <run root>/
         foundations/
@@ -142,9 +144,15 @@ as, and every running container's active version.
                 usr/                    canmount=off placeholder
                     local/
                 var/
-                www/                    the house's own
         systems/                        the boot environment root
             15.1-releng-2026-10-18T09_30_12Z-box/
+        data/                           mountpoint=/data, canmount=off
+            nginx/                      canmount=off placeholder
+                www/                    nginx's own, at /data/nginx/www
+            apache/                     canmount=off placeholder
+                www/                    canmount=off placeholder
+                    apache/             apache's own; nested in
+                                        nginx's www in the jails (7.5)
 
 A house version is named for the foundation snapshot it was cloned
 from, its kind left off, and then the house (ruled):
@@ -153,6 +161,22 @@ foundation version, so it is never taken: there is no staging tree,
 no archive tree and no rename. Old versions stay where they are until
 pruned by count. The name is for people; shtetl knows a version's
 house by `shtetl:house` and its foundation version by `origin`.
+
+A house's own data lives below data, not in its versions (ruled
+2026-12-22, 18, Q-R4; PROPOSAL, the names and the mountpoint). Own
+data means the datasets that a house's recipe gives and its
+foundation does not have, such as nginx's www. Each house has one
+place there, data/<house>, which is a placeholder. Below it there is
+one dataset for each of the house's own datasets, at the path that
+its recipe gives, with placeholders for the directories between.
+These datasets belong to no version. A roll never copies them, the
+prune never destroys them, and each one keeps a single line of
+snapshots for the life of the house (7.1). On the run they are
+canmount=noauto, and shtetl mounts them on the host at
+/data/<house>/<path>, outside every container's root, before it
+starts a jail that sees them. A container sees them through nullfs
+mounts that its jail's block names (7.3). On the lake their copies
+are never mounted, just as the versions' copies are not.
 
 
 ## 5. The configuration
@@ -293,7 +317,8 @@ m5-revert): each is on a later foundation version than the one before
 it, and the active version is the line's end. A restore makes an
 older version the newest (8.1), and what lies past it, every version
 of the house on a later foundation version, is the broken one the
-person went back from: the prune takes it from both spaces (8.2).
+person went back from: the house's line takes it from both spaces
+(8.2), and the house's own data goes back with it (below).
 
 A container's active version is mounted at /containers/<house>: its
 root's mountpoint is set there, and its children follow by
@@ -307,9 +332,48 @@ replayed save, and then, while it is active, its saves and pkg
 upgrades.
 
 Datasets a house has and its foundation does not (a recipe's `www`)
-are the house's data. On a new version they are clones of the active
-version's at the roll's final save (7.2 step 6), and they are promoted
-when the old version is pruned (8.2). Probe P5.
+are the house's own data. Since the ruling of 2026-12-22 (18, Q-R4),
+they live below data/<house>, outside every version (section 4), and
+each of them keeps a single line of snapshots for the life of the
+house. Every snapshot that shtetl takes of the active version also
+takes the house's own datasets, in the same lzc_snapshot: a save, a
+roll's final save, and a pkg upgrade's snapshot. A create makes them
+before anything is installed, and its commands see them read-write at
+their paths, through the same views that its jail will have, mounted
+into the new version's tree for the time the commands run (PROPOSAL).
+A create's snapshot takes them too, since the create made them and its
+commands wrote into them. A roll's update snapshot does not, because
+the new version is not active yet and the own data is still the old
+version's. Each of these snapshots carries `shtetl:on`, the guid of
+the foundation snapshot that the active version is a clone of
+(PROPOSAL, the name). It records which foundation version the house
+was running on when the snapshot was taken. In this way each version
+of the house owns one stretch of the line, the snapshots taken while
+it was active, and the newest of them is that version's last state.
+
+A house's start trims its own data before its jail starts (PROPOSAL,
+the implementer's). Every snapshot of its own datasets whose
+`shtetl:on` names a foundation version later than the active
+version's origin is destroyed, newest first, and each dataset is then
+rolled back to its newest remaining snapshot. A foundation version is
+later when the run's copy of the foundation holds its guid at a
+greater createtxg, which is how the house's line judges versions
+(8.2). A guid that the run's copy does not hold names an older
+version, because the copy keeps every version from the active
+version's origin forward (8.2). Only a revert leaves anything to trim
+(8.1); on every other start the trim finds nothing to do. A refusal,
+for example because the beam is sending one of the snapshots that the
+trim must destroy, fails the start as any refusal does (ruled
+2026-11-05, Q-H1), and the next start trims again.
+
+Probe P7 tested this layout (14.1). The clone and promote that probe
+P5 tested are no longer used. A house made before this change keeps
+its own data inside its versions. It is not carried over, and such a
+house is made again (PROPOSAL; nothing but the box runs one yet).
+
+A system's own data waits for M6 (m6-boot-envs). A system's versions
+are boot environments with no jail, so its own data will be mounted
+directly at its paths in each of them.
 
 ### 7.2 The roll
 
@@ -339,7 +403,8 @@ Q-R1; 8.1).
 One sequence for both kinds of house:
 
 1. stop the house (7.3);
-2. the final save, on the active version;
+2. the final save, on the active version, which also takes the
+   house's own data (7.1);
 3. replay onto the next foundation version, into the new version, the
    active version's saves, as many as roll.depth allows; the new
    version named first on the active version's root, `shtetl:making`
@@ -358,8 +423,8 @@ One sequence for both kinds of house:
    Derivations (18, Q-D1, for now; m5-derivations): at a
    step's conflicts gate a derived file's conflict is answered keep in
    the resolution and its derivation noted, and the run is taken on
-   where nothing else is left; once every dataset is replayed and the
-   house's own are cloned (step 6), each distinct command noted runs
+   where nothing else is left; once every dataset is replayed, each
+   distinct command noted runs
    once, in a chroot of the new version's tree, as the recipe's
    commands do, before step 4. So a derived file in a dataset of its
    own, a source in another dataset and a source answered from need
@@ -369,13 +434,22 @@ One sequence for both kinds of house:
 4. what the house's recipe gained since the active version was made:
    packages installed, command pieces that never ran run once. A
    changed recipe is picked up by the next roll, automatic or by hand
-   (ruled);
+   (ruled). These commands, like the derivations of step 3, see the
+   house's own data read-only, through views mounted into the new
+   version's tree for the time they run (PROPOSAL). A roll thus writes
+   only into the new version, and a command that tries to write into
+   the own data fails and stalls the roll instead of writing into a
+   directory that the views would later hide. A command meant to write
+   there belongs in the create, which made the data. A roll makes no
+   own dataset that the recipe gained since the create, as before;
 5. house.conf injected, shaken on the new foundation version's
    foundation.conf;
-6. the house's own datasets cloned from the final save;
+6. removed by the ruling of 2026-12-22 (18, Q-R4). The house's own
+   datasets belong to no version, so nothing of them is copied;
 7. the update snapshot, `<version>@<fver>-<fbranch>-<date>-update`,
-   taken -r over the new version: it holds the last replayed save,
-   and, taken last, it is what makes the version complete;
+   taken -r over the new version and nothing else: it holds the last
+   replayed save, and, taken last, it is what makes the version
+   complete;
 8. swap (7.3);
 9. start (7.3).
 
@@ -391,9 +465,9 @@ not the roll's: one a revert left for the prune, a roll asked by hand
 between a restore's switch and its convergence's prune. zfs_rebase
 refuses the name, the house stalls, the version is left whole for the
 prune, and a roll after the prune is a fresh build. Steps 2 to 7
-write only into the new version, a snapshot of the active one and the
-active one's `shtetl:making`, so nothing needs putting back, and step
-9 runs on every way out.
+write only into the new version, a snapshot of the active one and its
+own data, and the active one's `shtetl:making`, so nothing needs
+putting back, and step 9 runs on every way out.
 
 After a roll: the prune (8.2), then the next foundation version
 waiting, if any.
@@ -452,6 +526,21 @@ last, and the daemon's start starts every container; the daemon's
 stop stops none, and the containers outlive it (ruled 2026-11-05,
 Q-J1).
 
+The house's own data (ruled 2026-12-22, 18, Q-R4; PROPOSAL, as
+m5-own-line is to build it). The start's block step mounts each of
+the house's own datasets on the host at /data/<house>/<path> where it
+is not mounted already, and then makes, in the active version's tree,
+the directory at /<path> on which the jail will see it. The block
+names each own dataset as a nullfs view, a `mount +=` line, read-write,
+from /data/<house>/<path> to <path> in the jail's root. The views come
+after the jailconf's lines, so that a jailconf's `mount = ...` line
+cannot drop them, and they are written in path order, so that a view
+is mounted before any view below it. jail -cm mounts them, and jail
+-r unmounts them, its own and no other jail's (P7.8). The own
+datasets stay mounted on the host while the jail is down, through a
+roll as well, since only a revert changes them. A dataset shared with
+other houses adds views to their blocks too (7.5).
+
 Systems (PROPOSAL, probes P3, P4). A system's versions are boot
 environments under zrun/systems: each version's root has
 `mountpoint=/`, and its root and children `canmount=noauto`, so that
@@ -489,6 +578,70 @@ the roll says of itself is in /var/log/shtetl/F.log, the foundation's,
 replaced when a roll of it is asked. Notifying the person is a
 pluggable interface, worked out at the very end (ruled; M7).
 
+### 7.5 Data one container shares with another
+
+This section is the ruling of 2026-12-22 (18, Q-R4) in outline, and
+PROPOSAL in its details, which m5-nest is to build. The author's
+example is nginx and apache. nginx's recipe has the dataset www.
+apache requires nginx as a container and nginx's www as a dataset,
+and it has its own dataset www/apache.
+
+The language gains a way to require another container's datasets:
+`requires { nginx { datasets = [ "www" ]; } }`. The list form,
+`requires = [ "nginx" ];`, keeps its meaning, which is a container and
+none of its data. A container sees each dataset it requires
+read-only, at the path that the dataset has in its owner's jail. A
+required dataset that the other container's recipe does not give is
+refused when the container is made.
+
+An own dataset whose path lies below a dataset that its house
+requires is nested in that dataset. apache's www/apache is nested in
+nginx's www. In ZFS it is not nested: it is data/apache/www/apache,
+with data/apache/www a placeholder, beside data/nginx/www. So no walk
+of nginx's datasets reaches apache's, no property of nginx's www is
+inherited by apache's, and a rollback of either one touches only that
+one. The nesting exists only in the jails' views.
+
+A jail that sees a dataset also sees every dataset nested in it,
+read-only unless it is its own, because a nullfs view does not show
+what is mounted below its source on the host (P7.1). nginx's jail
+therefore sees its www read-write at /www and apache's dataset
+read-only at /www/apache. apache's jail sees nginx's www read-only at
+/www and its own dataset read-write at /www/apache. A start mounts on
+the host every dataset that its jail's views come from, where it is
+not mounted already, so that the houses can start in any order. A
+nested view's directory is made in the outer dataset on the host, at
+/data/nginx/www/apache, by the start of each house whose jail has the
+view. That directory is the only thing that one house's start writes
+into another house's data.
+
+A create of a house whose datasets are nested in another's changes
+the views of every jail that sees the outer dataset. Each of those
+houses is restarted when it is next idle: its jail is stopped, its
+block is written again, and its jail is started (asked as Q-N3).
+
+A revert of a house rolls its own data back (8.1). If the rollback
+removes the directory on which a running jail's nested view sits,
+that view can no longer be reached, jail -r cannot unmount it, and the
+jail cannot start again (P7.7). So a revert first stops the jails of
+every house that requires one of the reverted house's datasets, and
+starts them again after its own start (asked as Q-N2). Each of those
+houses stops and starts its jail in a job of its own, and the revert
+waits until all of them have stopped. While a house is held so, it
+takes no roll and refuses what a busy house refuses. A crash between
+a revert's update snapshot and its start leaves the trim to the
+daemon's next start, which starts every house at once (Q-H1). A house
+that requires the reverted one may then start first, and the trim
+would strand its views as P7.7 did. The startup tree, which is future
+work, is to order those starts (sprints/future-work.md).
+
+Who may read and write inside the shared data is left to the views
+and to the files' owners (asked as Q-N1). A view is read-write only
+for the dataset's own house. Inside the data, the files' owners and
+modes decide, as they do anywhere, and the recipe's create commands
+set them. nginx and apache24 both run as www, uid 80 in the base
+system, so the uids agree between their jails.
+
 
 ## 8. Beam and prune
 
@@ -503,10 +656,9 @@ newest snapshot of the dataset's history whose guid the receiving
 space already holds, wherever that is there. A dataset it has gets an
 incremental; a dataset new to it is received as a clone of its
 snapshot of that guid (`zfs receive -o origin=`), sent from the
-owner's snapshot of it wherever a promote has moved it, so a prune
-(8.2) coming before the beam or after it makes no difference (probe
-P5); a dataset with no such guid, a foundation's first version, gets
-a full stream. No send -p; the `shtetl:*` properties are copied after
+owner's snapshot of it (probe P5); a dataset with no such guid, a
+foundation's first version or a house's own data, gets a full
+stream. No send -p; the `shtetl:*` properties are copied after
 each receive (ruled 2026-10-11).
 
 Every receive is resumable (lzc_receive_resumable). A send that breaks
@@ -524,7 +676,11 @@ roll on.
 As built (m4-beam): one actor for the pair, over three roots below
 both spaces' roots: lake/foundations to the foundations
 run/foundations holds, then run/containers and run/systems to
-lake/containers and lake/systems. A foundation is on zrun only while
+lake/containers and lake/systems. The ruling of 2026-12-22 (18,
+Q-R4; PROPOSAL, as m5-own-line is to build it) adds a fourth root,
+run/data to lake/data, for the houses' own data. Each data/<house>
+there is a top, which is complete once it holds its create snapshot,
+as a version is. A foundation is on zrun only while
 a house there relies on it (8.2): the beam brings a copy there up to
 date and makes none; a house's pull makes one, from the version it
 needs on (M5).
@@ -567,9 +723,9 @@ asks the beam (sh_beam_restore), which
 plans the lake's copy's tree to run/containers by the rule above, the
 other way, found by guid in the run: a dataset from the foundation a
 clone stream onto the run's copy's version (which O8 of 8.2 keeps
-there, ruled 2026-11-29, Q-R2), the house's own data, every snapshot
-of which the run holds in the newer version it was promoted into, a
-clone of the run's snapshot of its newest. The top is born H's, shtetl:house
+there, ruled 2026-11-29, Q-R2). A version holds none of the house's
+own data since the ruling of 2026-12-22 (7.1), so a restore brings
+none back. The top is born H's, shtetl:house
 set by the receive itself, and nothing else of the lake's is copied,
 so the version is not complete on the run; a house version on the run
 that is not complete is its restore's or its roll's, and the beam
@@ -578,14 +734,18 @@ version the run holds still is restored by the same path, the beam
 having nothing to send. Told, before the convergence's prune, the
 house runs one job: the version's placeholders canmount=off, as the
 active version's datasets of the same place are; it mounted at its
-own path; the jail stopped; the final save on the active version;
+own path; the jails of the houses that require H's datasets stopped,
+each by its own job (7.5, m5-nest); the jail stopped; the final save
+on the active version, which also takes H's own data (7.1);
 H frozen on the restored version, `shtetl:stall` "frozen" (ruled
 2026-11-29, Q-R1; as built, m5-revert), a stall it had replaced
 (PROPOSAL: a roll's stall was of a roll from the version the revert
 leaves), so that the switch carries it; then its update snapshot, -r,
 which makes it complete and the newest (PROPOSAL, the issue's: a
 house version is ordered by its newest create or update snapshot,
-8.2); the swap (7.3); the start. A failure before the update
+8.2); the swap (7.3); the start, which trims H's own data back to
+the restored version's last state before the jail starts (7.1); and
+the houses stopped for it started again. A failure before the update
 snapshot, the beam's among them, starts the old version again, its
 stall as it was, and destroys what there is of the restored one where
 it is not complete, then lets the name go; after it, the next start
@@ -602,22 +762,26 @@ A restore is a revert (ruled 2026-11-29, 18, Q-R1; as built,
 m5-revert). Once the restored version is active, every version of H
 newer than it is destroyed, on the run and on the lake, since it is
 the broken one the person went back from: the old active version, and
-any between the two. The restore's job does not destroy them; the end
-of the house's line does, at the prune of the convergence the
-restore's end asks for (8.2), and of every one after it, read from ZFS
-alone (PROPOSAL, the implementer's: the prune is where a version
-leaves a space, at the one point no stream of the beam is in flight,
-and a crash or a refusal part way needs nothing kept beside ZFS: the
-next start keeps the restored version active by its update snapshot,
-frozen, the others complete and put back, and the next prune takes
-them). The restored version keeps its own data as it holds it,
-promoted first where it is a clone of the newer one's; what that one
+any between the two. The restore's job does not destroy them. The
+house's line does, at the start of the convergence that the restore's
+end asks for and of every one after it, read from ZFS alone (8.2;
+PROPOSAL, the implementer's: a crash or a refusal part way needs
+nothing kept beside ZFS, since the next start keeps the restored
+version active by its update snapshot, frozen, and the next
+convergence's line takes the others). The house's own data goes back
+to the restored version's last state, and what the newer version
 gained goes with it (the author: "yes the www-U snapshot should burn
-too, leaving it at www-T"). The run's copy keeps the newer one's
-foundation version as a later one (8.2), so `shtetl roll H` after it
-lifts the freeze and builds fresh onto it from the restored version's
-saves, under the destroyed version's name, free in both spaces (7.2).
-The marker (m5-owned) is let go at the swap and plays no part.
+too, leaving it at www-T"). It goes back by a plain rollback along its
+one line of snapshots (ruled 2026-12-22, 18, Q-R4: "we just roll back
+www-U to www-T from the existing lineage @T->@U"). The start's trim
+destroys on the run every snapshot of it taken while a newer version
+was active and rolls each dataset back (7.1). The house's line
+destroys the same snapshots of the lake's copies (8.2). The run's copy
+keeps the newer one's foundation version as a later one (8.2), so
+`shtetl roll H` after it lifts the freeze and builds fresh onto it
+from the restored version's saves, under the destroyed version's name,
+free in both spaces (7.2). The marker (m5-owned) is let go at the swap
+and plays no part.
 
 ### 8.2 Prune
 
@@ -637,16 +801,24 @@ the implementer's, PROPOSAL): its active version, the newest complete
 one on zrun, is the line's end (7.1), and every version of the house
 on a later foundation version than the active one's, by the createtxg
 of the run's copy's snapshot of its origin's guid, is past it, what a
-restore went back from. Each goes from both spaces whatever the keeps,
-the latest first, pruned as any house version is (below), so that the
-restored version's own data, a clone of the newer one's after a
-lake-only restore, is promoted before that one goes: from zrun first,
-complete ones only (one not complete is its roll's), then the copies
-on zlake, complete or not (one the beam had not finished), once zrun
-holds no version of the name, or the beam would send it back. A
-refusal stops the house's line in that space until the next prune; a
-version that is a clone of nothing the run's copy holds has no line.
-Then what each keeps:
+restore went back from. The line runs at the start of each
+convergence, before the beam's first look (PROPOSAL, the
+implementer's, which Q-R4 offered as its choice (b); ruled 2026-12-22,
+18). On zlake it first destroys each snapshot of the copies of the
+house's own data whose `shtetl:on` names a foundation version later
+than the active version's origin, newest first, as the start's trim
+does on the run (7.1). If the copies kept those snapshots, the run's
+next save would be sent as an incremental onto a copy whose newest
+snapshot is not the stream's base, and the receive would refuse it.
+Then each version past the line goes from both spaces whatever the
+keeps, the latest first, pruned as any house version is (below):
+from zrun first, complete ones only (one not complete is its roll's),
+then the copies on zlake, complete or not (one the beam had not
+finished), once zrun holds no version of the name, or the beam would
+send it back. A refusal stops the house's line in that space until
+the next convergence; a version that is a clone of nothing the run's
+copy holds has no line. Then, at the end of the convergence, what
+each keeps:
 
 - zrun, a house's versions: the newest run.keep complete ones, the
   active counted; an older one goes once its copy on zlake has
@@ -672,19 +844,23 @@ Then what each keeps:
   foundations are made on demand, a foundation nothing on zrun relies
   on goes from both spaces (sprints/future-work.md).
 
-A house version is pruned by promoting every filesystem of its space
-that is a clone of one of its snapshots (the newer version's own
-datasets, 7.1) and destroying it, children first; a foundation's
+A house version is pruned by destroying it, children first. Since the
+ruling of 2026-12-22 no filesystem is a clone of a house version's
+snapshot, so nothing is promoted first (7.1). A foundation's
 version is its snapshot on every dataset of the foundation. Versions
 are ordered by createtxg, a house version by its origin's, never by
 name. As built (m5-restore, PROPOSAL): a house version by its newest
 create or update snapshot's, in its space, which a roll's agrees with
 and a restore's update snapshot makes the newest; the house's start
 picks its active version by it too. Saves on an active version are not pruned; they go with the
-version, and a roll carries roll.depth of them forward.
+version, and a roll carries roll.depth of them forward. The snapshots
+of a house's own data are never pruned, so its line grows for the
+life of the house; a keep for them is future work
+(sprints/future-work.md).
 
-The beam prunes, at the end of each convergence, with both spaces
-read anew (built, m4-prune: one pruner where this plan had three). A
+The beam runs the houses' lines at the start of each convergence and
+prunes the keeps at its end, each time with both spaces read anew
+(built, m4-prune: one pruner where this plan had three). A
 roll, a foundation's or a house's, tells the beam of its version, so
 what the new version frees goes at the convergence that carries it;
 the house actor and the foundation actor prune nothing themselves. A
@@ -1608,3 +1784,94 @@ So it is left to the person, as built: the prune says its refusal in
 syslog and status, status shows the stream's failure ("beam failing
 WHY", 8.1), and the person destroys the lake's old copy by hand
 (tests/MATRIX.md O31).
+
+### 2026-12-22 (Q-R4: one line of own data for each house; nesting by views)
+
+Asked about the first convergence after a revert, which failed once
+because the restored version T's www had been made on the run as a
+clone of the newer version U's www (Q-R4, recommended (a): the
+restore promotes T's own datasets off U's at its switch), and told
+the question again in simpler terms, the author answered:
+
+    why is www's T built on top of U, we don't roll T-U-T, we just
+    roll back www-U to www-T from the existing lineage @T->@U.
+    Simple rollbacks. simple. keep it shrimple shtupid
+
+The page q-r4-www.html, beside open-questions.md, then drew the model
+that this asks for. In it each house keeps a single dataset for each
+of its own datasets, and a revert is an ordinary `zfs rollback` along
+that dataset's one line of snapshots. Shown the page, the author
+answered:
+
+    so this new version works pretty well. we just have to make sure
+    it works with nested ownership. say nginx owns /www/ and apache
+    owns /www/apache/ does rollbacks work ok still?
+
+and then, of how the two containers would be written:
+
+    in recipes, theres both a datasets collection, and a requires
+    collection. nginx woould have datasets www, and apache would
+    require nginx (require container dependency) and www (require
+    dataset dependency) and would have its own dataset www/apache.
+
+    note. I think we made the recipe syntax so you can declare
+    mountpoints for additional datasets? anyway either www/ sits
+    outside the roots of all containers or its inside nginx's root,
+    and then www/apache would be outside apache's root
+
+    note 2. i havent thought about permission bugs with nginx needing
+    to read all of www's subfolders and apache needing to be able to
+    write to www/apache...
+
+The author was told several things. First, rollbacks work with
+nesting if apache's dataset is nested in nginx's only where it is
+mounted and not by its ZFS name. Second, the recipes cannot say this
+yet, because `requires` names only containers and a recipe cannot
+give a mountpoint. Third, the first layout, with www outside every
+container's root and each jail seeing the datasets through nullfs
+mounts, lets each house revert without stopping the other. Fourth,
+one case was to be tested on the dev VM first. Fifth, permissions
+would be a question of their own. Asked whether to record the
+single-www design with these nesting rules as the answer to Q-R4, the
+author answered:
+
+    yeah let's roll all of these together. this is the end goal
+    anyway
+
+So none of Q-R4's three choices is taken, and the model of 7.1 that
+they patched is replaced:
+
+- A house's own data is a set of datasets outside its versions, below
+  data/<house> (4). Each dataset keeps one line of snapshots for the
+  life of the house. A revert rolls it back along that line: the
+  snapshots taken while a newer version was active are destroyed, on
+  the run by the house's start (7.1) and on the lake by the house's
+  line (8.2), and nothing is cloned or promoted for it. What U's www
+  gained goes, as Q-R1 ruled ("yes the www-U snapshot should burn
+  too, leaving it at www-T").
+- Nesting exists only where the datasets are seen. In ZFS each
+  house's datasets sit beside every other house's, and each jail sees
+  them through nullfs views, outside every container's root, which is
+  the first of the author's two layouts (7.3, 7.5).
+- `requires` gains a container's datasets (7.5).
+- A recipe still cannot give a mountpoint. docs/configuration.md
+  refuses `mountpoint` among a dataset's properties, and a dataset's
+  path is where its house's jail sees it (7.5).
+- The work is probe P7 first, then m5-own-line for the single line
+  and the views of a house's own data, then m5-nest for shared and
+  nested data, then the box run.
+
+PROPOSAL, the implementer's, in these: the names data/<house> and the
+mountpoint /data; the property `shtetl:on` and the trim at the start
+(7.1); the line at the start of each convergence (8.2); the form
+`requires { nginx { datasets = [ "www" ]; } }`; and how views are
+written and their directories made (7.3, 7.5).
+
+P7 then ran on the dev VM (14.1). It showed that one thing the author
+was told holds only in part. A revert of nginx keeps apache running
+only when the snapshot that nginx goes back to still holds the
+directory on which apache's nested view sits. So 7.5 proposes that a
+revert stops the jails of the houses that require the reverted
+house's datasets first, and that is asked as Q-N2. Permissions are
+asked as Q-N1, and the restart of running jails that a nested
+house's create needs is asked as Q-N3.

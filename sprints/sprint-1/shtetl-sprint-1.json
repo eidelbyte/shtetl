@@ -872,6 +872,67 @@
     "completed": "testing",
     "note": "2026-11-29: filed from the rulings of Q-R1 and Q-R2, then corrected the same day: first read as the newer version kept on the lake and brought back by a later roll; the author: \"no, if we revert to T, U should be burninated everywhere\". The run is the authority; nothing a roll does turns on what the lake holds. 2026-11-29: built (d510128 matrix, 573b27c prune, 7b0682d, 5a353ce house, 6a83591). The destroy is a rule of the prune's, a house's line (PROPOSAL): every version of a house on a later foundation version than its active one's, by the run's copy's createtxg of its origin's guid, pruned the latest first, promoted as the prune promotes, on the run first, then the lake's copies, complete or not, once the run holds no version of the name; read from ZFS at every convergence, so a crash or a refusal part way needs nothing kept. The restore freezes the house before its update snapshot, a stall it had replaced (PROPOSAL). The queue reads the run alone again, had() gone. A roll asked before the convergence's prune finds its name taken and the undo, destroying only a version not complete, leaves it for the prune (PROPOSAL). O2, O6, O7, O9, O11, O14 rewritten, O21 - O31; make check, gate, xcheck; 17 mutations, 15 caught at once and 2 caught after a test was added for each (worklog). Q-R3 asked (O31, a lake refusal and a roll by hand). Owed to m5-box: O30, a real revert. 2026-11-29: Q-R3 ruled, left to the person (plan 18): \"that's not something we're going to solve\". 2026-11-29 box: run.sh 146 ok, 0 failed and build.sh 95 ok, 0 failed at 80aa575 in the dev VM, the build's prunes the same eleven as the run before m5-revert: the line takes nothing where no restore was. A real revert is still m5-box's (O30). 2026-12-03 (m5-box): O30, a real revert on the box: frozen, the newer version destroyed on the run and then the lake, the restored www promoted (O22), the fresh roll; but the convergence's stream of the restored www is refused (Q-R4), three cells failing. Testing until Q-R4 is ruled."
   },
+  "m5-own-line": {
+    "description": "Q-R4 as ruled 2026-12-22 (plan 18): a house's own data in datasets of its own below <run>/data/<house>, outside every version, each keeping one line of snapshots for the life of the house (plan 4, 7.1). The skeleton gains data in the run (mountpoint /data, canmount off) and in the lake (mountpoint none, readonly on). A create makes the own datasets there, canmount noauto, mounted on the host at /data/<house>/<path>, its commands seeing them read-write through views in the new version's tree. Every snapshot of the active version (a save, a roll's final save, a pkg upgrade's, the create's) takes them in the same lzc_snapshot, each snapshot carrying shtetl:on, the guid of the active version's origin. A roll copies nothing of them: step 6 and roll_own go, and its commands and derivations see them read-only. A start trims them before the jail: each snapshot whose shtetl:on names a later foundation version destroyed, newest first, each dataset then rolled back to its newest. The jail's block names each own dataset as a nullfs view, read-write, after the jailconf's lines, in path order, its directory made by the block step (plan 7.3). The beam gains a fourth root, run/data to lake/data, each data/<house> a top complete with its create snapshot. The house's line runs at the start of each convergence, and on the lake it destroys the own data's snapshots past the line before the versions (plan 8.2). The prune promotes nothing. A restore brings back no own data; its final save takes it, and its start trims it. Rows first in tests/MATRIX.md (families S, H, N, V, W, B, P, O). Verify: make check; m5-box.",
+    "requires": [
+      "probe-own-views",
+      "m5-revert"
+    ],
+    "epic": "houses",
+    "milestone": "M5",
+    "expected_changed_files": [
+      "src/core/spaces.c",
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/core/jail.c",
+      "src/core/jail.h",
+      "src/core/beam.c",
+      "src/core/prune.c",
+      "src/core/prune.h",
+      "src/core/daemon.c",
+      "tests/check_spaces.c",
+      "tests/check_house.c",
+      "tests/check_hroll.c",
+      "tests/check_jail.c",
+      "tests/check_beam.c",
+      "tests/check_prune.c",
+      "tests/zfake.c",
+      "tests/MATRIX.md",
+      "docs/configuration.md"
+    ],
+    "provides": "A house's own data on one line of snapshots outside its versions, reverted by a plain rollback, seen by its jail through nullfs views; the beam and the prune following it without clones or promotes.",
+    "estimated_size": "large",
+    "completed": "not-started",
+    "note": "2026-12-22: filed from the ruling of Q-R4 (plan 18): \"we just roll back www-U to www-T from the existing lineage @T->@U. Simple rollbacks.\" and \"yeah let's roll all of these together. this is the end goal anyway\". Probe P7 (probe-own-views) tested the layout first."
+  },
+  "m5-nest": {
+    "description": "Plan 7.5 (ruled 2026-12-22 in outline, PROPOSAL in its details): requires gains a container's datasets, requires { nginx { datasets = [ \"www\" ]; } }, the list form keeping its meaning; a required dataset that the other container's recipe does not give is refused when the container is made. An own dataset whose path lies below a required one is nested in it, in the views only; in ZFS it sits below its own house's place. Every jail sees each dataset it requires read-only, and every dataset nested in what it sees, read-only unless its own; a start mounts on the host every dataset its views come from, and makes each nested view's directory in the outer dataset. A revert stops the jails of the houses that require the reverted house's datasets, each by its own job, waits for them, and starts them again after its own start; a house so held takes no roll and refuses what a busy house refuses (Q-N2, recommended (a), probe P7.7). A create of a nested house restarts, each when it is next idle, the houses whose jails see the outer dataset (Q-N3, recommended (a)). docs/configuration.md's requires and datasets. Rows first in tests/MATRIX.md. Verify: make check; m5-box with a nested pair.",
+    "requires": [
+      "m5-own-line"
+    ],
+    "epic": "houses",
+    "milestone": "M5",
+    "expected_changed_files": [
+      "src/core/schema.c",
+      "src/core/schema.h",
+      "src/core/cascade.c",
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/core/daemon.c",
+      "src/core/jail.c",
+      "tests/check_schema.c",
+      "tests/check_cascade.c",
+      "tests/check_house.c",
+      "tests/check_hroll.c",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md",
+      "docs/configuration.md"
+    ],
+    "provides": "One container's data shared with another and nested in it by views alone, with a revert of the outer one that stops and starts the inner one around it.",
+    "estimated_size": "large",
+    "completed": "not-started",
+    "note": "2026-12-22: filed from the ruling of Q-R4 (plan 18), the author's nginx and apache: \"apache would require nginx (require container dependency) and www (require dataset dependency) and would have its own dataset www/apache\". Q-N1, Q-N2 and Q-N3 are open; it builds the recommendations until they are ruled."
+  },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",
     "requires": [
@@ -879,7 +940,9 @@
       "m5-derivations",
       "m5-restore",
       "m5-owned",
-      "m5-revert"
+      "m5-revert",
+      "m5-own-line",
+      "m5-nest"
     ],
     "epic": "houses",
     "milestone": "M5",
@@ -890,7 +953,7 @@
     "provides": "A real jail rolled across two foundation versions on the box, with a conflict stalled, a freeze, and the roll timed.",
     "estimated_size": "medium",
     "completed": "testing",
-    "note": "2026-11-05 (m5-jail): also N14 (jail -cm on a running jail: it runs on, nothing run again) and N17 (a real jail from the block: devfs at path/dev, jexec H and pkg -j H reach it, jail -r takes devfs away). 2026-11-05: N14, N17 and H17 moved to tests/box/build.sh (m5-jail); not owed here any more. 2026-11-29 (m5-owned): also W21/W22 under the real zfs_rebase (an attended roll stopped at the root's conflicts gate, a conflict in etc, the daemon killed and started again: the run aborted, the clone gone, shtetl:making let go, the next roll running; and the daemon killed between the root's clone form's done and its placing) and O19 on real ZFS (a restore's stream cut, the daemon started again: the partial top taken away, whether or not it kept -o shtetl:house). 2026-11-29 (m5-revert): also O30, a real revert: after Q19, something written in s2app, then shtetl restore s2app of its second version (the lake's alone, the run keeping 1): frozen, the jail on it; at the convergence the third version gone from the run and then the lake, box's third version kept on the run's copy; shtetl roll s2app: a fresh build onto box's third version, what was written after the third roll gone; and O22 on real ZFS, which needs a container with a dataset of its own (s2app has none): its www promoted off the newer version's, holding nothing that one gained (m5-revert's worklog, Owed). 2026-12-03: built (af3cc46): revert() and conflicts() in tests/box/build.sh after Q19, s2app's recipe given www, its create's pieces (operator's line, 3 GiB) and pwd_mkdb's derivations; O19, O12, O30, O16, O22, E16, Q11, W21, E10 and W19 on real ZFS, the attended rolls in a tmux pane; each roll of s2app timed (plan 16). Box run at af3cc46 in the dev VM: 139 ok, 3 failed (tests/box/results/build-20261203T192843Z.log), the three O30 cells of Q-R4 (open-questions.md): the restored www's update refused by the lake's receive, EINVAL, until the prune promotes it. W22 deferred, needing a fault point. Found on the way: zfs_rebase loses a stop asked before its picker opens, and pw's /var/log/userlog conflicts between a foundation and a container (worklog issue-docs/m5-box.md)."
+    "note": "2026-11-05 (m5-jail): also N14 (jail -cm on a running jail: it runs on, nothing run again) and N17 (a real jail from the block: devfs at path/dev, jexec H and pkg -j H reach it, jail -r takes devfs away). 2026-11-05: N14, N17 and H17 moved to tests/box/build.sh (m5-jail); not owed here any more. 2026-11-29 (m5-owned): also W21/W22 under the real zfs_rebase (an attended roll stopped at the root's conflicts gate, a conflict in etc, the daemon killed and started again: the run aborted, the clone gone, shtetl:making let go, the next roll running; and the daemon killed between the root's clone form's done and its placing) and O19 on real ZFS (a restore's stream cut, the daemon started again: the partial top taken away, whether or not it kept -o shtetl:house). 2026-11-29 (m5-revert): also O30, a real revert: after Q19, something written in s2app, then shtetl restore s2app of its second version (the lake's alone, the run keeping 1): frozen, the jail on it; at the convergence the third version gone from the run and then the lake, box's third version kept on the run's copy; shtetl roll s2app: a fresh build onto box's third version, what was written after the third roll gone; and O22 on real ZFS, which needs a container with a dataset of its own (s2app has none): its www promoted off the newer version's, holding nothing that one gained (m5-revert's worklog, Owed). 2026-12-03: built (af3cc46): revert() and conflicts() in tests/box/build.sh after Q19, s2app's recipe given www, its create's pieces (operator's line, 3 GiB) and pwd_mkdb's derivations; O19, O12, O30, O16, O22, E16, Q11, W21, E10 and W19 on real ZFS, the attended rolls in a tmux pane; each roll of s2app timed (plan 16). Box run at af3cc46 in the dev VM: 139 ok, 3 failed (tests/box/results/build-20261203T192843Z.log), the three O30 cells of Q-R4 (open-questions.md): the restored www's update refused by the lake's receive, EINVAL, until the prune promotes it. W22 deferred, needing a fault point. Found on the way: zfs_rebase loses a stop asked before its picker opens, and pw's /var/log/userlog conflicts between a foundation and a container (worklog issue-docs/m5-box.md). 2026-12-22: Q-R4 ruled (plan 18): a house's own data keeps one line of snapshots outside its versions, and a revert rolls it back. m5-box now requires m5-own-line and m5-nest. Its revert() is to check s2app's www rolled back along its one line on the run and trimmed on the lake, the first convergence after it clean (the three O30 cells that failed), and a nested pair is to be added: a container requiring s2app's www with a dataset nested in it, reverted around."
   },
   "m6-boot-envs": {
     "description": "Systems (plan 7.3, probe P3): a system's versions under run/systems, the root mountpoint=/, root and children canmount=noauto; create as for a container with the system's own commands chrooted before its first boot; the swap is zpool set bootfs; the active version is the one bootfs names. Skeleton row run/systems. Needs P3's VM result first. Verify: make check; m6-vm.",

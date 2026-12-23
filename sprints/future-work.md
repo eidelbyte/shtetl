@@ -95,6 +95,19 @@ started, and the daemon's start starts every container's jail at once
 (m5-jail); a container ZFS refuses then is said and left out, the rest
 started (ruled 2026-11-05, Q-H1).
 
+The ruling of 2026-12-22 (plan 18, Q-R4) gives one part of `requires`
+a meaning before the tree exists. A container can require another
+container's datasets, and m5-nest is to build that (plan 7.5). Its
+jail then sees them through views, a revert of the other container
+stops it first, and a create nested in the other's data restarts the
+jails that see it. A start mounts every dataset its views come from,
+so the starts need no order for the views alone. One case does need
+the tree: a crash between a revert's update snapshot and its start
+leaves the trim to the daemon's next start, and a container that
+requires the reverted one may then start first, its views stranded
+as probe P7.7 showed. The tree is to start the required container
+first.
+
 The tree is to be made of rc scripts (ruled 2026-11-05): "We'll use
 those for the future work dependency tree for container startup"
 (plan 18). rcorder(8) already orders rc scripts by their PROVIDE and
@@ -171,3 +184,18 @@ To flesh out, once zfs_rebase has both:
   whose source conflicted when the file itself did not is remade too.
 - Matrix family E rewritten, and the box's derived conflict through
   the real zfs_rebase.
+
+## A keep for a house's own data (2026-12-22, Q-R4)
+
+Since the ruling of 2026-12-22 (plan 18, Q-R4), a house's own
+datasets live outside its versions, and each keeps one line of
+snapshots for the life of the house (plan 7.1). The prune takes
+nothing from that line, so it grows with every save, on the run and
+on the lake. To flesh out:
+
+- A keep for it, a count or an age, in each space. The lake's copy is
+  to keep deeper than the run, as it does for versions.
+- What a revert may go back to once part of the line is gone. A
+  version's last state is the newest snapshot that carries its
+  foundation version in `shtetl:on`, so a keep must not take that
+  snapshot while the version is kept.

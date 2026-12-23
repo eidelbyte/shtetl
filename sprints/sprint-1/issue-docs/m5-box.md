@@ -165,5 +165,10 @@ copied back. Four runs, the first three at commits amended since:
 ## Owed
 
 - W22, as above.
-- O30's three cells, on Q-R4's ruling.
+- O30's three cells, on Q-R4's ruling. Q-R4 was ruled on 2026-12-22
+  (plan 18). A house's own data now keeps one line of snapshots
+  outside its versions, and a revert rolls it back, so the clone that
+  the lake refused no longer exists. revert() is to be rewritten for
+  that once m5-own-line is built, and a nested pair is to be added
+  once m5-nest is built (both are now required by this issue).
 - zfs_rebase's lost stop, to the tool's project.
