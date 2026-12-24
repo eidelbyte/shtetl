@@ -547,13 +547,17 @@ outside the object, on the host, before anything runs inside it: for
 a foundation after its installs and before its packages, for a
 container before its jail starts. The object's root, as mounted, is in
 `$SHTETL_ROOT`, its name in `$SHTETL_NAME`, its kind in
-`$SHTETL_KIND`. It stacks as `commands` does:
+`$SHTETL_KIND`. It stacks as `commands` does. This one is in
+shtetl.conf's container block (section 6), so it is every
+container's and no foundation's:
 
-    commands-external {
-        resolv = <<EOD
+    container {
+        commands-external {
+            resolv = <<EOD
     [ -e "$SHTETL_ROOT/etc/resolv.conf" ] ||
         cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"
     EOD
+        }
     }
 
 ### derivations
