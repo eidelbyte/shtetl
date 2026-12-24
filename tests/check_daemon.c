@@ -59,20 +59,31 @@ reap(void)
 		(void) kill(pid, SIGKILL);
 }
 
+/*
+ * The daemon, its own process taking the lock, as main's does (D29),
+ * and a byte on FDS once it listens: no request is sent before.
+ */
 static void
 up(void)
 {
 	struct sh_err e;
-	int lk, sk;
+	int lk, sk, fds[2];
+	char ok;
 
-	CHECK(sh_daemon_listen(lockp, sockp, &lk, &sk, &c.c_err) == 0);
+	CHECK(pipe(fds) == 0);
 	CHECK((pid = fork()) >= 0);
 	if (pid == 0) {
 		sh_err_init(&e, stderr, "daemon: ");
+		(void) close(fds[0]);
+		if (sh_daemon_listen(lockp, sockp, &lk, &sk, &e) != 0)
+			_exit(1);
+		(void) write(fds[1], "", 1);
+		(void) close(fds[1]);
 		_exit(sh_daemon_run(sk, sockp, z, logp, jailp, &e) != 0);
 	}
-	(void) close(sk);
-	(void) close(lk);
+	(void) close(fds[1]);
+	CHECK(read(fds[0], &ok, 1) == 1);
+	(void) close(fds[0]);
 }
 
 /* SIGTERM, and how the daemon ended. */
@@ -499,8 +510,8 @@ main(void)
 		    "generic@v0\n") != NULL);
 	}
 
-	/* D14, D15: the pidfile holds the pid; the socket is root's alone */
-	(void) snprintf(wantpid, sizeof (wantpid), "%ld\n", (long)getpid());
+	/* D14, D15: the pidfile holds the daemon's pid; the socket root's */
+	(void) snprintf(wantpid, sizeof (wantpid), "%ld\n", (long)pid);
 	CHECK((fd = open(lockp, O_RDONLY)) >= 0);
 	CHECK((got = (int)read(fd, buf, sizeof (buf) - 1)) > 0);
 	buf[got] = '\0';
@@ -1034,6 +1045,35 @@ main(void)
 	CHECK(status() == 1);
 	CHECK(strncmp(ebuf, "shtetl: ", 8) == 0 && strstr(ebuf, sockp) != NULL);
 	CHECK(strcmp(obuf, "") == 0);
+
+	/*
+	 * D29: a child the daemon forked that outlives it, as a send's
+	 * does (O19), holds no lock: the next daemon starts while it runs
+	 */
+	{
+		int fds[2], ws;
+		pid_t kid;
+		char ok;
+
+		CHECK(pipe(fds) == 0);
+		CHECK((kid = fork()) >= 0);
+		if (kid == 0) {
+			if (sh_daemon_listen(lockp, sockp, &lk, &sk,
+			    &c.c_err) != 0 || fork() != 0)
+				_exit(0);
+			/* the grandchild: until the test closes its end */
+			(void) close(fds[1]);
+			(void) read(fds[0], &ok, 1);
+			_exit(0);
+		}
+		(void) close(fds[0]);
+		CHECK(waitpid(kid, &ws, 0) == kid);
+		cap_reset(&c);
+		CHECK(sh_daemon_listen(lockp, sockp, &lk, &sk, &c.c_err) == 0);
+		(void) close(sk);
+		(void) close(lk);
+		(void) close(fds[1]);
+	}
 
 	/* D13: spaces refused: the daemon never starts, the socket gone */
 	CHECK(sh_zfs_create(z, "fast/lake", &lake, 1, &c.c_err) == 0);

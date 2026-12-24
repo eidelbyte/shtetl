@@ -9,7 +9,6 @@
 
 #include <sys/types.h>
 #include <sys/event.h>
-#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -800,6 +799,7 @@ sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
     struct sh_err *e)
 {
 	struct sockaddr_un sun;
+	struct flock fl;
 	char pid[32];
 	mode_t um;
 	int r;
@@ -810,8 +810,12 @@ sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
 		return (-1);
 	}
 	(void) fcntl(*lk, F_SETFD, FD_CLOEXEC);
-	if (flock(*lk, LOCK_EX | LOCK_NB) != 0) {
-		if (errno == EWOULDBLOCK)
+	/* a record lock is the process's own: no child it forks holds it */
+	(void) memset(&fl, 0, sizeof (fl));
+	fl.l_type = F_WRLCK;
+	fl.l_whence = SEEK_SET;
+	if (fcntl(*lk, F_SETLK, &fl) != 0) {
+		if (errno == EAGAIN)
 			sh_errf(e, "already running");
 		else
 			sh_errf(e, "%s: %s", lock, strerror(errno));
