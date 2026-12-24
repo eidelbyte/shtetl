@@ -2353,3 +2353,53 @@ carried one machine's identity could not be the base of a VM or a
 jail, which the author means systems also to be (sprints/future-work.md,
 2026-12-24). m6-vm's machine is a VM of its own, shtetl-sys, which the
 author makes on the box with tests/box/sysvm.sh (m6-vm).
+
+### 2026-12-24 (Q-O1 to Q-O3: outer space)
+
+Asked, as m6-outer-space began, what the machine does when shtetl
+cannot start in outer space (Q-O1), whether shtetl refuses a person's
+commands there (Q-O2), and whether an activation saves the system the
+host ran (Q-O3), the author answered:
+
+    stay in outer space for a user defined period, then reboot, or
+    stay in outer space if the user gives user input. Eg is this
+    something the user could take over and do diagnosis in or is it
+    a non-interactive rebooting shell? Set a shtetl.conf variable, 0
+    is no pause, reboot with syslog right away, -1 is stay in
+    outerspace forever, and 3600 is 1 hour
+
+    I see no reason to ban running commands like usual. In fact, if
+    someone booted into outerspace and then kept their system there
+    and ran off it, presumably they could go unplug zboot .... lol
+
+    since a system writes new data until its very last second before
+    shutdown, yes, we should take a save of R in outerspace (when it
+    is finally at rest). This way everything is shelved and backed up
+    on zlake.
+
+Outer space is the system's own root booted from memory: rc runs as
+at any boot, so the console's login, the network and sshd are up with
+that system's settings and users, and the disk pool is imported. A
+person can take it over and look into what went wrong. So: where
+shtetl cannot start there, it says why to syslog and waits
+shtetl.conf's `outer.wait` seconds, then reboots with bootfs as it
+was; 0 reboots at once, -1 never. A person who stops shtetl there
+(`service shtetl onestop`) while it waits keeps outer space, the
+reboot being shtetl's (PROPOSAL). Where shtetl.conf cannot be read,
+the built-in wait is 3600 (PROPOSAL). A person's commands in outer
+space are answered as at any time. `shtetl activate S` saves, in
+outer space, the system whose version the host ran, the save beamed
+to the lake as any save is. An act that ends in outer space, done or
+stalled, reboots at once, as ruled 2026-10-15.
+
+Asked then whether every save of the system the host runs goes
+through outer space (Q-O4), since the author asked "all system saves
+are done from outerspace, right? even in the case of an update to a
+system while keeping using that system?", and told that `shtetl save
+S` snapshots the running system at once, atomically, as a container's
+save does its running jail, the author chose:
+
+    Only the run-ending saves (Recommended): a roll's final save and
+    activation's save are taken at rest in outer space, because the
+    system stops using that version there anyway. shtetl save S stays
+    a quick live snapshot while you keep working, with no reboot.

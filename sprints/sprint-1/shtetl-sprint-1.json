@@ -1054,7 +1054,7 @@
     "note": "2026-12-24: built (issue-docs/m6-lock.md): sh_daemon_listen takes a record lock, fcntl F_SETLK, the process's own, for the flock every forked child held; check_daemon's up has the daemon's own process take it. D29 passes, and fails with the flock put back; make check, gate and xcheck pass. 2026-12-24: tested. On shtetl-dev at c587109, build.sh 167 ok with O19's restart, and run.sh 147 ok, none failed."
   },
   "m6-outer-space": {
-    "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2): a memory disk made a pool, the current root sent into it, vfs.root.mountfrom pointed at it, reboot -r; the daemon starting there finds itself in outer space and does the act asked for that system only: a roll's or a restore's steps 2 to 8, the swap zpool set bootfs; or shtetl activate S, the final save of the system the host ran and bootfs set to S's active version. The start is a real reboot, which loads the new kernel; a failed act reboots into the bootfs it did not change. Needs P4's VM result first. Verify: make check for the decisions; m6-vm.",
+    "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2; 2026-12-24, Q-Y4 and Q-O1 to Q-O4): shtetl roll S, shtetl restore S V of the booted system, and shtetl activate S, enter outer space: the tree at / copied into a pool on a swap-backed memory disk, the act recorded on the copy's root, vfs.root.mountfrom pointed at it, init rerooting. The daemon starting there finds the record, starts no container, asks the act of the system, which is not booted there (a roll or a restore as m6-boot-envs runs them; for activate a save of the system the host ran), then sets bootfs to the system's active version and has init reboot. Where it cannot start there, it waits shtetl.conf's outer.wait and reboots. Verify: make check (family OS); m6-vm.",
     "requires": [
       "m6-boot-envs",
       "probe-outer-space"
@@ -1065,15 +1065,26 @@
       "src/core/zfs.h",
       "src/fbsd/zfs.c",
       "tests/zfake.c",
+      "tests/zfake.h",
+      "src/core/host.h",
+      "src/fbsd/host.c",
+      "tests/hostfake.c",
+      "tests/hostfake.h",
       "src/core/outer.h",
       "src/core/outer.c",
+      "src/core/house.h",
       "src/core/house.c",
       "src/core/daemon.c",
+      "src/core/site.h",
+      "src/core/site.c",
       "tests/check_outer.c",
+      "tests/check_daemon.c",
+      "tests/check_site.c",
       "tests/MATRIX.md",
+      "docs/configuration.md",
       "Makefile"
     ],
-    "provides": "A system rolled through outer space: stopped by reboot -r into a memory-disk root, steps 2 to 8 done there, started by a real reboot.",
+    "provides": "The system the host runs rolled, restored and switched through outer space, coming up on its new version, or on the old one where the act failed.",
     "estimated_size": "large",
     "completed": "not-started",
     "note": "2026-12-24: ruled Q-Y4 (plan 18): a system is its recipe's alone; its recipe installs shtetl and gives the machine what it needs, and nothing of the machine is copied into a system, which may also be the base of a VM or a jail (sprints/future-work.md). Outer space therefore has no carry step."
