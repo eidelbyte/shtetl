@@ -47,6 +47,7 @@
 #include "core/jail.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/notify.h"
 #include "core/rebase.h"
 #include "core/resolution.h"
 #include "core/schema.h"
@@ -3070,6 +3071,8 @@ roll_stall(struct sh_job *j, void *arg, struct sh_err *e)
 	    r->hr_why, &h->h_lerr);
 	free(h->h_stall);
 	h->h_stall = sh_strdup(r->hr_why);
+	sh_notify(h->h_env->he_kq, h->h_env->he_logdir, r->hr_config,
+	    "house", h->h_name, r->hr_why, h->h_env->he_err);
 	return (0);
 }
 
@@ -3759,6 +3762,8 @@ sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
 		(void) sh_zfs_set(env->he_z, h->h_active, "shtetl:stall", why,
 		    &he);
 		h->h_stall = why;
+		sh_notify(env->he_kq, env->he_logdir, config, "house",
+		    h->h_name, why, env->he_err);
 	}
 	(void) fclose(f);
 	free(buf);

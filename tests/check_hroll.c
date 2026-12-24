@@ -1328,6 +1328,56 @@ test_queued(void)
 	CHECK(is(queued("app"), ""));
 }
 
+/*
+ * The notifier (family NO): shtetl.conf naming the script laid at
+ * config/bin/notify, which writes the number of its arguments and
+ * what it read to heard (tests/check_notify.c).
+ */
+#define	NOTIFY	"notify { program = \"bin/notify\"; }\n"
+
+/*
+ * Until heard holds TEXT, the kqueue handed on: no more than 20 s;
+ * then every event left until none comes for half a second.
+ */
+static void
+until_heard(const char *text)
+{
+	time_t end = time(NULL) + 20;
+	const char *got;
+
+	while (((got = slurp("heard")) == NULL || strstr(got, text) == NULL) &&
+	    time(NULL) < end)
+		(void) one(50);
+	CHECK((got = slurp("heard")) != NULL && strstr(got, text) != NULL);
+	while (one(500))
+		;
+}
+
+/*
+ * NO6: a freeze, and a restore, which freezes the house, are the
+ * person's: no stall to tell, nothing run
+ */
+static void
+test_notices(void)
+{
+	made();
+	relay("config/shtetl.conf", NOTIFY);
+	(void) unlink(scratch_path("heard"));
+	CHECK(sh_house_freeze(house("web"), &c.c_err) == 0);
+	while (one(500))
+		;
+	CHECK(slurp("heard") == NULL);
+	rolled();
+	relay("config/shtetl.conf", NOTIFY);
+	stop = 0;
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house web stalled frozen\n"));
+	while (one(500))
+		;
+	CHECK(slurp("heard") == NULL);
+}
+
 /* box, a system, made on g at V, the run holding none of it: active. */
 static void
 box_made(void)
@@ -1494,6 +1544,11 @@ main(void)
 	(void) snprintf(owns, sizeof (owns), "%s", scratch_path("data"));
 	(void) snprintf(syss, sizeof (syss), "%s", scratch_path("systems"));
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
+	/* the notifier's script (family NO) */
+	(void) scratch_write("config/bin/notify", "#!/bin/sh\n"
+	    "{ echo \"args $#\"; cat; } >> \"$NOTIFY_HEARD\"\n");
+	CHECK(chmod(scratch_path("config/bin/notify"), 0755) == 0);
+	CHECK(setenv("NOTIFY_HEARD", scratch_path("heard"), 1) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
 	env.he_lake = LAKE;
@@ -1871,6 +1926,8 @@ main(void)
 
 		made();
 		next();
+		relay("config/shtetl.conf", NOTIFY);
+		(void) unlink(scratch_path("heard"));
 		if (i == 1)
 			CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
 		if (i == 2)
@@ -1895,6 +1952,12 @@ main(void)
 		CHECK((text = slurp("fake.log")) != NULL && ends(text, want) &&
 		    strstr(text, "--abort") == NULL);
 		(void) unsetenv("FAKE_FAIL");
+		/* NO3: the stall's line, as status shows it, to the notifier */
+		(void) snprintf(want, sizeof (want),
+		    "args 0\nhouse web stalled %s", why[i]);
+		until_heard(want);
+		CHECK(strchr(slurp("heard") + 7, '\n') ==
+		    slurp("heard") + strlen(slurp("heard")) - 1);
 	}
 
 	/*
@@ -2194,7 +2257,11 @@ main(void)
 	made();
 	next();
 	relay("config/containers/web.conf", "pkgs = [ \"nginx\" ];\n");
+	/* NO4: the queue's stall told to the notifier, once */
+	relay("config/shtetl.conf", NOTIFY);
+	(void) unlink(scratch_path("heard"));
 	converged();
+	until_heard("house web stalled next: ");
 	CHECK(is(status(), "house web stalled next: containers/web.conf: "
 	    "pkgs: invalid key\n"));
 	CHECK(is(cap_text(&sys), "house web: next: containers/web.conf: "
@@ -2203,6 +2270,10 @@ main(void)
 	converged();
 	CHECK(is(cap_text(&sys), "house web: next: containers/web.conf: "
 	    "pkgs: invalid key\n"));
+	while (one(500))
+		;
+	CHECK(is(slurp("heard"), "args 0\nhouse web stalled next: "
+	    "containers/web.conf: pkgs: invalid key\n"));
 
 	/*
 	 * Q10: the daemon stopped in the replay, a run open: at the next
@@ -2916,6 +2987,7 @@ main(void)
 	test_hold();
 	test_queued();
 	test_system();
+	test_notices();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

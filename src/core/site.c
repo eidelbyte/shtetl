@@ -55,7 +55,8 @@ enum sv {
 	SV_KEEP,	/* an integer, 1 or more: the active one counts */
 	SV_DEPTH,	/* 0, a count, or a quoted interval */
 	SV_REMOTE,	/* a URL, or a host and a path */
-	SV_REPOS	/* name = remote, each a directory of zconfig */
+	SV_REPOS,	/* name = remote, each a directory of zconfig */
+	SV_PROGRAM	/* an absolute path, or a path in zconfig */
 };
 
 struct skey {
@@ -91,6 +92,10 @@ static const struct skey sk_remotes[] = {
 	{ "recipes", SV_REPOS, NULL },
 	SK_END
 };
+static const struct skey sk_notify[] = {
+	{ "program", SV_PROGRAM, NULL },
+	SK_END
+};
 static const struct skey sk_top[] = {
 	{ "properties", SV_SECTION, sk_properties },
 	{ "build", SV_SECTION, sk_build },
@@ -98,6 +103,7 @@ static const struct skey sk_top[] = {
 	{ "run", SV_SECTION, sk_keep },
 	{ "lake", SV_SECTION, sk_keep },
 	{ "remotes", SV_SECTION, sk_remotes },
+	{ "notify", SV_SECTION, sk_notify },
 	SK_END
 };
 
@@ -218,6 +224,16 @@ ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
 		return;
 	case SV_REMOTE:
 		ck_remote(x, v);
+		return;
+	case SV_PROGRAM:
+		if (v->sn_type != SH_STR) {
+			ck_type(x, "a string");
+			return;
+		}
+		if (v->sn_str[0] != '/' &&
+		    (why = sh_syn_relpath(v->sn_str)) != NULL)
+			sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
+			    "invalid path: %s", why);
 		return;
 	case SV_REPOS:
 		if (v->sn_type != SH_OBJECT) {
@@ -413,6 +429,15 @@ sh_site_repos(const struct sh_site *s)
 	for (i = 0; i < n; i++)
 		names[i] = repos->sn_obj.ob_v[i].pr_key;
 	return (names);
+}
+
+const char *
+sh_site_notify(const struct sh_site *s)
+{
+	const struct sh_node *p;
+
+	p = sh_obj_get(sh_obj_get(s->ss_merged, "notify"), "program");
+	return (p != NULL ? p->sn_str : NULL);
 }
 
 void

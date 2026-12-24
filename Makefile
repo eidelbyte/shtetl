@@ -70,7 +70,7 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/job.o $(BUILD)/builder.o $(BUILD)/src.o $(BUILD)/roll.o \
 	$(BUILD)/install.o $(BUILD)/commands.o $(BUILD)/beam.o \
 	$(BUILD)/prune.o $(BUILD)/house.o $(BUILD)/jail.o \
-	$(BUILD)/resolution.o $(BUILD)/trim.o
+	$(BUILD)/resolution.o $(BUILD)/trim.o $(BUILD)/notify.o
 # src/core/zfs.h has two implementations, picked at the link: the
 # FreeBSD layer over libzfs, and tests/zfake.c for the tests. The mac
 # has no ZFS to link a program against, so the portable flavor
@@ -82,7 +82,8 @@ SHTETL_OBJS = $(BUILD)/main.o $(CORE_OBJS)
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
 	check_parse check_schema check_site check_cascade check_show \
 	check_shake check_job check_src check_roll check_install check_beam \
-	check_prune check_house check_jail check_hroll check_resolution
+	check_prune check_house check_jail check_hroll check_resolution \
+	check_notify
 
 ALL_portable = $(SHTETL_OBJS)
 ALL_freebsd = shtetl $(BUILD)/box_zcheck $(BUILD)/box_shake
@@ -135,9 +136,9 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/cascade.h src/core/commands.h src/core/err.h \
 	src/core/foundation.h src/core/install.h src/core/job.h \
-	src/core/mem.h src/core/root.h src/core/shake.h src/core/show.h \
-	src/core/site.h src/core/src.h src/core/syntax.h src/core/tree.h \
-	src/core/zfs.h
+	src/core/mem.h src/core/notify.h src/core/root.h src/core/shake.h \
+	src/core/show.h src/core/site.h src/core/src.h src/core/syntax.h \
+	src/core/tree.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/roll.c
 $(BUILD)/commands.o: src/core/commands.c src/core/commands.h \
 	src/core/cascade.h src/core/err.h src/core/jail.h src/core/job.h \
@@ -155,9 +156,10 @@ $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 	$(CC) $(CFLAGS) -c -o $@ src/core/beam.c
 $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
 	src/core/commands.h src/core/err.h src/core/jail.h src/core/job.h \
-	src/core/mem.h src/core/rebase.h src/core/resolution.h \
-	src/core/schema.h src/core/shake.h src/core/show.h src/core/site.h \
-	src/core/syntax.h src/core/tree.h src/core/trim.h src/core/zfs.h
+	src/core/mem.h src/core/notify.h src/core/rebase.h \
+	src/core/resolution.h src/core/schema.h src/core/shake.h \
+	src/core/show.h src/core/site.h src/core/syntax.h src/core/tree.h \
+	src/core/trim.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
 	src/core/job.h src/core/shake.h src/core/tree.h
@@ -171,6 +173,9 @@ $(BUILD)/prune.o: src/core/prune.c src/core/prune.h src/core/err.h \
 $(BUILD)/trim.o: src/core/trim.c src/core/trim.h src/core/err.h \
 	src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/trim.c
+$(BUILD)/notify.o: src/core/notify.c src/core/notify.h src/core/err.h \
+	src/core/job.h src/core/mem.h src/core/root.h src/core/site.h
+	$(CC) $(CFLAGS) -c -o $@ src/core/notify.c
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
 $(BUILD)/src.o: src/core/src.c src/core/src.h src/core/cascade.h \

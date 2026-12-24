@@ -647,6 +647,20 @@ the roll says of itself is in /var/log/shtetl/F.log, the foundation's,
 replaced when a roll of it is asked. Notifying the person is a
 pluggable interface, worked out at the very end (ruled; M7).
 
+As built (m7-notifier; ruled 2026-12-23, 18): shtetl.conf's
+`notify { program = "..."; }`, a section of the settings, since every
+other key at shtetl.conf's top is the default recipe's (PROPOSAL),
+names the program, an absolute path or a path in zconfig. At each
+stall that a failure makes, a house's roll, the queue's ask of a house
+or a foundation's roll, shtetl reads shtetl.conf as it is then and runs
+the program with no arguments. Its standard input is the stalled
+object's status line, "house H stalled WHY" or "foundation F stalled
+WHY", and what it writes goes to notify.log in the log directory. A
+freeze, and the freeze a restore leaves, are the person's and are not
+told, and nor is a foundation's first roll, which stalls nothing. A
+program that exits with anything but 0 is said to syslog, "notify:
+exited N", and the stall stands as it is.
+
 ### 7.5 Data one container shares with another
 
 This section is the ruling of 2026-12-22 (18, Q-R4) in outline, and

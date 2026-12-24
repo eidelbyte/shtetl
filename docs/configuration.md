@@ -210,10 +210,11 @@ in section 4.
 ## 3. shtetl.conf: the settings
 
 shtetl.conf holds two things. Its sections, `properties`, `build`,
-`roll`, `run`, `lake` and `remotes`, are the site's settings: about
-this machine, never about a recipe. Every other key at its top is the
-default recipe's (section 6). The settings have built-in values; a
-setting shtetl.conf gives replaces the built-in one, key by key.
+`roll`, `run`, `lake`, `remotes` and `notify`, are the site's
+settings: about this machine, never about a recipe. Every other key at
+its top is the default recipe's (section 6). The settings have
+built-in values; a setting shtetl.conf gives replaces the built-in
+one, key by key.
 
 | setting | value | built-in | meaning |
 |---------|-------|----------|---------|
@@ -225,6 +226,7 @@ setting shtetl.conf gives replaces the built-in one, key by key.
 | `lake.keep` | a count, 1 or more | `5` | the versions of each house zlake keeps (plan 8.2), each one `shtetl restore HOUSE VERSION` can make active again, VERSION as `shtetl status` names a version, the house's newer versions then destroyed in both spaces and the house frozen (plan 8.1) |
 | `remotes.src` | a remote | `"https://git.freebsd.org/src.git"` | the FreeBSD src repository foundations are built from |
 | `remotes.recipes` | names, each a remote | none | the recipe repositories, each cloned into the directory of zconfig of its name (section 1) |
+| `notify.program` | a program | none | run at each stall (plan 7.4) with one line on its standard input, the stalled foundation's or house's line as `shtetl status` shows it: `foundation F stalled WHY` or `house H stalled WHY` |
 
 The forms:
 
@@ -251,10 +253,19 @@ The forms:
   on another host is out of scope (plan 8.1).
 - **A name**: letters, digits, `-` and `_`, beginning with a letter
   or a digit.
+- **A program**: an absolute path on the host, or a path in the
+  configuration root as an import's is (section 4), so that the
+  program can live in zconfig itself. It is run with no arguments,
+  and what it writes goes to `/var/log/shtetl/notify.log`. Only a
+  stall that a failure makes is told: a freeze, and the freeze a
+  restore leaves, are the person's own. When the program exits with
+  anything but 0, syslog hears `notify: exited N`, and the stall
+  stands as it is. shtetl.conf is read at each stall, as it is then.
 
 The settings are read and checked now, and used by the milestones
 that need them: `make_jobs` by the foundations' builds (M3), the keeps
-and `roll.depth` by the beam, the prune and the roll (M4, M5).
+and `roll.depth` by the beam, the prune and the roll (M4, M5), and
+`notify.program` by every stall (M7).
 
 <!-- example: settings -->
 
@@ -271,6 +282,9 @@ roll {
 }
 run {
     keep = 3;
+}
+notify {
+    program = "bin/notify";
 }
 ```
 
@@ -301,6 +315,9 @@ lake {
 }
 remotes {
     src = "https://git.freebsd.org/src.git";  # (built-in)
+}
+notify {
+    program = "bin/notify";  # shtetl.conf
 }
 ```
 

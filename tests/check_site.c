@@ -188,6 +188,26 @@ test_remotes(void)
 	bad("remotes { lake = \"ssh://lake\"; }", "remotes.lake: invalid key");
 }
 
+/*
+ * NO1: the notifier's program (m7-notifier): a path in zconfig as an
+ * import's, or an absolute one; nothing else, and no other key.
+ */
+static void
+test_notify(void)
+{
+	ok("notify { program = \"bin/notify\"; }");
+	ok("notify { program = \"/usr/local/bin/notify\"; }");
+	bad("notify { program = 1; }", "notify.program: must be a string");
+	bad("notify { program = \"\"; }", "notify.program: invalid path: "
+	    "empty");
+	bad("notify { program = \"bin/../notify\"; }", "notify.program: "
+	    "invalid path: . or .. component");
+	bad("notify { program = \"bin//notify\"; }", "notify.program: "
+	    "invalid path: empty path component");
+	bad("notify { mail = \"root\"; }", "notify.mail: invalid key");
+	bad("notify = \"bin/notify\";", "notify: must be an object");
+}
+
 /* KEY's value in OBJ, a string, set by the layer FROM. */
 static void
 is_str(const struct sh_node *obj, const char *key, const char *want,
@@ -389,6 +409,7 @@ main(void)
 	test_properties();
 	test_values();
 	test_remotes();
+	test_notify();
 	test_load();
 	test_depth();
 	cap_close(&c);

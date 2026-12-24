@@ -19,6 +19,7 @@
 #include "core/install.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/notify.h"
 #include "core/roll.h"
 #include "core/root.h"
 #include "core/shake.h"
@@ -607,6 +608,8 @@ roll_back(struct sh_roll *r, const char *why)
 	(void) sh_zfs_set(env->re_z, f->f_ds, "shtetl:stall", why,
 	    &r->r_lerr);
 	f->f_stall = sh_strdup(why);
+	sh_notify(env->re_kq, env->re_logdir, r->r_config, "foundation",
+	    f->f_name, why, env->re_err);
 }
 
 static void

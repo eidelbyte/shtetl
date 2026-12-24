@@ -180,6 +180,35 @@ has(const char *s)
 	return (cap_has(&c, s));
 }
 
+/*
+ * The notifier (family NO): c1's shtetl.conf naming the script laid at
+ * c1/bin/notify, which writes what it read to heard; and taken off
+ * again, the fixture's shtetl.conf back.
+ */
+static void
+notify_on(void)
+{
+	(void) unlink(scratch_path("heard"));
+	CHECK(sh("cp c1/shtetl.conf c1/shtetl.conf.kept && "
+	    "echo 'notify { program = \"bin/notify\"; }' >> c1/shtetl.conf"));
+}
+
+static void
+notify_off(void)
+{
+	CHECK(sh("mv c1/shtetl.conf.kept c1/shtetl.conf"));
+}
+
+/* Whether the kqueue is quiet for a second: no job left running. */
+static int
+quiet(void)
+{
+	struct timespec ts = { 1, 0 };
+	struct kevent ev;
+
+	return (kevent(env.re_kq, NULL, 0, &ev, 1, &ts) == 0);
+}
+
 /* A is there and B. */
 static int
 is(const char *a, const char *b)
@@ -258,6 +287,11 @@ main(void)
 	    getenv("PATH"));
 	CHECK(setenv("PATH", want, 1) == 0);
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
+	/* the notifier's script (family NO) */
+	(void) scratch_write("c1/bin/notify", "#!/bin/sh\n"
+	    "cat >> \"$NOTIFY_HEARD\"\n");
+	CHECK(chmod(scratch_path("c1/bin/notify"), 0755) == 0);
+	CHECK(setenv("NOTIFY_HEARD", scratch_path("heard"), 1) == 0);
 	(void) snprintf(src, sizeof (src), "%s", scratch_path("build/src"));
 	(void) snprintf(obj, sizeof (obj), "%s",
 	    scratch_path("lake/foundation-builds/r1"));
@@ -417,6 +451,7 @@ main(void)
 
 	/* F5: an update failing at a patch, after a word was written */
 	told = made;
+	notify_on();
 	CHECK(sh("printf '%s\\n' 'src_branch = \"releng/15.1\";' "
 	    "'root { \"usr/local\" {} var { atime = true; } }' "
 	    "'patches { \"patches/conflict\" {} }' "
@@ -446,6 +481,12 @@ main(void)
 	CHECK(made == told);
 	CHECK(strcmp(status(), "foundation r1 stalled patches/conflict: "
 	    "c5.patch: exited 1\n") == 0);
+	/* NO5: the stall's line, as status shows it, to the notifier */
+	while ((text = slurp("heard")) == NULL || strchr(text, '\n') == NULL)
+		one();
+	CHECK(is(slurp("heard"), "foundation r1 stalled patches/conflict: "
+	    "c5.patch: exited 1\n"));
+	notify_off();
 	CHECK(sh_zfs_mount(z, ds("r1"), &c.c_err) == 0 &&
 	    zfake_has(ds("r1"), "junk") == 0 &&
 	    sh_zfs_unmount(z, ds("r1"), &c.c_err) == 0);
@@ -542,8 +583,11 @@ main(void)
 	CHECK(f->f_state == SH_F_IDLE &&
 	    is(slurp("lake/foundations/r9/etc/resolv.conf"), "mine\n"));
 
-	/* F6: a first roll failing: nothing left of it */
+	/* F6: a first roll failing: nothing left of it; NO6: no stall told */
+	notify_on();
 	f = roll("r2");
+	CHECK(quiet() && slurp("heard") == NULL);
+	notify_off();
 	CHECK(has("foundation r2: patches/conflict: c5.patch: exited 1"));
 	CHECK(f->f_state == SH_F_IDLE && f->f_newest == NULL &&
 	    f->f_stall == NULL);

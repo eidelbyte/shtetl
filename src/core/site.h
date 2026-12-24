@@ -54,13 +54,20 @@ int64_t sh_site_keep(const struct sh_site *s, const char *section);
 void sh_site_depth(const struct sh_site *s, int64_t now, int64_t *count,
     int64_t *since);
 
+/*
+ * notify.program, the notifier's program (plan 7.4; ruled 2026-12-23,
+ * 18): an absolute path, or a path in zconfig; NULL where none is
+ * given.
+ */
+const char *sh_site_notify(const struct sh_site *s);
+
 /* The built-in settings alone (the caller frees them), or NULL. */
 struct sh_node *sh_site_builtins(struct sh_err *e);
 
 /*
  * Whether KEY, at the top of shtetl.conf, is one of its sections of
- * settings (properties, build, roll, run, lake, remotes) rather than
- * a key of the default recipe (docs/configuration.md 6).
+ * settings (properties, build, roll, run, lake, remotes, notify)
+ * rather than a key of the default recipe (docs/configuration.md 6).
  */
 int sh_site_section(const char *key);
 
