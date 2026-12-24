@@ -337,7 +337,10 @@ object, string}; entry key syntax per collection; error reporting
 | CK22 | a file of the default layer takes every kind's keys; shtetl.conf's sections of settings are no recipe keys, and a file it imports may have none; an unknown key is refused | covered: check_schema.c test_default |
 | CK23 | src_branch: main, stable/N or releng/N.M; anything else refused: invalid branch | covered: check_schema.c |
 | CK24 | a block of one kind's keys (foundation, container, system) in a file of the default: its keys checked as that kind's, another kind's refused; no import in it; not an object refused; a block in a block, or in a recipe's own file, an invalid key | covered: check_schema.c test_blocks |
-| CK25 | requires with another container's datasets (m5-nest, plan 7.5): `requires { nginx { datasets = [ "www" ]; } }` taken, and `datasets = [ ]`; the list form and `nginx = true` keep their meaning, a container and none of its data; a field other than datasets refused, "invalid key"; datasets not a list refused, "must be a list of dataset paths"; an invalid path in it refused as a dataset key is | covered: check_schema.c test_requires_patches |
+| CK25 | retired 2026-12-23 (Q-S1): requires' entry is true or a list of dataset paths now, `nginx = [ "www" ]`, not an object with datasets; CK28 | retired |
+| CK26 | root (Q-S1, all kinds): keyed by dataset path, entries true or properties, as CK12 and CK13 say; `datasets` an invalid key | covered: check_schema.c test_data |
+| CK27 | data (Q-S1, a container's): keyed by dataset path as CK12 says, entries true, or properties as CK13 says and `in`; data in a foundation or a system refused, "valid only in container recipe"; `in` a string "O:D", O a container's name and D a dataset path; not a string, no `:`, a bad name or a bad path refused, "invalid placement" | covered: check_schema.c test_data |
+| CK28 | requires (Q-S1): an entry true, or a list of dataset paths, `nginx = [ "www" ]`, the empty list taken as true is; an object refused, "must be true or a list of dataset paths"; an invalid path in the list refused as a dataset key is; the list form `requires = [ "db" ]` a container and none of its data | covered: check_schema.c test_data |
 
 ### CS: shtetl.conf (docs/configuration.md 3; src/core/site.c)
 
@@ -431,7 +434,10 @@ spelling.
 | CC50 | commands: the shaken blocks' pieces keyed by their files; the default's piece given again, alike, one piece | covered: check_cascade.c test_stack |
 | CC51 | a dataset property the house gives again overrides the foundation's, with a warning; a derivation the default gives again, alike, says nothing | covered: check_cascade.c test_stack |
 | CC52 | a house's ver the foundation's cannot meet: refused naming the foundation version | covered: check_cascade.c test_stack |
-| CC53 | requires with another container's datasets across layers (m5-nest): the list form over an entry with datasets keeps them; datasets given again in another file refused, "already defined in F", as any field but a dataset's property is | covered: check_cascade.c test_requires |
+| CC53 | retired 2026-12-23 (Q-S1): requires' lists across layers are CC54 | retired |
+| CC54 | requires' lists across layers (Q-S1): a list over true, or true over a list, keeps the list; two lists for one container the union, each path with its layer, a path given again adding nothing | covered: check_cascade.c test_data |
+| CC55 | data across layers (Q-S1): properties compose and a nearer one overrides with a warning, as a root entry's do; `in` given in a second file refused, "already defined in F", alike or not | covered: check_cascade.c test_data |
+| CC56 | the merged recipe's data (Q-S1, docs/configuration.md 7): an `in` whose O is not required, or whose D is not in O's list, refused, "data.K.in: O:D: not required"; a data key that lies below a required dataset's path, with no `in` on it or above it, refused, "data.K: below a required dataset"; an `in` on an entry that lies below another data entry refused, "data.K.in: below data.P" | covered: check_cascade.c test_data |
 
 ### CW: what show prints (src/core/show.c)
 
@@ -1471,7 +1477,7 @@ taken by another dataset}; the other houses {idle, busy}.
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
 | NS1 | a create that requires a dataset its owner does not give: no such house, no such dataset, or a placeholder | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails; checked before any dataset of its own is made (ruled 2026-12-23) | tests/check_house.c |
-| NS2 | a create whose own dataset lies below a required one, www/apache below nginx's www | data/apache/www a placeholder, data/apache/www/apache the own dataset with shtetl:in nginx; nothing made below data/nginx but the view's directory | tests/check_house.c; on the box, s2php's www/php in s2app's www: tests/box/build.sh (m5-box) |
+| NS2 | retired 2026-12-23 (the nested dataset is named without the outer path now, data/apache/apache; NS17) | | retired |
 | NS3 | a create whose own dataset and a required one, or two required ones, have the same path | refused, "PATH: seen from two datasets", nothing left | tests/check_house.c |
 | NS4 | the nested house's jail | views in path order: nginx's www read-only at www, its own www/apache read-write at www/apache; the nested view's directory made in the outer dataset on the host, /data/nginx/www/apache, never through a link | tests/check_house.c; on the box, s2php: tests/box/build.sh (m5-box) |
 | NS5 | the outer house's jail, after the nested one is made | its own www read-write at www, and apache's www/apache read-only at www/apache, its directory made in its own www | tests/check_house.c; on the box, s2app: tests/box/build.sh (m5-box) |
@@ -1479,10 +1485,55 @@ taken by another dataset}; the other houses {idle, busy}.
 | NS7 | a start | every dataset its views come from mounted on the host where it is not, whatever house it is, so the houses start in any order | tests/check_house.c |
 | NS8 | the nested house's create commands | the same views as its jail, its own read-write and the rest read-only, the nested view's directory made in the outer dataset first | tests/check_house.c |
 | NS9 | a roll's commands and derivations | every view read-only, its own included (Y9) | tests/check_hroll.c |
-| NS10 | a nested create (Q-N3) | each other house whose jail sees one of the new house's datasets owed a restart, taken when the daemon next asks it to take the next version (sh_house_next): its jail stopped, its block written again with the new view, its jail started, "# restart" in its log; a house that sees none of them not restarted | tests/check_house.c, an idle house; a house busy at the create's end is asked at its act's end, as every house is, and is not tested apart; on the box, s2app restarted once s2php is made: tests/box/build.sh (m5-box) |
-| NS11 | a revert of the outer house (Q-N2) | from the ask, every house that requires one of its datasets held: "house H held O", its acts refused "H: held", the queue taking nothing for it; the revert's job stops each held house's jail before its own; after its own start, each held house started again by a job of its own (trim, block, jail -cm) and active | tests/check_hroll.c |
-| NS12 | a revert of the outer house with a house that requires its data busy | refused, "O: H is rolling", nothing asked of the beam | tests/check_hroll.c |
-| NS13 | a revert of the outer house that fails: the beam's refusal, a step before the update snapshot, one after | each held house let go and started again by a job of its own, after the reverted house's own start or its undoing | tests/check_hroll.c |
+| NS10 | retired 2026-12-23 (Q-N3 ruled (b): the running jails get the new views mounted, no restart; NS22 to NS25) | | retired |
+| NS11 | retired 2026-12-23 (Q-N2 ruled (c1): nothing is held at the ask, and a revert holds only the houses its trim would strand, with --stop-nested; NS27 to NS31) | | retired |
+| NS12 | retired 2026-12-23 (Q-N2 ruled (c1): a busy house refuses the revert only where the trim would strand its views; NS30) | | retired |
+| NS13 | retired 2026-12-23 (Q-N2 ruled (c1): NS31) | | retired |
 | NS14 | a revert of the nested house | nothing held: the outer jail's view of the nested dataset survives its rollback (P7.5) | tests/check_hroll.c |
-| NS15 | the box: a nested pair made, the outer house reverted to a snapshot from before the nested directory existed (P7.7) | the nested house's jail stopped before the rollback and started after, both jails up, both views there | tests/box/build.sh (m5-box) |
+| NS15 | retired 2026-12-23 (Q-N2 ruled (c1), Q-N3 ruled (b): the box's cells are NS26 and NS34) | | retired |
 | NS16 | a create that requires a dataset of a house being reverted | refused at the ask, "requires.O: O is restoring", nothing made | tests/check_hroll.c |
+
+### Ruled 2026-12-23: the recipe syntax, Q-N2 (c1) and Q-N3 (b)
+
+Plan 18, Q-N2, Q-N3 and Q-S1, and plan 7.5 as now written. A
+container gives its foundation's datasets' properties in root, its
+own data in data, and the data it borrows in requires. An own
+dataset K is data/H/K in ZFS, whatever its place in the jail. `in =
+"O:D"` places it, and every dataset below it, inside O's D: it
+carries shtetl:in O and shtetl:at D, which its children inherit, and
+its path in a jail is D/K. A revert is refused while a jail runs with
+a view on a directory that its trim would take away, unless
+--stop-nested is given; a nested create mounts its views into the
+running jails that see them.
+
+Dimensions: the placement {none, `in` on the entry, `in` above it,
+inside the version's tree}; the version {has the root entry, lacks
+it, has the data entry's path}; the other house's jail at a nested
+create {running and idle, busy, not running, failed}; the mount
+{taken, refused}; a view {already mounted, missing}; the trim's
+target {nothing past the line, a snapshot with the nested directory,
+one without it}; the flag {given, not}; the houses that see the
+directory {the nested one, a third, a chain, busy, failed}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| NS17 | a create whose data gives `apache { in = "nginx:www"; }` | data/apache/apache made with shtetl:in nginx and shtetl:at www, no placeholder above it; its views at www/apache; nothing made below data/nginx but the view's directory | tests/check_house.c test_nest |
+| NS18 | a dataset below a placed one, `"apache/cache" {}` | data/apache/apache/cache, shtetl:in and shtetl:at inherited; seen at www/apache/cache by every jail that sees www/apache, read-write in apache's, its directory made in apache's dataset | tests/check_house.c test_nest |
+| NS19 | own data inside the version's tree, `"var/db/x" {}` | as Y4: data/H/var and data/H/var/db placeholders, seen at var/db/x | Y4, tests/check_house.c |
+| NS20 | a data entry the version has, `var` where the foundation gives var | refused at the create before any dataset of its own is made, "data.var: in the version" | tests/check_house.c test_nest |
+| NS21 | root at a create and a roll: an entry the version lacks; properties the foundation and the house give | refused, "root.K: no such dataset", nothing made; each of the version's datasets the merged recipe's root names takes its properties, the foundation's and the house's, at the create and at each roll | tests/check_house.c test_root, tests/check_hroll.c |
+| NS22 | a nested create, the outer house idle with its jail running (Q-N3 (b)) | when the create ends, a job of the outer house's own, "# views": each of the new house's views that is not mounted at ROOT/PATH mounted there, read-only, by mount -t nullfs where jls finds the jail running, then the block written with every view; no jail stopped or started; a house that sees none of the new datasets has no job | tests/check_house.c test_nest |
+| NS23 | the outer house busy at the create's end | the job taken when it is next idle; a view its own start mounted already, found in the mount table, not mounted again | tests/check_house.c test_nest for the job taken late; the mount table on the box only, since the mac's fakes mount nothing (NS26) |
+| NS24 | the outer house's jail not running, its house active | jls finds no jail: nothing mounted, the block written, the next start mounting the view; a failed house has no job | tests/check_house.c test_nest |
+| NS25 | the mount refused | the job fails, "views: mount: exited 1", the block not written, the house active | tests/check_house.c test_nest |
+| NS26 | the box: s2php made while s2app runs | s2app's jail sees www/php at once, its jid unchanged, and its block names the view; a stop and start of s2app after that clean | tests/box/build.sh (m5-box) |
+| NS27 | a revert of the outer house whose trim rolls nothing back, or goes back to a snapshot that holds the nested directory | the check, "# nested", finds nothing: no house held, no other jail stopped; the revert as before | tests/check_hroll.c test_hold |
+| NS28 | a revert of the outer house whose trim goes back to a snapshot without the nested directory, the nested house's jail running, no flag (Q-N2 (c1)) | the restore fails at its first step, before any jail is stopped, "nested: apache sees www/apache, which the version predates: restore with --stop-nested"; undone as any failure before the update snapshot; both houses active, both jails running | tests/check_hroll.c test_hold |
+| NS29 | the same with --stop-nested | each house whose views hold the nested dataset with its directory in the outer one, the nested house and a third that requires www, held from the check, "house K held H"; their jails stopped before the reverted house's; after its start, each started again by a job of its own; a house that sees nothing taken away not held | tests/check_hroll.c test_hold |
+| NS30 | a house that the check would hold is busy | refused at the check, "nested: O: K is rolling", with the flag or without | tests/check_hroll.c test_hold |
+| NS31 | a revert with --stop-nested that fails after the check: a step before the update snapshot, one after | each held house let go and started again by a job of its own, after the reverted house's start or its undoing | tests/check_hroll.c test_hold |
+| NS32 | a chain: php's dataset placed in apache's, apache's in nginx's www; apache reverted to before php | the houses whose views hold php's dataset with its directory in apache's, php and nginx, are the ones the check counts | tests/check_hroll.c test_hold |
+| NS33 | shtetl restore H V --stop-nested | taken; any other third word refused with the usage | tests/check_daemon.c |
+| NS34 | the box: s2app reverted to before www/php existed | refused without the flag, both jails up; with it, s2php's jail stopped and started around the revert, both views there after | tests/box/build.sh (m5-box) |
+| NS35 | the nested house failed, no jail | not counted: the revert goes ahead without the flag, and the house's next start makes the directory again | tests/check_hroll.c test_hold |
+

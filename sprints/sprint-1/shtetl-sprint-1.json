@@ -949,6 +949,39 @@
     "completed": "testing",
     "note": "2026-12-22: filed from the ruling of Q-R4 (plan 18), the author's nginx and apache: \"apache would require nginx (require container dependency) and www (require dataset dependency) and would have its own dataset www/apache\". Q-N1, Q-N2 and Q-N3 are open; it builds the recommendations until they are ruled. 2026-12-22: built (sprints/sprint-1/issue-docs/m5-nest.md). make check, gate and xcheck-freebsd pass. As built, a required dataset is checked against the run's datasets at the create and at every start, not by the cascade, and the revert's own job stops the held jails before its own; each held house starts again by a job of its own when the revert ends. The box is owed (m5-box: NS15). 2026-12-23: the box passed NS2, NS4, NS5, NS10 and NS15 at 3620f86 (m5-box, 160 ok and 0 failed). s2app's revert to a snapshot without s2php's directory held s2php, and its restart brought the directory and both views back. Testing until Q-N1 to Q-N3 are ruled. 2026-12-23: Q-N1 ruled (a), as built (plan 18). Finding 3 ruled: shtetl decides who writes, so readonly joins mountpoint and canmount as a property a recipe may not give; to be built here. Q-N2 and Q-N3 put to the author again with new recommendations, (b) for each (open-questions.md), and finding 1 explained under Q-N2. 2026-12-23: finding 3 built as ruled: readonly is refused among a dataset's properties, as mountpoint and canmount are (sh_syn_prop, CK13), and the docs' and tests' sample property is now exec = false. make check passes all 21 programs. Testing until Q-N2 and Q-N3 are ruled. 2026-12-23 later: Q-N2 ruled (c1), not built: a revert to before a nested dataset is refused while the jails with a view on its directory run, unless the restore's flag asks for them to be stopped (plan 7.5, 18). Q-N3 still open, with (b) recommended; Q-S1, the recipe syntax proposal, open. All three change this issue's code, to be built in one pass with one box run."
   },
+  "m5-syntax": {
+    "description": "Q-S1, adopted 2026-12-23 with requires for sees (plan 18, recipe-syntax-proposal.md): datasets gives way to root, the system's datasets and, in a container, properties on its foundation's, and data, a container's own; requires' entry is true or a list of the other container's dataset paths, requires { nginx = [ \"www\" ]; }; own data nested in a required dataset is placed with in = \"nginx:www\", carried on the dataset as shtetl:in and shtetl:at, so that apache's dataset is data/apache/apache with no placeholder above it. The merged recipe's root properties are set on each version a house makes. Verify: tests/MATRIX.md CK26 to CK28, CC54 to CC56, NS17 to NS21; doccheck runs the guide's examples in the new syntax; the box runs m5-box's nesting cells with the new names.",
+    "requires": [
+      "m5-nest"
+    ],
+    "epic": "config",
+    "milestone": "M5",
+    "expected_changed_files": [
+      "src/core/schema.c",
+      "src/core/schema.h",
+      "src/core/cascade.c",
+      "src/core/syntax.c",
+      "src/core/syntax.h",
+      "src/core/roll.c",
+      "src/core/house.c",
+      "tests/check_schema.c",
+      "tests/check_cascade.c",
+      "tests/check_show.c",
+      "tests/check_house.c",
+      "tests/check_hroll.c",
+      "tests/check_roll.c",
+      "tests/box/build.sh",
+      "tests/MATRIX.md",
+      "docs/configuration.md",
+      "docs/recipes.html",
+      "sprints/sprint-1/implementation-plan.md",
+      "sprints/sprint-1/issue-docs/m5-syntax.md"
+    ],
+    "provides": "Recipes that say plainly which datasets are the system's, which are the container's own, which it borrows, and where nested data sits, with ZFS names that follow from them.",
+    "estimated_size": "large",
+    "completed": "not-started",
+    "note": "2026-12-23: filed from the ruling of Q-S1 (plan 18): \"I like your new recipe syntax, but sees should be requires.\" Built together with Q-N2's (c1) and Q-N3's (b) in m5-nest, one box run for all three."
+  },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",
     "requires": [
