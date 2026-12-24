@@ -707,6 +707,37 @@ main(void)
 	    there(LAKE "/systems/S1"));
 
 	/*
+	 * OS19: S1 holding an outerspace snapshot, o, after its save s1:
+	 * kept while it is the newest, and while the save after it, s2,
+	 * has not arrived; then destroyed on every dataset, the lake's
+	 * copy's first, each said; a refusal on the lake keeps the run's
+	 */
+	fresh();
+	foundation();
+	send(LF "/g", 0);
+	version(RS, "S1", "v1", "box", 1);
+	take(RS "/S1", "o", "outerspace");
+	send(RS "/S1", 1);
+	CHECK(prune(2, 5) == 0 && there(RS "/S1@o") &&
+	    there(LAKE "/systems/S1@o"));
+	take(RS "/S1", "s2", "save");
+	send(RS "/S1", 0);
+	CHECK(prune(2, 5) == 0 && there(RS "/S1@o") &&
+	    there(LAKE "/systems/S1@o") && !logged(RS "/S1@o"));
+	send(RS "/S1", 1);
+	zfake_fail("destroy");
+	CHECK(prune(2, 5) == -1 && strstr(cap_text(&c), "destroy") != NULL &&
+	    there(LAKE "/systems/S1@o") && there(RS "/S1@o") &&
+	    there(RS "/S1/var@o"));
+	cap_reset(&c);
+	CHECK(prune(2, 5) == 0 && is(cap_text(&c), ""));
+	CHECK(!there(RS "/S1@o") && !there(RS "/S1/var@o") &&
+	    !there(LAKE "/systems/S1@o") &&
+	    !there(LAKE "/systems/S1/var@o") && there(RS "/S1@s2") &&
+	    there(LAKE "/systems/S1@s2") && there(RS "/S1@s1"));
+	CHECK(before(LAKE "/systems/S1@o", RS "/S1@o"));
+
+	/*
 	 * P20: a destroy refused part way: said, -1, what is left left;
 	 * the next prune takes it up
 	 */

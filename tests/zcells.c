@@ -22,6 +22,8 @@ int (*zc_has)(const char *, const char *);
 int (*zc_fill)(const char *);
 int (*zc_cut)(const char *, const char *, const char *, const char *);
 const char *(*zc_local)(const char *, const char *);
+const char *zc_pool;
+const char *zc_dev;
 
 static struct sh_zfs *z;
 static FILE *out;
@@ -768,6 +770,57 @@ cells_send(void)
 	    sh_zfs_promote(z, at("t"), &e), "t", "not a clone");
 }
 
+/* A refusal of NAME, not below the top: RC -1, and "NAME: WHY" heard. */
+static void
+refused_at(const char *id, const char *what, int rc, const char *name,
+    const char *why)
+{
+	char want[640];
+
+	(void) snprintf(want, sizeof (want), "%s: %s", name, why);
+	cell(id, what, rc == -1 && strstr(heard(), want) != NULL);
+}
+
+/*
+ * The pools (m6-outer-space): ZC_POOL made on ZC_DEV, its root
+ * canmount=off, a filesystem in it made its bootfs, then destroyed;
+ * and a filesystem's referenced bytes.
+ */
+static void
+cells_pool(void)
+{
+	static const struct sh_zprop off = { "canmount", "off" };
+	char fs[300], buf[1024];
+	const char *cm;
+	uint64_t n;
+
+	(void) snprintf(fs, sizeof (fs), "%s/b", zc_pool);
+	cell("Z25", "referenced: a filesystem's, more than 0",
+	    sh_zfs_referenced(z, at("t"), &n, &e) == 0 && n > 0);
+	refused("Z25", "referenced of no such filesystem: refused",
+	    sh_zfs_referenced(z, at("nope"), &n, &e), "nope",
+	    "no such filesystem");
+	cell("Z26", "a pool made on the device, its root canmount off",
+	    sh_zpool_create(z, zc_pool, zc_dev, &off, 1, &e) == 0 &&
+	    (cm = zc_local(zc_pool, "canmount")) != NULL &&
+	    strcmp(cm, "off") == 0 &&
+	    sh_zfs_mounted(z, zc_pool, buf, sizeof (buf), &e) == 0);
+	refused_at("Z26", "made again: refused",
+	    sh_zpool_create(z, zc_pool, zc_dev, NULL, 0, &e), zc_pool,
+	    "exists");
+	cell("Z27", "bootfs: a filesystem of the pool",
+	    sh_zfs_create(z, fs, NULL, 0, &e) == 0 &&
+	    sh_zpool_bootfs(z, fs, &e) == 0);
+	refused("Z27", "bootfs of no such filesystem: refused",
+	    sh_zpool_bootfs(z, at("nope"), &e), "nope",
+	    "no such filesystem");
+	cell("Z26", "destroyed: nothing of it left",
+	    sh_zpool_destroy(z, zc_pool, &e) == 0 &&
+	    sh_zfs_mounted(z, fs, buf, sizeof (buf), &e) == -1);
+	refused_at("Z26", "destroyed again: refused",
+	    sh_zpool_destroy(z, zc_pool, &e), zc_pool, "no such pool");
+}
+
 int
 zcells(FILE *o, const char *t)
 {
@@ -792,6 +845,7 @@ zcells(FILE *o, const char *t)
 	cells_props();
 	cells_fork();
 	cells_send();
+	cells_pool();
 	sh_zfs_close(z);
 	(void) fclose(ef);
 	free(ebuf);

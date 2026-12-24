@@ -41,6 +41,15 @@ int sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
  * and the beam stopped, and the socket removed; the jails are left
  * running. What it has to say goes to E: why it could not start, and
  * a line for each roll or start that fails. -1 when it never started.
+ *
+ * In outer space (m6-outer-space, sh_outer_find), no container's jail
+ * starts and no house takes the next version waiting; once no house is
+ * busy, the record's act is asked, said where it is refused, "outer
+ * space: why"; when it is over, bootfs is set to the record's system's
+ * active version and init asked to reboot. A start refused there waits
+ * outer.wait seconds, -1 for ever, and then asks init to reboot,
+ * bootfs untouched; SIGTERM or SIGINT while it waits ends it, the
+ * machine left in outer space (ruled 2026-12-24, Q-O1).
  */
 int sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
     const char *logdir, const char *jaildir, struct sh_err *e);

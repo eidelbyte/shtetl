@@ -36,7 +36,7 @@ esac
 [ "$(id -u)" = 0 ] || { echo "run.sh: needs root (sudo)"; exit 2; }
 [ "$(cat "$TOP/build/.flavor" 2>/dev/null)" = freebsd ] ||
     { echo "run.sh: make freebsd first"; exit 2; }
-for p in $RUN $LAKE; do
+for p in $RUN $LAKE $ZC; do
 	if zpool list -H -o name "$p" >/dev/null 2>&1; then
 		echo "run.sh: pool $p exists: sudo sh tests/box/run.sh --clean"
 		exit 2
@@ -124,10 +124,11 @@ trap 'pools_down; exit 130' INT TERM
 	fi
 	echo
 	echo "family Z, over libzfs"
-	if pool_make $RUN && zfs create $RUN/zc; then
-		"$TOP/build/box_zcheck" $RUN/zc
+	if pool_make $RUN && zfs create $RUN/zc &&
+	    _zmd=$(mdconfig -a -t swap -s 128m -L "$MDLABEL"); then
+		"$TOP/build/box_zcheck" $RUN/zc $ZC "/dev/$_zmd"
 	else
-		echo "FAIL setup: pool $RUN and $RUN/zc"
+		echo "FAIL setup: pool $RUN, $RUN/zc and a disk for $ZC"
 	fi
 	pools_down
 	echo

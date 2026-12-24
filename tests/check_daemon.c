@@ -14,6 +14,7 @@
 
 #include <fcntl.h>
 #include <signal.h>
+#include <time.h>
 
 #include "check.h"
 #include "core/daemon.h"
@@ -26,6 +27,7 @@
 
 static const char usage[] =
 	"usage: shtetl daemon\n"
+	"       shtetl activate SYSTEM\n"
 	"       shtetl create HOUSE --on FOUNDATION\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE|FOUNDATION\n"
@@ -41,6 +43,7 @@ static const char usage[] =
 static struct sh_zfs *z;
 static struct cap c;
 static char lockp[1024], sockp[1024], logp[1024], jailp[1024];
+static const char *errto;	/* the daemon's words, a file's, or stderr */
 static char kindbuf[256];
 static pid_t pid;
 
@@ -73,6 +76,9 @@ up(void)
 	CHECK(pipe(fds) == 0);
 	CHECK((pid = fork()) >= 0);
 	if (pid == 0) {
+		/* unbuffered as stderr is, the child ending by _exit */
+		if (errto != NULL && freopen(errto, "w", stderr) != NULL)
+			(void) setvbuf(stderr, NULL, _IONBF, 0);
 		sh_err_init(&e, stderr, "daemon: ");
 		(void) close(fds[0]);
 		if (sh_daemon_listen(lockp, sockp, &lk, &sk, &e) != 0)
@@ -86,16 +92,23 @@ up(void)
 	(void) close(fds[0]);
 }
 
+/* How the daemon ended, its exit status, or -1 for a signal. */
+static int
+ended(void)
+{
+	int st;
+
+	CHECK(waitpid(pid, &st, 0) == pid);
+	pid = 0;
+	return (WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+}
+
 /* SIGTERM, and how the daemon ended. */
 static int
 down(void)
 {
-	int st;
-
 	CHECK(kill(pid, SIGTERM) == 0);
-	CHECK(waitpid(pid, &st, 0) == pid);
-	pid = 0;
-	return (WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+	return (ended());
 }
 
 /* shtetl ARGV: its exit status, what it wrote in obuf and ebuf. */
@@ -276,6 +289,167 @@ drain(int fd, struct sh_buf *b)
 	while ((n = read(fd, buf, sizeof (buf))) > 0)
 		sh_buf_add(b, buf, (size_t)n);
 	(void) close(fd);
+}
+
+static int
+is(const char *a, const char *b)
+{
+	return (a != NULL && strcmp(a, b) == 0);
+}
+
+/* Until the file PATH holds TEXT: in 10 s. */
+static int
+until_file(const char *path, const char *text)
+{
+	const char *p;
+	int i;
+
+	for (i = 0; i < 100; i++) {
+		if ((p = slurp(path)) != NULL && strstr(p, text) != NULL)
+			return (1);
+		(void) usleep(100000);
+	}
+	return (0);
+}
+
+#define	BOX	"fast/run/systems/v1-box"
+#define	SYS2	"fast/run/systems/v1-sys2"
+#define	COPY	"shtetl-outer/root"
+
+/*
+ * Family OS (m6-outer-space): shtetl activate; the daemon started in
+ * outer space, the dataset at / the hostfake's FAKE_ROOT, holding the
+ * record; and its start refused there. The houses are main's first
+ * ones, web, db and box, and a second system, sys2.
+ */
+static void
+test_outer(void)
+{
+	static const struct sh_zprop sys2[] = {
+		{ "shtetl:house", "sys2" }, { "canmount", "noauto" }
+	};
+	static const struct sh_zprop dsys2[] = {
+		{ "shtetl:house", "sys2" }, { "canmount", "off" }
+	};
+	static const struct sh_zprop created = { "shtetl:kind", "create" };
+	static const char *const made[] = { SYS2 "@c" };
+	char *activate[] = { "activate" };
+	char *activateweb[] = { "activate", "web" };
+	char *activatenope[] = { "activate", "nope" };
+	char *activatebox[] = { "activate", "box" };
+	char *activatesys2[] = { "activate", "sys2" };
+	char *activatetwo[] = { "activate", "sys2", "x" };
+	char fake[1024], errs[1024], logs[1024], block[1100];
+	const char *p, *k;
+	struct stat st;
+	time_t t;
+
+	(void) snprintf(fake, sizeof (fake), "%s", scratch_path("fake.log"));
+	(void) snprintf(errs, sizeof (errs), "%s", scratch_path("daemon.err"));
+	CHECK(sh_zfs_create(z, SYS2, sys2, 2, &c.c_err) == 0 &&
+	    sh_zfs_snapshot(z, made, 1, &created, 1, &c.c_err) == 0 &&
+	    sh_zfs_create(z, "fast/run/data/sys2", dsys2, 2, &c.c_err) == 0);
+	zfake_boot(BOX);
+	CHECK(setenv("FAKE_ROOT", BOX, 1) == 0);
+	(void) unlink(fake);
+	up();
+	CHECK(settled() == 0);
+
+	/* OS5: activate refused, nothing made */
+	CHECK(sht(1, activate) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(3, activatetwo) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(2, activateweb) == 1 &&
+	    strcmp(ebuf, "shtetl: web: not a system\n") == 0);
+	CHECK(sht(2, activatenope) == 1 &&
+	    strcmp(ebuf, "shtetl: nope: no such house\n") == 0);
+	CHECK(sht(2, activatebox) == 1 &&
+	    strcmp(ebuf, "shtetl: box: booted\n") == 0);
+	CHECK((p = slurp(fake)) == NULL || strstr(p, "host ") == NULL);
+
+	/*
+	 * OS4: sys2 activated from box's version: exit 0 at once; the
+	 * entry, its record activate sys2 from that root; sys2 as it was
+	 */
+	CHECK(sht(2, activatesys2) == 0 && strcmp(ebuf, "") == 0);
+	CHECK(until_file(fake, "host md 1073741824\nhost reroot " COPY "\n"));
+	CHECK(until_status("house sys2 active v1-sys2\n"));
+	CHECK(is(zfake_local(COPY, "shtetl:act"), "activate") &&
+	    is(zfake_local(COPY, "shtetl:act-house"), "sys2") &&
+	    is(zfake_local(COPY, "shtetl:act-from"), BOX) &&
+	    strstr(kinds(BOX), "outerspace") != NULL);
+	CHECK(down() == 0);
+
+	/*
+	 * OS7, OS8, OS10: the daemon in outer space, the copy at /: no
+	 * jail started, no block written; box, the system the host ran,
+	 * saved there at rest; sys2's version made bootfs and init asked
+	 * to reboot; a command answered meanwhile as ever
+	 */
+	/* box's version left at / in the fake, which no act here reads */
+	CHECK(setenv("FAKE_ROOT", COPY, 1) == 0);
+	(void) snprintf(block, sizeof (block), "%s/web.conf", jailp);
+	(void) unlink(block);
+	(void) unlink(fake);
+	errto = errs;
+	up();
+	CHECK(until_file(fake, "host reboot\n"));
+	CHECK(is(zfake_bootfs(), SYS2) &&
+	    (k = kinds(BOX)) != NULL && strlen(k) > 5 &&
+	    strcmp(k + strlen(k) - 5, "save ") == 0);
+	CHECK((p = slurp(fake)) != NULL && strstr(p, "jail") == NULL &&
+	    stat(block, &st) != 0);
+	CHECK(status() == 0 && strstr(obuf, "house web active v1-web\n") !=
+	    NULL);
+	CHECK(down() == 0);
+
+	/*
+	 * OS8: a roll refused when asked there, "box: up to date": said;
+	 * box's version bootfs, the one it was; the reboot asked
+	 */
+	CHECK(sh_zfs_set(z, COPY, "shtetl:act", "roll", &c.c_err) == 0 &&
+	    sh_zfs_set(z, COPY, "shtetl:act-house", "box", &c.c_err) == 0);
+	(void) unlink(fake);
+	up();
+	CHECK(until_file(fake, "host reboot\n") && is(zfake_bootfs(), BOX));
+	CHECK(down() == 0);
+	CHECK((p = slurp(errs)) != NULL &&
+	    strstr(p, "daemon: outer space: box: up to date\n") != NULL);
+
+	/*
+	 * OS9: the start refused in outer space, its log directory a
+	 * file: outer.wait waited, then the reboot asked, bootfs as it
+	 * was; 0 at once; -1 never; a stop while it waits, none
+	 */
+	(void) snprintf(logs, sizeof (logs), "%s", logp);
+	(void) snprintf(logp, sizeof (logp), "%s", scratch_path("logfile"));
+	(void) scratch_write("logfile", "");
+	CHECK(sh_zpool_bootfs(z, BOX, &c.c_err) == 0);
+	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 0; }\n");
+	(void) unlink(fake);
+	up();
+	CHECK(ended() == 1 && (p = slurp(fake)) != NULL &&
+	    strcmp(p, "host reboot\n") == 0 && is(zfake_bootfs(), BOX));
+	CHECK((p = slurp(errs)) != NULL && strstr(p, "beam.log") != NULL);
+	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = -1; }\n");
+	(void) unlink(fake);
+	up();
+	CHECK(ended() == 1 && slurp(fake) == NULL);
+	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 1; }\n");
+	t = time(NULL);
+	up();
+	CHECK(ended() == 1 && time(NULL) - t >= 1 &&
+	    (p = slurp(fake)) != NULL && strcmp(p, "host reboot\n") == 0);
+	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 30; }\n");
+	(void) unlink(fake);
+	up();
+	(void) usleep(500000);
+	CHECK(down() == -1 && slurp(fake) == NULL);
+
+	(void) snprintf(logp, sizeof (logp), "%s", logs);
+	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
+	errto = NULL;
+	CHECK(unsetenv("FAKE_ROOT") == 0);
+	CHECK(sh_zpool_destroy(z, "shtetl-outer", &c.c_err) == 0);
 }
 
 int
@@ -764,6 +938,7 @@ main(void)
 		    &g, &t, &c.c_err) == -1);
 		cap_reset(&c);
 	}
+	test_outer();
 
 	/* D23: zconfig not mounted: said, 1 */
 	CHECK(sh_zfs_unmount(z, "tank/config", &c.c_err) == 0);

@@ -98,6 +98,7 @@ struct sh_houseenv {
 	const char	*he_jails;	/* the jails' blocks, H.conf */
 	struct sh_err	*he_err;	/* an act's failure, said */
 	unsigned long	he_flags;	/* house.conf's: schg */
+	int		he_outer;	/* in outer space: no jail starts */
 	/* sh_beam_pull, with HE_PARG for the beam: the daemon's */
 	void		(*he_pull)(void *, const char *,
 			    void (*)(void *, const char *, const char *),
@@ -135,7 +136,9 @@ struct sh_houseenv {
  * go; then its jail started (sh_house_create's last steps), the house
  * starting until it is, and a start that fails said to ENV's sink,
  * "house H: why". A system's versions are each unmounted instead, the
- * active one too, but where the host runs one, mounted at /. A version
+ * active one too, but where the host runs one, mounted at /. With
+ * ENV's he_outer, in outer space, no container's jail starts, there or
+ * at any later start (m6-outer-space). A version
  * that is not complete is destroyed: a house's, after its start, by
  * its job, every open zfs_rebase run on it
  * aborted first, a roll or a restore a crash cut short, and the marker
@@ -230,8 +233,11 @@ int sh_house_pkg(struct sh_house *h, struct sh_err *e);
  * roll at a time taking it (Q20); or as a save is. A system's roll
  * stops and starts nothing, its active version mounted at its own path
  * first, which zfs_rebase reads; the swap unmounts it and the start the
- * new one; refused, "H: booted", where the host runs it
- * (m6-outer-space's).
+ * new one. Of the system the host runs, the roll is outer space's
+ * entry (m6-outer-space, sh_outer_enter), "house H rolling outer
+ * space", the daemon there asking the roll: refused, it is a roll's
+ * failure before its update snapshot, H stalled; else H is as it was,
+ * and ATTEND told 0 at its end.
  *
  * With ATTEND, allocated, the roll is attended (Q13, Q14): a replay
  * stopped at its conflicts runs zfs_rebase -c -m -i on ATTEND's
@@ -311,11 +317,23 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
  * started again by a job of its own, its jail stopped first where it
  * runs. Refused, said to E: as a save is; "VERSION: not H's", the
  * lake's copy no version of H; "VERSION: active", H's active version;
- * what ZFS says of TOP or of the marker; a system the host runs, "H:
- * booted", as for a roll. *HP and *NP outlive the job.
+ * what ZFS says of TOP or of the marker. Of the system the host runs,
+ * the restore is outer space's entry, "house H restoring outer space",
+ * as a roll's, its failure said to ENV's sink and nothing else; the
+ * daemon there asks the restore. *HP and *NP outlive the job.
  */
 int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
     const char *top, int stop, struct sh_err *e);
+
+/*
+ * The system H activated (ruled 2026-12-23, Q-Y2): outer space's entry
+ * from whatever root the host runs, "house H starting outer space",
+ * whose daemon saves the house the host ran and boots H's active
+ * version (m6-outer-space). A failure is said to ENV's sink, "house H:
+ * outer space: why". Refused, said to E: "H: not a system"; as a save
+ * is; "H: booted", the host running H already.
+ */
+int sh_house_activate(struct sh_house *h, struct sh_err *e);
 
 /* H's line of shtetl status. */
 void sh_house_status(const struct sh_house *h, FILE *out);

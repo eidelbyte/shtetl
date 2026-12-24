@@ -571,52 +571,6 @@ lines(struct prune *p)
 	}
 }
 
-/*
- * The houses' versions: the run's complete versions beyond RUN_KEEP
- * whose copy has arrived at their newest, and the lake's arrived
- * copies beyond LAKE_KEEP that the run holds no more.
- */
-static void
-houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
-{
-	struct pspace *lake = &p->p_sp[LAKE], *run = &p->p_sp[RUN];
-	const struct psnap *last, *s;
-	const struct pfs *copy;
-	char *root[2], *name;
-	struct pver *v, *c;
-	size_t i, k, n, nc;
-
-	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
-		root[LAKE] = join(p->p_root[LAKE], "/", kinds[k]);
-		root[RUN] = join(p->p_root[RUN], "/", kinds[k]);
-		n = versions(p, run, root[RUN], &v);
-		nc = versions(p, lake, root[LAKE], &c);
-		for (i = 0; i < n; i++) {
-			if (v[i].pv_txg == 0 || v[i].pv_top->pf_gone)
-				continue;
-			last = &v[i].pv_top->pf_snaps[v[i].pv_top->pf_n - 1];
-			name = join(root[LAKE], v[i].pv_top->pf_name +
-			    strlen(root[RUN]), "");
-			if (beyond(v, n, i, run_keep) &&
-			    (copy = fs_of(lake, name)) != NULL &&
-			    (s = by_guid(lake, copy->pf_name, last->ps_guid)) !=
-			    NULL && kind(p, s->ps_name, 0))
-				house_prune(p, run, v[i].pv_top);
-			free(name);
-		}
-		for (i = 0; i < nc; i++) {
-			if (c[i].pv_txg != 0 && !c[i].pv_top->pf_gone &&
-			    beyond(c, nc, i, lake_keep) &&
-			    !on_run(p, root, c[i].pv_top))
-				house_prune(p, lake, c[i].pv_top);
-		}
-		versions_free(v, n);
-		versions_free(c, nc);
-		free(root[LAKE]);
-		free(root[RUN]);
-	}
-}
-
 /* The version AT, "@snap", of TOP's tree in SP destroyed, and said. */
 static int
 version_destroy(struct prune *p, struct pspace *sp, const char *top,
@@ -637,6 +591,96 @@ version_destroy(struct prune *p, struct pspace *sp, const char *top,
 	}
 	(void) fprintf(p->p_log, "# prune %s%s\n", top, at);
 	return (0);
+}
+
+/* Whether the snapshot S of the run has arrived in COPY on the lake. */
+static int
+arrived(struct prune *p, const struct pfs *copy, const struct psnap *s)
+{
+	const struct psnap *got;
+
+	return ((got = by_guid(&p->p_sp[LAKE], copy->pf_name,
+	    s->ps_guid)) != NULL && kind(p, got->ps_name, 0));
+}
+
+/*
+ * The outerspace snapshots of the run's house version TOP, which outer
+ * space's entry takes to copy the tree (m6-outer-space; ruled
+ * 2026-12-24, Q-O5), each destroyed once the snapshot after it has
+ * arrived in its copy on the lake, COPY: the copy's first, where it is
+ * there, so that the beam's next incremental goes from a snapshot both
+ * spaces hold. A refusal on the lake keeps the run's.
+ */
+static void
+outerspace(struct prune *p, const struct pfs *top, const struct pfs *copy)
+{
+	const char *at;
+	char v[16], *name;
+	size_t k;
+	int r;
+
+	for (k = 0; k + 1 < top->pf_n; k++) {
+		if ((r = sh_zfs_user(p->p_z, top->pf_snaps[k].ps_name,
+		    "shtetl:kind", v, sizeof (v), p->p_e)) < 0)
+			p->p_rc = -1;
+		if (r != 0 || strcmp(v, "outerspace") != 0 ||
+		    !arrived(p, copy, &top->pf_snaps[k + 1]))
+			continue;
+		at = strchr(top->pf_snaps[k].ps_name, '@');
+		name = join(copy->pf_name, at, "");
+		if ((snap_of(&p->p_sp[LAKE], name) != NULL &&
+		    version_destroy(p, &p->p_sp[LAKE], copy->pf_name,
+		    at) != 0) ||
+		    version_destroy(p, &p->p_sp[RUN], top->pf_name, at) != 0)
+			p->p_rc = -1;
+		free(name);
+	}
+}
+
+/*
+ * The houses' versions: first each run version's outerspace snapshots
+ * (outerspace); then the run's complete versions beyond RUN_KEEP whose
+ * copy has arrived at their newest, and the lake's arrived copies
+ * beyond LAKE_KEEP that the run holds no more.
+ */
+static void
+houses(struct prune *p, int64_t run_keep, int64_t lake_keep)
+{
+	struct pspace *lake = &p->p_sp[LAKE], *run = &p->p_sp[RUN];
+	const struct pfs *copy, *t;
+	char *root[2], *name;
+	struct pver *v, *c;
+	size_t i, k, n, nc;
+
+	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
+		root[LAKE] = join(p->p_root[LAKE], "/", kinds[k]);
+		root[RUN] = join(p->p_root[RUN], "/", kinds[k]);
+		n = versions(p, run, root[RUN], &v);
+		nc = versions(p, lake, root[LAKE], &c);
+		for (i = 0; i < n; i++) {
+			t = v[i].pv_top;
+			name = join(root[LAKE], t->pf_name + strlen(root[RUN]),
+			    "");
+			copy = fs_of(lake, name);
+			free(name);
+			if (t->pf_gone || copy == NULL)
+				continue;
+			outerspace(p, t, copy);
+			if (v[i].pv_txg != 0 && beyond(v, n, i, run_keep) &&
+			    arrived(p, copy, &t->pf_snaps[t->pf_n - 1]))
+				house_prune(p, run, v[i].pv_top);
+		}
+		for (i = 0; i < nc; i++) {
+			if (c[i].pv_txg != 0 && !c[i].pv_top->pf_gone &&
+			    beyond(c, nc, i, lake_keep) &&
+			    !on_run(p, root, c[i].pv_top))
+				house_prune(p, lake, c[i].pv_top);
+		}
+		versions_free(v, n);
+		versions_free(c, nc);
+		free(root[LAKE]);
+		free(root[RUN]);
+	}
 }
 
 /*

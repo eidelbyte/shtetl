@@ -37,6 +37,14 @@ extern int (*zc_cut)(const char *snap, const char *from, const char *to,
 extern const char *(*zc_local)(const char *ds, const char *prop);
 
 /*
+ * The driver's, for the pools: a pool's name, ZC_POOL, no pool of the
+ * system's, and the device, ZC_DEV, the cells make it on and destroy
+ * again; the fake makes it on nothing.
+ */
+extern const char *zc_pool;
+extern const char *zc_dev;
+
+/*
  * The cells, under TOP, an empty filesystem with no mountpoint of its
  * own to inherit, each printed to OUT as "ok   Zn what" or "FAIL Zn
  * what". Nothing else on the system may set the user property

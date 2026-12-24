@@ -55,6 +55,8 @@ struct zf_obj {
 	char		zo_rfrom[ZF_NAME];
 	uint64_t	zo_rfguid;
 	int		zo_made;	/* made by that stream */
+	uint64_t	zo_refer;	/* a filesystem's referenced, or 0 */
+	int		zo_host;	/* booted: its files the host's */
 };
 
 struct sh_zfs {
@@ -72,6 +74,7 @@ static struct zf_state {
 	int		zs_cutting;	/* streams to the one that breaks */
 	char		zs_gone[ZF_NAME];	/* a pool exported, or "" */
 	uint64_t	zs_guids;	/* the guids given */
+	char		zs_bootfs[ZF_NAME];	/* sh_zpool_bootfs's last */
 } *zf;
 static struct sh_zfs zf_handle;
 static int zf_files;		/* zfake_files */
@@ -184,6 +187,7 @@ zfake_reset(void)
 	zf->zs_cutting = 0;
 	zf->zs_gone[0] = '\0';
 	zf->zs_failing[0] = '\0';
+	zf->zs_bootfs[0] = '\0';
 }
 
 void
@@ -388,6 +392,16 @@ zf_stored(const char *ds, char *buf, size_t len)
 	buf[n + i] = '\0';
 }
 
+/*
+ * Whether D's files are the fake's to keep: never a booted one's, the
+ * host's own, which a snapshot would copy whole and an unmount move.
+ */
+static int
+zf_keeps(const struct zf_obj *d)
+{
+	return (zf_files && !d->zo_host);
+}
+
 /* D mounted at MP: its files there, from the store where they were. */
 static void
 zf_attach(struct zf_obj *d, const char *mp)
@@ -395,7 +409,7 @@ zf_attach(struct zf_obj *d, const char *mp)
 	char st[1024];
 
 	zf_mkdirs(mp);
-	if (zf_files && d->zo_at[0] == '\0') {
+	if (zf_keeps(d) && d->zo_at[0] == '\0') {
 		zf_stored(d->zo_name, st, sizeof (st));
 		(void) rename(st, mp);
 	}
@@ -408,7 +422,7 @@ zf_detach(struct zf_obj *d)
 {
 	char st[1024];
 
-	if (zf_files && d->zo_at[0] != '\0') {
+	if (zf_keeps(d) && d->zo_at[0] != '\0') {
 		(void) mkdir(zf_store, 0755);
 		zf_stored(d->zo_name, st, sizeof (st));
 		(void) rename(d->zo_at, st);
@@ -479,7 +493,7 @@ zf_remount(const char *ds)
 		    strcmp(cm, "off") != 0)) {
 			zf_mkdirs(mp);
 			/* its files with it, unless they moved with a parent */
-			if (zf_files && d->zo_at[0] != '\0' &&
+			if (zf_keeps(d) && d->zo_at[0] != '\0' &&
 			    strcmp(d->zo_at, mp) != 0 &&
 			    access(d->zo_at, F_OK) == 0)
 				(void) rename(d->zo_at, mp);
@@ -747,7 +761,7 @@ sh_zfs_snapshot(struct sh_zfs *z, const char *const *names, size_t n,
 		s->zo_ctime = (int64_t)time(NULL);
 		for (k = 0; k < nprops; k++)
 			zf_put(s, props[k].zp_name, props[k].zp_value);
-		if (zf_files && zf_fs(ds)->zo_at[0] != '\0') {
+		if (zf_keeps(zf_fs(ds)) && zf_fs(ds)->zo_at[0] != '\0') {
 			(void) snprintf(view, sizeof (view),
 			    "%s/.zfs/snapshot/%s", zf_fs(ds)->zo_at,
 			    names[i] + strlen(ds) + 1);
@@ -1012,13 +1026,16 @@ zfake_boot(const char *ds)
 	for (i = 0; i < zf->zs_n; i++) {
 		d = &zf->zs_ds[i];
 		cm = zf_prop(d, "canmount");
-		if (strcmp(d->zo_name, ds) == 0)
+		if (strcmp(d->zo_name, ds) == 0) {
 			(void) snprintf(d->zo_at, sizeof (d->zo_at), "/");
-		else if (strncmp(d->zo_name, ds, n) == 0 &&
+			d->zo_host = 1;
+		} else if (strncmp(d->zo_name, ds, n) == 0 &&
 		    d->zo_name[n] == '/' && (cm == NULL ||
-		    strcmp(cm, "off") != 0))
+		    strcmp(cm, "off") != 0)) {
 			(void) snprintf(d->zo_at, sizeof (d->zo_at), "%s",
 			    d->zo_name + n);
+			d->zo_host = 1;
+		}
 	}
 }
 
@@ -1378,5 +1395,111 @@ sh_zfs_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 	i = (int)(d - zf->zs_ds);
 	(void) memmove(d, d + 1, (size_t)(zf->zs_n - i - 1) * sizeof (*d));
 	zf->zs_n--;
+	return (0);
+}
+
+void
+zfake_refer(const char *ds, uint64_t n)
+{
+	struct zf_obj *d;
+
+	if ((d = zf_fs(ds)) == NULL)
+		zf_die("no such filesystem", ds);
+	d->zo_refer = n;
+}
+
+const char *
+zfake_bootfs(void)
+{
+	return (zf->zs_bootfs);
+}
+
+/* 96 KiB, what an empty filesystem refers to on the box, unless set. */
+int
+sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+    struct sh_err *e)
+{
+	const struct zf_obj *d;
+
+	(void) z;
+	if (zf_fails("referenced", e))
+		return (-1);
+	if ((d = zf_fs(ds)) == NULL) {
+		sh_errf(e, "zfake: %s: no such filesystem", ds);
+		return (-1);
+	}
+	*n = d->zo_refer != 0 ? d->zo_refer : 96 * 1024;
+	return (0);
+}
+
+/* The device is the system's: the fake makes the pool on nothing. */
+int
+sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
+    const struct sh_zprop *props, size_t nprops, struct sh_err *e)
+{
+	struct zf_obj *d;
+	size_t i;
+
+	(void) z;
+	(void) dev;
+	if (zf_fails("zpool_create", e))
+		return (-1);
+	if (zf_fs(pool) != NULL) {
+		sh_errf(e, "zfake: %s: exists", pool);
+		return (-1);
+	}
+	zfake_pool(pool);
+	d = zf_fs(pool);
+	for (i = 0; i < nprops; i++)
+		zf_put(d, props[i].zp_name, props[i].zp_value);
+	return (0);
+}
+
+/* Whether NAME, a filesystem's or a snapshot's, is in POOL. */
+static int
+zf_in(const char *name, const char *pool)
+{
+	size_t n = strlen(pool);
+
+	return (strncmp(name, pool, n) == 0 && (name[n] == '\0' ||
+	    name[n] == '/' || name[n] == '@'));
+}
+
+int
+sh_zpool_destroy(struct sh_zfs *z, const char *pool, struct sh_err *e)
+{
+	int i, k;
+
+	(void) z;
+	if (zf_fails("zpool_destroy", e))
+		return (-1);
+	if (zf_fs(pool) == NULL) {
+		sh_errf(e, "zfake: %s: no such pool", pool);
+		return (-1);
+	}
+	for (i = k = 0; i < zf->zs_n; i++) {
+		if (!zf_in(zf->zs_ds[i].zo_name, pool))
+			zf->zs_ds[k++] = zf->zs_ds[i];
+	}
+	zf->zs_n = k;
+	for (i = k = 0; i < zf->zs_nsnaps; i++) {
+		if (!zf_in(zf->zs_snaps[i].zo_name, pool))
+			zf->zs_snaps[k++] = zf->zs_snaps[i];
+	}
+	zf->zs_nsnaps = k;
+	return (0);
+}
+
+int
+sh_zpool_bootfs(struct sh_zfs *z, const char *ds, struct sh_err *e)
+{
+	(void) z;
+	if (zf_fails("bootfs", e))
+		return (-1);
+	if (zf_fs(ds) == NULL) {
+		sh_errf(e, "zfake: %s: no such filesystem", ds);
+		return (-1);
+	}
+	(void) snprintf(zf->zs_bootfs, ZF_NAME, "%s", ds);
 	return (0);
 }

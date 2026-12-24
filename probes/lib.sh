@@ -9,6 +9,7 @@
 
 RUN=s2run			# zrun's stand-in
 LAKE=s2lake			# zlake's stand-in
+ZC=s2zc				# family Z's pool, made on a disk of its own
 ALT=${TMPDIR:-/tmp}/shtetl-probes	# the pools' altroot
 MDLABEL=shtetl-probe		# the label on every memory disk made
 
@@ -96,7 +97,7 @@ pools_down() {
 	    print $2 }' | sort -r | while read -r _mp; do
 		umount -f "$_mp"
 	done
-	for _p in $RUN $LAKE; do
+	for _p in $RUN $LAKE $ZC; do
 		if zpool list -H -o name "$_p" >/dev/null 2>&1; then
 			zpool destroy -f "$_p"
 		fi

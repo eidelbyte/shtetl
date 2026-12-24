@@ -22,7 +22,8 @@ const char sh_site_conf[] = "shtetl.conf";
  * The built-in settings: the dataset properties (mountpoint and
  * canmount are shtetl's own and no setting's), a roll replaying every
  * save, and the counts of plan 8.2: the active version and the one
- * before it on zrun, five on zlake (PROPOSAL).
+ * before it on zrun, five on zlake (PROPOSAL); and an hour in outer
+ * space where shtetl cannot start there (Q-O1, PROPOSAL).
  */
 static const char site_builtin_text[] =
 	"properties {\n"
@@ -46,6 +47,9 @@ static const char site_builtin_text[] =
 	"}\n"
 	"remotes {\n"
 	"    src = \"https://git.freebsd.org/src.git\";\n"
+	"}\n"
+	"outer {\n"
+	"    wait = 3600;\n"
 	"}\n";
 
 enum sv {
@@ -56,7 +60,8 @@ enum sv {
 	SV_DEPTH,	/* 0, a count, or a quoted interval */
 	SV_REMOTE,	/* a URL, or a host and a path */
 	SV_REPOS,	/* name = remote, each a directory of zconfig */
-	SV_PROGRAM	/* an absolute path, or a path in zconfig */
+	SV_PROGRAM,	/* an absolute path, or a path in zconfig */
+	SV_WAIT		/* an integer, -1 or more: seconds, or for ever */
 };
 
 struct skey {
@@ -96,6 +101,10 @@ static const struct skey sk_notify[] = {
 	{ "program", SV_PROGRAM, NULL },
 	SK_END
 };
+static const struct skey sk_outer[] = {
+	{ "wait", SV_WAIT, NULL },
+	SK_END
+};
 static const struct skey sk_top[] = {
 	{ "properties", SV_SECTION, sk_properties },
 	{ "build", SV_SECTION, sk_build },
@@ -104,6 +113,7 @@ static const struct skey sk_top[] = {
 	{ "lake", SV_SECTION, sk_keep },
 	{ "remotes", SV_SECTION, sk_remotes },
 	{ "notify", SV_SECTION, sk_notify },
+	{ "outer", SV_SECTION, sk_outer },
 	SK_END
 };
 
@@ -189,7 +199,9 @@ ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
 {
 	const struct sh_pair *pr;
 	const char *why;
+	char what[32];
 	size_t i, was;
+	int lo;
 
 	switch (k->sk_type) {
 	case SV_SECTION:
@@ -201,10 +213,11 @@ ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
 	case SV_COUNT:
 	case SV_KEEP:
 	case SV_DEPTH:
-		if (v->sn_type == SH_INT &&
-		    v->sn_int < (k->sk_type == SV_KEEP ? 1 : 0)) {
-			ck_type(x, k->sk_type == SV_KEEP ? "1 or more" :
-			    "0 or more");
+	case SV_WAIT:
+		lo = k->sk_type == SV_KEEP ? 1 : k->sk_type == SV_WAIT ? -1 : 0;
+		if (v->sn_type == SH_INT && v->sn_int < lo) {
+			(void) snprintf(what, sizeof (what), "%d or more", lo);
+			ck_type(x, what);
 			return;
 		}
 		if (v->sn_type == SH_INT)
@@ -326,6 +339,12 @@ int64_t
 sh_site_keep(const struct sh_site *s, const char *section)
 {
 	return (keep(s->ss_merged, section));
+}
+
+int64_t
+sh_site_wait(const struct sh_site *s)
+{
+	return (sh_obj_get(sh_obj_get(s->ss_merged, "outer"), "wait")->sn_int);
 }
 
 void

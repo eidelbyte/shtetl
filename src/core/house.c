@@ -48,6 +48,7 @@
 #include "core/job.h"
 #include "core/mem.h"
 #include "core/notify.h"
+#include "core/outer.h"
 #include "core/rebase.h"
 #include "core/resolution.h"
 #include "core/schema.h"
@@ -957,7 +958,8 @@ start_system(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * A start's steps added to H's job: the trim, then the block and
- * jail -cm; a system's, start_system (plan 7.3, m6-boot-envs).
+ * jail -cm; a system's, start_system (plan 7.3, m6-boot-envs). In
+ * outer space no jail runs (m6-outer-space).
  */
 static void
 start_steps(struct sh_house *h)
@@ -969,6 +971,8 @@ start_steps(struct sh_house *h)
 		sh_job_call(&h->h_job, "unmount", start_system, h);
 		return;
 	}
+	if (h->h_env->he_outer)
+		return;
 	block_path(h, file, sizeof (file));
 	sh_job_call(&h->h_job, "block", start_block, h);
 	sh_jail_start(&h->h_job, file, h->h_name);
@@ -1009,6 +1013,54 @@ act_end(struct sh_job *j, const char *why, void *arg)
 	h->h_state = SH_H_ACTIVE;
 	act_over(h);
 	idle(h);
+}
+
+/* Outer space's entry's arguments (m6-outer-space). */
+struct outer {
+	struct sh_zfs	*o_z;
+	const char	*o_act;
+	const char	*o_house;
+	const char	*o_version;
+};
+
+static int
+outer_step(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	const struct outer *o = arg;
+
+	(void) j;
+	return (sh_outer_enter(o->o_z, o->o_act, o->o_house, o->o_version,
+	    e));
+}
+
+/*
+ * H's job, initialized, run as the entry into outer space for ACT,
+ * VERSION a restore's: a step forked at once by sh_job_run, the child
+ * taking its arguments from this stack.
+ */
+static void
+outer(struct sh_house *h, const char *act, const char *version)
+{
+	struct outer o = { h->h_env->he_z, act, h->h_name, version };
+
+	sh_job_fork(&h->h_job, "outer space", outer_step, &o);
+	sh_job_run(&h->h_job, h->h_env->he_kq);
+}
+
+/*
+ * H's ACT, VERSION a restore's, asked of the system the host runs:
+ * STATE until outer space's entry is over (act_end). -1, said to E.
+ */
+static int
+enter(struct sh_house *h, enum sh_hstate state, const char *act,
+    const char *version, struct sh_err *e)
+{
+	if (house_log(h, "a", e) != 0)
+		return (-1);
+	h->h_state = state;
+	sh_job_init(&h->h_job, h->h_log, act_end, h);
+	outer(h, act, version);
+	return (0);
 }
 
 /*
@@ -2969,9 +3021,10 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_house *h = r->hr_h;
 	struct sh_zfs *z = h->h_env->he_z;
 	struct names all = { NULL, 0 }, old = { NULL, 0 }, cp = { NULL, 0 };
+	struct names sv = { NULL, 0 };
 	int64_t count, since, when;
 	const char *rel;
-	char *name, *snap;
+	char *name, *snap, kind[16];
 	size_t i, k, n = strlen(h->h_active);
 	int rc, off;
 
@@ -2982,10 +3035,19 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	sh_site_depth(&r->hr_site, (int64_t)time(NULL), &count, &since);
 	rc = 0;
+	/* outer space's snapshot is no save: the one after it ends the run */
 	for (i = 0; rc == 0 && i < all.n_n; i++) {
-		if (count > 0 && all.n_n - i > (size_t)count)
-			continue;
 		name = join(h->h_active, "@", all.n_v[i]);
+		if ((rc = sh_zfs_user(z, name, "shtetl:kind", kind,
+		    sizeof (kind), e)) != 0 || strcmp(kind, "outerspace") != 0)
+			(void) name_add(&sv, all.n_v[i]);
+		rc = rc < 0 ? -1 : 0;
+		free(name);
+	}
+	for (i = 0; rc == 0 && i < sv.n_n; i++) {
+		if (count > 0 && sv.n_n - i > (size_t)count)
+			continue;
+		name = join(h->h_active, "@", sv.n_v[i]);
 		if (since > 0 && (rc = sh_zfs_created(z, name, &when,
 		    e)) == 0 && when < since) {
 			free(name);
@@ -2993,8 +3055,9 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 		}
 		free(name);
 		if (rc == 0)
-			(void) name_add(&r->hr_saves, all.n_v[i]);
+			(void) name_add(&r->hr_saves, sv.n_v[i]);
 	}
+	names_free(&sv);
 	names_free(&all);
 	snap = join(r->hr_copy, "@", r->hr_next);
 	if (rc != 0 || (r->hr_new = version_name(z, h->h_env->he_run, snap,
@@ -3175,9 +3238,34 @@ roll_end(struct sh_job *j, const char *why, void *arg)
 }
 
 /*
+ * The entry into outer space of a roll of the system the host runs
+ * over: refused, a roll's failure before its update snapshot, the
+ * house stalled; else the host rerooting there, where the roll is
+ * asked, the house as it was and the person told.
+ */
+static void
+outer_end(struct sh_job *j, const char *why, void *arg)
+{
+	struct sh_hroll *r = arg;
+	struct sh_house *h = r->hr_h;
+
+	if (why != NULL) {
+		roll_end(j, why, arg);
+		return;
+	}
+	h->h_state = SH_H_ACTIVE;
+	h->h_roll = NULL;
+	act_over(h);
+	roll_told(r, 0, "", "");
+	roll_free(r);
+	idle(h);
+}
+
+/*
  * A roll of H, active, begun onto the next version waiting (roll_next):
  * 0; 1 where none waits; 2 where it waits its turn on the copy
- * (copy_busy), said to E; -1 said to E.
+ * (copy_busy), said to E; -1 said to E. Of the system the host runs,
+ * the roll is outer space's entry.
  */
 static int
 roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
@@ -3186,7 +3274,7 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	const struct sh_houseenv *env = h->h_env;
 	const struct sh_house *o;
 	struct sh_hroll *r;
-	int rc;
+	int rc, b = 0;
 
 	r = sh_calloc(1, sizeof (*r));
 	r->hr_h = h;
@@ -3207,6 +3295,9 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 			sh_errf(e, "%s: %s is starting", h->h_name, o->h_name);
 		rc = 2;
 	}
+	if (rc == 0 && h->h_kind == SH_SYSTEM &&
+	    (b = booted(env->he_z, h->h_active, e)) < 0)
+		rc = -1;
 	if (rc != 0 || house_log(h, "a", e) != 0) {
 		roll_free(r);
 		return (rc > 0 ? rc : -1);
@@ -3214,6 +3305,11 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	h->h_state = SH_H_ROLLING;
 	h->h_roll = r;
 	r->hr_attend = attend;
+	if (b) {
+		sh_job_init(&h->h_job, h->h_log, outer_end, r);
+		outer(h, "roll", NULL);
+		return (0);
+	}
 	sh_job_init(&h->h_job, h->h_log, roll_end, r);
 	stop_steps(&h->h_job, h);
 	sh_job_call(&h->h_job, "save", roll_save, r);
@@ -3222,30 +3318,13 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	return (0);
 }
 
-/*
- * H refused where it is a system the host runs, "H: booted": its stop
- * is outer space, m6-outer-space's. -1, or 0.
- */
-static int
-not_booted(const struct sh_house *h, struct sh_err *e)
-{
-	int r;
-
-	if (h->h_kind == SH_CONTAINER ||
-	    (r = booted(h->h_env->he_z, h->h_active, e)) == 0)
-		return (0);
-	if (r == 1)
-		sh_errf(e, "%s: booted", h->h_name);
-	return (-1);
-}
-
 int
 sh_house_roll(struct sh_house ***hp, size_t *np, struct sh_house *h,
     const char *config, struct sh_hattend *attend, struct sh_err *e)
 {
 	int rc;
 
-	if (busy(h, e) != 0 || not_booted(h, e) != 0)
+	if (busy(h, e) != 0)
 		return (-1);
 	/* any stall lifted first, a freeze among them (plan 7.4) */
 	if (h->h_stall != NULL) {
@@ -3690,7 +3769,7 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	char house[256], *new;
 	int r;
 
-	if (busy(h, e) != 0 || not_booted(h, e) != 0 ||
+	if (busy(h, e) != 0 ||
 	    (r = sh_zfs_user(env->he_z, top, "shtetl:house", house,
 	    sizeof (house), e)) < 0)
 		return (-1);
@@ -3706,6 +3785,12 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	if (strcmp(new, h->h_active) == 0) {
 		sh_errf(e, "%s: active", vn);
 		r = -1;
+	} else if (h->h_kind == SH_SYSTEM &&
+	    (r = booted(env->he_z, h->h_active, e)) != 0) {
+		/* the system the host runs: restored from outer space */
+		free(new);
+		return (r < 0 ? -1 : enter(h, SH_H_RESTORING, "restore", vn,
+		    e));
 	} else if ((r = house_log(h, "a", e)) == 0 &&
 	    (r = sh_zfs_set(env->he_z, h->h_active, "shtetl:making", new,
 	    e)) != 0) {
@@ -3727,6 +3812,25 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	sh_errf(&h->h_lerr, "restore %s", top);
 	env->he_restore(env->he_parg, top, h->h_name, restored, s);
 	return (0);
+}
+
+int
+sh_house_activate(struct sh_house *h, struct sh_err *e)
+{
+	int r;
+
+	if (h->h_kind != SH_SYSTEM) {
+		sh_errf(e, "%s: not a system", h->h_name);
+		return (-1);
+	}
+	if (busy(h, e) != 0 || (r = booted(h->h_env->he_z, h->h_active,
+	    e)) < 0)
+		return (-1);
+	if (r == 1) {
+		sh_errf(e, "%s: booted", h->h_name);
+		return (-1);
+	}
+	return (enter(h, SH_H_STARTING, "activate", NULL, e));
 }
 
 void

@@ -208,6 +208,18 @@ test_notify(void)
 	bad("notify = \"bin/notify\";", "notify: must be an object");
 }
 
+/* OS16: the wait in outer space (m6-outer-space; Q-O1). */
+static void
+test_outer(void)
+{
+	ok("outer { wait = 0; }");
+	ok("outer { wait = -1; }");
+	ok("outer { wait = 600; }");
+	bad("outer { wait = -2; }", "outer.wait: must be -1 or more");
+	bad("outer { wait = \"1h\"; }", "outer.wait: must be an integer");
+	bad("outer { stay = 1; }", "outer.stay: invalid key");
+}
+
 /* KEY's value in OBJ, a string, set by the layer FROM. */
 static void
 is_str(const struct sh_node *obj, const char *key, const char *want,
@@ -258,6 +270,9 @@ test_load(void)
 	is_int(sh_obj_get(s.ss_merged, "roll"), "depth", 0, "(built-in)");
 	is_int(sh_obj_get(s.ss_merged, "run"), "keep", 2, "(built-in)");
 	is_int(sh_obj_get(s.ss_merged, "lake"), "keep", 5, "(built-in)");
+	/* OS16: an hour in outer space, none given */
+	is_int(sh_obj_get(s.ss_merged, "outer"), "wait", 3600, "(built-in)");
+	CHECK(sh_site_wait(&s) == 3600);
 	CHECK(strcmp(s.ss_merged->sn_obj.ob_v[0].pr_key, "properties") == 0);
 	/* CS15: the src remote built in, no recipe repository */
 	is_str(sh_obj_get(s.ss_merged, "remotes"), "src",
@@ -275,6 +290,7 @@ test_load(void)
 	    "}\n"
 	    "run { keep = 3; }\n"
 	    "roll { depth = \"30d\"; }\n"
+	    "outer { wait = -1; }\n"
 	    "remotes { recipes { web = \"github.com/x/web\"; "
 	    "site = \"github.com/x/site\"; } }\n");
 	(void) snprintf(root, sizeof (root), "%s", scratch_path("one"));
@@ -294,6 +310,7 @@ test_load(void)
 	    0);
 	is_int(sh_obj_get(s.ss_merged, "run"), "keep", 3, "shtetl.conf");
 	is_int(sh_obj_get(s.ss_merged, "lake"), "keep", 5, "(built-in)");
+	CHECK(sh_site_wait(&s) == -1);
 	is_str(sh_obj_get(s.ss_merged, "roll"), "depth", "30d",
 	    "shtetl.conf");
 	/* CS15: the repositories in the order shtetl.conf gives them */
@@ -410,6 +427,7 @@ main(void)
 	test_values();
 	test_remotes();
 	test_notify();
+	test_outer();
 	test_load();
 	test_depth();
 	cap_close(&c);

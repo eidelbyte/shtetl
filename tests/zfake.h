@@ -48,6 +48,16 @@ void zfake_import(void);
  */
 void zfake_boot(const char *ds);
 
+/*
+ * The filesystem DS made to refer to N bytes, as sh_zfs_referenced
+ * reads them; 96 KiB until it is, what an empty one refers to on the
+ * box.
+ */
+void zfake_refer(const char *ds, uint64_t n);
+
+/* The filesystem sh_zpool_bootfs set last, or "". */
+const char *zfake_bootfs(void);
+
 /* PROP as set on the filesystem DS itself, native or user; or NULL. */
 const char *zfake_local(const char *ds, const char *prop);
 

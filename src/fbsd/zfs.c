@@ -1047,3 +1047,89 @@ sh_zfs_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 	zfs_close(zhp);
 	return (r != 0 ? -1 : 0);
 }
+
+int
+sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+    struct sh_err *e)
+{
+	zfs_handle_t *zhp;
+
+	if ((zhp = zz_open(z, ds, e)) == NULL)
+		return (-1);
+	*n = zfs_prop_get_int(zhp, ZFS_PROP_REFERENCED);
+	zfs_close(zhp);
+	return (0);
+}
+
+/* As zpool(8) describes a disk: its path, and no whole disk to label. */
+int
+sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
+    const struct sh_zprop *props, size_t nprops, struct sh_err *e)
+{
+	nvlist_t *disk, *root, *pp, *fp;
+	size_t i;
+	int r;
+
+	disk = fnvlist_alloc();
+	fnvlist_add_string(disk, ZPOOL_CONFIG_TYPE, VDEV_TYPE_DISK);
+	fnvlist_add_string(disk, ZPOOL_CONFIG_PATH, dev);
+	fnvlist_add_uint64(disk, ZPOOL_CONFIG_WHOLE_DISK, B_FALSE);
+	root = fnvlist_alloc();
+	fnvlist_add_string(root, ZPOOL_CONFIG_TYPE, VDEV_TYPE_ROOT);
+	fnvlist_add_nvlist_array(root, ZPOOL_CONFIG_CHILDREN,
+	    (const nvlist_t *const *)&disk, 1);
+	pp = fnvlist_alloc();
+	fnvlist_add_string(pp, zpool_prop_to_name(ZPOOL_PROP_CACHEFILE),
+	    "none");
+	fp = fnvlist_alloc();
+	for (i = 0; i < nprops; i++)
+		fnvlist_add_string(fp, props[i].zp_name, props[i].zp_value);
+	if ((r = zpool_create(z->zz_hdl, pool, root, pp, fp)) != 0) {
+		if (libzfs_errno(z->zz_hdl) == EZFS_EXISTS)
+			sh_errf(e, "%s: exists", pool);
+		else
+			zz_err(z, e, pool);
+	}
+	fnvlist_free(fp);
+	fnvlist_free(pp);
+	fnvlist_free(root);
+	fnvlist_free(disk);
+	return (r != 0 ? -1 : 0);
+}
+
+int
+sh_zpool_destroy(struct sh_zfs *z, const char *pool, struct sh_err *e)
+{
+	zpool_handle_t *zph;
+	int r;
+
+	if ((zph = zpool_open_canfail(z->zz_hdl, pool)) == NULL) {
+		if (libzfs_errno(z->zz_hdl) == EZFS_NOENT)
+			sh_errf(e, "%s: no such pool", pool);
+		else
+			zz_err(z, e, pool);
+		return (-1);
+	}
+	if ((r = zpool_disable_datasets(zph, B_FALSE)) == 0)
+		r = zpool_destroy(zph, "shtetl");
+	if (r != 0)
+		zz_err(z, e, pool);
+	zpool_close(zph);
+	return (r != 0 ? -1 : 0);
+}
+
+/* The pool's handle the filesystem's, closed with it. */
+int
+sh_zpool_bootfs(struct sh_zfs *z, const char *ds, struct sh_err *e)
+{
+	zfs_handle_t *zhp;
+	int r;
+
+	if ((zhp = zz_open(z, ds, e)) == NULL)
+		return (-1);
+	if ((r = zpool_set_prop(zfs_get_pool_handle(zhp),
+	    zpool_prop_to_name(ZPOOL_PROP_BOOTFS), ds)) != 0)
+		zz_err(z, e, ds);
+	zfs_close(zhp);
+	return (r != 0 ? -1 : 0);
+}

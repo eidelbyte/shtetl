@@ -236,4 +236,34 @@ int sh_zfs_resume(struct sh_zfs *z, const char *ds, struct sh_err *e);
  */
 int sh_zfs_abort(struct sh_zfs *z, const char *ds, struct sh_err *e);
 
+/*
+ * The bytes the filesystem DS refers to, its referenced, into *N
+ * (m6-outer-space: the memory disk a copy of it needs). Refused: "no
+ * such filesystem".
+ */
+int sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+    struct sh_err *e);
+
+/*
+ * The pool POOL made on the device DEV, a disk, with no cache file, so
+ * that no boot imports it again, and its root filesystem PROPS set
+ * from its birth; nothing is mounted where canmount is off
+ * (m6-outer-space). Refused: "exists"; the system's words.
+ */
+int sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
+    const struct sh_zprop *props, size_t nprops, struct sh_err *e);
+
+/*
+ * The pool POOL destroyed, each filesystem of it unmounted first.
+ * Refused: "no such pool"; the system's words.
+ */
+int sh_zpool_destroy(struct sh_zfs *z, const char *pool,
+    struct sh_err *e);
+
+/*
+ * The filesystem DS made what the pool it is in boots, its bootfs
+ * (m6-outer-space). Refused: "no such filesystem".
+ */
+int sh_zpool_bootfs(struct sh_zfs *z, const char *ds, struct sh_err *e);
+
 #endif	/* SH_ZFS_H */

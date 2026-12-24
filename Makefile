@@ -70,20 +70,23 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/job.o $(BUILD)/builder.o $(BUILD)/src.o $(BUILD)/roll.o \
 	$(BUILD)/install.o $(BUILD)/commands.o $(BUILD)/beam.o \
 	$(BUILD)/prune.o $(BUILD)/house.o $(BUILD)/jail.o \
-	$(BUILD)/resolution.o $(BUILD)/trim.o $(BUILD)/notify.o
+	$(BUILD)/resolution.o $(BUILD)/trim.o $(BUILD)/notify.o \
+	$(BUILD)/outer.o
 # src/core/zfs.h has two implementations, picked at the link: the
 # FreeBSD layer over libzfs, and tests/zfake.c for the tests. The mac
 # has no ZFS to link a program against, so the portable flavor
 # compiles the program's objects and links only the tests. So has
-# src/core/rebase.h: zfs_rebase run, and tests/rbfake.c.
-ZFS_OBJS = $(BUILD)/fbsd_zfs.o $(BUILD)/fbsd_rebase.o
-TEST_OBJS = $(BUILD)/zfake.o $(BUILD)/zcells.o $(BUILD)/rbfake.o
+# src/core/rebase.h: zfs_rebase run, and tests/rbfake.c; and
+# src/core/host.h: the host, and tests/hostfake.c.
+ZFS_OBJS = $(BUILD)/fbsd_zfs.o $(BUILD)/fbsd_rebase.o $(BUILD)/fbsd_host.o
+TEST_OBJS = $(BUILD)/zfake.o $(BUILD)/zcells.o $(BUILD)/rbfake.o \
+	$(BUILD)/hostfake.o
 SHTETL_OBJS = $(BUILD)/main.o $(CORE_OBJS)
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
 	check_parse check_schema check_site check_cascade check_show \
 	check_shake check_job check_src check_roll check_install check_beam \
 	check_prune check_house check_jail check_hroll check_resolution \
-	check_notify
+	check_notify check_outer
 
 ALL_portable = $(SHTETL_OBJS)
 ALL_freebsd = shtetl $(BUILD)/box_zcheck $(BUILD)/box_shake
@@ -176,6 +179,9 @@ $(BUILD)/trim.o: src/core/trim.c src/core/trim.h src/core/err.h \
 $(BUILD)/notify.o: src/core/notify.c src/core/notify.h src/core/err.h \
 	src/core/job.h src/core/mem.h src/core/root.h src/core/site.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/notify.c
+$(BUILD)/outer.o: src/core/outer.c src/core/outer.h src/core/err.h \
+	src/core/host.h src/core/mem.h src/core/zfs.h
+	$(CC) $(CFLAGS) -c -o $@ src/core/outer.c
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
 $(BUILD)/src.o: src/core/src.c src/core/src.h src/core/cascade.h \
@@ -204,6 +210,10 @@ $(BUILD)/zfake.o: tests/zfake.c tests/zfake.h src/core/zfs.h \
 $(BUILD)/fbsd_rebase.o: src/fbsd/rebase.c src/core/rebase.h \
 	src/core/job.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/fbsd/rebase.c
+$(BUILD)/fbsd_host.o: src/fbsd/host.c src/core/host.h src/core/err.h
+	$(CC) $(CFLAGS) -c -o $@ src/fbsd/host.c
+$(BUILD)/hostfake.o: tests/hostfake.c src/core/host.h src/core/err.h
+	$(CC) $(CFLAGS) -c -o $@ tests/hostfake.c
 $(BUILD)/rbfake.o: tests/rbfake.c tests/rbfake.h src/core/rebase.h \
 	src/core/err.h src/core/job.h src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) -Itests -c -o $@ tests/rbfake.c

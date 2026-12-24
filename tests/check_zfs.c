@@ -49,6 +49,8 @@ main(void)
 	zc_fill = fill;
 	zc_cut = cut;
 	zc_local = zfake_local;
+	zc_pool = "zc";
+	zc_dev = "/dev/md0";
 	CHECK((o = open_memstream(&buf, &len)) != NULL);
 	failed = zcells(o, "tank/zc");
 	(void) fclose(o);

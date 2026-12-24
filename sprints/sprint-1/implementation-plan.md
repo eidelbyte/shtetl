@@ -609,6 +609,33 @@ booted`, until m6-outer-space builds the stop through outer space.
 `shtetl pkg S` is refused at its packages step, the version not being
 mounted, since a system's packages wait (sprints/future-work.md).
 
+As built (m6-outer-space; ruled 2026-12-24, Q-O1 to Q-O5): `shtetl
+roll S` and `shtetl restore S V` of the system the host runs, and
+`shtetl activate S` of a system it does not run, are each one forked
+step of S's job, outer space's entry. The step snapshots the tree at
+`/` as `<date>-outerspace`, of kind outerspace. It makes a swap-backed
+memory disk of twice the tree's referenced bytes, rounded up to a
+GiB, and the pool shtetl-outer on it, with no cache file and its top
+canmount=off. It sends each filesystem whole below shtetl-outer/root,
+canmount noauto, or off where the source's is off, and puts the
+record on the copy's root: shtetl:act, shtetl:act-house,
+shtetl:act-from and, for a restore, shtetl:act-version. Then it sets
+vfs.root.mountfrom and signals init to reroot. A failed step takes
+away the pool and the disk, and a roll's failure stalls S as any
+roll's failure before its update snapshot does. The daemon that
+starts in outer space reads the record on `/`. No container's jail
+starts there, and no house takes the next version waiting. Once no
+house is busy, the daemon asks the act as the person's command would,
+unattended; for an activation, it saves the house whose active
+version was copied. When the act is over, whether it was done,
+stalled or refused, the daemon sets bootfs to S's active version and
+signals init to reboot. Where the daemon cannot start in outer space,
+it waits shtetl.conf's `outer.wait` seconds (3600 built in, 0 at
+once, -1 never) and then reboots with bootfs untouched. The replay
+leaves the outerspace snapshot out, and the prune destroys it, the
+lake's copy first, once the snapshot after it has arrived on the
+lake. On a root no house owns, the entry destroys it itself.
+
 ### 7.4 Stalls
 
 A stall is a state kept in ZFS like every other: `shtetl:stall`, the

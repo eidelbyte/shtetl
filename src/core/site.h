@@ -61,12 +61,20 @@ void sh_site_depth(const struct sh_site *s, int64_t now, int64_t *count,
  */
 const char *sh_site_notify(const struct sh_site *s);
 
+/*
+ * outer.wait, the seconds shtetl waits in outer space where it cannot
+ * start there before it has init reboot (m6-outer-space; ruled
+ * 2026-12-24, Q-O1): 0 none, -1 for ever, so that a person can look
+ * into it there.
+ */
+int64_t sh_site_wait(const struct sh_site *s);
+
 /* The built-in settings alone (the caller frees them), or NULL. */
 struct sh_node *sh_site_builtins(struct sh_err *e);
 
 /*
  * Whether KEY, at the top of shtetl.conf, is one of its sections of
- * settings (properties, build, roll, run, lake, remotes, notify)
+ * settings (properties, build, roll, run, lake, remotes, notify, outer)
  * rather than a key of the default recipe (docs/configuration.md 6).
  */
 int sh_site_section(const char *key);

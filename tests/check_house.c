@@ -913,6 +913,18 @@ test_system(void)
 	    is(at(RS "/" VBOX "/usr"), ""));
 
 	/*
+	 * OS17: saved where the host runs it, at once and live, as SY8
+	 * says; no outer space, nothing unmounted (Q-O4)
+	 */
+	(void) sleep(1);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(sh_house_save(house("box"), &c.c_err) == 0 &&
+	    kinds_all(RS "/" VBOX, "create save save ") &&
+	    is(status(), "house box active " VBOX "\nhouse web active "
+	    VWEB "\n") && slurp("fake.log") == NULL &&
+	    is(at(RS "/" VBOX), "/") && is(at(RS "/" VBOX "/var"), "/var"));
+
+	/*
 	 * SY7: a version a create cut short, alone, destroyed at once; one
 	 * beside box's complete one, by its start's job
 	 */

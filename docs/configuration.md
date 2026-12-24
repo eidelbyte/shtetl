@@ -210,8 +210,8 @@ in section 4.
 ## 3. shtetl.conf: the settings
 
 shtetl.conf holds two things. Its sections, `properties`, `build`,
-`roll`, `run`, `lake`, `remotes` and `notify`, are the site's
-settings: about this machine, never about a recipe. Every other key at
+`roll`, `run`, `lake`, `remotes`, `notify` and `outer`, are the
+site's settings: about this machine, never about a recipe. Every other key at
 its top is the default recipe's (section 6). The settings have
 built-in values; a setting shtetl.conf gives replaces the built-in
 one, key by key.
@@ -227,6 +227,7 @@ one, key by key.
 | `remotes.src` | a remote | `"https://git.freebsd.org/src.git"` | the FreeBSD src repository foundations are built from |
 | `remotes.recipes` | names, each a remote | none | the recipe repositories, each cloned into the directory of zconfig of its name (section 1) |
 | `notify.program` | a program | none | run at each stall (plan 7.4) with one line on its standard input, the stalled foundation's or house's line as `shtetl status` shows it: `foundation F stalled WHY` or `house H stalled WHY` |
+| `outer.wait` | a wait | `3600` | how long shtetl waits in outer space, where it cannot start there, before it reboots the machine onto the version it booted (plan 7.3) |
 
 The forms:
 
@@ -261,11 +262,24 @@ The forms:
   restore leaves, are the person's own. When the program exits with
   anything but 0, syslog hears `notify: exited N`, and the stall
   stands as it is. shtetl.conf is read at each stall, as it is then.
+- **A wait**: an integer of seconds, -1 or more. Outer space is a
+  copy in memory of the system the machine runs. The machine reroots
+  into it when `shtetl roll`, `shtetl restore` or `shtetl activate`
+  asks for that system, shtetl does the act there, and the machine
+  then reboots onto the system's version (plan 7.3). When shtetl
+  cannot start in outer space, it says why to syslog and reboots
+  after the wait, so that a person can log in and look first. 0
+  reboots at once, and -1 never does. `service shtetl stop` during
+  the wait keeps the machine in outer space. A roll in outer space
+  has no terminal, so a conflict in its replay stalls it. To answer
+  the conflict, activate another system, roll the first from a
+  terminal there, and activate the first again.
 
 The settings are read and checked now, and used by the milestones
 that need them: `make_jobs` by the foundations' builds (M3), the keeps
-and `roll.depth` by the beam, the prune and the roll (M4, M5), and
-`notify.program` by every stall (M7).
+and `roll.depth` by the beam, the prune and the roll (M4, M5),
+`notify.program` by every stall (M7), and `outer.wait` by outer
+space (M6).
 
 <!-- example: settings -->
 
@@ -315,6 +329,9 @@ lake {
 }
 remotes {
     src = "https://git.freebsd.org/src.git";  # (built-in)
+}
+outer {
+    wait = 3600;  # (built-in)
 }
 notify {
     program = "bin/notify";  # shtetl.conf

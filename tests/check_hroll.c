@@ -1475,20 +1475,6 @@ test_system(void)
 	    zfake_local(RUN "/data/box", "shtetl:trim") == NULL);
 
 	/*
-	 * SY11: the host running box, BOLD booted: a roll and a restore
-	 * refused, "box: booted", nothing done; nothing unmounted
-	 */
-	zfake_boot(BOLD);
-	(void) unlink(scratch_path("fake.log"));
-	CHECK(box_roll() == -1 && is(cap_text(&c), "box: booted\n"));
-	cap_reset(&c);
-	CHECK(sh_house_restore(&hs, &nh, house("box"), LS "/15.1-releng-T-box",
-	    0, &c.c_err) == -1 && is(cap_text(&c), "box: booted\n"));
-	CHECK(is(status(), "house box stalled frozen\n") &&
-	    slurp("fake.log") == NULL && is(where(BOLD), "/") &&
-	    is(where(BOLD "/var"), "/var"));
-
-	/*
 	 * SY14: web restored, box beside it: box's house.conf, its version
 	 * unmounted, not read for the nested check (Q-N2 (c1))
 	 */
@@ -1518,6 +1504,179 @@ test_system(void)
 	CHECK(!there(BNEW) && is(where(BOLD), "") &&
 	    is(where(BOLD "/var"), "") && is(where(RF "/g"), ""));
 	(void) unsetenv("FAKE_FAIL");
+}
+
+#define	COPY	"shtetl-outer/root"
+#define	REROOT	"host md 1073741824\nhost reroot " COPY "\n"
+#define	REFUSED	"outer space: hostfake: reroot failed as asked"
+
+/* box restored to VN by the person: sh_house_restore's return. */
+static int
+box_restore(const char *vn)
+{
+	char top[256];
+
+	(void) snprintf(top, sizeof (top), LS "/%s", vn);
+	cap_reset(&c);
+	return (sh_house_restore(&hs, &nh, house("box"), top, 0, &c.c_err));
+}
+
+/*
+ * Family OS (m6-outer-space; ruled 2026-12-24, Q-O1 to Q-O5): box's
+ * roll and restore where the host runs it, outer space's entry, the
+ * act itself the daemon's there; a roll's replay past the entry's
+ * snapshot.
+ */
+static void
+test_outer(void)
+{
+	static const struct sh_zprop h = { "shtetl:house", "box" };
+	char want[1024], cr[128], sv[128];
+	const char *text;
+	int was;
+
+	/*
+	 * OS1: box booted, stalled, V2 waiting: its stall lifted; the
+	 * roll is the entry, "house box rolling outer space"; its tree
+	 * snapshotted, kind outerspace, and copied with the record; init
+	 * asked to reroot; box as it was, nothing of a roll's made
+	 */
+	box_made();
+	next();
+	CHECK(sh_house_freeze(house("box"), &c.c_err) == 0);
+	CHECK(is(settle(), "house box stalled frozen\n"));
+	CHECK(sh_zfs_create(z, LS "/15.1-releng-T-box", &h, 1, &c.c_err) == 0);
+	CHECK(sh_zfs_create(z, LS "/15.1-releng-U-box", &h, 1, &c.c_err) == 0);
+	zfake_boot(BOLD);
+	CHECK(setenv("FAKE_ROOT", BOLD, 1) == 0);
+	(void) unlink(scratch_path("fake.log"));
+	was = beamed;
+	CHECK(box_roll() == 0 &&
+	    is(status(), "house box rolling outer space\n"));
+	/* OS2: busy meanwhile, as ever */
+	CHECK(box_roll() == -1 && is(cap_text(&c), "box: rolling\n"));
+	CHECK(is(settle(), "house box active 15.1-releng-T-box\n") &&
+	    is(cap_text(&sys), "") && is(slurp("fake.log"), REROOT));
+	CHECK(is(zfake_local(COPY, "shtetl:act"), "roll") &&
+	    is(zfake_local(COPY, "shtetl:act-house"), "box") &&
+	    is(zfake_local(COPY, "shtetl:act-from"), BOLD) &&
+	    zfake_local(COPY, "shtetl:act-version") == NULL);
+	CHECK(is(newest_kind(BOLD), "outerspace") &&
+	    is(newest_kind(BOLD "/var"), "outerspace") &&
+	    zfake_local(BOLD, "shtetl:stall") == NULL && marker(BOLD) == NULL &&
+	    !there(BNEW) && is(where(BOLD), "/") && beamed == was);
+
+	/*
+	 * OS3: a restore, the version refused first as ever; then the
+	 * entry, "house box restoring outer space", the record's version
+	 * the one asked; nothing of a restore's done, the beam not asked
+	 */
+	CHECK(box_restore("15.1-releng-T-box") == -1 &&
+	    is(cap_text(&c), "15.1-releng-T-box: active\n"));
+	/* the reboot takes the memory pool away; the next entry's later */
+	CHECK(sh_zpool_destroy(z, "shtetl-outer", &c.c_err) == 0);
+	(void) sleep(1);
+	(void) unlink(scratch_path("fake.log"));
+	rest.top[0] = '\0';
+	CHECK(box_restore("15.1-releng-U-box") == 0 &&
+	    is(status(), "house box restoring outer space\n"));
+	CHECK(is(settle(), "house box active 15.1-releng-T-box\n") &&
+	    is(cap_text(&sys), "") && is(slurp("fake.log"), REROOT) &&
+	    is(rest.top, ""));
+	CHECK(is(zfake_local(COPY, "shtetl:act"), "restore") &&
+	    is(zfake_local(COPY, "shtetl:act-version"), "15.1-releng-U-box") &&
+	    marker(BOLD) == NULL);
+
+	/*
+	 * OS6: the reroot refused: what the entry made taken away, its
+	 * snapshot kept; a roll stalled as one failed before its update
+	 * snapshot, said once, the notifier told; a restore said only
+	 */
+	/* the reboot takes the memory pool away; the next entry's later */
+	CHECK(sh_zpool_destroy(z, "shtetl-outer", &c.c_err) == 0);
+	(void) sleep(1);
+	relay("config/shtetl.conf", NOTIFY);
+	(void) unlink(scratch_path("heard"));
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(setenv("FAKE_FAIL", "reroot", 1) == 0);
+	CHECK(box_roll() == 0);
+	CHECK(is(settle(), "house box stalled " REFUSED "\n") &&
+	    is(cap_text(&sys), "house box: " REFUSED "\n"));
+	(void) sleep(1);
+	CHECK(is(slurp("fake.log"), REROOT "host unmd 0\n") &&
+	    !there("shtetl-outer") && is(newest_kind(BOLD), "outerspace") &&
+	    is(zfake_local(BOLD, "shtetl:stall"), REFUSED));
+	while (one(500))
+		;
+	CHECK((text = slurp("heard")) != NULL &&
+	    strstr(text, "house box stalled " REFUSED "\n") != NULL);
+	cap_reset(&sys);
+	CHECK(box_restore("15.1-releng-U-box") == 0);
+	CHECK(is(settle(), "house box stalled " REFUSED "\n") &&
+	    is(cap_text(&sys), "house box: " REFUSED "\n") &&
+	    !there("shtetl-outer"));
+	(void) unsetenv("FAKE_FAIL");
+	(void) unsetenv("FAKE_ROOT");
+
+	/*
+	 * OS18: box not booted, its version holding an outerspace
+	 * snapshot and a save after it, roll.depth 3: the replay takes
+	 * the create snapshot, the save and the roll's own final save,
+	 * and nothing of the other
+	 */
+	box_made();
+	next();
+	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
+	take(BOLD, "2026-12-24T00_00_00Z-outerspace", "outerspace");
+	(void) sleep(1);
+	CHECK(sh_house_save(house("box"), &c.c_err) == 0);
+	(void) sleep(1);
+	relay("config/shtetl.conf", "roll { depth = 3; }\n");
+	snap_at(BOLD, 0, cr, sizeof (cr));
+	snap_at(BOLD, 2, sv, sizeof (sv));
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(box_roll() == 0);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n") &&
+	    is(cap_text(&sys), ""));
+	(void) snprintf(want, sizeof (want), "--from " BOLD "@%s --onto", cr);
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, want) != NULL &&
+	    strstr(text, "outerspace") == NULL);
+	(void) snprintf(want, sizeof (want), "--from " BOLD "@%s ", sv);
+	CHECK(strstr(text, want) != NULL);
+
+	/*
+	 * OS4, OS5: box activated, the host on a root no house owns: the
+	 * entry, "house box starting outer space", busy meanwhile; its
+	 * failure said only; refused where the host runs box
+	 */
+	CHECK(sh_zfs_create(z, "fast/host", NULL, 0, &c.c_err) == 0);
+	zfake_boot("fast/host");
+	CHECK(setenv("FAKE_ROOT", "fast/host", 1) == 0);
+	cap_reset(&c);
+	CHECK(sh_house_activate(house("box"), &c.c_err) == 0 &&
+	    is(status(), "house box starting outer space\n"));
+	CHECK(sh_house_activate(house("box"), &c.c_err) == -1 &&
+	    is(cap_text(&c), "box: starting\n"));
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n") &&
+	    is(cap_text(&sys), "") &&
+	    is(zfake_local(COPY, "shtetl:act"), "activate") &&
+	    is(zfake_local(COPY, "shtetl:act-house"), "box") &&
+	    is(zfake_local(COPY, "shtetl:act-from"), "fast/host") &&
+	    is(snaps("fast/host"), ""));
+	CHECK(sh_zpool_destroy(z, "shtetl-outer", &c.c_err) == 0);
+	(void) sleep(1);
+	CHECK(setenv("FAKE_FAIL", "reroot", 1) == 0);
+	CHECK(sh_house_activate(house("box"), &c.c_err) == 0);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n") &&
+	    is(cap_text(&sys), "house box: " REFUSED "\n") &&
+	    !there("shtetl-outer"));
+	(void) unsetenv("FAKE_FAIL");
+	zfake_boot(BNEW);
+	cap_reset(&c);
+	CHECK(sh_house_activate(house("box"), &c.c_err) == -1 &&
+	    is(cap_text(&c), "box: booted\n"));
+	(void) unsetenv("FAKE_ROOT");
 }
 
 int
@@ -2987,6 +3146,7 @@ main(void)
 	test_hold();
 	test_queued();
 	test_system();
+	test_outer();
 	test_notices();
 
 	sh_houses_free(hs, nh);

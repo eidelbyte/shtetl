@@ -15,6 +15,12 @@
  *     a version the lake keeps can be restored (ruled 2026-11-29).
  *     With none, the run's copy goes whole, and the lake keeps the
  *     newest until foundations are made on demand.
+ *   - outer space's snapshot, shtetl:kind outerspace, of a house
+ *     version on the run (m6-outer-space; ruled 2026-12-24, Q-O5):
+ *     once the snapshot after it has arrived in the version's copy on
+ *     the lake, destroyed on every dataset of the copy where it is
+ *     there, then of the version, each a line "# prune NAME@SNAP"; a
+ *     refusal on the lake keeps the run's.
  *
  * A house version is the root's child of <space>/containers or
  * <space>/systems with shtetl:house; it is complete, or its copy

@@ -26,9 +26,11 @@
 #include "core/daemon.h"
 #include "core/err.h"
 #include "core/foundation.h"
+#include "core/host.h"
 #include "core/house.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/outer.h"
 #include "core/prune.h"
 #include "core/roll.h"
 #include "core/show.h"
@@ -59,9 +61,18 @@ struct conn {
 	struct conn	*c_next;
 };
 
+/*
+ * Outer space's act (m6-outer-space): no outer space; its act to ask,
+ * once no house is busy; asked; over, the reboot asked.
+ */
+enum outer { OUT_NONE, OUT_READY, OUT_ASKED, OUT_OVER };
+
 struct daemon {
 	int			d_kq;
 	struct sh_zfs		*d_zfs;
+	struct sh_err		*d_err;		/* syslog's */
+	enum outer		d_outer;
+	struct sh_outer		d_rec;		/* outer space's record */
 	struct sh_spaces	d_sp;
 	char			*d_froot;	/* <lake>/foundations */
 	char			*d_oroot;	/* <lake>/foundation-builds */
@@ -80,6 +91,7 @@ struct daemon {
 
 static const char usage[] =
 	"usage: shtetl daemon\n"
+	"       shtetl activate SYSTEM\n"
 	"       shtetl create HOUSE --on FOUNDATION\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE|FOUNDATION\n"
@@ -435,6 +447,28 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 	    argc == 4, e) != 0);
 }
 
+/*
+ * shtetl activate SYSTEM: the system booted (ruled 2026-12-23, Q-Y2),
+ * from outer space, the reply at once; status shows its entry.
+ */
+static int
+act_activate(struct daemon *d, int argc, char **argv, FILE *out,
+    struct sh_err *e)
+{
+	struct sh_house *h;
+
+	(void) out;
+	if (argc != 2) {
+		(void) fputs(usage, e->se_out);
+		return (2);
+	}
+	if ((h = house_named(d, argv[1])) == NULL) {
+		sh_errf(e, "%s: no such house", argv[1]);
+		return (1);
+	}
+	return (sh_house_activate(h, e) != 0);
+}
+
 /* shtetl save HOUSE: the house's active version saved */
 static int
 act_save(struct daemon *d, int argc, char **argv, FILE *out,
@@ -475,6 +509,7 @@ static const struct {
 	int		(*a_fn)(struct daemon *, int, char **, FILE *,
 			    struct sh_err *);
 } acts[] = {
+	{ "activate", act_activate },
 	{ "create", act_create },
 	{ "freeze", act_freeze },
 	{ "pkg", act_pkg },
@@ -543,11 +578,121 @@ act(struct daemon *d, struct conn *c, const char *args, size_t len)
 	free(a);
 }
 
+/* Whether a house's act is under way: not active, nor left out. */
+static int
+houses_busy(const struct daemon *d)
+{
+	size_t i;
+
+	for (i = 0; i < d->d_nhouses; i++) {
+		if (d->d_houses[i]->h_state != SH_H_ACTIVE &&
+		    d->d_houses[i]->h_state != SH_H_FAILED)
+			return (1);
+	}
+	return (0);
+}
+
+/*
+ * The record's act asked of its house as the person's command asks it,
+ * unattended (OS7): roll S; restore S V, of the lake's; for activate,
+ * a save of the house the host ran, whose active version was copied,
+ * at rest here (Q-O3), where one is. A refusal is said, "outer space:
+ * why".
+ */
+static void
+outer_ask(struct daemon *d)
+{
+	const struct sh_outer *o = &d->d_rec;
+	struct sh_house *h = house_named(d, o->so_house);
+	char pfx[64], path[1024];
+	struct sh_err q;
+	size_t i;
+
+	(void) snprintf(pfx, sizeof (pfx), "%souter space: ",
+	    d->d_err->se_prefix);
+	sh_err_init(&q, d->d_err->se_out, pfx);
+	if (strcmp(o->so_act, "activate") == 0) {
+		for (i = 0; i < d->d_nhouses; i++) {
+			h = d->d_houses[i];
+			if (h->h_active != NULL &&
+			    strcmp(h->h_active, o->so_from) == 0)
+				(void) sh_house_save(h, &q);
+		}
+	} else if (h == NULL) {
+		sh_errf(&q, "%s: no such house", o->so_house);
+	} else if (strcmp(o->so_act, "roll") == 0) {
+		if (mounted(d, SH_SP_CONFIG, path, sizeof (path), &q) == 0)
+			(void) sh_house_roll(&d->d_houses, &d->d_nhouses, h,
+			    path, NULL, &q);
+	} else if (d->d_beam == NULL) {
+		sh_errf(&q, "no lake space");
+	} else {
+		(void) snprintf(path, sizeof (path), "%s/%ss/%s",
+		    d->d_benv.be_lake, sh_kind_name(h->h_kind), o->so_version);
+		(void) sh_house_restore(&d->d_houses, &d->d_nhouses, h, path,
+		    0, &q);
+	}
+}
+
+/*
+ * Outer space's next step, once no house is busy: its act asked; when
+ * that is over, done, stalled or refused, bootfs set to the record's
+ * system's active version, where it has one, and init asked to reboot
+ * (OS8). A refusal is said; the reboot is asked all the same, the
+ * machine then up on the version it booted.
+ */
+static void
+outer_next(struct daemon *d)
+{
+	struct sh_house *h;
+	char pfx[64];
+	struct sh_err q;
+
+	if (houses_busy(d))
+		return;
+	if (d->d_outer == OUT_READY) {
+		d->d_outer = OUT_ASKED;
+		outer_ask(d);
+		if (houses_busy(d))
+			return;
+	}
+	if (d->d_outer != OUT_ASKED)
+		return;
+	d->d_outer = OUT_OVER;
+	(void) snprintf(pfx, sizeof (pfx), "%souter space: ",
+	    d->d_err->se_prefix);
+	sh_err_init(&q, d->d_err->se_out, pfx);
+	if ((h = house_named(d, d->d_rec.so_house)) != NULL &&
+	    h->h_active != NULL)
+		(void) sh_zpool_bootfs(d->d_zfs, h->h_active, &q);
+	(void) sh_host_reboot(&q);
+}
+
+/*
+ * outer.wait, shtetl.conf's where zconfig is mounted and the file is
+ * read, else the built-in one, said why (Q-O1).
+ */
+static int64_t
+outer_wait(struct daemon *d)
+{
+	struct sh_site s;
+	char path[1024];
+	int64_t w;
+
+	if (mounted(d, SH_SP_CONFIG, path, sizeof (path), d->d_err) != 0 ||
+	    sh_site_load(path, &s, d->d_err) != 0)
+		s.ss_merged = sh_site_builtins(d->d_err);
+	w = sh_site_wait(&s);
+	sh_site_free(&s);
+	return (w);
+}
+
 /*
  * A convergence of the beam over: what neither space needs pruned, by
  * the keeps shtetl.conf gives now (plan 8.2), each version pruned in
  * beam.log; then every house asked to take the next version waiting
- * (plan 7.2: after a roll, the prune, then the next).
+ * (plan 7.2: after a roll, the prune, then the next), or in outer
+ * space, its next step alone.
  */
 static int
 pruned(void *arg, struct sh_err *e)
@@ -565,6 +710,10 @@ pruned(void *arg, struct sh_err *e)
 	    sh_site_keep(&s, "run"), sh_site_keep(&s, "lake"),
 	    d->d_benv.be_log, e);
 	sh_site_free(&s);
+	if (d->d_outer != OUT_NONE) {
+		outer_next(d);
+		return (r);
+	}
 	for (i = 0; i < d->d_nhouses; i++)
 		sh_house_next(&d->d_houses, &d->d_nhouses, d->d_houses[i],
 		    path);
@@ -588,6 +737,8 @@ lined(void *arg, struct sh_err *e)
  * A house's act over: every house asked to take the next version
  * waiting, that one and any that waited its turn on its copy, where
  * zconfig is mounted; where it is not, the convergence's prune says so.
+ * In outer space no house takes one, or a container's roll could hold
+ * the copy the system's needs: outer space's next step alone.
  */
 static void
 house_idle(void *arg)
@@ -599,6 +750,10 @@ house_idle(void *arg)
 	FILE *f;
 	int r;
 
+	if (d->d_outer != OUT_NONE) {
+		outer_next(d);
+		return;
+	}
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");
 	r = mounted(d, SH_SP_CONFIG, path, sizeof (path), &q);
@@ -865,14 +1020,21 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 	struct daemon d;
 	struct kevent ev[3];
 	char path[1024];
+	int64_t wait = -1;
 	size_t f, n;
 	int done = 0, r = -1;
 	void *u;
 
 	(void) memset(&d, 0, sizeof (d));
 	d.d_zfs = z;
+	d.d_err = e;
 	d.d_kq = -1;
 	sh_builder_init(&d.d_builder);
+	/* the record at / is outer space's (m6-outer-space) */
+	if ((r = sh_outer_find(z, &d.d_rec, e)) < 0)
+		goto out;
+	d.d_outer = r == 0 ? OUT_READY : OUT_NONE;
+	r = -1;
 	if (sh_spaces_find(z, &d.d_sp, e) != 0 ||
 	    sh_spaces_skeleton(z, &d.d_sp, e) != 0)
 		goto out;
@@ -924,6 +1086,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_henv.he_jails = jaildir;
 		d.d_henv.he_err = e;
 		d.d_henv.he_flags = SF_IMMUTABLE;
+		d.d_henv.he_outer = d.d_outer != OUT_NONE;
 		d.d_henv.he_pull = pull;
 		d.d_henv.he_restore = restore;
 		d.d_henv.he_beam = made;
@@ -960,6 +1123,8 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_benv.be_darg = &d;
 		d.d_beam = sh_beam_start(&d.d_benv);
 	}
+	if (d.d_outer != OUT_NONE)
+		outer_next(&d);
 	/*
 	 * One event at a time: an event that ends a job or a connection
 	 * frees it, and no other already taken can name it then.
@@ -987,6 +1152,8 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 			writable(&d, u);
 	}
 out:
+	if (r != 0 && d.d_outer != OUT_NONE)
+		wait = outer_wait(&d);
 	while (d.d_conns != NULL)
 		hang_up(&d, d.d_conns);
 	/* what a stopped roll leaves, the next start puts back */
@@ -1008,5 +1175,17 @@ out:
 	free(d.d_froot);
 	free(d.d_oroot);
 	sh_spaces_free(&d.d_sp);
+	sh_outer_free(&d.d_rec);
+	/*
+	 * refused in outer space: the machine a person's to look into,
+	 * for outer.wait, then up on the version it booted (Q-O1); a stop
+	 * meanwhile ends the daemon, and the machine stays
+	 */
+	if (wait >= 0) {
+		(void) signal(SIGTERM, SIG_DFL);
+		(void) signal(SIGINT, SIG_DFL);
+		(void) sleep((unsigned)wait);
+		(void) sh_host_reboot(e);
+	}
 	return (r);
 }

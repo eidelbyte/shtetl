@@ -3,8 +3,9 @@
  * tests/box/run.sh makes. A word is a file in the mounted filesystem;
  * a property set there is what zfs get says.
  *
- * usage: box_zcheck POOL/DATASET   (empty, with no mountpoint to
- *        inherit; run.sh makes it)
+ * usage: box_zcheck POOL/DATASET ZPOOL DEVICE   (the dataset empty,
+ *        with no mountpoint to inherit; ZPOOL a name no pool has,
+ *        made on DEVICE and destroyed again; run.sh makes both)
  */
 
 #include <sys/stat.h>
@@ -121,8 +122,9 @@ local(const char *ds, const char *prop)
 int
 main(int argc, char **argv)
 {
-	if (argc != 2) {
-		(void) fprintf(stderr, "usage: box_zcheck POOL/DATASET\n");
+	if (argc != 4) {
+		(void) fprintf(stderr,
+		    "usage: box_zcheck POOL/DATASET ZPOOL DEVICE\n");
 		return (2);
 	}
 	sh_err_init(&e, stderr, "box_zcheck: ");
@@ -133,5 +135,7 @@ main(int argc, char **argv)
 	zc_fill = fill;
 	zc_cut = cut;
 	zc_local = local;
+	zc_pool = argv[2];
+	zc_dev = argv[3];
 	return (zcells(stdout, argv[1]) != 0);
 }
