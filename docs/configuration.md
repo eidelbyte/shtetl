@@ -133,7 +133,7 @@ own:
 
 A problem libucl finds is reported with the file's line; a problem
 shtetl finds afterwards, with the file and the key's path
-(`datasets.www.recordsize`), since libucl keeps no line on what it
+(`data.www.recordsize`), since libucl keeps no line on what it
 builds and a key's path names one place in a file. Every file is
 read and checked before anything merges, and every problem in every
 file is reported, not only the first.
@@ -163,7 +163,7 @@ pkgs = [ "nginx" ];
 src_branch = "releng/15.1";
 requires = [ "web.1" ];
 pkg { nginx = true; git = false; }
-datasets { www { recordsize = 1M; } }
+data { www { recordsize = 1M; } }
 ```
 
 ```console
@@ -177,7 +177,7 @@ shtetl: containers/many.conf: pkgs: invalid key
 shtetl: containers/many.conf: src_branch: valid only in foundation recipe
 shtetl: containers/many.conf: requires[0]: invalid container name: only letters, digits, - and _ allowed
 shtetl: containers/many.conf: pkg.git: dropping values is illegal
-shtetl: containers/many.conf: datasets.www.recordsize: must be a quoted string
+shtetl: containers/many.conf: data.www.recordsize: must be a quoted string
 $ echo $?
 1
 ```
@@ -352,12 +352,13 @@ shtetl: shtetl.conf: retention: invalid key
 | `kernconf` | foundation | a config's name or path; or text | the config: one file of the stack; text: a piece from each file |
 | `buildopts` | foundation | text | a piece from each file |
 | `patches` | foundation | keyed by location | the union; an entry's fields given once |
-| `datasets` | all | keyed by path | the union; a property may be overridden, with a warning |
+| `root` | all | keyed by path | the union; a property may be overridden, with a warning |
+| `data` | container | keyed by path | the union; a property may be overridden, with a warning; `in` given once |
 | `pkg` | all | keyed by name | the union |
 | `commands` | all | keyed by label | the union; a label's text a piece from each file |
 | `commands-external` | all | keyed by label | the union; a label's text a piece from each file |
 | `derivations` | all | keyed by derived path | the union; each given once, whole |
-| `requires` | container | keyed by name | the union |
+| `requires` | container | keyed by name | the union; a container's lists of datasets, their union |
 | `jailconf` | container | text | a piece from each file |
 
 "All" is foundations, containers and systems. A file is checked as a
@@ -475,44 +476,76 @@ fails the roll before anything is built, and the foundation stalls
 (plan 6, 7.4). The version's shaken recipe, foundation.conf, records
 the sources.
 
-### datasets
+### root
 
-The recipe's child datasets, created before anything is installed,
-keyed by path below the recipe's own dataset: `www`, `usr/local`,
-`var/db/pkg`. A path takes what ZFS names take. An entry is `true`
-(or `{}`), or ZFS properties for the dataset, in the forms of
-`properties` in section 3:
+The system's datasets, keyed by path below the recipe's own dataset:
+`tmp`, `usr/local`, `var/db/pkg`. A path takes what ZFS names take.
+An entry is `true` (or `{}`), or ZFS properties for the dataset, in
+the forms of `properties` in section 3:
 
-    datasets {
+    root {
         tmp {}
         "usr/local" {}
-        www { exec = false; recordsize = "1M"; }
+        var { exec = false; recordsize = "1M"; }
     }
 
-A list of paths stands for `path = true` each. Datasets are made in
-path order, so `www` is made before `www/x` whatever order the
-recipe gives them in. A container's
-datasets add to its foundation's, which it keeps. A property a
-house gives one of its foundation's datasets is its own version's:
-shtetl sets it on the clone each time a version is made (plan 7.2).
+A list of paths stands for `path = true` each. A foundation's root
+names its datasets, which are made when it is built, in path order,
+so `usr` is made before `usr/local` whatever order the recipe gives
+them in. They are part of every version: a house's version is a clone
+of each of them, a roll carries what the house wrote into them to its
+new version, and a restore takes them back with the version.
 
-The datasets a container's recipe gives and its foundation does not
-have are the house's own data (plan 4). They are not part of any
-version. They live below `<run>/data/<house>`, at the same path, and
-are mounted on the host at `/data/<house>/<path>`. The jail sees each
-one at its path through a nullfs mount that its block names, so a
-roll or a restore never copies them. Every snapshot of the active
-version takes them in the same instant, and a restore rolls them back
-to what they held when the restored version was last saved. The next
-convergence trims the lake's copy in the same way. If shtetl stops in
-the middle of that trim, and the rollback that finishes it is then
-refused as well, the lake's copy refuses the run's sends of that
-dataset from then on: `shtetl status` shows the beam failing, and a
-person rolls the copy back with `zfs rollback` to its newest snapshot
-(plan 8.2). The
-create's commands see them read-write; the commands a roll runs, and
-its derivations, see them read-only, so that a command that writes to
-them fails rather than writing where no jail will look.
+A container's root names only datasets its foundation has, to give
+them properties, since a house adds no dataset to its versions; its
+own datasets are its data. Each version a house makes takes the
+properties of its merged root, its foundation's and its own: shtetl
+sets them on the clones when the version is made (plan 7.2), since a
+clone takes none of them from its origin. A name the version does not
+have is refused when the house is made, `root.cache: no such
+dataset`, and so is the roll onto a foundation version that has lost
+it.
+
+### data
+
+A container's own data: the datasets it alone writes, keyed by path
+as root is. An entry is `true` (or `{}`), or ZFS properties, and
+`in`, which places it in another container's data (below):
+
+    data {
+        www { exec = false; }
+        "var/db/postgres" { recordsize = "16k"; }
+    }
+
+The own data is the house's, and not part of any version (plan 4). It
+lives below `<run>/data/<house>`, at its path there, and is mounted on
+the host at `/data/<house>/<path>`. The jail sees each dataset at its
+path through a nullfs mount that its block names, so a roll or a
+restore never copies them. A path in the version's tree, such as
+`var/db/postgres` below the foundation's `var`, is seen inside it; a
+path that the version has as a dataset is refused when the house is
+made, `data.var: in the version`. Datasets are made in path order, so
+`www` is made before `www/x`, and a parent the recipe does not give
+is an empty placeholder.
+
+Every snapshot of the active version takes the own data in the same
+instant, and a restore rolls it back to what it held when the
+restored version was last saved. The next convergence trims the
+lake's copy in the same way. If shtetl stops in the middle of that
+trim, and the rollback that finishes it is then refused as well, the
+lake's copy refuses the run's sends of that dataset from then on:
+`shtetl status` shows the beam failing, and a person rolls the copy
+back with `zfs rollback` to its newest snapshot (plan 8.2). The
+create's commands see the own data read-write; the commands a roll
+runs, and its derivations, see it read-only, so that a command that
+writes to it fails rather than writing where no jail will look.
+
+`in = "O:D"` places a dataset inside the dataset D of the container
+O, which the container requires (see requires below):
+`apache { in = "nginx:www"; }` is seen at `www/apache`, and every
+dataset below it in data, `"apache/cache"`, is placed with it, at
+`www/apache/cache`. An `in` on a dataset below another of the data is
+refused, `below data.apache`.
 
 ### pkg
 
@@ -577,23 +610,34 @@ file.
 
 ### requires
 
-A container's containers that must exist before it:
-`requires = [ "nginx" ];`. Each is a container recipe that exists,
-and not the container itself (section 7).
+A container's containers that must exist before it, and what it sees
+of their data. `requires = [ "db" ];` names containers, and none of
+their data. An entry can also list the other container's datasets
+that the jail sees, each one a dataset that the other container's
+recipe gives in data (plan 7.5):
 
-An entry can also ask for another container's own data:
-`requires { nginx { datasets = [ "www" ]; } }`. Each path in the
-list is a dataset that the other container's recipe gives as its own
-data (plan 7.5). The jail sees it read-only, at the same path it has
-in the other container's jail. A container's own dataset whose path
-lies below one it requires, such as `www/apache` below nginx's
-`www`, is nested in it. In ZFS it is not nested: it lives at
-`<run>/data/apache/www/apache`, beside nginx's data, and it is tagged
-`shtetl:in nginx`. In the jails it is: every jail that sees nginx's
-`www` also sees `www/apache` inside it, read-write for apache and
-read-only for every other container. Each start makes the directory
-`apache` inside nginx's `www` on the host, since a view inside
-another is mounted on a directory of the outer one.
+    requires {
+        db = true;
+        nginx = [ "www" ];
+    }
+
+Each name is a container recipe that exists, and not the container
+itself (section 7). The jail sees each listed dataset read-only, at
+the path it has in the other container's jail. Across files, the
+lists for one container are their union.
+
+A container's own dataset placed in one it requires, with `in`, is
+nested in it. In ZFS it is not nested: apache's `apache { in =
+"nginx:www"; }` lives at `<run>/data/apache/apache`, beside nginx's
+data, and carries `shtetl:in nginx` and `shtetl:at www`, which every
+dataset below it inherits. In the jails it is nested: every jail that
+sees nginx's `www` also sees `www/apache` inside it, read-write for
+apache and read-only for every other container. Each start makes the
+directory `apache` inside nginx's `www` on the host, since a view
+inside another is mounted on a directory of the outer one. An own
+dataset whose path lies below a required one without `in`, such as
+`"www/apache"`, would sit in nginx's `www` where nginx cannot see it,
+and is refused, `below a required dataset` (section 7).
 
 When a container is made, a required dataset that the other house
 does not have on the run, or that is only a placeholder there, is
@@ -614,13 +658,22 @@ and apache both run as `www`, uid 80 in the base system.
 
 ```ucl
 # containers/nginx.conf
-datasets { www {} }
+data { www {} }
 ```
 
 ```ucl
 # containers/apache.conf
-requires { nginx { datasets = [ "www" ]; } }
-datasets { "www/apache" {} }
+requires { nginx = [ "www" ]; }
+data {
+    apache { in = "nginx:www"; }
+    "apache/cache" {}
+}
+```
+
+```ucl
+# containers/stray.conf
+requires { nginx = [ "www" ]; }
+data { "www/stray" {} }
 ```
 
 ```console
@@ -628,15 +681,18 @@ $ shtetl show containers/apache
 # containers/apache.conf: a container's recipe, its layers merged
 # layers, nearest last: containers/apache.conf
 requires {
-    nginx {  # containers/apache.conf
-        datasets = [
-            "www"  # containers/apache.conf
-        ]
+    nginx = [
+        "www"  # containers/apache.conf
+    ]
+}
+data {
+    apache {  # containers/apache.conf
+        in = "nginx:www";  # containers/apache.conf
     }
+    "apache/cache" {}  # containers/apache.conf
 }
-datasets {
-    "www/apache" {}  # containers/apache.conf
-}
+$ shtetl show containers/stray
+shtetl: containers/stray.conf: data."www/stray": below a required dataset
 ```
 
 ### jailconf
@@ -680,7 +736,7 @@ EOD
 patches {
     "github.com/eidelbyte/freebsd-patches" { ref = "releng-15.1"; }
 }
-datasets {
+root {
     tmp {}
     var {}
     "usr/local" { compression = "zstd-9"; }
@@ -699,7 +755,7 @@ derivations {
 ver = "<16";
 requires = [ "db" ];
 pkg = [ "nginx" ];
-datasets {
+data {
     www { exec = false; }
 }
 commands {
@@ -742,7 +798,7 @@ patches {
         ref = "releng-15.1";  # foundations/generic.conf
     }
 }
-datasets {
+root {
     tmp {}  # foundations/generic.conf
     var {}  # foundations/generic.conf
     "usr/local" {  # foundations/generic.conf
@@ -771,7 +827,7 @@ requires {
 pkg {
     nginx = true;  # containers/nginx.conf
 }
-datasets {
+data {
     www {  # containers/nginx.conf
         exec = false;  # containers/nginx.conf
     }
@@ -883,8 +939,8 @@ is refused, since dropping values is illegal. How each key stacks:
 
 | key | two files giving it |
 |-----|---------------------|
-| `pkg`, `requires` | the union; an entry listed again adds nothing |
-| `datasets`, `patches` | the union by key; an entry's fields compose, each field given once; a dataset's property may be given again, with a warning |
+| `pkg`, `requires` | the union; an entry listed again adds nothing; a required container's lists of datasets, their union |
+| `root`, `data`, `patches` | the union by key; an entry's fields compose, each field given once; a dataset's property may be given again, with a warning |
 | `derivations` | the union by path; each derivation given once, whole |
 | `commands`, `commands-external` | the union by label; a label's text stacks, a piece from each file |
 | `ver` | every constraint kept; all must hold |
@@ -957,7 +1013,7 @@ across files. To be rid of `tmux`, take it out of
 
 ```ucl
 # common/data.conf
-datasets {
+data {
     www { exec = false; }
     db { recordsize = "16k"; }
 }
@@ -972,7 +1028,7 @@ derivations {
 ```ucl
 # containers/app.conf
 import = "common/data.conf";
-datasets {
+data {
     www { compression = "lz4"; }
     db { recordsize = "8k"; }
     cache {}
@@ -1008,10 +1064,10 @@ patches {
 
 ```console
 $ shtetl show containers/app
-shtetl: warning: containers/app.conf: datasets.db.recordsize: 8k overrides 16k from common/data.conf
+shtetl: warning: containers/app.conf: data.db.recordsize: 8k overrides 16k from common/data.conf
 # containers/app.conf: a container's recipe, its layers merged
 # layers, nearest last: common/data.conf, containers/app.conf
-datasets {
+data {
     www {  # common/data.conf
         exec = false;  # common/data.conf
         compression = "lz4";  # containers/app.conf
@@ -1280,7 +1336,7 @@ ver = ">=15.1";
 kernconf = "GENERIC";
 jailconf = "allow.raw_sockets;";
 pkg = [ "sudo" ];
-datasets {
+root {
     var { compression = "zstd"; }
 }
 derivations {
@@ -1305,7 +1361,7 @@ kernconf = "MINIMAL";
 ```ucl
 # containers/app.conf
 pkg = [ "nginx" ];
-datasets {
+root {
     var { compression = "lz4"; }
 }
 derivations {
@@ -1336,7 +1392,7 @@ ver = [
 kernconf {
     file = "MINIMAL";  # foundations/small.conf, over shtetl.conf
 }
-datasets {
+root {
     var {  # shtetl.conf
         compression = "zstd";  # shtetl.conf
     }
@@ -1349,7 +1405,7 @@ derivations {
 }
 src_branch = "releng/15.1";  # foundations/small.conf
 $ shtetl show containers/app
-shtetl: warning: containers/app.conf: datasets.var.compression: lz4 overrides zstd from shtetl.conf
+shtetl: warning: containers/app.conf: root.var.compression: lz4 overrides zstd from shtetl.conf
 shtetl: warning: containers/app.conf: derivations."etc/pwd.db": overrides shtetl.conf
 # containers/app.conf: a container's recipe, its layers merged
 # layers, nearest last: common/site.conf, shtetl.conf, containers/app.conf
@@ -1364,7 +1420,7 @@ ver = [
 jailconf {
     "shtetl.conf" = "allow.raw_sockets;";
 }
-datasets {
+root {
     var {  # shtetl.conf
         compression = "lz4";  # containers/app.conf, over shtetl.conf
     }
@@ -1486,6 +1542,9 @@ Some things only the merged recipe can answer:
 | a `kernconf` config with a `/` exists in the configuration root | PATH: no such file |
 | a `patches` directory exists in the configuration root | PATH: no such directory |
 | each `requires` is a container recipe, not the container itself | no such container; requires itself |
+| a data `in` names a container and a dataset of it that the recipe requires | O:D: not required |
+| a data `in` is on no dataset below another of the data | below data.P |
+| a dataset of the data with no `in`, its own or above it, lies below no required dataset | below a required dataset |
 
 <!-- example: after-merge -->
 

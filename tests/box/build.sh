@@ -32,7 +32,7 @@
 # by the read-only view (Y10), the views go when a roll fails part way
 # (Y23), and the revert rolls www back along its one line, the lake's
 # copy trimmed after (Y24). s2php (m5-nest), made before the revert,
-# requires s2app's www and nests its own www/php in it; it is held while
+# requires s2app's www and places its own php in it; it is held while
 # s2app goes back to a snapshot from before its directory (NS15). Its
 # rolls but those two are asked from no terminal, so none waits on a
 # person. The first build takes hours; nothing here asks anything, so
@@ -241,7 +241,7 @@ recipe() {	# LINES...
 		printf '%s\n' "src_branch = \"$BRANCH\";" \
 		    'buildopts = <<EOD' 'WITHOUT_TESTS=yes' \
 		    'WITHOUT_LIB32=yes' 'WITHOUT_DEBUG_FILES=yes' 'EOD' \
-		    'datasets { "usr/local" {} }' 'pkg = [ "tree" ];'
+		    'root { "usr/local" {} }' 'pkg = [ "tree" ];'
 		for _l; do
 			echo "$_l"
 		done
@@ -679,7 +679,7 @@ said() {	# FROM
 app_recipe() {	# [LINE]
 	_pw='{ source = "etc/master.passwd";
 	    command = "pwd_mkdb -p -d /etc /etc/master.passwd"; }'
-	printf '%s\n' 'datasets { www {} }' \
+	printf '%s\n' 'data { www {} }' \
 	    "commands { motd = \"echo $J2 > /etc/motd.template\";" \
 	    '    op = "pw usermod operator -c s2app";' \
 	    '    big = "dd if=/dev/random of=/root/o19 bs=1m count=3072";' \
@@ -940,11 +940,13 @@ held() {
 	    [ -e $f ] && printf "%s " $f; done'
 }
 
-# s2php's recipe (m5-nest): s2app's www required, which its jail sees
-# read-only, and its own www/php nested in it; no command, no package.
+# s2php's recipe (m5-nest, m5-syntax): s2app's www required, which its
+# jail sees read-only, and its own php placed in it, at www/php; no
+# command, no package.
 php_recipe() {
-	printf '%s\n' "requires { $J2 { datasets = [ \"www\" ]; } }" \
-	    'datasets { "www/php" {} }' >"$CONF/containers/$J3.conf"
+	printf '%s\n' "requires { $J2 = [ \"www\" ]; }" \
+	    "data { php { in = \"$J2:www\"; } }" \
+	    >"$CONF/containers/$J3.conf"
 }
 
 # Whether DIR is a directory: yes or no.
@@ -1000,9 +1002,9 @@ revert() {
 	php_recipe
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
 	x "$SH" create $J3 --on $F
-	cell NS2 "s2php made on box, its www/php nested in s2app's www" \
-	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/www/php)" \
-	    "house $J3 active $V-DATE-$J3 $J2"
+	cell NS17 "s2php made on box, its php placed in s2app's www" \
+	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/php) $(prop \
+	    shtetl:at $DA/$J3/php)" "house $J3 active $V-DATE-$J3 $J2 www"
 	cell NS10 "s2app restarted to see it" "$(house_settled $J2) $(grep -c \
 	    '^# restart$' "/var/log/shtetl/$J2.log")" \
 	    "house $J2 active $V-DATE-$J2 1"

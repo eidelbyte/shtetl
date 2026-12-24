@@ -142,7 +142,7 @@ printf '%s\n' 'src_branch = "releng/9.9";' > c1/foundations/f11.conf
 # The rolls of tests/check_roll.c: r1 with datasets, a placeholder
 # among them; r2 a conflict; r3 and r4 a ver refused before and after
 # the checkout; r5 a tree with no REVISION.
-f r1 'datasets { "usr/local" {} var { atime = true; } }' \
+f r1 'root { "usr/local" {} var { atime = true; } }' \
     'kernconf = <<EOD' 'device vmm' 'EOD' 'buildopts = "WITHOUT_LIB32=yes";'
 f r2 'patches { "patches/conflict" {} }'
 f r3 'ver = ">=16";'
@@ -153,7 +153,7 @@ printf '%s\n' 'src_branch = "stable/14";' > c1/foundations/r5.conf
 mkdir -p c1/common
 echo 'commands { one = "echo 0"; }' > c1/common/c7.conf
 f r7 'import = "common/c7.conf";' 'pkg = [ "a", "b" ];' \
-    'datasets { "usr/local" {} }' \
+    'root { "usr/local" {} }' \
     'commands { one = "echo 1"; two = "echo 2"; }' \
     'commands-external { ext = <<EOD' \
     'echo "external $SHTETL_NAME $SHTETL_KIND $SHTETL_ROOT" >> "$FAKE_LOG"' \

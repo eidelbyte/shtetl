@@ -61,11 +61,16 @@ struct views {
 	size_t		vw_n;
 };
 
-/* A dataset of a house's own data, one a jail may see (m5-nest). */
+/*
+ * A dataset of a house's own data, one a jail may see (m5-nest): its
+ * path in a jail is its path below data/H, after the path its
+ * shtetl:at names where it is placed in another house's (Q-S1).
+ */
 struct cand {
 	char	*c_name;
 	char	*c_house;	/* its shtetl:house, data/H's */
-	char	*c_rel;		/* its path below data/H */
+	char	*c_rel;		/* its path below data/H, its data key */
+	char	*c_path;	/* its path in a jail */
 	char	*c_in;		/* its shtetl:in, or "" */
 	int	c_ro;		/* -1 not seen; seen, read-only where 1 */
 };
@@ -233,41 +238,15 @@ below(const char *a, const char *b)
 
 /*
  * The datasets of the house O that REQ, a recipe's requires, asks for
- * (m5-nest): a list that is not empty, or NULL.
+ * (m5-nest, Q-S1): a list that is not empty, or NULL.
  */
 static const struct sh_node *
 wants(const struct sh_node *req, const char *o)
 {
-	const struct sh_node *ds;
+	const struct sh_node *ds = sh_obj_get(req, o);
 
-	ds = sh_obj_get(sh_obj_get(req, o), "datasets");
 	return (ds != NULL && ds->sn_type == SH_ARRAY && ds->sn_arr.ar_n > 0 ?
 	    ds : NULL);
-}
-
-/*
- * The house whose dataset, of those REQ asks for, holds the path P
- * nearest above it: the one P is nested in (plan 7.5); or NULL.
- */
-static const char *
-nested_in(const struct sh_node *req, const char *p)
-{
-	const struct sh_node *ds;
-	const char *o = NULL, *d;
-	size_t i, k, best = 0;
-
-	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
-		if ((ds = wants(req, req->sn_obj.ob_v[i].pr_key)) == NULL)
-			continue;
-		for (k = 0; k < ds->sn_arr.ar_n; k++) {
-			d = ds->sn_arr.ar_v[k]->sn_str;
-			if (below(p, d) && strlen(d) > best) {
-				best = strlen(d);
-				o = req->sn_obj.ob_v[i].pr_key;
-			}
-		}
-	}
-	return (o);
 }
 
 /* ROOT and every filesystem below it into N, each before its children. */
@@ -626,6 +605,7 @@ cands_free(struct cand *c, size_t n)
 		free(c[i].c_name);
 		free(c[i].c_house);
 		free(c[i].c_rel);
+		free(c[i].c_path);
 		free(c[i].c_in);
 	}
 	free(c);
@@ -634,17 +614,21 @@ cands_free(struct cand *c, size_t n)
 /*
  * Every dataset of every house's own data below RUN's data but its
  * placeholders, into *CP and *NP, none seen yet: its house, inherited
- * from data/H, its path below data/H, and its shtetl:in.
+ * from data/H, its path below data/H, its path in a jail, and its
+ * shtetl:in; shtetl:in and shtetl:at inherited from the one that
+ * was placed (Q-S1).
  */
 static int
 cands(struct sh_zfs *z, const char *run, struct cand **cp, size_t *np,
     struct sh_err *e)
 {
 	char *data = join(run, "/data", ""), cm[16], house[256], in[256];
+	char at[1024];
+	const char *rel;
 	struct names tops = { NULL, 0 }, t;
 	struct cand *c = NULL;
 	size_t i, k, n = 0;
-	int r, u;
+	int r, u, a;
 
 	r = sh_zfs_children(z, data, name_add, &tops, e);
 	for (i = 0; r == 0 && i < tops.n_n; i++) {
@@ -659,15 +643,18 @@ cands(struct sh_zfs *z, const char *run, struct cand **cp, size_t *np,
 				continue;
 			}
 			if ((u = sh_zfs_user(z, t.n_v[k], "shtetl:in", in,
-			    sizeof (in), e)) < 0) {
+			    sizeof (in), e)) < 0 || (a = sh_zfs_user(z,
+			    t.n_v[k], "shtetl:at", at, sizeof (at), e)) < 0) {
 				r = -1;
 				continue;
 			}
+			rel = t.n_v[k] + strlen(tops.n_v[i]) + 1;
 			c = sh_realloc(c, (n + 1) * sizeof (*c));
 			c[n].c_name = sh_strdup(t.n_v[k]);
 			c[n].c_house = sh_strdup(house);
-			c[n].c_rel = sh_strdup(t.n_v[k] +
-			    strlen(tops.n_v[i]) + 1);
+			c[n].c_rel = sh_strdup(rel);
+			c[n].c_path = a == 0 ? join(at, "/", rel) :
+			    sh_strdup(rel);
 			c[n].c_in = sh_strdup(u == 0 ? in : "");
 			c[n].c_ro = -1;
 			n++;
@@ -689,8 +676,21 @@ cands(struct sh_zfs *z, const char *run, struct cand **cp, size_t *np,
 static int
 cand_cmp(const void *a, const void *b)
 {
-	return (strcmp((*(struct cand *const *)a)->c_rel,
-	    (*(struct cand *const *)b)->c_rel));
+	return (strcmp((*(struct cand *const *)a)->c_path,
+	    (*(struct cand *const *)b)->c_path));
+}
+
+/* The dataset of the house O at the data key D among C's N, or NULL. */
+static struct cand *
+cand_of(struct cand *c, size_t n, const char *o, const char *d)
+{
+	size_t m;
+
+	for (m = 0; m < n; m++) {
+		if (strcmp(c[m].c_house, o) == 0 && strcmp(c[m].c_rel, d) == 0)
+			return (&c[m]);
+	}
+	return (NULL);
 }
 
 /*
@@ -703,46 +703,24 @@ cands_want(struct cand *c, size_t n, const struct sh_node *req,
     struct sh_err *e)
 {
 	const struct sh_node *ds;
+	struct cand *m;
 	const char *o, *d;
-	size_t i, k, m;
+	size_t i, k;
 
 	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
 		o = req->sn_obj.ob_v[i].pr_key;
 		ds = wants(req, o);
 		for (k = 0; ds != NULL && k < ds->sn_arr.ar_n; k++) {
 			d = ds->sn_arr.ar_v[k]->sn_str;
-			for (m = 0; m < n; m++) {
-				if (strcmp(c[m].c_house, o) == 0 &&
-				    strcmp(c[m].c_rel, d) == 0)
-					break;
-			}
-			if (m == n) {
+			if ((m = cand_of(c, n, o, d)) == NULL) {
 				sh_errf(e, "requires.%s: %s: no such dataset",
 				    o, d);
 				return (-1);
 			}
-			c[m].c_ro = 1;
+			m->c_ro = 1;
 		}
 	}
 	return (0);
-}
-
-/*
- * Whether every dataset REQ asks of another house is on RUN, checked
- * before a create makes any dataset of its own (ruled 2026-12-23).
- */
-static int
-required(struct sh_zfs *z, const char *run, const struct sh_node *req,
-    struct sh_err *e)
-{
-	struct cand *c = NULL;
-	size_t n = 0;
-	int r;
-
-	if ((r = cands(z, run, &c, &n, e)) == 0)
-		r = cands_want(c, n, req, e);
-	cands_free(c, n);
-	return (r);
 }
 
 /*
@@ -750,8 +728,8 @@ required(struct sh_zfs *z, const char *run, const struct sh_node *req,
  * datasets, read-only where RO; each dataset of another house that REQ,
  * its recipe's requires, asks for, read-only; and every dataset nested
  * in one it sees, read-only: one of the same house below it, or one
- * whose shtetl:in names that house. Each at its path below its house's
- * data/H, mounted on the host where it is not, whatever house it is,
+ * whose shtetl:in names that house. Each at its path in a jail (struct
+ * cand), mounted on the host where it is not, whatever house it is,
  * so that the houses start in any order; sorted by path, so each
  * comes before any below it. Refused: "requires.O: D: no such
  * dataset", O having none at D but a placeholder; "PATH: seen from two
@@ -779,7 +757,7 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
 		for (i = 0; i < n; i++) {
 			for (k = 0; c[i].c_ro < 0 && k < n; k++) {
 				if (c[k].c_ro >= 0 &&
-				    below(c[i].c_rel, c[k].c_rel) &&
+				    below(c[i].c_path, c[k].c_path) &&
 				    (strcmp(c[i].c_house, c[k].c_house) == 0 ||
 				    strcmp(c[i].c_in, c[k].c_house) == 0)) {
 					c[i].c_ro = 1;
@@ -797,8 +775,8 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
 	if (nv > 0)
 		qsort(v, nv, sizeof (*v), cand_cmp);
 	for (i = 0; r == 0 && i < nv; i++) {
-		if (i > 0 && strcmp(v[i]->c_rel, v[i - 1]->c_rel) == 0) {
-			sh_errf(e, "%s: seen from two datasets", v[i]->c_rel);
+		if (i > 0 && strcmp(v[i]->c_path, v[i - 1]->c_path) == 0) {
+			sh_errf(e, "%s: seen from two datasets", v[i]->c_path);
 			r = -1;
 		} else if ((r = sh_zfs_mount(z, v[i]->c_name, e)) == 0 &&
 		    (r = sh_zfs_mounted(z, v[i]->c_name, at, sizeof (at),
@@ -816,7 +794,7 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
 		w->vw_h = sh_realloc(w->vw_h, (w->vw_n + 1) *
 		    sizeof (*w->vw_h));
 		w->vw_s[2 * w->vw_n] = sh_strdup(at);
-		w->vw_s[2 * w->vw_n + 1] = sh_strdup(v[i]->c_rel);
+		w->vw_s[2 * w->vw_n + 1] = sh_strdup(v[i]->c_path);
 		w->vw_h[w->vw_n] = sh_strdup(v[i]->c_house);
 		w->vw_v[w->vw_n].v_src = w->vw_s[2 * w->vw_n];
 		w->vw_v[w->vw_n].v_rel = w->vw_s[2 * w->vw_n + 1];
@@ -1428,34 +1406,77 @@ make_end(struct sh_job *j, const char *why, void *arg)
 	make_free(m);
 }
 
+/* A recipe's property value V as ZFS takes it: a bool on or off. */
+static const char *
+zvalue(const struct sh_node *v)
+{
+	return (v->sn_type == SH_BOOL ? (v->sn_bool ? "on" : "off") :
+	    v->sn_str);
+}
+
 /*
- * The properties of a recipe's dataset DEF and canmount=noauto, *N;
- * shtetl:in IN, the house it is nested in, where IN is not NULL.
+ * The properties of a recipe's data entry DEF, its in aside, and
+ * canmount=noauto, *N; shtetl:in O and shtetl:at AT, where it is placed
+ * at AT in a jail, nested in the house O's data, where AT is not NULL.
  */
 static struct sh_zprop *
-make_props(const struct sh_node *def, const char *in, size_t *n)
+make_props(const struct sh_node *def, const char *o, const char *at,
+    size_t *n)
 {
 	const struct sh_pair *pr;
 	struct sh_zprop *p;
 	size_t i, max;
 
 	max = def != NULL && def->sn_type == SH_OBJECT ? def->sn_obj.ob_n : 0;
-	p = sh_calloc(max + 2, sizeof (*p));
-	for (i = 0; i < max; i++) {
+	p = sh_calloc(max + 3, sizeof (*p));
+	for (i = 0, *n = 0; i < max; i++) {
 		pr = &def->sn_obj.ob_v[i];
-		p[i].zp_name = pr->pr_key;
-		p[i].zp_value = pr->pr_val->sn_type == SH_BOOL ?
-		    (pr->pr_val->sn_bool ? "on" : "off") : pr->pr_val->sn_str;
+		if (strcmp(pr->pr_key, "in") == 0)
+			continue;
+		p[*n].zp_name = pr->pr_key;
+		p[(*n)++].zp_value = zvalue(pr->pr_val);
 	}
-	p[max].zp_name = "canmount";
-	p[max].zp_value = "noauto";
-	*n = max + 1;
-	if (in != NULL) {
-		p[max + 1].zp_name = "shtetl:in";
-		p[max + 1].zp_value = in;
-		*n = max + 2;
+	p[*n].zp_name = "canmount";
+	p[(*n)++].zp_value = "noauto";
+	if (at != NULL) {
+		p[*n].zp_name = "shtetl:in";
+		p[(*n)++].zp_value = o;
+		p[*n].zp_name = "shtetl:at";
+		p[(*n)++].zp_value = at;
 	}
 	return (p);
+}
+
+/*
+ * The properties ROOT, a merged recipe's root, gives set on each of
+ * the version's datasets it names, below VER: the foundation's and
+ * the house's (Q-S1). Refused: "root.K: no such dataset", the version
+ * lacking one.
+ */
+static int
+root_props(struct sh_zfs *z, const char *ver, const struct sh_node *root,
+    struct sh_err *e)
+{
+	const struct sh_pair *pr, *f;
+	char *ds;
+	size_t i, k;
+	int r = 0;
+
+	for (i = 0; r == 0 && root != NULL && i < root->sn_obj.ob_n; i++) {
+		pr = &root->sn_obj.ob_v[i];
+		ds = join(ver, "/", pr->pr_key);
+		if (!exists(z, ds)) {
+			sh_errf(e, "root.%s: no such dataset", pr->pr_key);
+			r = -1;
+		}
+		for (k = 0; r == 0 && pr->pr_val->sn_type == SH_OBJECT &&
+		    k < pr->pr_val->sn_obj.ob_n; k++) {
+			f = &pr->pr_val->sn_obj.ob_v[k];
+			r = sh_zfs_set(z, ds, f->pr_key, zvalue(f->pr_val), e);
+		}
+		free(ds);
+	}
+	return (r);
 }
 
 static int make_inject(struct sh_job *j, void *arg, struct sh_err *e);
@@ -1471,16 +1492,17 @@ pair_cmp(const void *a, const void *b)
 
 /*
  * The house's own datasets (m5-own-line, plan 4), once every dataset
- * it requires of another house is seen to be there (required): data/H
- * first, a placeholder, shtetl:house H; then each dataset the recipe
- * gives that the version lacks, in path order, so a parent comes
- * before its children (ruled 2026-12-23), below it at its path, with
- * its properties, a parent it does not give made first as a
- * placeholder, canmount=off; one below a dataset it requires of
- * another house, shtetl:in that house (m5-nest, plan 7.5); each
- * mounted on the host. Then the rest of the create, the commands
- * seeing through views what its jail will (house_views), its own
- * read-write.
+ * it requires of another house is seen to be there and no data entry
+ * is the version's (ruled 2026-12-23): the root's properties set on
+ * the version's datasets (root_props); data/H, a placeholder,
+ * shtetl:house H; then each data entry, in path order, so a parent
+ * comes before its children, below data/H at its key, with its
+ * properties, a parent it does not give made first as a placeholder,
+ * canmount=off; one whose in places it in another house's dataset,
+ * shtetl:in that house and shtetl:at that dataset's path in a jail
+ * (plan 7.5, Q-S1); each mounted on the host. Then the rest of the
+ * create, the commands seeing through views what its jail will
+ * (house_views), its own read-write.
  */
 static int
 make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
@@ -1489,15 +1511,17 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_hmake *m = arg;
 	const struct sh_houseenv *env = m->hm_h->h_env;
 	struct sh_zfs *z = env->he_z;
-	const struct sh_node *dss, *req;
+	const struct sh_node *dss, *req, *in;
 	const struct sh_pair *pr, **sv = NULL;
 	struct sh_zprop *p, top[2];
 	struct names have = { NULL, 0 }, own = { NULL, 0 };
-	char name[1024], *data;
-	size_t i, k, n, nd;
+	struct cand *c = NULL;
+	char name[1024], o[256], *data;
+	const char *at;
+	size_t i, k, n, nc = 0, nd;
 	int r;
 
-	dss = sh_obj_get(m->hm_recipe.sr_merged, "datasets");
+	dss = sh_obj_get(m->hm_recipe.sr_merged, "data");
 	req = sh_obj_get(m->hm_recipe.sr_merged, "requires");
 	nd = dss != NULL ? dss->sn_obj.ob_n : 0;
 	if (nd > 0) {
@@ -1510,39 +1534,53 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	top[0] = off;
 	top[1].zp_name = "shtetl:house";
 	top[1].zp_value = m->hm_h->h_name;
-	if ((r = required(z, env->he_run, req, e)) == 0 &&
-	    (r = sh_zfs_create(z, data, top, 2, e)) == 0)
-		m->hm_data = 1;
-	if (r == 0)
+	if ((r = cands(z, env->he_run, &c, &nc, e)) == 0 &&
+	    (r = cands_want(c, nc, req, e)) == 0)
 		r = tree(z, m->hm_root, &have, e);
 	for (i = 0; r == 0 && i < nd; i++) {
-		pr = sv[i];
 		(void) snprintf(name, sizeof (name), "%s/%s", m->hm_root,
-		    pr->pr_key);
-		if (names_have(&have, name))
-			continue;
+		    sv[i]->pr_key);
+		if (names_have(&have, name)) {
+			sh_errf(e, "data.%s: in the version", sv[i]->pr_key);
+			r = -1;
+		}
+	}
+	if (r == 0 && (r = root_props(z, m->hm_root,
+	    sh_obj_get(m->hm_recipe.sr_merged, "root"), e)) == 0 &&
+	    (r = sh_zfs_create(z, data, top, 2, e)) == 0)
+		m->hm_data = 1;
+	for (i = 0; r == 0 && i < nd; i++) {
+		pr = sv[i];
 		for (k = 0; r == 0; k++) {
 			if (pr->pr_key[k] != '/' && pr->pr_key[k] != '\0')
 				continue;
 			(void) snprintf(name, sizeof (name), "%s/%.*s", data,
 			    (int)k, pr->pr_key);
-			if (!names_have(&own, name)) {
-				if (pr->pr_key[k] == '\0') {
-					p = make_props(pr->pr_val,
-					    nested_in(req, pr->pr_key), &n);
-					if ((r = sh_zfs_create(z, name, p, n,
-					    e)) == 0)
-						r = sh_zfs_mount(z, name, e);
-					free(p);
-				} else {
+			if (pr->pr_key[k] == '/') {
+				if (!names_have(&own, name))
 					r = sh_zfs_create(z, name, &off, 1, e);
+			} else {
+				/* its in, O:D, is required (ck_data) */
+				at = NULL;
+				in = sh_obj_get(pr->pr_val, "in");
+				if (in != NULL) {
+					n = strcspn(in->sn_str, ":");
+					(void) snprintf(o, sizeof (o), "%.*s",
+					    (int)n, in->sn_str);
+					at = cand_of(c, nc, o, in->sn_str + n +
+					    1)->c_path;
 				}
-				(void) name_add(&own, name);
+				p = make_props(pr->pr_val, o, at, &n);
+				if ((r = sh_zfs_create(z, name, p, n, e)) == 0)
+					r = sh_zfs_mount(z, name, e);
+				free(p);
 			}
+			(void) name_add(&own, name);
 			if (pr->pr_key[k] == '\0')
 				break;
 		}
 	}
+	cands_free(c, nc);
 	names_free(&have);
 	names_free(&own);
 	free(sv);
@@ -2549,6 +2587,21 @@ roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 	return (0);
 }
 
+/*
+ * The new version's datasets given the properties of the merged
+ * recipe's root, its foundation's and its own (root_props): a clone
+ * takes none of them from its origin.
+ */
+static int
+roll_root(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_hroll *r = arg;
+
+	(void) j;
+	return (root_props(r->hr_h->h_env->he_z, r->hr_new,
+	    sh_obj_get(r->hr_recipe.sr_merged, "root"), e));
+}
+
 /* The command of R's recipe's derivation I of DV, where R owes it. */
 static const char *
 owed(const struct sh_hroll *r, const struct sh_node *dv, size_t i)
@@ -2763,8 +2816,10 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	names_free(&cp);
 	names_free(&old);
-	if (rc == 0)
+	if (rc == 0) {
+		sh_job_call(j, "root", roll_root, r);
 		sh_job_call(j, "derivations", roll_derive, r);
+	}
 	return (rc);
 }
 

@@ -23,7 +23,7 @@ extern void sh_errf(struct sh_err *e, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
 
 /*
- * A key path, for messages: datasets."usr/local".readonly, or
+ * A key path, for messages: root."usr/local".readonly, or
  * import[2]. A component that is not a bare word is quoted, as show
  * quotes the key. A push returns the length to pop back to; a path too
  * long for the buffer ends in "...".

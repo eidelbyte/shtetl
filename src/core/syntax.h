@@ -18,11 +18,17 @@
 const char *sh_syn_name(const char *s);
 
 /*
- * A dataset path in a recipe's datasets, below the recipe's dataset:
- * usr/local. Components of the characters ZFS names take
+ * A dataset path in a recipe's root or data, below the recipe's
+ * dataset: usr/local. Components of the characters ZFS names take
  * (zfs_namecheck.c, valid_char), none empty, none "." or "..".
  */
 const char *sh_syn_dataset(const char *s);
+
+/*
+ * Where a data entry is placed (plan 7.5), its in: "O:D", O a
+ * container's name and D a dataset path, nginx:www.
+ */
+const char *sh_syn_in(const char *s);
 
 /* A dataset's whole name, its pool first: tank/shtetl. */
 const char *sh_syn_dsname(const char *s);

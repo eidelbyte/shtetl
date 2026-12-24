@@ -47,12 +47,12 @@
 #define	FCONF(b)							\
 	"src_branch = \"" b "\";\n"					\
 	"pkg { tmux = true; }\n"					\
-	"datasets { \"usr/local\" {} }\n"				\
+	"root { \"usr/local\" { compression = \"zstd\"; } }\n"	\
 	"commands { base = \"echo base\"; }\n"
 
 #define	WEB								\
 	"ver = \"<16\";\npkg = [ \"nginx\" ];\n"			\
-	"datasets { www { compression = \"lz4\"; } \"srv/db\" {} }\n"	\
+	"data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"	\
 	"commands { site = \"echo web\"; }\n"				\
 	"jailconf = \"allow.raw_sockets;\";\n"
 
@@ -819,7 +819,7 @@ onto_v2(const char *want)
 	next();
 	relay("config/containers/web.conf", "ver = \"<16\";\n"
 	    "pkg = [ \"nginx\" ];\n"
-	    "datasets { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
+	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
 	    "commands { site = \"echo web\"; }\n"
 	    "jailconf = \"allow.mlock;\";\n");
 	CHECK(roll() == 0);
@@ -936,8 +936,8 @@ nested(void)
 {
 	made();
 	relay("config/containers/app.conf",
-	    "requires { web { datasets = [ \"www\" ]; } }\n"
-	    "datasets { \"www/app\" {} }\n");
+	    "requires { web = [ \"www\" ]; }\n"
+	    "data { app { in = \"web:www\"; } }\n");
 	app_made();
 	sh_house_next(&hs, &nh, house("web"), config);
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
@@ -984,8 +984,8 @@ test_hold(void)
 	 */
 	nested();
 	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n"
-	    "requires { web { datasets = [ \"www\" ]; } }\n"
-	    "datasets { \"www/app\" {} }\n"
+	    "requires { web = [ \"www\" ]; }\n"
+	    "data { app { in = \"web:www\"; } }\n"
 	    "commands { more = \"echo app\"; }\n");
 	lay("15.1-releng-U-app", "releng/16.0");
 	cap_reset(&c);
@@ -996,7 +996,7 @@ test_hold(void)
 	(void) snprintf(l[0], sizeof (l[0]), "mount -t nullfs -o ro "
 	    "%s/web/www %s/15.1-releng-U-app/www\n", owns, conts);
 	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs -o ro "
-	    "%s/app/www/app %s/15.1-releng-U-app/www/app\n", owns, conts);
+	    "%s/app/app %s/15.1-releng-U-app/www/app\n", owns, conts);
 	(void) snprintf(l[2], sizeof (l[2]), "umount "
 	    "%s/15.1-releng-U-app/www/app\n", conts);
 	(void) snprintf(l[3], sizeof (l[3]), "umount "
@@ -1037,7 +1037,7 @@ test_hold(void)
 	sh_house_next(&hs, &nh, house("app"), config);
 	CHECK(is(status(), "house app held web\nhouse web restoring beam\n"));
 	relay("config/containers/php.conf",
-	    "requires { web { datasets = [ \"www\" ]; } }\n");
+	    "requires { web = [ \"www\" ]; }\n");
 	cap_reset(&c);
 	CHECK(sh_house_create(&hs, &nh, "php", LF "/g", V, &env, config,
 	    &c.c_err) == -1 &&
@@ -1052,10 +1052,10 @@ test_hold(void)
 	CHECK(held_order());
 	CHECK(times(slurp("logs/app.log"), "# restart\n") == 1);
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/web/www "
-	    "%s/app/www nullfs ro 0 0\";\n\tmount += \"%s/app/www/app "
+	    "%s/app/www nullfs ro 0 0\";\n\tmount += \"%s/app/app "
 	    "%s/app/www/app nullfs rw 0 0\";\n}\n", owns, conts, owns, conts);
 	CHECK(ends(slurp("jails/app.conf"), want));
-	(void) snprintf(want, sizeof (want), "\tmount += \"%s/app/www/app "
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/app/app "
 	    "%s/web/www/app nullfs ro 0 0\";\n}\n", owns, conts);
 	CHECK(ends(slurp("jails/web.conf"), want));
 
@@ -1162,7 +1162,8 @@ main(void)
 	next();
 	relay("config/containers/web.conf", "ver = \"<16\";\n"
 	    "pkg = [ \"nginx\", \"curl\" ];\n"
-	    "datasets { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
+	    "root { var { atime = \"off\"; } }\n"
+	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
 	    "commands { site = \"echo web\"; more = \"echo more\"; }\n"
 	    "jailconf = \"allow.raw_sockets;\";\n");
 	CHECK(roll() == 0 && is(status(), "house web rolling jail\n"));
@@ -1215,6 +1216,10 @@ main(void)
 	    is(native(NEW "/usr", "canmount"), "off") &&
 	    is(native(NEW "/usr/local", "canmount"), "noauto") &&
 	    is(native(NEW "/opt", "canmount"), "noauto"));
+	/* NS21: the root's properties, the new foundation's and web's */
+	CHECK(is(zfake_local(NEW "/usr/local", "compression"), "zstd") &&
+	    is(zfake_local(NEW "/var", "atime"), "off") &&
+	    zfake_local(OLD "/var", "atime") == NULL);
 	/*
 	 * Y9: the own data no version's, nothing of it cloned: its line
 	 * the create's and the final save's, both on V, and no update; the
@@ -1767,7 +1772,7 @@ main(void)
 	CHECK(is(status(), "house web active 15.1-releng-T-web\n"));
 	relay("config/containers/web.conf", "ver = \"<17\";\n"
 	    "pkg = [ \"nginx\" ];\n"
-	    "datasets { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
+	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
 	    "commands { site = \"echo web\"; }\n");
 	converged();
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));

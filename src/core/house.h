@@ -146,10 +146,11 @@ void sh_houses_free(struct sh_house **h, size_t n);
  * name, creating, and its log, NAME.log, made anew; the version is
  * pulled, cloned, made and placed as the steps go, and its jail
  * started last (family N): the jail's block written from the shaken
- * recipe in the version's create snapshot, then jail -cm. Its own data
- * is made at <run>/data/NAME (m5-own-line), each dataset below one it
- * requires of another house nested in it, shtetl:in that house
- * (m5-nest, plan 7.5); once it is made, every other house whose jail
+ * recipe in the version's create snapshot, then jail -cm. The root's
+ * properties are set on the version's clones, and its own data made at
+ * <run>/data/NAME (m5-own-line), a dataset its recipe places with in
+ * shtetl:in that house and shtetl:at the path there (m5-nest, plan 7.5,
+ * m5-syntax); once it is made, every other house whose jail
  * sees one of its datasets is restarted when it is next idle
  * (sh_house_next, Q-N3). A failure destroys the version, its own data
  * and any block it wrote, takes the house away again, and is said to

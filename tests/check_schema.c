@@ -1,6 +1,6 @@
 /*
  * One recipe layer against its kind (docs/configuration.md 4):
- * tests/MATRIX.md family CK, every cell (CK1 - CK20).
+ * tests/MATRIX.md family CK, every cell (CK1 - CK20, CK26 - CK28).
  */
 
 #include <string.h>
@@ -70,7 +70,7 @@ test_every_key(void)
 	    "kernconf = <<EOD\nnooptions INVARIANTS\nEOD\n"
 	    "buildopts = <<EOD\nWITHOUT_LIB32=yes\nEOD\n"
 	    "patches = [ \"github.com/eidelbyte/freebsd-patches\" ];\n"
-	    "datasets { tmp {} var {} \"usr/local\" { compression = "
+	    "root { tmp {} var {} \"usr/local\" { compression = "
 	    "\"zstd-9\"; } }\n"
 	    "pkg = [ \"sudo\", \"tmux\" ];\n"
 	    "commands { motd = \"echo hi > /etc/motd\"; }\n"
@@ -80,14 +80,15 @@ test_every_key(void)
 	ok("import = \"common/web.conf\";\n"
 	    "ver = \"=15.1\";\n"
 	    "pkg { nginx = true; }\n"
-	    "datasets { www { exec = false; } }\n"
+	    "root { var { compression = \"zstd\"; } }\n"
+	    "data { www { exec = false; } }\n"
 	    "commands { nginx = <<EOD\nsysrc nginx_enable=YES\nEOD\n}\n"
 	    "derivations { x { source = \"y\"; command = \"true\"; } }\n"
 	    "requires = [ \"db\" ];\n"
 	    "jailconf = \"allow.raw_sockets;\";\n", C);
 	ok("import = [ \"common/base.conf\" ];\n"
 	    "ver = \"<16\";\n"
-	    "datasets { home {} }\n"
+	    "root { home {} }\n"
 	    "pkg { zsh = true; }\n"
 	    "commands { hello = \"echo\"; }\n"
 	    "derivations { \"etc/login.conf.db\" { source = "
@@ -214,51 +215,92 @@ test_pkg(void)
 	bad("pkg = [ 5 ];", C, "pkg[0]: must be a quoted string");
 	/* CK18 */
 	bad("pkg = \"a\";", C, "pkg: must be an object or a list");
-	bad("datasets = 5;", F, "datasets: must be an object or a list");
+	bad("root = 5;", F, "root: must be an object or a list");
 	bad("commands = \"x\";", F, "commands: must be an object");
 }
 
-/* CK12, CK13: dataset paths, and their properties. */
+/* CK12, CK13, CK26: root's dataset paths, and their properties. */
 static void
-test_datasets(void)
+test_paths(void)
 {
-	ok("datasets = [ \"tmp\", \"usr/local\", \"var/db:x\", "
+	ok("root = [ \"tmp\", \"usr/local\", \"var/db:x\", "
 	    "\"a b\" ];", F);
-	bad("datasets = [ \"/usr\" ];", F, "datasets[0]: invalid dataset "
+	bad("root = [ \"/usr\" ];", F, "root[0]: invalid dataset "
 	    "path: leading /");
-	bad("datasets = [ \"usr/\" ];", F, "trailing /");
-	bad("datasets = [ \"a//b\" ];", F, "empty path component");
-	bad("datasets = [ \".\" ];", F, ". or .. component");
-	bad("datasets = [ \"a/../b\" ];", F, ". or .. component");
-	bad("datasets { \"a@b\" {} }", F, "datasets.\"a@b\": invalid dataset "
+	bad("root = [ \"usr/\" ];", F, "trailing /");
+	bad("root = [ \"a//b\" ];", F, "empty path component");
+	bad("root = [ \".\" ];", F, ". or .. component");
+	bad("root = [ \"a/../b\" ];", F, ". or .. component");
+	bad("root { \"a@b\" {} }", F, "root.\"a@b\": invalid dataset "
 	    "path: invalid character");
-	bad("datasets = [ \"a#b\" ];", F, "invalid dataset path: invalid "
+	bad("root = [ \"a#b\" ];", F, "invalid dataset path: invalid "
 	    "character");
 
-	ok("datasets { www { exec = false; compression = \"lz4\"; "
+	ok("root { www { exec = false; compression = \"lz4\"; "
 	    "recordsize = \"1M\"; \"com.example:x\" = \"y\"; "
 	    "\"userquota@www\" = \"1G\"; } }", C);
-	bad("datasets { www { recordsize = 1M; } }", C, "datasets.www."
+	bad("root { www { recordsize = 1M; } }", C, "root.www."
 	    "recordsize: must be a quoted string");
-	bad("datasets { www { mountpoint = \"/x\"; } }", C, "datasets.www."
+	bad("root { www { mountpoint = \"/x\"; } }", C, "root.www."
 	    "mountpoint: invalid property: reserved");
-	bad("datasets { www { canmount = \"on\"; } }", C, "invalid property: "
+	bad("root { www { canmount = \"on\"; } }", C, "invalid property: "
 	    "reserved");
 	/* CK13: readonly too, the views deciding who writes (2026-12-23) */
-	bad("datasets { www { readonly = true; } }", C, "datasets.www."
+	bad("root { www { readonly = true; } }", C, "root.www."
 	    "readonly: invalid property: reserved");
-	bad("datasets { www { \"shtetl:kind\" = \"x\"; } }", C, "invalid "
+	bad("root { www { \"shtetl:kind\" = \"x\"; } }", C, "invalid "
 	    "property: reserved");
-	bad("datasets { www { Readonly = \"on\"; } }", C, "invalid property: "
+	bad("root { www { Readonly = \"on\"; } }", C, "invalid property: "
 	    "malformed name");
-	bad("datasets { www { \"Com.example:x\" = \"y\"; } }", C, "invalid "
+	bad("root { www { \"Com.example:x\" = \"y\"; } }", C, "invalid "
 	    "property: only lowercase");
-	bad("datasets { www { exec = \"\"; } }", C, "datasets.www."
+	bad("root { www { exec = \"\"; } }", C, "root.www."
 	    "exec: empty");
-	bad("datasets { www = \"on\"; }", C, "datasets.www: must be true or "
+	bad("root { www = \"on\"; }", C, "root.www: must be true or "
 	    "an object");
-	bad("datasets { www = false; }", C, "datasets.www: dropping values "
+	bad("root { www = false; }", C, "root.www: dropping values "
 	    "is illegal");
+}
+
+/* CK27, CK28: data, its entries and in; requires' lists (Q-S1). */
+static void
+test_data(void)
+{
+	ok("data { www { exec = false; } apache { in = \"nginx:www\"; "
+	    "recordsize = \"1M\"; } \"apache/cache\" {} }", C);
+	ok("data = [ \"www\", \"var/db/x\" ];", C);
+	ok("data { a { in = \"web-1:usr/local\"; } }", C);
+	bad("data { www {} }", F, "data: valid only in container recipe");
+	bad("data { www {} }", S, "data: valid only in container recipe");
+	bad("data { \"/www\" {} }", C, "data.\"/www\": invalid dataset "
+	    "path: leading /");
+	bad("data { www = false; }", C, "data.www: dropping values is illegal");
+	bad("data { www { readonly = true; } }", C, "data.www.readonly: "
+	    "invalid property: reserved");
+	bad("data { a { in = true; } }", C, "data.a.in: must be a quoted "
+	    "string");
+	bad("data { a { in = \"nginx\"; } }", C, "data.a.in: invalid "
+	    "placement: no ':'");
+	bad("data { a { in = \"ng.inx:www\"; } }", C, "data.a.in: invalid "
+	    "placement: only letters, digits, - and _ allowed");
+	bad("data { a { in = \"nginx:/www\"; } }", C, "data.a.in: invalid "
+	    "placement: leading /");
+	bad("data { a { in = \"nginx:\"; } }", C, "data.a.in: invalid "
+	    "placement: empty");
+	bad("datasets { www {} }", C, "datasets: invalid key");
+
+	ok("requires { nginx = [ \"www\", \"usr/local\" ]; db = true; }", C);
+	ok("requires { nginx = [ ]; }", C);
+	bad("requires { db { datasets = [ \"www\" ]; } }", C,
+	    "requires.db: must be true or a list of dataset paths");
+	bad("requires { db = \"x\"; }", C, "requires.db: must be true or a "
+	    "list of dataset paths");
+	bad("requires { db = [ \"/www\" ]; }", C, "requires.db[0]: invalid "
+	    "dataset path: leading /");
+	bad("requires { db = [ 1 ]; }", C, "requires.db[0]: must be a quoted "
+	    "string");
+	bad("requires { db = [ \"www\", \"www\" ]; }", C, "requires.db[1]: "
+	    "duplicate entry \"www\"");
 }
 
 /* CK14, CK15: commands and derivations. */
@@ -297,7 +339,7 @@ test_commands(void)
 	bad("derivations { x = false; }", C, "dropping values is illegal");
 }
 
-/* CK16, CK17, CK25: requires, and patch sources. */
+/* CK16, CK17: requires, and patch sources. */
 static void
 test_requires_patches(void)
 {
@@ -312,18 +354,6 @@ test_requires_patches(void)
 	/* N16 */
 	bad("requires = [ \"123\" ];", C, "requires[0]: invalid container "
 	    "name: digits only");
-	/* CK25: another container's datasets (m5-nest) */
-	ok("requires { nginx { datasets = [ \"www\", \"usr/local\" ]; } }", C);
-	ok("requires { nginx { datasets = [ ]; } db = true; }", C);
-	bad("requires { db { x = 1; } }", C, "requires.db.x: invalid key");
-	bad("requires { db { datasets = \"www\"; } }", C,
-	    "requires.db.datasets: must be a list of dataset paths");
-	bad("requires { db { datasets = [ \"/www\" ]; } }", C,
-	    "requires.db.datasets[0]: invalid dataset path");
-	bad("requires { db { datasets = [ 1 ]; } }", C,
-	    "requires.db.datasets[0]: must be a quoted string");
-	bad("requires { db = \"x\"; }", C, "requires.db: must be true or an "
-	    "object");
 
 	ok("patches = [ \"github.com/eidelbyte/freebsd-patches\", "
 	    "\"https://git.example.org/p.git\", \"patches/generic\" ];", F);
@@ -361,14 +391,14 @@ static void
 test_reporting(void)
 {
 	CHECK(L("frob = 1;\npkg = [ \"-x\" ];\nkernconf = \"G\";\n"
-	    "datasets { \"usr/local\" { recordsize = 1; } }\n", C) == 4);
+	    "root { \"usr/local\" { recordsize = 1; } }\n", C) == 4);
 	CHECK(cap_has(&c, "t.conf: frob: invalid key\n"));
 	CHECK(cap_has(&c, "t.conf: pkg[0]: invalid package name: leading -"));
 	CHECK(cap_has(&c, "t.conf: kernconf: valid only in foundation "
 	    "recipe"));
-	CHECK(cap_has(&c, "t.conf: datasets.\"usr/local\".recordsize: "
+	CHECK(cap_has(&c, "t.conf: root.\"usr/local\".recordsize: "
 	    "must be a quoted string"));
-	bad("datasets { \"x\\\"y\" {} }", F, "datasets.\"x\\\"y\": invalid "
+	bad("root { \"x\\\"y\" {} }", F, "root.\"x\\\"y\": invalid "
 	    "dataset path: invalid character");
 }
 
@@ -447,7 +477,8 @@ main(void)
 	test_files();
 	test_import();
 	test_pkg();
-	test_datasets();
+	test_paths();
+	test_data();
 	test_commands();
 	test_requires_patches();
 	test_reporting();

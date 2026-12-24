@@ -1500,8 +1500,8 @@ container gives its foundation's datasets' properties in root, its
 own data in data, and the data it borrows in requires. An own
 dataset K is data/H/K in ZFS, whatever its place in the jail. `in =
 "O:D"` places it, and every dataset below it, inside O's D: it
-carries shtetl:in O and shtetl:at D, which its children inherit, and
-its path in a jail is D/K. A revert is refused while a jail runs with
+carries shtetl:in O and shtetl:at P, P the path of O's D in a jail,
+which its children inherit, and its path in a jail is P/K. A revert is refused while a jail runs with
 a view on a directory that its trim would take away, unless
 --stop-nested is given; a nested create mounts its views into the
 running jails that see them.
@@ -1521,7 +1521,7 @@ directory {the nested one, a third, a chain, busy, failed}.
 | NS18 | a dataset below a placed one, `"apache/cache" {}` | data/apache/apache/cache, shtetl:in and shtetl:at inherited; seen at www/apache/cache by every jail that sees www/apache, read-write in apache's, its directory made in apache's dataset | tests/check_house.c test_nest |
 | NS19 | own data inside the version's tree, `"var/db/x" {}` | as Y4: data/H/var and data/H/var/db placeholders, seen at var/db/x | Y4, tests/check_house.c |
 | NS20 | a data entry the version has, `var` where the foundation gives var | refused at the create before any dataset of its own is made, "data.var: in the version" | tests/check_house.c test_nest |
-| NS21 | root at a create and a roll: an entry the version lacks; properties the foundation and the house give | refused, "root.K: no such dataset", nothing made; each of the version's datasets the merged recipe's root names takes its properties, the foundation's and the house's, at the create and at each roll | tests/check_house.c test_root, tests/check_hroll.c |
+| NS21 | root at a create and a roll: an entry the version lacks; properties the foundation and the house give | refused, "root.K: no such dataset", nothing made; each of the version's datasets the merged recipe's root names takes its properties, the foundation's and the house's, at the create and at each roll | tests/check_house.c, tests/check_hroll.c |
 | NS22 | a nested create, the outer house idle with its jail running (Q-N3 (b)) | when the create ends, a job of the outer house's own, "# views": each of the new house's views that is not mounted at ROOT/PATH mounted there, read-only, by mount -t nullfs where jls finds the jail running, then the block written with every view; no jail stopped or started; a house that sees none of the new datasets has no job | tests/check_house.c test_nest |
 | NS23 | the outer house busy at the create's end | the job taken when it is next idle; a view its own start mounted already, found in the mount table, not mounted again | tests/check_house.c test_nest for the job taken late; the mount table on the box only, since the mac's fakes mount nothing (NS26) |
 | NS24 | the outer house's jail not running, its house active | jls finds no jail: nothing mounted, the block written, the next start mounting the view; a failed house has no job | tests/check_house.c test_nest |

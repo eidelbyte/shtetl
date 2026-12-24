@@ -231,7 +231,7 @@ it out of `shtetl.conf`.
 | to | write |
 |----|-------|
 | add an element | a new key: `pkg { nginx = true; }` |
-| add to an element | the same key with new fields: `datasets { www { readonly = true; } }` |
+| add to an element | the same key with new fields: `data { www { readonly = true; } }` |
 | change a default | give it again: `kernconf = "MINIMAL";` |
 
 An array of names is shorthand for an object of `name = true` entries,
@@ -250,7 +250,7 @@ only in foundation recipe`.
 `shtetl show TARGET` prints the merged result as UCL, each value
 with the file it came from. libucl
 keeps no line on a value, so a refusal names the file and the key
-path (`datasets."usr/local".readonly`) instead.
+path (`root."usr/local".readonly`) instead.
 
 ## 5. Examples
 
@@ -272,7 +272,7 @@ path (`datasets."usr/local".readonly`) instead.
     ver = ">=15.1";
     kernconf = "GENERIC";
 
-    datasets {
+    root {
         tmp {}
         var {}
         "usr/local" {}
@@ -312,7 +312,7 @@ path (`datasets."usr/local".readonly`) instead.
     EOD
 
     pkg = [ "linux-steam-utils" ];
-    datasets { home {} }
+    root { home {} }
 
     commands {
         linux = <<EOD
@@ -339,8 +339,8 @@ heredoc is lines; a quoted string is the config to start from.
     import = [ "common/web.conf" ];
 
     pkg { nginx = true; }
-    datasets {
-        www { readonly = true; }
+    data {
+        www { exec = false; }
     }
     commands {
         nginx = <<EOD
@@ -352,7 +352,7 @@ heredoc is lines; a quoted string is the config to start from.
     EOD
 
 Merged for nginx: pkg = sudo, tmux, apache24, py311-certbot, nginx;
-datasets = tmp, var, usr/local, www; commands = certbot, then nginx;
+root = tmp, var, usr/local; data = www; commands = certbot, then nginx;
 ver `>=15.1` and `<16`, both to hold. Everything stacks, so a
 container ends with everything its foundation provides, `shtetl.conf`
 being a file of the foundation's recipe too (plan 5).
@@ -365,11 +365,15 @@ generic`.
 
 `containers/recipya.conf`
 
-    requires = [ "nginx" ];
+    requires { nginx = [ "www" ]; }
     pkg = [ "git", "go", "npm" ];
-    datasets {
-        "www/recipya" { from = "nginx"; }
+    data {
+        recipya { in = "nginx:www"; }
     }
+
+recipya sees nginx's `www` read-only, and its own `recipya` inside it,
+at `www/recipya`, read-write. nginx sees `www/recipya` read-only in its
+own `www`.
 
 ### Differences from mishkan's grammar
 

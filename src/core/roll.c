@@ -450,7 +450,7 @@ roll_head(struct sh_job *j, void *arg, struct sh_err *e)
 			return (-1);
 		r->r_made = 1;
 	}
-	return (roll_mount(r, sh_obj_get(r->r_recipe.sr_merged, "datasets"),
+	return (roll_mount(r, sh_obj_get(r->r_recipe.sr_merged, "root"),
 	    e));
 }
 
@@ -490,7 +490,7 @@ roll_pkg(struct sh_job *j, void *arg, struct sh_err *e)
 	    sh_zfs_mounted(z, r->r_f->f_ds, path, sizeof (path), e) != 1 ||
 	    (r->r_shaken = sh_shaken_read(path, NULL, SH_SHAKEN_FOUNDATION,
 	    SH_SHAKEN_FOUNDATION, e)) == NULL ||
-	    roll_mount(r, sh_obj_get(r->r_shaken, "datasets"), e) != 0)
+	    roll_mount(r, sh_obj_get(r->r_shaken, "root"), e) != 0)
 		return (-1);
 	/* the head's branch, the version it rolls from was built on */
 	if ((b = sh_obj_get(r->r_shaken, "src_branch")) == NULL ||

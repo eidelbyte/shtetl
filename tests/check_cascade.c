@@ -125,7 +125,7 @@ is(const char *got, const char *want)
 static const char *const example[] = {
 	"shtetl.conf",
 	"pkg = [ \"sudo\", \"tmux\" ];\n"
-	"datasets {\n"
+	"root {\n"
 	"    tmp {}\n"
 	"    var {}\n"
 	"    \"usr/local\" {}\n"
@@ -140,7 +140,7 @@ static const char *const example[] = {
 	"containers/nginx.conf",
 	"import = [ \"common/web.conf\" ];\n"
 	"pkg { nginx = true; }\n"
-	"datasets {\n"
+	"root {\n"
 	"    www { exec = false; }\n"
 	"}\n"
 	"commands {\n"
@@ -165,7 +165,7 @@ test_example(void)
 	CHECK(is(layers(), "shtetl.conf common/web.conf "
 	    "containers/nginx.conf"));
 	CHECK(is(keys(M("pkg")), "sudo tmux apache24 py311-certbot nginx"));
-	CHECK(is(keys(M("datasets")), "tmp var usr/local www"));
+	CHECK(is(keys(M("root")), "tmp var usr/local www"));
 	CHECK(is(keys(M("commands")), "certbot nginx"));
 	CHECK(is(sh_obj_get(sh_obj_get(M("commands"), "certbot"),
 	    "common/web.conf")->sn_str, "sysrc certbot_enable=YES"));
@@ -178,7 +178,7 @@ test_example(void)
 	CHECK(pr->pr_from == r.sr_layers[1].sl_file);
 	pr = sh_obj_find(pkg, "nginx");
 	CHECK(pr->pr_from == r.sr_layers[2].sl_file);
-	www = sh_obj_get(M("datasets"), "www");
+	www = sh_obj_get(M("root"), "www");
 	CHECK(www->sn_type == SH_OBJECT);
 	CHECK(!sh_obj_get(www, "exec")->sn_bool);
 	CHECK(sh_recipe_layer(&r, "containers/nginx.conf") == NULL);
@@ -403,27 +403,27 @@ test_collections(void)
 {
 	static const char *const co[] = {
 		"shtetl.conf",
-		"datasets { var {} }\n"
+		"root { var {} }\n"
 		"commands { a = \"1\"; b = \"2\"; }\n",
 		"common/f.conf",
-		"datasets { www { exec = false; compression = \"lz4\"; } "
+		"root { www { exec = false; compression = \"lz4\"; } "
 		"cache {} }\n"
 		"commands { c = \"3\"; a = \"1b\"; }\n",
 		"containers/x.conf",
 		"import = \"common/f.conf\";\n"
-		"datasets { www { compression = \"zstd\"; } db {} }\n"
+		"root { www { compression = \"zstd\"; } db {} }\n"
 		"commands { b = \"2b\"; d = \"4\"; }\n",
 		"containers/y.conf",
 		"import = \"common/f.conf\";\n"
-		"datasets = [ \"www\", \"x\" ];\n",
+		"root = [ \"www\", \"x\" ];\n",
 		NULL
 	};
 	const struct sh_node *www, *cmd, *v;
 	const struct sh_pair *pr;
 
 	resolves(mkroot("co", co), "containers/x");
-	CHECK(is(keys(M("datasets")), "var www cache db"));
-	www = sh_obj_get(M("datasets"), "www");
+	CHECK(is(keys(M("root")), "var www cache db"));
+	www = sh_obj_get(M("root"), "www");
 	CHECK(is(keys(www), "exec compression"));
 	CHECK(!sh_obj_get(www, "exec")->sn_bool);
 	pr = sh_obj_find(www, "compression");
@@ -432,9 +432,9 @@ test_collections(void)
 	CHECK(is(pr->pr_val->sn_from, "containers/x.conf"));
 	/* CC28 */
 	CHECK(wc.c_err.se_count == 1);
-	CHECK(cap_has(&wc, "containers/x.conf: datasets.www.compression: "
+	CHECK(cap_has(&wc, "containers/x.conf: root.www.compression: "
 	    "zstd overrides lz4 from common/f.conf"));
-	CHECK(is(sh_obj_find(M("datasets"), "www")->pr_from,
+	CHECK(is(sh_obj_find(M("root"), "www")->pr_from,
 	    "common/f.conf"));
 	/* CC16 */
 	cmd = M("commands");
@@ -453,11 +453,11 @@ test_collections(void)
 
 	/* CC10: a list of names over an entry with fields */
 	resolves(root, "containers/y");
-	CHECK(is(keys(M("datasets")), "var www cache x"));
-	www = sh_obj_get(M("datasets"), "www");
+	CHECK(is(keys(M("root")), "var www cache x"));
+	www = sh_obj_get(M("root"), "www");
 	CHECK(www->sn_type == SH_OBJECT);
 	CHECK(!sh_obj_get(www, "exec")->sn_bool);
-	CHECK(sh_obj_get(M("datasets"), "x")->sn_type == SH_BOOL);
+	CHECK(sh_obj_get(M("root"), "x")->sn_type == SH_BOOL);
 }
 
 /*
@@ -472,11 +472,11 @@ test_nodrops(void)
 		"shtetl.conf",
 		"import = \"common/base.conf\";\n"
 		"pkg = [ \"sudo\", \"tmux\" ];\n"
-		"datasets { tmp {} }\n"
+		"root { tmp {} }\n"
 		"commands { motd = \"echo\"; }\n",
 		"common/base.conf", "pkg = [ \"zsh\" ];\n",
 		"containers/tmux.conf", "pkg { tmux = false; }\n",
-		"containers/tmp.conf", "datasets { tmp = false; }\n",
+		"containers/tmp.conf", "root { tmp = false; }\n",
 		"systems/motd.conf", "commands { motd = false; }\n",
 		"foundations/f.conf",
 		"src_branch = \"main\";\npkg { tmux = false; }\n",
@@ -486,7 +486,7 @@ test_nodrops(void)
 
 	refused(mkroot("nd", nd), "containers/tmux", "containers/tmux.conf: "
 	    "pkg.tmux: dropping values is illegal");
-	refused(root, "containers/tmp", "datasets.tmp: dropping values is "
+	refused(root, "containers/tmp", "root.tmp: dropping values is "
 	    "illegal");
 	refused(root, "systems/motd", "commands.motd: dropping values is "
 	    "illegal");
@@ -494,7 +494,7 @@ test_nodrops(void)
 	    "dropping values is illegal");
 	resolves(root, "containers/keep");
 	CHECK(is(keys(M("pkg")), "zsh sudo tmux mine"));
-	CHECK(is(keys(M("datasets")), "tmp"));
+	CHECK(is(keys(M("root")), "tmp"));
 	CHECK(is(keys(M("commands")), "motd"));
 }
 
@@ -639,7 +639,7 @@ test_default(void)
 		"kernconf = \"GENERIC\";\n"
 		"jailconf = \"allow.raw_sockets;\";\n"
 		"pkg = [ \"sudo\" ];\n"
-		"datasets { var { compression = \"zstd\"; } }\n"
+		"root { var { compression = \"zstd\"; } }\n"
 		"commands { motd = \"echo default\"; }\n"
 		"derivations { \"etc/pwd.db\" { "
 		"source = \"etc/master.passwd\"; "
@@ -654,7 +654,7 @@ test_default(void)
 		"patches { \"github.com/a/b\" { ref = \"r2\"; } }\n",
 		"containers/x.conf",
 		"ver = \"<16\";\npkg = [ \"nginx\" ];\n"
-		"datasets { var { compression = \"lz4\"; } }\n"
+		"root { var { compression = \"lz4\"; } }\n"
 		"commands { motd = \"echo mine\"; }\n"
 		"derivations { \"etc/pwd.db\" { "
 		"source = \"etc/master.passwd\"; "
@@ -679,10 +679,10 @@ test_default(void)
 	CHECK(is(keys(sh_obj_get(M("commands"), "motd")),
 	    "shtetl.conf containers/x.conf"));
 	/* CC32: what is given again of the default's, overrides it */
-	v = sh_obj_get(sh_obj_get(M("datasets"), "var"), "compression");
+	v = sh_obj_get(sh_obj_get(M("root"), "var"), "compression");
 	CHECK(is(v->sn_str, "lz4") && is(v->sn_from, "containers/x.conf"));
 	CHECK(wc.c_err.se_count == 2);
-	CHECK(cap_has(&wc, "containers/x.conf: datasets.var.compression: "
+	CHECK(cap_has(&wc, "containers/x.conf: root.var.compression: "
 	    "lz4 overrides zstd from shtetl.conf"));
 	CHECK(cap_has(&wc, "containers/x.conf: derivations.\"etc/pwd.db\": "
 	    "overrides shtetl.conf"));
@@ -918,11 +918,11 @@ test_stack(void)
 		"foundations/generic.conf",
 		"src_branch = \"releng/15.1\";\nkernconf = \"GENERIC\";\n"
 		"pkg = [ \"tmux\" ];\n"
-		"datasets { var { compression = \"zstd\"; } }\n"
+		"root { var { compression = \"zstd\"; } }\n"
 		"commands { base = \"echo base\"; }\n",
 		"containers/web.conf",
 		"ver = \"<16\";\npkg = [ \"nginx\" ];\n"
-		"datasets { var { compression = \"lz4\"; } www {} }\n"
+		"root { var { compression = \"lz4\"; } www {} }\n"
 		"commands { web = \"echo web\"; }\n",
 		"containers/old.conf", "ver = \"<15\";\n",
 		NULL
@@ -951,7 +951,7 @@ test_stack(void)
 	CHECK(is(keys(M("pkg")), "sudo tmux nginx"));
 	CHECK(is(sh_obj_get(M("pkg"), "tmux")->sn_from,
 	    "foundations/generic@v1"));
-	CHECK(is(keys(M("datasets")), "var www"));
+	CHECK(is(keys(M("root")), "var www"));
 	/* CC48: every ver kept, to hold together */
 	ver = M("ver");
 	CHECK(ver->sn_arr.ar_n == 3 &&
@@ -966,10 +966,10 @@ test_stack(void)
 	CHECK(is(keys(sh_obj_get(cmd, "base")), "foundations/generic.conf"));
 	CHECK(is(keys(sh_obj_get(cmd, "web")), "containers/web.conf"));
 	/* CC51: a property given again overrides, said; alike, nothing */
-	CHECK(is(sh_obj_get(sh_obj_get(M("datasets"), "var"),
+	CHECK(is(sh_obj_get(sh_obj_get(M("root"), "var"),
 	    "compression")->sn_str, "lz4"));
 	CHECK(wc.c_err.se_count == 1 && cap_has(&wc, "containers/web.conf: "
-	    "datasets.var.compression: lz4 overrides zstd from "
+	    "root.var.compression: lz4 overrides zstd from "
 	    "foundations/generic@v1"));
 	/* CC52: a ver the foundation's cannot meet */
 	refused(root, "containers/old", "containers/old.conf: ver: >=15.1 in "
@@ -981,34 +981,84 @@ test_stack(void)
 }
 
 /*
- * CC53: requires with another container's datasets (m5-nest): a list
- * of names over an entry with fields keeps the fields; the field given
- * again, refused, as any field but a dataset's property is
+ * CC54 - CC56: requires' lists across layers, their union; data across
+ * layers, in given once; the merged data's places (Q-S1).
  */
 static void
-test_requires(void)
+test_data(void)
 {
 	static const char *const rq[] = {
 		"shtetl.conf", "\n",
-		"containers/nginx.conf", "datasets { www {} logs {} }\n",
+		"containers/nginx.conf", "data { www {} logs {} }\n",
 		"common/r.conf",
-		"requires { nginx { datasets = [ \"www\" ]; } }\n",
+		"requires { nginx = [ \"www\" ]; }\n"
+		"data { apache { in = \"nginx:www\"; exec = false; } }\n",
 		"containers/a.conf",
-		"import = \"common/r.conf\";\nrequires = [ \"nginx\" ];\n",
+		"import = \"common/r.conf\";\nrequires = [ \"nginx\" ];\n"
+		"data { apache { exec = true; } \"apache/cache\" {} }\n",
 		"containers/b.conf",
 		"import = \"common/r.conf\";\n"
-		"requires { nginx { datasets = [ \"logs\" ]; } }\n",
+		"requires { nginx = [ \"logs\", \"www\" ]; }\n",
+		"containers/c.conf",
+		"import = \"common/r.conf\";\n"
+		"data { apache { in = \"nginx:www\"; } }\n",
+		"containers/d.conf",
+		"requires { nginx = [ \"logs\" ]; }\n"
+		"data { a { in = \"nginx:www\"; } }\n",
+		"containers/e.conf",
+		"data { a { in = \"nginx:www\"; } }\n",
+		"containers/f.conf",
+		"requires { nginx = [ \"www\" ]; }\n"
+		"data { \"www/apache\" {} }\n",
+		"containers/g.conf",
+		"requires { nginx = [ \"www\" ]; }\n"
+		"data { a { in = \"nginx:www\"; } \"a/b\" { in = "
+		"\"nginx:www\"; } }\n",
+		"containers/h.conf",
+		"requires { nginx = [ \"www\" ]; }\n"
+		"data { x {} \"x/y\" { in = \"nginx:www\"; } }\n",
+		"containers/i.conf",
+		"requires { nginx = [ \"www\" ]; }\n"
+		"data { x {} \"x/y\" {} www2 {} \"var/db/x\" {} }\n",
 		NULL
 	};
-	const struct sh_node *ds;
+	const struct sh_node *ds, *ap;
 
+	/* CC54: true over a list keeps it; CC55: properties compose */
 	resolves(mkroot("rq", rq), "containers/a");
-	ds = sh_obj_get(sh_obj_get(M("requires"), "nginx"), "datasets");
+	ds = sh_obj_get(M("requires"), "nginx");
 	CHECK(ds != NULL && ds->sn_type == SH_ARRAY && ds->sn_arr.ar_n == 1 &&
 	    is(ds->sn_arr.ar_v[0]->sn_str, "www"));
+	ap = sh_obj_get(M("data"), "apache");
+	CHECK(is(sh_obj_get(ap, "in")->sn_str, "nginx:www"));
+	CHECK(sh_obj_get(ap, "exec")->sn_bool);
+	CHECK(cap_has(&wc, "containers/a.conf: data.apache.exec: true "
+	    "overrides false from common/r.conf"));
+	CHECK(is(keys(M("data")), "apache apache/cache"));
+	/* CC54: two lists, their union, each path with its layer */
+	resolves(root, "containers/b");
+	ds = sh_obj_get(M("requires"), "nginx");
+	CHECK(ds->sn_arr.ar_n == 2 && is(ds->sn_arr.ar_v[0]->sn_str, "www") &&
+	    is(ds->sn_arr.ar_v[0]->sn_from, "common/r.conf") &&
+	    is(ds->sn_arr.ar_v[1]->sn_str, "logs") &&
+	    is(ds->sn_arr.ar_v[1]->sn_from, "containers/b.conf"));
 	CHECK(wc.c_err.se_count == 0);
-	refused(root, "containers/b", "containers/b.conf: "
-	    "requires.nginx.datasets: already defined in common/r.conf");
+	/* CC55: in given again, alike, refused */
+	refused(root, "containers/c", "containers/c.conf: data.apache.in: "
+	    "already defined in common/r.conf");
+	/* CC56 */
+	refused(root, "containers/d", "containers/d.conf: data.a.in: "
+	    "nginx:www: not required");
+	refused(root, "containers/e", "containers/e.conf: data.a.in: "
+	    "nginx:www: not required");
+	refused(root, "containers/f", "containers/f.conf: data.\"www/apache\": "
+	    "below a required dataset");
+	refused(root, "containers/g", "containers/g.conf: data.\"a/b\".in: "
+	    "below data.a");
+	refused(root, "containers/h", "containers/h.conf: data.\"x/y\".in: "
+	    "below data.x");
+	/* unplaced and below no required dataset: www2 is not below www */
+	resolves(root, "containers/i");
 }
 
 int
@@ -1027,7 +1077,7 @@ main(void)
 	test_targets();
 	test_layer_errors();
 	test_patches();
-	test_requires();
+	test_data();
 	test_default();
 	test_site_checked();
 	test_blocks();

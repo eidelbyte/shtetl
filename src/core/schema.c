@@ -6,6 +6,8 @@
  * into, not against the file it is: an imported common/web.conf is a
  * layer of a foundation, a container or a system, and takes that
  * kind's keys (5.3: "keys that belong to another kind are errors").
+ * root is the system's datasets, and data a container's own, which
+ * it alone writes (plan 4, 7.5; ruled 2026-12-23, Q-S1).
  * The default's files (shtetl.conf and its imports) are a layer of
  * every kind, so they take every kind's keys, and each recipe takes
  * those of its own. Entries may be given in parts across files, a
@@ -38,7 +40,8 @@ static const struct sh_rkey rkeys[] = {
 	{ "kernconf", F, SH_V_KERNCONF, SH_C_NONE, SH_M_KERNCONF },
 	{ "buildopts", F, SH_V_STRING, SH_C_NONE, SH_M_TEXT },
 	{ "patches", F, SH_V_COLL, SH_C_PATCHES, SH_M_COLL },
-	{ "datasets", SH_ALLKINDS, SH_V_COLL, SH_C_DATASETS, SH_M_COLL },
+	{ "root", SH_ALLKINDS, SH_V_COLL, SH_C_ROOT, SH_M_COLL },
+	{ "data", C, SH_V_COLL, SH_C_DATA, SH_M_COLL },
 	{ "pkg", SH_ALLKINDS, SH_V_COLL, SH_C_PKG, SH_M_COLL },
 	{ "commands", SH_ALLKINDS, SH_V_COLL, SH_C_COMMANDS, SH_M_COLL },
 	{ "commands-external", SH_ALLKINDS, SH_V_COLL, SH_C_COMMANDS,
@@ -56,6 +59,7 @@ static const struct sh_rkey rkeys[] = {
 #define	E_TRUE	0x1
 #define	E_OBJ	0x2
 #define	E_STR	0x4
+#define	E_LIST	0x8	/* a list of dataset paths */
 
 static const char *cd_location(const char *s);
 
@@ -69,13 +73,15 @@ static const struct cdesc {
 } cdescs[] = {
 	[SH_C_NONE] = { NULL, NULL, 0, 0, NULL },
 	[SH_C_PKG] = { "package name", sh_syn_pkg, 1, E_TRUE, "true" },
-	[SH_C_DATASETS] = { "dataset path", sh_syn_dataset, 1,
+	[SH_C_ROOT] = { "dataset path", sh_syn_dataset, 1,
+	    E_TRUE | E_OBJ, "true or an object" },
+	[SH_C_DATA] = { "dataset path", sh_syn_dataset, 1,
 	    E_TRUE | E_OBJ, "true or an object" },
 	[SH_C_COMMANDS] = { "label", sh_syn_label, 0, E_STR, "a string" },
 	[SH_C_DERIVATIONS] = { "path", sh_syn_relpath, 0, E_OBJ,
 	    "an object" },
 	[SH_C_REQUIRES] = { "container name", sh_syn_name, 1,
-	    E_TRUE | E_OBJ, "true or an object" },
+	    E_TRUE | E_LIST, "true or a list of dataset paths" },
 	[SH_C_PATCHES] = { "patch location", cd_location, 1,
 	    E_TRUE | E_OBJ, "true or an object" }
 };
@@ -219,7 +225,19 @@ sc_import(struct sc *x, const struct sh_node *v)
  * refused, since UCL reads 1M as 1000000 and recordsize means 1 MiB.
  */
 static void
-sc_props(struct sc *x, const struct sh_node *props)
+sc_prop(struct sc *x, const struct sh_pair *pr)
+{
+	if (!sc_syn(x, "property", sh_syn_prop(pr->pr_key)))
+		return;
+	if (pr->pr_val->sn_type == SH_STR)
+		(void) sc_string(x, pr->pr_val);
+	else if (pr->pr_val->sn_type != SH_BOOL)
+		sc_type(x, "a string or a boolean", pr->pr_val, 1);
+}
+
+/* PROPS, and in where IN: a data entry's place (sh_syn_in). */
+static void
+sc_props(struct sc *x, const struct sh_node *props, int in)
 {
 	const struct sh_pair *pr;
 	size_t i, was;
@@ -227,13 +245,12 @@ sc_props(struct sc *x, const struct sh_node *props)
 	for (i = 0; i < props->sn_obj.ob_n; i++) {
 		pr = &props->sn_obj.ob_v[i];
 		was = sh_path_push(&x->sc_path, pr->pr_key);
-		if (sc_syn(x, "property", sh_syn_prop(pr->pr_key))) {
-			if (pr->pr_val->sn_type == SH_STR) {
-				(void) sc_string(x, pr->pr_val);
-			} else if (pr->pr_val->sn_type != SH_BOOL) {
-				sc_type(x, "a string or a boolean",
-				    pr->pr_val, 1);
-			}
+		if (in && strcmp(pr->pr_key, "in") == 0) {
+			if (sc_string(x, pr->pr_val))
+				(void) sc_syn(x, "placement",
+				    sh_syn_in(pr->pr_val->sn_str));
+		} else {
+			sc_prop(x, pr);
 		}
 		sh_path_pop(&x->sc_path, was);
 	}
@@ -254,35 +271,42 @@ sh_schema_props(const struct sh_node *props, const char *file,
 	if (props->sn_type != SH_OBJECT)
 		sc_type(&x, "an object", props, 0);
 	else
-		sc_props(&x, props);
+		sc_props(&x, props, 0);
 	return (e->se_count - before);
 }
 
 /*
  * A required container's datasets (m5-nest, plan 7.5): a list of
- * dataset paths, each as a datasets key is.
+ * dataset paths, each as a root key is, none twice.
  */
 static void
 sc_required(struct sc *x, const struct sh_node *v)
 {
-	size_t i, was;
+	const struct sh_node *el;
+	size_t i, j, was;
 
-	if (v->sn_type != SH_ARRAY) {
-		sc_type(x, "a list of dataset paths", v, 0);
-		return;
-	}
 	for (i = 0; i < v->sn_arr.ar_n; i++) {
+		el = v->sn_arr.ar_v[i];
 		was = sh_path_index(&x->sc_path, i);
-		if (sc_string(x, v->sn_arr.ar_v[i]))
-			(void) sc_syn(x, "dataset path",
-			    sh_syn_dataset(v->sn_arr.ar_v[i]->sn_str));
+		if (sc_string(x, el) && sc_syn(x, "dataset path",
+		    sh_syn_dataset(el->sn_str))) {
+			for (j = 0; j < i; j++) {
+				if (v->sn_arr.ar_v[j]->sn_type == SH_STR &&
+				    strcmp(v->sn_arr.ar_v[j]->sn_str,
+				    el->sn_str) == 0)
+					break;
+			}
+			if (j < i)
+				sh_err_at(x->sc_err, x->sc_file, &x->sc_path,
+				    "duplicate entry \"%s\"", el->sn_str);
+		}
 		sh_path_pop(&x->sc_path, was);
 	}
 }
 
 /*
- * The fields of a derivation, of a patch source, or of a required
- * container. A derivation is given whole, in one file.
+ * The fields of a derivation, or of a patch source. A derivation is
+ * given whole, in one file.
  */
 static void
 sc_fields(struct sc *x, enum sh_coll coll, const struct sh_node *entry)
@@ -300,9 +324,6 @@ sc_fields(struct sc *x, enum sh_coll coll, const struct sh_node *entry)
 		} else if (coll == SH_C_DERIVATIONS &&
 		    strcmp(pr->pr_key, "command") == 0) {
 			(void) sc_string(x, pr->pr_val);
-		} else if (coll == SH_C_REQUIRES &&
-		    strcmp(pr->pr_key, "datasets") == 0) {
-			sc_required(x, pr->pr_val);
 		} else if (coll == SH_C_PATCHES &&
 		    strcmp(pr->pr_key, "dir") == 0) {
 			sc_relpath(x, pr->pr_val, "path");
@@ -352,10 +373,15 @@ sc_entry(struct sc *x, const struct sh_rkey *rk, const struct sh_node *v)
 	case SH_OBJECT:
 		if ((cd->cd_entry & E_OBJ) == 0)
 			break;
-		if (rk->rk_coll == SH_C_DATASETS)
-			sc_props(x, v);
+		if (rk->rk_coll == SH_C_ROOT || rk->rk_coll == SH_C_DATA)
+			sc_props(x, v, rk->rk_coll == SH_C_DATA);
 		else
 			sc_fields(x, rk->rk_coll, v);
+		return;
+	case SH_ARRAY:
+		if ((cd->cd_entry & E_LIST) == 0)
+			break;
+		sc_required(x, v);
 		return;
 	case SH_STR:
 		if ((cd->cd_entry & E_STR) == 0)

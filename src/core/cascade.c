@@ -498,9 +498,10 @@ mg_piece(struct mg *m, struct sh_node *coll, struct sh_pair *cur,
  * gives a second time is refused, and so is a derivation given in two
  * files; two files giving one entry different parts of it compose.
  * But a dataset's property a nearer file may override, with a
- * warning, the default's as any other's; and a commands block's texts
- * stack, each a piece of its own. What the default gives, a recipe
- * overrides, always with a warning.
+ * warning, the default's as any other's, though not a data entry's
+ * in; a commands block's texts stack, each a piece of its own; and a
+ * required container's lists of datasets are their union (Q-S1).
+ * What the default gives, a recipe overrides, always with a warning.
  */
 static void
 mg_entry(struct mg *m, struct sh_node *coll, const struct sh_rkey *rk,
@@ -533,6 +534,20 @@ mg_entry(struct mg *m, struct sh_node *coll, const struct sh_rkey *rk,
 			mg_set(m, coll, ek, ev);
 		return;
 	}
+	if (ev->sn_type == SH_ARRAY && cur != NULL &&
+	    cur->pr_val->sn_type == SH_ARRAY) {
+		for (i = 0; i < ev->sn_arr.ar_n; i++) {
+			for (was = 0; was < cur->pr_val->sn_arr.ar_n; was++) {
+				if (sh_node_equal(cur->pr_val->sn_arr.ar_v[was],
+				    ev->sn_arr.ar_v[i]))
+					break;
+			}
+			if (was == cur->pr_val->sn_arr.ar_n)
+				sh_arr_push(cur->pr_val,
+				    sh_node_copy(ev->sn_arr.ar_v[i]));
+		}
+		return;
+	}
 	if (cur == NULL || cur->pr_val->sn_type != SH_OBJECT) {
 		mg_set(m, coll, ek, ev);
 		return;
@@ -541,8 +556,9 @@ mg_entry(struct mg *m, struct sh_node *coll, const struct sh_rkey *rk,
 		f = &ev->sn_obj.ob_v[i];
 		have = sh_obj_find(cur->pr_val, f->pr_key);
 		was = sh_path_push(&m->mg_path, f->pr_key);
-		if (have != NULL && rk->rk_coll != SH_C_DATASETS &&
-		    !mg_default(m, have->pr_val)) {
+		if (have != NULL && !mg_default(m, have->pr_val) &&
+		    ((rk->rk_coll != SH_C_ROOT && rk->rk_coll != SH_C_DATA) ||
+		    strcmp(f->pr_key, "in") == 0)) {
 			sh_err_at(m->mg_err, m->mg_l->sl_file, &m->mg_path,
 			    "already defined in %s", have->pr_val->sn_from);
 		} else {
@@ -761,6 +777,98 @@ ck_any(const char *root, const char *const *repos, const char *rel)
 	return (k == 'f');
 }
 
+/* 1 where the path A lies below the path B. */
+static int
+ck_below(const char *a, const char *b)
+{
+	size_t n = strlen(b);
+
+	return (strncmp(a, b, n) == 0 && a[n] == '/');
+}
+
+/* Whether REQ, a merged requires, asks O for its dataset D. */
+static int
+ck_wants(const struct sh_node *req, const char *o, size_t olen,
+    const char *d)
+{
+	const struct sh_node *l;
+	size_t i, k;
+
+	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
+		l = req->sn_obj.ob_v[i].pr_val;
+		if (strlen(req->sn_obj.ob_v[i].pr_key) != olen ||
+		    strncmp(req->sn_obj.ob_v[i].pr_key, o, olen) != 0 ||
+		    l->sn_type != SH_ARRAY)
+			continue;
+		for (k = 0; k < l->sn_arr.ar_n; k++) {
+			if (strcmp(l->sn_arr.ar_v[k]->sn_str, d) == 0)
+				return (1);
+		}
+	}
+	return (0);
+}
+
+/*
+ * The merged data's places (plan 7.5, Q-S1): an in that names a
+ * dataset requires asks for, on no entry below another entry; and no
+ * entry left below a required dataset unplaced, which would sit in
+ * another house's view unseen by it.
+ */
+static void
+ck_data(const struct sh_node *merged, struct sh_err *e)
+{
+	const struct sh_node *data = sh_obj_get(merged, "data");
+	const struct sh_node *req = sh_obj_get(merged, "requires");
+	const struct sh_node *in, *l;
+	const struct sh_pair *pr, *up;
+	struct sh_path path;
+	const char *c;
+	size_t i, k, n, at;
+	int placed;
+
+	sh_path_init(&path);
+	(void) sh_path_push(&path, "data");
+	for (i = 0; data != NULL && i < data->sn_obj.ob_n; i++) {
+		pr = &data->sn_obj.ob_v[i];
+		at = sh_path_push(&path, pr->pr_key);
+		in = sh_obj_get(pr->pr_val, "in");
+		placed = in != NULL;
+		if (in != NULL)
+			(void) sh_path_push(&path, "in");
+		for (k = 0; k < data->sn_obj.ob_n; k++) {
+			up = &data->sn_obj.ob_v[k];
+			if (!ck_below(pr->pr_key, up->pr_key))
+				continue;
+			if (in != NULL)
+				sh_err_at(e, in->sn_from, &path,
+				    "below data.%s", up->pr_key);
+			placed |= sh_obj_get(up->pr_val, "in") != NULL;
+		}
+		if (in != NULL) {
+			c = strchr(in->sn_str, ':');
+			if (!ck_wants(req, in->sn_str, (size_t)(c - in->sn_str),
+			    c + 1))
+				sh_err_at(e, in->sn_from, &path,
+				    "%s: not required", in->sn_str);
+		}
+		for (k = 0; !placed && req != NULL && k < req->sn_obj.ob_n;
+		    k++) {
+			l = req->sn_obj.ob_v[k].pr_val;
+			for (n = 0; l->sn_type == SH_ARRAY &&
+			    n < l->sn_arr.ar_n; n++) {
+				if (ck_below(pr->pr_key,
+				    l->sn_arr.ar_v[n]->sn_str)) {
+					sh_err_at(e, pr->pr_from, &path,
+					    "below a required dataset");
+					placed = 1;
+					break;
+				}
+			}
+		}
+		sh_path_pop(&path, at);
+	}
+}
+
 /*
  * The checks only the merged recipe can answer: what a kind needs,
  * entries made whole across layers, and what zconfig must hold.
@@ -825,6 +933,7 @@ ck_merged(const struct sh_recipe *r, const char *root,
 			sh_err_at(e, pr->pr_from, &path, "no such container");
 		sh_path_pop(&path, 0);
 	}
+	ck_data(merged, e);
 }
 
 int

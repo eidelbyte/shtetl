@@ -979,8 +979,8 @@
     ],
     "provides": "Recipes that say plainly which datasets are the system's, which are the container's own, which it borrows, and where nested data sits, with ZFS names that follow from them.",
     "estimated_size": "large",
-    "completed": "not-started",
-    "note": "2026-12-23: filed from the ruling of Q-S1 (plan 18): \"I like your new recipe syntax, but sees should be requires.\" Built together with Q-N2's (c1) and Q-N3's (b) in m5-nest, one box run for all three."
+    "completed": "testing",
+    "note": "2026-12-23: filed from the ruling of Q-S1 (plan 18): \"I like your new recipe syntax, but sees should be requires.\" Built together with Q-N2's (c1) and Q-N3's (b) in m5-nest, one box run for all three. 2026-12-23: built on the mac (issue-docs/m5-syntax.md): root, data with in, requires lists; own data named data/H/K with shtetl:in and shtetl:at; root properties set at the create and at each roll. make check and make gate pass. The box is owed with m5-nest's (c1) and (b)."
   },
   "m5-box": {
     "description": "The box run of M5: a container created on the M3 foundation, saved, the foundation rolled and beamed, the container rolling on its arrival by itself; a save that conflicts with the next foundation version stalls it, shtetl roll H after; freeze holds it through an arrival; the daemon killed mid-roll and started again; the time the house was down recorded (plan 16). Verify: the box log.",

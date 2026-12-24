@@ -148,7 +148,7 @@
 <div class="code console"><pre>shtetl create nginx --on generic</pre></div>
 <ol class="steps">
 <li>shtetl clones the newest version of the foundation that the recipe's <code>ver</code> allows. The clone is the container's first version. It is named after the foundation version it was cloned from, followed by the container's name, such as <code>15.1-releng-2026-12-23T07_31_53Z-nginx</code>.</li>
-<li>It makes the container's datasets. Those the foundation also has are part of the version. Those the foundation lacks are the container's <strong>own data</strong>, which lives outside every version.</li>
+<li>It gives the version's datasets the properties of the recipe's <code>root</code>, and makes the container's <strong>own data</strong>, the datasets of its <code>data</code>, which live outside every version.</li>
 <li>It runs the recipe's <code>commands-external</code> on the host, then installs the packages and runs the <code>commands</code> in a chroot of the new version, before the jail has ever started.</li>
 <li>It writes the merged recipe into the version as <code>/var/db/shtetl/house.conf</code>, takes the version's first snapshot, writes the jail's block to <code>/etc/jail.conf.d/X.conf</code>, and starts the jail.</li>
 </ol>
@@ -161,7 +161,10 @@ kernconf = "GENERIC";</pre></div>
 <div class="code ucl"><div class="ctitle">containers/nginx.conf</div><pre>ver = "&lt;16";
 requires = [ "db" ];
 pkg = [ "nginx" ];
-datasets {
+root {
+    var { atime = "off"; }
+}
+data {
     www { exec = false; }
 }
 commands {
@@ -187,7 +190,12 @@ requires {
 pkg {
     nginx = true;  # containers/nginx.conf
 }
-datasets {
+root {
+    var {  # containers/nginx.conf
+        atime = "off";  # containers/nginx.conf
+    }
+}
+data {
     www {  # containers/nginx.conf
         exec = false;  # containers/nginx.conf
     }
@@ -231,41 +239,61 @@ jailconf {
 <dl class="facts"><dt>Value</dt><dd>It is a list of package names, or an object of <code>name = true</code> entries.</dd><dt>Across files</dt><dd>The lists join. A package listed again adds nothing.</dd></dl>
 <p><code>pkg = [ "nginx", "git" ];</code> installs packages when the container is made, before its commands run. A name may use letters, digits and <code>-_.+@/</code>, and may not begin with <code>-</code>. A package the foundation already installed is not installed again. A package added to the recipe later is installed at the container's next roll. <code>shtetl pkg X</code> runs <code>pkg upgrade</code> in the running jail and takes a snapshot.</p>
 </section>
-<section class="field" id="c-datasets">
-<div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
+<section class="field" id="c-root">
+<div class="fhead"><h3><code>root</code></h3><span class="tag">every kind</span></div>
 <dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
-<p><code>datasets</code> lists the ZFS datasets below the container's root, by path, such as <code>www</code>, <code>usr/local</code> or <code>var/db/pkg</code>. An entry is <code>{}</code> for a plain dataset, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. <code>mountpoint</code>, <code>canmount</code>, <code>readonly</code> and <code>shtetl:*</code> are refused, because shtetl mounts every dataset and decides who writes to it. A list such as <code>datasets = [ "www" ];</code> is short for <code>www {}</code>. shtetl makes the datasets in path order, so <code>www</code> is made before <code>www/x</code> whatever order the recipe gives them in.</p>
-<div class="code ucl"><pre>datasets {
-    tmp {}
-    "usr/local" {}
-    www { exec = false; recordsize = "1M"; }
+<p><code>root</code> names datasets of the system itself, by path below the container's root, such as <code>tmp</code>, <code>usr/local</code> or <code>var/db/pkg</code>. They come from the foundation and are part of every version. A container adds no dataset to its versions, so its <code>root</code> only gives properties to datasets its foundation has, and names one that the foundation lacks only to be refused with <code>root.K: no such dataset</code>.</p>
+<p>An entry is <code>{}</code>, or a set of ZFS properties written as strings, or <code>true</code> and <code>false</code> for on and off. A number is refused, so write <code>"1M"</code>, not <code>1M</code>. <code>mountpoint</code>, <code>canmount</code>, <code>readonly</code> and <code>shtetl:*</code> are refused, because shtetl mounts every dataset and decides who writes to it. A list such as <code>root = [ "tmp" ];</code> is short for <code>tmp {}</code>.</p>
+<div class="code ucl"><pre>root {
+    var { exec = false; }
+    "usr/local" { compression = "zstd"; }
 }</pre></div>
-<p>A container keeps every dataset of its foundation. A property it gives to one of them is set on each new version of the container.</p>
-<p>A dataset that the foundation does not have is the container's <strong>own data</strong>. It is not part of any version. It lives at <code>&lt;run&gt;/data/X/&lt;path&gt;</code> and is mounted on the host at <code>/data/X/&lt;path&gt;</code>, and the jail sees it at its path through a nullfs mount. Every snapshot of the container's active version takes the own data in the same instant, so the two always match. A restore rolls the own data back to what it held when the restored version was last saved. The commands of the create see the own data read-write. The commands that a roll runs see it read-only, so a roll's command that tries to write there fails instead of writing somewhere no jail will look.</p>
+<p>Each version of the container is given the properties of its merged <code>root</code>, the foundation's and its own, on its clones, when it is made and at each roll. A clone takes none of its origin's own properties, so this is how they reach the container.</p>
+</section>
+<section class="field" id="c-data">
+<div class="fhead"><h3><code>data</code></h3><span class="tag">containers only</span></div>
+<dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code>, or a set of ZFS properties, with <code>in</code> to place it.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning. <code>in</code> may be given in only one file.</dd></dl>
+<p><code>data</code> lists the container's <strong>own data</strong>, the datasets that it alone writes, such as <code>www</code> or <code>var/db/postgres</code>. They are not part of any version. They live at <code>&lt;run&gt;/data/X/&lt;path&gt;</code> and are mounted on the host at <code>/data/X/&lt;path&gt;</code>, and the jail sees each one at its path through a nullfs mount. A path inside the version's tree, such as <code>var/db/postgres</code>, is seen inside it, but a path that the version has as a dataset, such as <code>var</code>, is refused with <code>data.var: in the version</code>. shtetl makes the datasets in path order, so <code>www</code> is made before <code>www/x</code>, and a parent the recipe does not give is an empty placeholder. The entries take the properties that <code>root</code>'s take.</p>
+<div class="code ucl"><pre>data {
+    www { exec = false; }
+    "var/db/postgres" { recordsize = "16k"; }
+}</pre></div>
+<p>Every snapshot of the container's active version takes the own data in the same instant, so the two always match. A restore rolls the own data back to what it held when the restored version was last saved. The commands of the create see the own data read-write. The commands that a roll runs see it read-only, so a roll's command that tries to write there fails instead of writing somewhere no jail will look.</p>
+<p><code>in = "O:D"</code> places a dataset inside the dataset <code>D</code> of the container <code>O</code>, which this container must require. The next field shows it.</p>
 </section>
 <section class="field" id="c-requires">
 <div class="fhead"><h3><code>requires</code></h3><span class="tag">containers only</span></div>
-<dl class="facts"><dt>Value</dt><dd>It is a list of container names, or an object keyed by container name.</dd><dt>Across files</dt><dd>The entries join. A dataset list for one container may be given in only one file.</dd></dl>
+<dl class="facts"><dt>Value</dt><dd>It is a list of container names, or an object keyed by container name, each entry <code>true</code> or a list of dataset paths.</dd><dt>Across files</dt><dd>The entries join. The lists for one container join too.</dd></dl>
 <p><code>requires = [ "db" ];</code> names containers that this one needs. Each must be a container recipe that exists, and a container may not require itself. For now that check is all the list form does. Starting containers in the order their requirements give is planned work.</p>
-<p>An entry can also ask to <strong>share another container's own data</strong>. In the example below, apache requires nginx's <code>www</code>. apache's jail then sees nginx's <code>www</code> at <code>/www</code>, read-only. apache also gives its own dataset <code>www/apache</code>. Because that path lies inside a dataset it requires, it is <strong>nested</strong>: every jail that sees nginx's <code>www</code> also sees <code>www/apache</code> inside it. apache can write to it, and every other container can only read it. In ZFS the two datasets sit side by side under <code>&lt;run&gt;/data</code>, and apache's carries the property <code>shtetl:in nginx</code>. On the host, each start makes the directory <code>apache</code> inside nginx's <code>www</code>, because the inner view needs a directory to sit on.</p>
+<p>An entry can also list datasets of another container's own data, to <strong>share</strong> them. In the example below, apache requires nginx's <code>www</code>, so apache's jail sees nginx's <code>www</code> at <code>/www</code>, read-only. apache also gives its own dataset <code>apache</code>, with <code>in = "nginx:www"</code>, which places it inside nginx's <code>www</code>: every jail that sees nginx's <code>www</code> also sees <code>www/apache</code> inside it. apache can write to it, and every other container can only read it. A dataset below a placed one, such as <code>apache/cache</code>, is placed with it, at <code>www/apache/cache</code>.</p>
+<p>In ZFS nothing is nested. apache's dataset is <code>&lt;run&gt;/data/apache/apache</code>, beside nginx's data, and it carries the properties <code>shtetl:in nginx</code> and <code>shtetl:at www</code>, which every dataset below it inherits. On the host, each start makes the directory <code>apache</code> inside nginx's <code>www</code>, because the inner view needs a directory to sit on.</p>
 <div class="files">
-<div class="code ucl"><div class="ctitle">containers/nginx.conf</div><pre>datasets { www {} }</pre></div>
-<div class="code ucl"><div class="ctitle">containers/apache.conf</div><pre>requires { nginx { datasets = [ "www" ]; } }
-datasets { "www/apache" {} }</pre></div>
+<div class="code ucl"><div class="ctitle">containers/nginx.conf</div><pre>data { www {} }</pre></div>
+<div class="code ucl"><div class="ctitle">containers/apache.conf</div><pre>requires { nginx = [ "www" ]; }
+data {
+    apache { in = "nginx:www"; }
+    "apache/cache" {}
+}</pre></div>
+<div class="code ucl"><div class="ctitle">containers/stray.conf</div><pre>requires { nginx = [ "www" ]; }
+data { "www/stray" {} }</pre></div>
 </div>
 <div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/apache
 # containers/apache.conf: a container's recipe, its layers merged
 # layers, nearest last: containers/apache.conf
 requires {
-    nginx {  # containers/apache.conf
-        datasets = [
-            "www"  # containers/apache.conf
-        ]
-    }
+    nginx = [
+        "www"  # containers/apache.conf
+    ]
 }
-datasets {
-    "www/apache" {}  # containers/apache.conf
-}</pre></div>
+data {
+    apache {  # containers/apache.conf
+        in = "nginx:www";  # containers/apache.conf
+    }
+    "apache/cache" {}  # containers/apache.conf
+}
+$ shtetl show containers/stray
+shtetl: containers/stray.conf: data."www/stray": below a required dataset</pre></div>
+<p>stray's <code>www/stray</code> is refused because nginx could never see it: it would sit inside nginx's <code>www</code> in stray's jail only. A placed dataset is written with <code>in</code>.</p>
 <ul>
 <li>When apache is made, shtetl first checks that nginx has every dataset apache requires on the run, and refuses apache before it makes any dataset of apache's own if one is missing. It also refuses two datasets that would be seen at the same path.</li>
 <li>Once apache is made, nginx's jail is restarted the next time nginx is idle, so that it gets the new view.</li>
@@ -370,7 +398,7 @@ EOD</pre></div>
 <li>shtetl resets its checkout of FreeBSD's source to the head of the recipe's <code>src_branch</code>.</li>
 <li>It applies the recipe's <code>patches</code>, in order. A patch that merges three ways without a conflict is fine; any other failure stops the build before anything is compiled.</li>
 <li>It runs buildworld and buildkernel, using the foundation's object cache so that a rebuild compiles only what changed. <code>buildopts</code> becomes the build's <code>src.conf</code>, and <code>kernconf</code> becomes its kernel config.</li>
-<li>It installs the world and the kernel into the foundation, after making any dataset of the recipe's <code>datasets</code> that is missing.</li>
+<li>It installs the world and the kernel into the foundation, after making any dataset of the recipe's <code>root</code> that is missing.</li>
 <li>It runs <code>commands-external</code> on the host, then installs the packages and runs the <code>commands</code> in a chroot of the new build.</li>
 <li>It writes the merged recipe into the build as <code>/var/db/shtetl/foundation.conf</code>, together with the source commit and the patches applied.</li>
 <li>It takes the snapshot, named for the version, the date and the kind of build, such as <code>F@15.1-releng-2026-12-23T07_31_53Z-update</code>.</li>
@@ -392,7 +420,7 @@ EOD
 patches {
     "github.com/eidelbyte/freebsd-patches" { ref = "releng-15.1"; }
 }
-datasets {
+root {
     tmp {}
     var {}
     "usr/local" { compression = "zstd-9"; }
@@ -429,7 +457,7 @@ patches {
         ref = "releng-15.1";  # foundations/generic.conf
     }
 }
-datasets {
+root {
     tmp {}  # foundations/generic.conf
     var {}  # foundations/generic.conf
     "usr/local" {  # foundations/generic.conf
@@ -546,11 +574,11 @@ src_branch = "releng/15.1";  # foundations/lean.conf</pre></div>
 </ul>
 <p><code>ref</code> is the git ref to fetch, which can be a branch, a tag or a commit; without it shtetl uses the remote's HEAD. <code>dir</code> is the directory inside the source that holds the patches; without it shtetl uses the top. Sources apply in the order the recipe gives them, and each source's <code>*.patch</code> files apply in natural order. A patch that does not apply cleanly, even after a three-way merge, stops the build and stalls the foundation.</p>
 </section>
-<section class="field" id="f-datasets">
-<div class="fhead"><h3><code>datasets</code></h3><span class="tag">every kind</span></div>
+<section class="field" id="f-root">
+<div class="fhead"><h3><code>root</code></h3><span class="tag">every kind</span></div>
 <dl class="facts"><dt>Value</dt><dd>It is an object keyed by dataset path, and each entry is <code>{}</code> or a set of ZFS properties.</dd><dt>Across files</dt><dd>The entries join, and their properties combine. A property given again by a nearer file wins, with a warning.</dd></dl>
-<p><code>datasets</code> lists the foundation's child datasets by path, such as <code>tmp</code>, <code>var</code> or <code>usr/local</code>. shtetl makes them at the first build, before anything is installed, and makes any that are missing at each later build. An entry is <code>{}</code> or a set of ZFS properties written as strings. A list is short for <code>path {}</code> each.</p>
-<p>Every container on the foundation keeps these datasets as part of each of its versions, and it may set its own properties on them. Dropping a dataset from a foundation that is already built is not supported.</p>
+<p><code>root</code> lists the foundation's child datasets by path, such as <code>tmp</code>, <code>var</code> or <code>usr/local</code>. shtetl makes them at the first build, before anything is installed, and makes any that are missing at each later build. An entry is <code>{}</code> or a set of ZFS properties written as strings. A list is short for <code>path {}</code> each.</p>
+<p>Every container on the foundation keeps these datasets as part of each of its versions, and it may set its own properties on them. Dropping a dataset from a foundation that is already built is not supported. A foundation has no <code>data</code>: its datasets are all part of its versions.</p>
 </section>
 <section class="field" id="f-pkg">
 <div class="fhead"><h3><code>pkg</code></h3><span class="tag">every kind</span></div>
@@ -597,7 +625,7 @@ kernconf = "GENERIC";</pre></div>
 <ul>
 <li>It may give any kind's keys, and each recipe takes only those of its own kind. A container takes no <code>kernconf</code> from it, and a foundation takes no <code>jailconf</code>.</li>
 <li>Where a recipe gives a different value for something the default gave once, the recipe's value wins, and shtetl prints a warning that names the value it replaced. This applies to <code>src_branch</code>, the <code>kernconf</code> config, a derivation for the same path, a field of an entry, and a dataset property. Giving the same value again is not an override and prints nothing.</li>
-<li>Whatever stacks also stacks with the default. Its <code>ver</code>, packages, datasets, texts and commands reach every recipe of the kinds that take them, and a recipe cannot take them away. To be rid of one, take it out of <code>shtetl.conf</code>.</li>
+<li>Whatever stacks also stacks with the default. Its <code>ver</code>, packages, root datasets, texts and commands reach every recipe of the kinds that take them, and a recipe cannot take them away. To be rid of one, take it out of <code>shtetl.conf</code>.</li>
 <li>The files that <code>shtetl.conf</code> imports are part of the default too. They may hold recipe keys only, since the settings belong to <code>shtetl.conf</code> alone.</li>
 </ul>
 <div class="files">
@@ -607,7 +635,7 @@ ver = "&gt;=15.1";
 kernconf = "GENERIC";
 jailconf = "allow.raw_sockets;";
 pkg = [ "sudo" ];
-datasets {
+root {
     var { compression = "zstd"; }
 }
 derivations {
@@ -620,7 +648,7 @@ derivations {
 <div class="code ucl"><div class="ctitle">foundations/small.conf</div><pre>src_branch = "releng/15.1";
 kernconf = "MINIMAL";</pre></div>
 <div class="code ucl wide"><div class="ctitle">containers/app.conf</div><pre>pkg = [ "nginx" ];
-datasets {
+root {
     var { compression = "lz4"; }
 }
 derivations {
@@ -645,7 +673,7 @@ ver = [
 kernconf {
     file = "MINIMAL";  # foundations/small.conf, over shtetl.conf
 }
-datasets {
+root {
     var {  # shtetl.conf
         compression = "zstd";  # shtetl.conf
     }
@@ -658,7 +686,7 @@ derivations {
 }
 src_branch = "releng/15.1";  # foundations/small.conf
 $ shtetl show containers/app
-shtetl: warning: containers/app.conf: datasets.var.compression: lz4 overrides zstd from shtetl.conf
+shtetl: warning: containers/app.conf: root.var.compression: lz4 overrides zstd from shtetl.conf
 shtetl: warning: containers/app.conf: derivations."etc/pwd.db": overrides shtetl.conf
 # containers/app.conf: a container's recipe, its layers merged
 # layers, nearest last: common/site.conf, shtetl.conf, containers/app.conf
@@ -673,7 +701,7 @@ ver = [
 jailconf {
     "shtetl.conf" = "allow.raw_sockets;";
 }
-datasets {
+root {
     var {  # shtetl.conf
         compression = "lz4";  # containers/app.conf, over shtetl.conf
     }
@@ -763,8 +791,8 @@ pkg {
 <p>Each file adds to what the files before it gave. No file takes anything away and no file replaces another, so <code>false</code> as an entry is refused with <code>dropping values is illegal</code>. To be rid of a package that an imported file gives, take it out of that file or stop importing it. The table shows how each key stacks.</p>
 <table class=""><thead><tr><th>key</th><th>what happens when two files give it</th></tr></thead>
 <tbody>
-<tr><td><code>pkg</code>, <code>requires</code></td><td>The lists join. An entry listed again adds nothing.</td></tr>
-<tr><td><code>datasets</code>, <code>patches</code></td><td>The entries join by key, and their fields combine. Each field may be given once, except that a dataset's property may be given again, and the nearer file wins with a warning.</td></tr>
+<tr><td><code>pkg</code>, <code>requires</code></td><td>The lists join. An entry listed again adds nothing. The dataset lists of one required container join too.</td></tr>
+<tr><td><code>root</code>, <code>data</code>, <code>patches</code></td><td>The entries join by key, and their fields combine. Each field may be given once, except that a dataset's property may be given again, and the nearer file wins with a warning.</td></tr>
 <tr><td><code>derivations</code></td><td>The entries join by path. Each derivation is given whole, in one file.</td></tr>
 <tr><td><code>commands</code>, <code>commands-external</code></td><td>The labels join. A label's text keeps a piece from each file.</td></tr>
 <tr><td><code>ver</code></td><td>Every constraint is kept, and all of them must hold.</td></tr>
@@ -774,7 +802,7 @@ pkg {
 </tbody></table>
 <p>A file may not give again what another file already gave, because two files that need the same thing defined two ways cannot both be right. So a second value for a one-value key, a derivation given in two files, or a field of an entry given twice is refused, even when the two are alike, and the message names both files. Listing an entry again with nothing new is not a redefinition. Two things may be given again: a dataset property, which the nearer file overrides with a warning, and a commands label, whose texts stack. Within one file, a list may not name the same entry twice.</p>
 <div class="files">
-<div class="code ucl wide"><div class="ctitle">common/data.conf</div><pre>datasets {
+<div class="code ucl wide"><div class="ctitle">common/data.conf</div><pre>data {
     www { exec = false; }
     db { recordsize = "16k"; }
 }
@@ -785,7 +813,7 @@ derivations {
     }
 }</pre></div>
 <div class="code ucl"><div class="ctitle">containers/app.conf</div><pre>import = "common/data.conf";
-datasets {
+data {
     www { compression = "lz4"; }
     db { recordsize = "8k"; }
     cache {}
@@ -799,10 +827,10 @@ derivations {
 }</pre></div>
 </div>
 <div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/app
-shtetl: warning: containers/app.conf: datasets.db.recordsize: 8k overrides 16k from common/data.conf
+shtetl: warning: containers/app.conf: data.db.recordsize: 8k overrides 16k from common/data.conf
 # containers/app.conf: a container's recipe, its layers merged
 # layers, nearest last: common/data.conf, containers/app.conf
-datasets {
+data {
     www {  # common/data.conf
         exec = false;  # common/data.conf
         compression = "lz4";  # containers/app.conf
@@ -858,6 +886,9 @@ shtetl: containers/redo.conf: derivations."etc/pwd.db": already defined in commo
 <tr><td>A <code>kernconf</code> config with a <code>/</code> exists in the configuration root.</td><td><code>PATH: no such file</code></td></tr>
 <tr><td>A <code>patches</code> directory exists in the configuration root.</td><td><code>PATH: no such directory</code></td></tr>
 <tr><td>Each <code>requires</code> entry is a container recipe and not the container itself.</td><td><code>no such container</code> or <code>requires itself</code></td></tr>
+<tr><td>A data <code>in</code> names a container and a dataset of it that the recipe requires.</td><td><code>O:D: not required</code></td></tr>
+<tr><td>A data <code>in</code> is on no dataset below another of the data.</td><td><code>below data.P</code></td></tr>
+<tr><td>A dataset of the data with no <code>in</code>, its own or above it, lies below no required dataset.</td><td><code>below a required dataset</code></td></tr>
 </tbody></table>
 <h2 id="messages">Messages and exit status</h2>
 <p>Every problem in every file is reported, not only the first, and nothing is done when there is one. A problem in a value reads <code>shtetl: FILE: KEY.PATH: what is wrong</code>, and a problem in the text itself, such as a duplicate key or a syntax error, reads <code>shtetl: FILE:LINE: what is wrong</code>. The exit status is then 1. A warning reads <code>shtetl: warning: FILE: KEY.PATH: ...</code>, and the command goes on and exits 0. A usage error prints the usage and exits 2.</p>
@@ -867,7 +898,7 @@ pkgs = [ "nginx" ];
 src_branch = "releng/15.1";
 requires = [ "web.1" ];
 pkg { nginx = true; git = false; }
-datasets { www { recordsize = 1M; } }</pre></div>
+data { www { recordsize = 1M; } }</pre></div>
 </div>
 <div class="code console wide"><div class="ctitle">what shtetl show prints</div><pre>$ shtetl show containers/many
 shtetl: containers/many.conf: ver: must be a quoted string
@@ -875,7 +906,7 @@ shtetl: containers/many.conf: pkgs: invalid key
 shtetl: containers/many.conf: src_branch: valid only in foundation recipe
 shtetl: containers/many.conf: requires[0]: invalid container name: only letters, digits, - and _ allowed
 shtetl: containers/many.conf: pkg.git: dropping values is illegal
-shtetl: containers/many.conf: datasets.www.recordsize: must be a quoted string
+shtetl: containers/many.conf: data.www.recordsize: must be a quoted string
 $ echo $?
 1</pre></div>
 <p><code>shtetl show</code> prints UCL that reads back as the merged recipe. Each value carries a comment that names the file it came from. A comment such as <code># containers/app.conf, over common/data.conf</code> names the file that set the value and then the file that first gave the key. Text and commands print as an object of pieces, keyed by the file that gave each piece.</p>

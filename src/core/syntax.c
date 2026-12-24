@@ -93,6 +93,23 @@ sh_syn_dataset(const char *s)
 }
 
 const char *
+sh_syn_in(const char *s)
+{
+	const char *c = strchr(s, ':'), *why;
+	char name[SYN_MAX + 1];
+
+	if (c == NULL)
+		return ("no ':'");
+	if ((size_t)(c - s) > SYN_MAX)
+		return ("too long");
+	(void) memcpy(name, s, (size_t)(c - s));
+	name[c - s] = '\0';
+	if ((why = sh_syn_name(name)) != NULL)
+		return (why);
+	return (sh_syn_dataset(c + 1));
+}
+
+const char *
 sh_syn_dsname(const char *s)
 {
 	const char *why;

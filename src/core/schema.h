@@ -35,10 +35,11 @@ enum sh_vt {
 enum sh_coll {
 	SH_C_NONE,
 	SH_C_PKG,		/* package name: true */
-	SH_C_DATASETS,		/* dataset path: true, or properties */
+	SH_C_ROOT,		/* dataset path: true, or properties */
+	SH_C_DATA,		/* dataset path: true, or properties, in */
 	SH_C_COMMANDS,		/* label: sh */
 	SH_C_DERIVATIONS,	/* derived path: {source, command} */
-	SH_C_REQUIRES,		/* container name: true, or {datasets} */
+	SH_C_REQUIRES,		/* container name: true, or dataset paths */
 	SH_C_PATCHES		/* location: true, or {ref, dir} */
 };
 
@@ -96,7 +97,7 @@ unsigned sh_schema_default(const struct sh_node *layer, const char *file,
 
 /*
  * Checks PROPS, an object of ZFS properties at PATH in FILE: a
- * dataset entry's, or a space's in shtetl.conf. The number of
+ * root entry's, or a space's in shtetl.conf. The number of
  * problems reported.
  */
 unsigned sh_schema_props(const struct sh_node *props, const char *file,

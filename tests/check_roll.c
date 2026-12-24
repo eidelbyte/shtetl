@@ -418,7 +418,7 @@ main(void)
 	/* F5: an update failing at a patch, after a word was written */
 	told = made;
 	CHECK(sh("printf '%s\\n' 'src_branch = \"releng/15.1\";' "
-	    "'datasets { \"usr/local\" {} var { atime = true; } }' "
+	    "'root { \"usr/local\" {} var { atime = true; } }' "
 	    "'patches { \"patches/conflict\" {} }' "
 	    "> c1/foundations/r1.conf"));
 	f = ask("r1");
@@ -455,7 +455,7 @@ main(void)
 
 	/* F4, F3: the stall cleared by the ask; asked again, refused */
 	CHECK(sh("printf '%s\\n' 'src_branch = \"releng/15.1\";' "
-	    "'datasets { \"usr/local\" {} var { atime = true; } }' "
+	    "'root { \"usr/local\" {} var { atime = true; } }' "
 	    "> c1/foundations/r1.conf"));
 	f = ask("r1");
 	CHECK(zfake_local(ds("r1"), "shtetl:stall") == NULL &&
@@ -559,7 +559,7 @@ main(void)
 	 * built; a -pkg version with its version's commit
 	 */
 	CHECK(sh("printf '%s\\n' 'commands { one = \"echo 0\"; }' "
-	    "'pkg = [ \"c\" ];' 'datasets { new {} }' > c1/common/c7.conf"));
+	    "'pkg = [ \"c\" ];' 'root { new {} }' > c1/common/c7.conf"));
 	f = sh_foundation_find(&fs, &nfs, FROOT, "r7");
 	(void) snprintf(snap, sizeof (snap), "%s@%s", ds("r7"), f->f_newest);
 	(void) snprintf(oid, sizeof (oid), "%s", user(snap, "shtetl:commit"));

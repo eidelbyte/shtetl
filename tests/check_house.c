@@ -435,7 +435,7 @@ lay(const char *vn)
 	/* pkg as show writes it in a shaken recipe, an object */
 	(void) scratch_write(rel, "src_branch = \"releng/15.1\";\n"
 	    "pkg { tmux = true; }\n"
-	    "datasets { \"usr/local\" {} }\n"
+	    "root { \"usr/local\" { compression = \"zstd\"; } }\n"
 	    "commands { base = \"echo base\"; }\n");
 	/* and the tree it was made in: what the chroot lends resolv.conf to */
 	(void) snprintf(rel, sizeof (rel), "containers/%s/etc/motd", vn);
@@ -506,8 +506,9 @@ make(const char *name)
 }
 
 /*
- * Family NS (m5-nest, plan 7.5): nginx gives www; apache requires it
- * and nests its own www/apache in it; php requires it and has no data.
+ * Family NS (m5-nest, plan 7.5; m5-syntax): nginx gives www; apache
+ * requires it and places its own apache in it, at www/apache, with
+ * apache/cache below that; php requires it and has no data.
  */
 static void
 test_nest(void)
@@ -517,23 +518,27 @@ test_nest(void)
 	struct stat st;
 
 	(void) scratch_write("config/containers/nginx.conf",
-	    "datasets { www {} }\ncommands { site = \"echo nginx\"; }\n");
+	    "data { www {} }\ncommands { site = \"echo nginx\"; }\n");
 	(void) scratch_write("config/containers/apache.conf",
-	    "requires { nginx { datasets = [ \"www\" ]; } }\n"
-	    "datasets { \"www/apache\" {} }\n"
+	    "requires { nginx = [ \"www\" ]; }\n"
+	    "data { apache { in = \"nginx:www\"; } \"apache/cache\" {} }\n"
 	    "commands { site = \"echo apache\"; }\n");
 	(void) scratch_write("config/containers/php.conf",
-	    "requires { nginx { datasets = [ \"www\" ]; } }\n");
+	    "requires { nginx = [ \"www\" ]; }\n");
 	(void) scratch_write("config/containers/lost.conf",
-	    "requires { nginx { datasets = [ \"logs\" ]; } }\n");
+	    "requires { nginx = [ \"logs\" ]; }\n");
 	(void) scratch_write("config/containers/ghost.conf", "\n");
 	(void) scratch_write("config/containers/haunt.conf",
-	    "requires { ghost { datasets = [ \"www\" ]; } }\n");
+	    "requires { ghost = [ \"www\" ]; }\n");
 	(void) scratch_write("config/containers/hollow.conf",
-	    "requires { apache { datasets = [ \"www\" ]; } }\n");
+	    "requires { apache = [ \"www\" ]; }\n");
 	(void) scratch_write("config/containers/twice.conf",
-	    "requires { nginx { datasets = [ \"www\" ]; } }\n"
-	    "datasets { www {} }\n");
+	    "requires { nginx = [ \"www\" ]; }\n"
+	    "data { www {} }\n");
+	(void) scratch_write("config/containers/inver.conf",
+	    "data { var {} }\n");
+	(void) scratch_write("config/containers/noroot.conf",
+	    "root { nope { atime = \"off\"; } }\n");
 	env.he_idle = idle_next;
 	fresh();
 	CHECK(is(make("nginx"), "house nginx active 15.1-releng-T-nginx\n"));
@@ -557,21 +562,40 @@ test_nest(void)
 	CHECK(is(make("haunt"), "house nginx active 15.1-releng-T-nginx\n") &&
 	    is(cap_text(&sys), "house haunt: datasets: requires.ghost: www: "
 	    "no such dataset\n") && !there(RUN "/data/haunt"));
+	/*
+	 * NS20: a data entry the version has; NS21: a root entry it
+	 * lacks: refused before data/H is made
+	 */
+	cap_reset(&sys);
+	CHECK(is(make("inver"), "house nginx active 15.1-releng-T-nginx\n") &&
+	    is(cap_text(&sys), "house inver: datasets: data.var: in the "
+	    "version\n") && !there(RUN "/data/inver") &&
+	    !there(RC "/15.1-releng-T-inver"));
+	cap_reset(&sys);
+	CHECK(is(make("noroot"), "house nginx active 15.1-releng-T-nginx\n") &&
+	    is(cap_text(&sys), "house noroot: datasets: root.nope: no such "
+	    "dataset\n") && !there(RUN "/data/noroot"));
 
 	/*
-	 * NS2: apache's www/apache below its placeholder www, shtetl:in
-	 * nginx; nothing of it below data/nginx but the view's directory
+	 * NS17: apache's dataset data/apache/apache, no placeholder above
+	 * it, shtetl:in nginx and shtetl:at www; NS18: apache/cache below
+	 * it, both inherited; nothing below data/nginx but the directory
 	 */
 	(void) unlink(scratch_path("fake.log"));
 	cap_reset(&sys);
 	CHECK(is(make("apache"), "house apache active 15.1-releng-T-apache\n"
 	    "house nginx active 15.1-releng-T-nginx\n") &&
 	    is(cap_text(&sys), ""));
-	CHECK(is(native(RUN "/data/apache/www", "canmount"), "off") &&
-	    is(native(RUN "/data/apache/www/apache", "canmount"), "noauto") &&
-	    is(zfake_local(RUN "/data/apache/www/apache", "shtetl:in"),
-	    "nginx") && zfake_local(RUN "/data/apache/www", "shtetl:in") ==
-	    NULL && !there(RUN "/data/nginx/www/apache"));
+	CHECK(is(native(RUN "/data/apache/apache", "canmount"), "noauto") &&
+	    is(zfake_local(RUN "/data/apache/apache", "shtetl:in"), "nginx") &&
+	    is(zfake_local(RUN "/data/apache/apache", "shtetl:at"), "www") &&
+	    !there(RUN "/data/apache/www") &&
+	    !there(RUN "/data/nginx/www/apache"));
+	CHECK(is(native(RUN "/data/apache/apache/cache", "canmount"),
+	    "noauto") &&
+	    zfake_local(RUN "/data/apache/apache/cache", "shtetl:at") == NULL &&
+	    is(user(RUN "/data/apache/apache/cache", "shtetl:at"), "www") &&
+	    is(user(RUN "/data/apache/apache/cache", "shtetl:in"), "nginx"));
 	(void) snprintf(path, sizeof (path), "%s/nginx/www/apache", owns);
 	CHECK(stat(path, &st) == 0 && S_ISDIR(st.st_mode));
 	/*
@@ -581,7 +605,7 @@ test_nest(void)
 	(void) snprintf(l[0], sizeof (l[0]), "mount -t nullfs -o ro "
 	    "%s/nginx/www %s/15.1-releng-T-apache/www\n", owns, conts);
 	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs "
-	    "%s/apache/www/apache %s/15.1-releng-T-apache/www/apache\n", owns,
+	    "%s/apache/apache %s/15.1-releng-T-apache/www/apache\n", owns,
 	    conts);
 	(void) snprintf(l[2], sizeof (l[2]), "umount "
 	    "%s/15.1-releng-T-apache/www/apache\n", conts);
@@ -594,11 +618,15 @@ test_nest(void)
 	v[4] = l[3];
 	v[5] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
-	/* NS4: its jail's views, in path order, the directory in nginx's */
+	/*
+	 * NS4, NS18: its jail's views, in path order, the directory in
+	 * nginx's, cache's in its own
+	 */
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
-	    "%s/apache/www nullfs ro 0 0\";\n\tmount += \"%s/apache/www/apache "
-	    "%s/apache/www/apache nullfs rw 0 0\";\n}\n", owns, conts, owns,
-	    conts);
+	    "%s/apache/www nullfs ro 0 0\";\n\tmount += \"%s/apache/apache "
+	    "%s/apache/www/apache nullfs rw 0 0\";\n\tmount += "
+	    "\"%s/apache/apache/cache %s/apache/www/apache/cache nullfs rw 0 "
+	    "0\";\n}\n", owns, conts, owns, conts, owns, conts);
 	CHECK(ends(block("apache"), want));
 	CHECK(stat(scratch_path("containers/apache/www"), &st) == 0 &&
 	    S_ISDIR(st.st_mode) &&
@@ -621,9 +649,10 @@ test_nest(void)
 	CHECK(in_order(slurp("fake.log"), v));
 	CHECK(times(slurp("logs/nginx.log"), "# restart\n") == 1);
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
-	    "%s/nginx/www nullfs rw 0 0\";\n\tmount += \"%s/apache/www/apache "
-	    "%s/nginx/www/apache nullfs ro 0 0\";\n}\n", owns, conts, owns,
-	    conts);
+	    "%s/nginx/www nullfs rw 0 0\";\n\tmount += \"%s/apache/apache "
+	    "%s/nginx/www/apache nullfs ro 0 0\";\n\tmount += "
+	    "\"%s/apache/apache/cache %s/nginx/www/apache/cache nullfs ro 0 "
+	    "0\";\n}\n", owns, conts, owns, conts, owns, conts);
 	CHECK(ends(block("nginx"), want));
 
 	/* NS6: php sees nginx's www and apache's in it; no one restarted */
@@ -632,9 +661,10 @@ test_nest(void)
 	    "house nginx active 15.1-releng-T-nginx\n"
 	    "house php active 15.1-releng-T-php\n") && is(cap_text(&sys), ""));
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
-	    "%s/php/www nullfs ro 0 0\";\n\tmount += \"%s/apache/www/apache "
-	    "%s/php/www/apache nullfs ro 0 0\";\n}\n", owns, conts, owns,
-	    conts);
+	    "%s/php/www nullfs ro 0 0\";\n\tmount += \"%s/apache/apache "
+	    "%s/php/www/apache nullfs ro 0 0\";\n\tmount += "
+	    "\"%s/apache/apache/cache %s/php/www/apache/cache nullfs ro 0 "
+	    "0\";\n}\n", owns, conts, owns, conts, owns, conts);
 	CHECK(ends(block("php"), want));
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, " -r ") == NULL &&
@@ -660,7 +690,8 @@ test_nest(void)
 	 * start mounts what its views come from, whosever it is
 	 */
 	CHECK(sh_zfs_unmount(z, RUN "/data/nginx/www", &c.c_err) == 0 &&
-	    sh_zfs_unmount(z, RUN "/data/apache/www/apache", &c.c_err) == 0);
+	    sh_zfs_unmount(z, RUN "/data/apache/apache/cache", &c.c_err) == 0 &&
+	    sh_zfs_unmount(z, RUN "/data/apache/apache", &c.c_err) == 0);
 	cap_reset(&sys);
 	restart();
 	CHECK(is(settle(), "house apache active 15.1-releng-T-apache\n"
@@ -669,10 +700,10 @@ test_nest(void)
 	(void) snprintf(want, sizeof (want), "%s/nginx/www", owns);
 	CHECK(sh_zfs_mounted(z, RUN "/data/nginx/www", path, sizeof (path),
 	    &c.c_err) == 1 && is(path, want));
-	(void) snprintf(want, sizeof (want), "%s/apache/www/apache", owns);
-	CHECK(sh_zfs_mounted(z, RUN "/data/apache/www/apache", path,
+	(void) snprintf(want, sizeof (want), "%s/apache/apache", owns);
+	CHECK(sh_zfs_mounted(z, RUN "/data/apache/apache", path,
 	    sizeof (path), &c.c_err) == 1 && is(path, want));
-	CHECK(strstr(block("php"), "/apache/www/apache ") != NULL);
+	CHECK(strstr(block("php"), "/apache/apache ") != NULL);
 	env.he_idle = idle_none;
 }
 
@@ -692,7 +723,8 @@ main(void)
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
 	(void) scratch_write("config/containers/web.conf",
 	    "ver = \"<16\";\npkg = [ \"nginx\" ];\n"
-	    "datasets { www { compression = \"lz4\"; } }\n"
+	    "root { var { atime = \"off\"; } }\n"
+	    "data { www { compression = \"lz4\"; } }\n"
 	    "commands { site = \"echo web\"; }\n"
 	    "jailconf = \"allow.raw_sockets;\";\n");
 	/*
@@ -700,7 +732,7 @@ main(void)
 	 * given before srv
 	 */
 	(void) scratch_write("config/containers/app.conf",
-	    "pkg = [ \"x\" ];\ndatasets { \"var/db/x\" {} \"srv/x\" {} "
+	    "pkg = [ \"x\" ];\ndata { \"var/db/x\" {} \"srv/x\" {} "
 	    "srv { compression = \"lz4\"; } }\n");
 	/* V5: no package of its own: tmux, its only one, the foundation's */
 	(void) scratch_write("config/containers/bare.conf",
@@ -753,6 +785,9 @@ main(void)
 	CHECK(is(native(RC "/" VWEB, "canmount"), "noauto") &&
 	    is(native(RC "/" VWEB "/usr", "canmount"), "off") &&
 	    is(native(RC "/" VWEB "/usr/local", "canmount"), "noauto"));
+	/* NS21: the root's properties, the foundation's and the house's */
+	CHECK(is(zfake_local(RC "/" VWEB "/usr/local", "compression"),
+	    "zstd") && is(zfake_local(RC "/" VWEB "/var", "atime"), "off"));
 	/*
 	 * H5, Y2: its own dataset below data/web, outside the version, the
 	 * recipe's properties, canmount noauto, mounted on the host; data/web

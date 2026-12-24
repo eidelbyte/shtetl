@@ -87,17 +87,17 @@ test_recipes(void)
 	static const char *const ex[] = {
 		"shtetl.conf",
 		"pkg = [ \"sudo\", \"tmux\" ];\n"
-		"datasets { tmp {} var {} \"usr/local\" {} }\n",
+		"root { tmp {} var {} \"usr/local\" {} }\n",
 		"common/web.conf",
 		"ver = \">=15\";\n"
 		"pkg = [ \"apache24\", \"py311-certbot\" ];\n"
-		"datasets { www { exec = false; compression = \"lz4\"; } }\n"
+		"root { www { exec = false; compression = \"lz4\"; } }\n"
 		"commands { certbot = \"sysrc certbot_enable=YES\"; }\n",
 		"containers/nginx.conf",
 		"import = [ \"common/web.conf\" ];\n"
 		"ver = \"<16\";\n"
 		"pkg { nginx = true; }\n"
-		"datasets { www { compression = \"zstd\"; } }\n"
+		"root { www { compression = \"zstd\"; } }\n"
 		"commands { \"c.d\" = \"x\"; }\n",
 		"foundations/f.conf",
 		"src_branch = \"main\";\n"
@@ -107,7 +107,7 @@ test_recipes(void)
 		NULL
 	};
 	static const char *const em[] = {
-		"systems/e.conf", "pkg {}\ndatasets {}\n",
+		"systems/e.conf", "pkg {}\nroot {}\n",
 		NULL
 	};
 
@@ -143,7 +143,7 @@ test_recipes(void)
 	/* CW6: a collection written empty */
 	show(mkroot("em", em), "systems/e");
 	CHECK(has("\npkg {}\n"));
-	CHECK(has("\ndatasets {}\n"));
+	CHECK(has("\nroot {}\n"));
 }
 
 /* CW3, CW4: escapes and heredocs come back as they went. */

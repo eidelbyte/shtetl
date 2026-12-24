@@ -164,11 +164,13 @@ house by `shtetl:house` and its foundation version by `origin`.
 
 A house's own data lives below data, not in its versions (ruled
 2026-12-22, 18, Q-R4; PROPOSAL, the names and the mountpoint). Own
-data means the datasets that a house's recipe gives and its
-foundation does not have, such as nginx's www. Each house has one
-place there, data/<house>, which is a placeholder. Below it there is
-one dataset for each of the house's own datasets, at the path that
-its recipe gives, with placeholders for the directories between.
+data means the datasets that a house's recipe gives in `data`, such
+as nginx's www; a path the version has as a dataset is refused there,
+since the version's own datasets are `root`'s (ruled 2026-12-23, 18,
+Q-S1). Each house has one place there, data/<house>, which is a
+placeholder. Below it there is one dataset for each of the house's
+own datasets, at the key its recipe gives, with placeholders for the
+directories between.
 They are made in path order, a parent before its children, as a
 foundation's are (ruled 2026-12-23, 18).
 These datasets belong to no version. A roll never copies them, the
@@ -242,7 +244,7 @@ The roll, in order:
 As built (m3-roll): the head is made and mounted before step 1, after
 the recipe is read, so a roll that fails or stops anywhere finds it
 to put back; a first roll makes the foundation's dataset with the
-site's lake properties and the recipe's datasets, a parent the recipe
+site's lake properties and the recipe's root datasets, a parent the recipe
 does not give a placeholder, canmount off. The version's name comes
 from src_branch, and for main from REVISION; ver is held to the
 branch before the checkout and to REVISION after it.
@@ -333,8 +335,12 @@ the last, its create or update snapshot, which holds the last
 replayed save, and then, while it is active, its saves and pkg
 upgrades.
 
-Datasets a house has and its foundation does not (a recipe's `www`)
-are the house's own data. Since the ruling of 2026-12-22 (18, Q-R4),
+The datasets a house's recipe gives in `data` (a recipe's `www`) are
+the house's own data. A container's `root` gives only properties, to
+datasets of the version: each version the house makes is given them
+on its clones, at the create and at each roll, before the roll's
+derivations (ruled 2026-12-23, 18, Q-S1), since a clone takes none of
+its origin's own properties. Since the ruling of 2026-12-22 (18, Q-R4),
 they live below data/<house>, outside every version (section 4), and
 each of them keeps a single line of snapshots for the life of the
 house. Every snapshot that shtetl takes of the active version also
@@ -591,15 +597,18 @@ pluggable interface, worked out at the very end (ruled; M7).
 ### 7.5 Data one container shares with another
 
 This section is the ruling of 2026-12-22 (18, Q-R4) in outline, and
-PROPOSAL in its details, which m5-nest is to build. The author's
-example is nginx and apache. nginx's recipe has the dataset www.
-apache requires nginx as a container and nginx's www as a dataset,
-and it has its own dataset www/apache.
+PROPOSAL in its details, which m5-nest built; its syntax and naming
+are those of the ruling of 2026-12-23 (18, Q-S1), which m5-syntax
+built. The author's example is nginx and apache. nginx's recipe has
+the dataset www in its data. apache requires nginx as a container and
+nginx's www as a dataset, and it has its own dataset apache, placed
+in nginx's www.
 
-The language gains a way to require another container's datasets:
-`requires { nginx { datasets = [ "www" ]; } }`. The list form,
+A container requires another container's datasets by listing them:
+`requires { nginx = [ "www" ]; }`. The list form of the key,
 `requires = [ "nginx" ];`, keeps its meaning, which is a container and
-none of its data. A container sees each dataset it requires
+none of its data, and so does `nginx = true`. The lists that two files
+give for one container are their union. A container sees each dataset it requires
 read-only, at the path that the dataset has in its owner's jail. A
 required dataset that the other house does not have on the run, or
 has only as a placeholder there, is refused when the container is
@@ -608,13 +617,21 @@ and at every start. As built, this check reads the run's
 datasets and not the other recipe, because the run is authoritative
 and the other house may have been made from an older recipe.
 
-An own dataset whose path lies below a dataset that its house
-requires is nested in that dataset. apache's www/apache is nested in
-nginx's www. In ZFS it is not nested: it is data/apache/www/apache,
-with data/apache/www a placeholder, beside data/nginx/www. It
-carries shtetl:in, the name of the house it is nested in, so that
-nginx's start can find it among the run's data without reading
-apache's recipe. So no walk
+An own dataset given `in = "O:D"` is placed in the dataset D of the
+house O, which its house requires: `apache { in = "nginx:www"; }` is
+nested in nginx's www, at www/apache in the jails. In ZFS it is not
+nested: it is data/apache/apache, beside data/nginx/www, with no
+placeholder above it but data/apache. It carries shtetl:in, the name
+of the house it is placed in, and shtetl:at, the path of that house's
+dataset in a jail, read from the run when the house is made, so that
+nginx's start finds it among the run's data, and knows its path in a
+jail, without reading apache's recipe. The datasets below it,
+apache/cache, inherit both, and are seen at www/apache/cache. The
+merged recipe is refused when `in` names a dataset it does not
+require, when an `in` is on a dataset below another of the data, and
+when a dataset of the data with no `in`, of its own or above it, lies
+below a required dataset, since it would sit in nginx's www where
+nginx cannot see it. So no walk
 of nginx's datasets reaches apache's, no property of nginx's www is
 inherited by apache's, and a rollback of either one touches only that
 one. The nesting exists only in the jails' views.

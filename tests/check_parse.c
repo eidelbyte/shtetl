@@ -319,7 +319,7 @@ test_files(void)
 	/* CP22: every node and key of a parsed file is from that file */
 	cap_reset(&c);
 	n = sh_parse_file(scratch_write("x.conf",
-	    "pkg = [ \"a\", \"b\" ];\ndatasets { www { exec = false; } }\n"),
+	    "pkg = [ \"a\", \"b\" ];\nroot { www { exec = false; } }\n"),
 	    name, &c.c_err);
 	CHECK(n != NULL);
 	CHECK(c.c_err.se_count == 0);
@@ -331,7 +331,7 @@ test_files(void)
 	o = get(n, "pkg", SH_ARRAY);
 	for (i = 0; i < o->sn_arr.ar_n; i++)
 		CHECK(o->sn_arr.ar_v[i]->sn_from == name);
-	o = get(get(n, "datasets", SH_OBJECT), "www", SH_OBJECT);
+	o = get(get(n, "root", SH_OBJECT), "www", SH_OBJECT);
 	CHECK(o->sn_from == name);
 	CHECK(o->sn_obj.ob_v[0].pr_from == name);
 	CHECK(o->sn_obj.ob_v[0].pr_val->sn_from == name);
