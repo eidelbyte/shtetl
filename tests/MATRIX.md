@@ -193,7 +193,7 @@ over the fake on a socket listened on before the fork.
 | D1 | status | the spaces on standard output, nothing on standard error, 0 | tests/check_daemon.c |
 | D2 | no verb | the usage on standard error, 2 | tests/check_daemon.c |
 | D3 | an unknown verb | "shtetl: V: unknown command" and the usage, 2 | tests/check_daemon.c |
-| D4 | status with a word more | the usage, 2 | tests/check_daemon.c |
+| D4 | retired 2026-12-23 (status takes a NAME, m7-status; ST3 to ST5) | | retired |
 | D5 | a second daemon while one runs | "already running" | tests/check_daemon.c |
 | D6 | a request in two writes, the header cut | answered whole: out, err, exit, nothing after | tests/check_daemon.c |
 | D7 | a client that asks and leaves | the next answered | tests/check_daemon.c |
@@ -1536,4 +1536,56 @@ directory {the nested one, a third, a chain, busy, failed}.
 | NS33 | shtetl restore H V --stop-nested | taken; any other third word refused with the usage | tests/check_daemon.c |
 | NS34 | the box: s2app reverted to before www/php existed | refused without the flag, both jails up; with it, s2php's jail stopped and started around the revert, both views there after | tests/box/build.sh (m5-box) |
 | NS35 | the nested house failed, no jail | not counted: the revert goes ahead without the flag, and the house's next start makes the directory again | tests/check_hroll.c test_hold |
+
+## Family ST: status (m7-status)
+
+Plan 7.4, 7.2 and 8.1, as ruled on 2026-12-23 (plan 18). `shtetl
+status` shows each actor's state and the step under way, a stall's
+step and reason, and the beam's failures; these are built, and their
+cells are D1, A8, F5, F13, F14, H15, O15, B23 and P22. What this
+family adds: a NAME, the foundation versions each house has queued,
+and the beam's lag. Dimensions: the words (none, a house's name, a
+foundation's, a name of neither, an invalid name, two words); a
+house's queue (newer versions of its foundation on the run, none, one
+its ver refuses, one not arrived, the one a roll is on, a version that
+is a clone of none, no active version, its recipe refused now); the
+beam (converging with a pass whose streams bring one version's
+datasets or several versions, after a failed convergence, converged).
+Syslog stays as ruled on 2026-10-20, errors alone, one line each;
+nothing here adds a line to it.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| ST1 | status H, a house | H's lines alone, its state and its queue; no space, no other house or foundation, no beam; 0 | tests/check_daemon.c |
+| ST2 | status F, a foundation | F's line alone; 0 | tests/check_daemon.c |
+| ST3 | status N, neither | "shtetl: N: no such house or foundation", 1, nothing on standard output | tests/check_daemon.c |
+| ST4 | status N, an invalid name | "shtetl: N: invalid name: WHY", 1 | tests/check_daemon.c |
+| ST5 | status with two words | the usage, 2 | tests/check_daemon.c |
+| ST6 | a house frozen, two newer versions of its foundation on the run | after its state line, "house H queued V1 V2", the foundation versions by their snapshots' names, oldest first | tests/check_hroll.c |
+| ST7 | a newer version its ver refuses; one with no shtetl:kind, not arrived | neither listed, as the queue takes neither (plan 7.2) | tests/check_hroll.c |
+| ST8 | a house rolling onto V1, V2 after it | "house H queued V2": the version the roll is on is not queued | tests/check_hroll.c |
+| ST9 | none newer; a version that is a clone of none (a hand's); a house being made, with no active version | no queued line | tests/check_hroll.c |
+| ST10 | the house's recipe refused now (zconfig changed) | its state line; "shtetl: house H: queued: WHY" on standard error; every other line printed; 1 | tests/check_daemon.c |
+| ST11 | the beam converging | "beam converging STEP, N versions left": N the versions the stream under way and those after it bring, a version a top's snapshot, a foundation's version or a container version's snapshot, counted once whatever number of datasets it holds; a stream that resumes or clones counted by its top | tests/check_beam.c |
+| ST12 | after a convergence that failed | the "beam failing WHY" lines, then "beam retrying at HH:MM", the local time its timer is set for | tests/check_beam.c |
+| ST13 | converged | "beam converged", nothing more | tests/check_beam.c |
+
+## Family SC: the scheduled roll (m7-clock)
+
+Plan 2 rule 4 and 9, as ruled on 2026-12-23 (plan 18): shtetl has no
+clock, and a foundation's schedule is a line the person writes in the
+host's crontab, `shtetl roll F --scheduled`. Dimensions: the name (an
+idle foundation, a stalled one, a rolling or waiting one, a name with
+no foundation yet, a house); the words (the flag, another word in its
+place, a word more).
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| SC1 | shtetl roll F --scheduled, F idle | the roll asked, as shtetl roll F asks it; the reply at once, empty; 0 | tests/check_daemon.c |
+| SC2 | F stalled | "shtetl: F: stalled", 1; shtetl:stall kept, nothing asked of the builder | tests/check_daemon.c |
+| SC3 | F rolling or waiting its turn | "shtetl: F: rolling", 1, as without the flag | tests/check_daemon.c |
+| SC4 | a name with no foundation and no house | a first roll asked, as shtetl roll F asks one | tests/check_daemon.c |
+| SC5 | H, a house | "shtetl: H: no such foundation", 1; nothing asked of the house | tests/check_daemon.c |
+| SC6 | another word in the flag's place; a word more | the usage, 2 | tests/check_daemon.c |
+| SC7 | docs/configuration.md | the crontab line shown with the foundation's recipe | by reading |
 
