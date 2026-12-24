@@ -532,7 +532,8 @@ rolls() {
 # made, started, upgraded, rolled nor restored; "" when it is not there.
 house_settled() {	# [NAME]
 	while :; do
-		_l=$("$SH" status 2>&1 | grep "^house ${1:-$J} ")
+		_l=$("$SH" status 2>&1 | grep "^house ${1:-$J} " |
+		    grep -v "^house ${1:-$J} queued ")
 		case $_l in
 		*" creating "*|*" starting "*|*" upgrading "*|*" rolling "*|\
 		*" restoring "*)
@@ -878,7 +879,8 @@ attend() {
 at_picker() {
 	_i=0
 	while [ $_i -lt 240 ]; do
-		_l=$("$SH" status 2>&1 | grep "^house $J2 ")
+		_l=$("$SH" status 2>&1 | grep "^house $J2 " |
+		    grep -v "^house $J2 queued ")
 		case $_l in
 		*" rolling picker")
 			if tm capture-pane -p -t roll |
@@ -906,7 +908,8 @@ at_picker() {
 attended_end() {
 	_i=0
 	while [ $_i -lt 240 ]; do
-		_l=$("$SH" status 2>&1 | grep "^house $J2 ")
+		_l=$("$SH" status 2>&1 | grep "^house $J2 " |
+		    grep -v "^house $J2 queued ")
 		case $_l in
 		*" rolling picker")
 			if [ $_i -eq 12 ]; then
@@ -975,7 +978,8 @@ held_seen() {
 			sleep 0.5
 			;;
 		*)
-			echo "$_l" | grep "^house $J3 "
+			echo "$_l" | grep "^house $J3 " |
+			    grep -v "^house $J3 queued "
 			return 1
 			;;
 		esac

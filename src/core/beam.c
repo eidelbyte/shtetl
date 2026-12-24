@@ -37,6 +37,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "core/beam.h"
 #include "core/err.h"
@@ -125,6 +126,7 @@ struct sh_beam {
 	struct bfails		b_now;		/* this convergence's */
 	struct bfails		b_last;		/* the last one's */
 	long			b_wait;		/* ms to the next */
+	time_t			b_due;		/* the next, by the clock */
 	struct bstream		*b_pass;
 	struct bstream		**b_tail;
 	struct bstream		*b_cur;		/* the stream under way */
@@ -1014,6 +1016,7 @@ beam_end(struct sh_beam *b)
 		beam_go(b);
 		return;
 	}
+	b->b_due = time(NULL) + (b->b_wait + 999) / 1000;
 	EV_SET(&ev, (uintptr_t)b, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0,
 	    b->b_wait, b);
 	(void) kevent(env->be_kq, &ev, 1, NULL, 0, NULL);
@@ -1234,18 +1237,52 @@ sh_beam_timer(struct sh_beam *b)
 		beam_go(b);
 }
 
+/*
+ * The version stream T brings: its top's key and its snapshot's name,
+ * "foundations/g@v1"; a clone or a resume, its top's key alone.
+ */
+static char *
+version(const struct bstream *t)
+{
+	return (join(t->bt_key, t->bt_snap != NULL ? strchr(t->bt_snap,
+	    '@') : "", ""));
+}
+
 void
 sh_beam_status(const struct sh_beam *b, FILE *out)
 {
-	size_t i;
+	const struct bstream *t;
+	struct tm tm;
+	char at[8], **v = NULL, *s;
+	size_t i, n = 0;
 
-	if (b->b_busy)
-		(void) fprintf(out, "beam converging %s\n",
-		    sh_job_step(&b->b_job));
-	for (i = 0; !b->b_busy && i < b->b_last.bl_n; i++)
+	if (b->b_busy) {
+		/* the stream under way's version and those after it */
+		for (t = b->b_cur; t != NULL; t = t->bt_next) {
+			s = version(t);
+			if (listed(v, n, s)) {
+				free(s);
+				continue;
+			}
+			v = sh_realloc(v, (n + 1) * sizeof (*v));
+			v[n++] = s;
+		}
+		(void) fprintf(out, "beam converging %s, %zu version%s left\n",
+		    sh_job_step(&b->b_job), n, n == 1 ? "" : "s");
+		for (i = 0; i < n; i++)
+			free(v[i]);
+		free(v);
+		return;
+	}
+	for (i = 0; i < b->b_last.bl_n; i++)
 		(void) fprintf(out, "beam failing %s\n", b->b_last.bl_why[i]);
-	if (!b->b_busy && b->b_last.bl_n == 0)
+	if (b->b_last.bl_n == 0) {
 		(void) fprintf(out, "beam converged\n");
+		return;
+	}
+	(void) strftime(at, sizeof (at), "%H:%M", localtime_r(&b->b_due,
+	    &tm));
+	(void) fprintf(out, "beam retrying at %s\n", at);
 }
 
 void

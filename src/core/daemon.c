@@ -89,7 +89,7 @@ static const char usage[] =
 	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
-	"       shtetl status\n";
+	"       shtetl status [NAME]\n";
 
 /* The house NAME, or NULL. */
 static struct sh_house *
@@ -134,32 +134,62 @@ mounted(struct daemon *d, enum sh_space sp, char *path, size_t len,
 	return (r == 1 ? 0 : -1);
 }
 
-/* shtetl status */
+/*
+ * shtetl status [NAME]: the spaces, each foundation, each house and its
+ * queue, and the beam; with NAME, the foundation's or the house's lines
+ * alone. A queue that cannot be read is said, and the rest shown: 1.
+ */
 static int
 act_status(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
 {
-	size_t f;
-	int i;
+	const char *name = argc == 2 ? argv[1] : NULL, *why;
+	struct sh_house *h = NULL;
+	char config[1024];
+	size_t f, n = 0;
+	int i, ok, r;
 
-	(void) argv;
-	if (argc != 1) {
+	if (argc > 2) {
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
-	for (i = 0; i < SH_SP_N; i++) {
+	if (name != NULL && (why = sh_syn_name(name)) != NULL) {
+		sh_errf(e, "%s: invalid name: %s", name, why);
+		return (1);
+	}
+	for (i = 0; name == NULL && i < SH_SP_N; i++) {
 		if (d->d_sp.ss_root[i] != NULL)
 			(void) fprintf(out, "space %s %s\n",
 			    sh_space_name((enum sh_space)i),
 			    d->d_sp.ss_root[i]);
 	}
-	for (f = 0; f < d->d_nfound; f++)
-		sh_foundation_status(d->d_found[f], out);
-	for (f = 0; f < d->d_nhouses; f++)
+	for (f = 0; f < d->d_nfound; f++) {
+		if (name == NULL || strcmp(d->d_found[f]->f_name, name) == 0) {
+			sh_foundation_status(d->d_found[f], out);
+			n++;
+		}
+	}
+	if (name != NULL)
+		h = house_named(d, name);
+	/* the queues read from zconfig, as the queue reads them (plan 7.2) */
+	ok = (name == NULL ? d->d_nhouses == 0 : h == NULL) ||
+	    mounted(d, SH_SP_CONFIG, config, sizeof (config), e) == 0;
+	r = !ok;
+	for (f = 0; f < d->d_nhouses; f++) {
+		if (name != NULL && d->d_houses[f] != h)
+			continue;
 		sh_house_status(d->d_houses[f], out);
-	if (d->d_beam != NULL)
+		if (ok && sh_house_queued(d->d_houses[f], config, out, e) != 0)
+			r = 1;
+		n++;
+	}
+	if (name == NULL && d->d_beam != NULL)
 		sh_beam_status(d->d_beam, out);
-	return (0);
+	if (name != NULL && n == 0) {
+		sh_errf(e, "%s: no such house or foundation", name);
+		r = 1;
+	}
+	return (r);
 }
 
 static void watch(struct daemon *, struct conn *, int, int);

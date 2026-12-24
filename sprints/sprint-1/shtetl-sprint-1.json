@@ -1079,8 +1079,8 @@
     ],
     "provides": "shtetl status showing every actor's state, step under way, queue and stall; every tell in syslog.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": "2026-12-23: ruled (plan 18): the beam's lag is the number of versions it has left to copy while it converges, and after a failed convergence when it tries again. Syslog stays as the 2026-10-20 rulings have it, errors only, one line each, which is built; the description's every message logged to syslog is superseded by them."
+    "completed": "testing",
+    "note": "2026-12-23: ruled (plan 18): the beam's lag is the number of versions it has left to copy while it converges, and after a failed convergence when it tries again. Syslog stays as the 2026-10-20 rulings have it, errors only, one line each, which is built; the description's every message logged to syslog is superseded by them. 2026-12-23: built on the mac (issue-docs/m7-status.md): status NAME; a house's queue, house H queued V1 V2, after the version a roll is on or the active version's origin, one walk with the queue's (waiting()); the beam's lag, beam converging STEP, N versions left, and beam retrying at HH:MM after a failure; syslog unchanged, errors alone, as ruled 2026-10-20. ST1 - ST13 pass in check_daemon, check_hroll and check_beam; make check, gate and xcheck pass; the box's status reads skip the queue line, a box run owed."
   },
   "m7-notifier": {
     "description": "The notifier (plan 7.4, ruled \"a pluggable interface\", worked out at the very end): an actor told of every stall, handing it to whatever the site plugs in. What a plug-in is (a program run with the stall on its standard input is the recommendation) is asked of the author when this issue starts. Verify: make check.",

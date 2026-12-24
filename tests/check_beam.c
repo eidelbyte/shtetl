@@ -158,6 +158,33 @@ again(void)
 	return (settle());
 }
 
+/*
+ * ST12: ST, a status after a convergence that failed, its last line
+ * "beam retrying at HH:MM", the local time be_retry on, in whole
+ * seconds, as the wait after a first failure, or after any where the
+ * period is the retry; the second before it taken too, the clock having
+ * moved since the convergence's end: ST without it.
+ */
+static const char *
+retried(const char *st)
+{
+	static char rest[8192];
+	char want[2][40];
+	const char *l = st + strlen(st) - 1;
+	time_t t = time(NULL) + (env.be_retry + 999) / 1000;
+	struct tm tm;
+	int i;
+
+	for (i = 0; i < 2; i++, t--)
+		(void) strftime(want[i], sizeof (want[i]),
+		    "beam retrying at %H:%M\n", localtime_r(&t, &tm));
+	while (l > st && l[-1] != '\n')
+		l--;
+	CHECK(strcmp(l, want[0]) == 0 || strcmp(l, want[1]) == 0);
+	(void) snprintf(rest, sizeof (rest), "%.*s", (int)(l - st), st);
+	return (rest);
+}
+
 /* The lake and the run, marked, their skeleton made; the log marked. */
 static void
 fresh(void)
@@ -586,6 +613,7 @@ int
 main(void)
 {
 	struct timespec t0;
+	char last[512];
 	long ms;
 	int i;
 
@@ -629,11 +657,23 @@ main(void)
 	mark();
 	CHECK(is(again(), "beam converged\n") && is(since(), ""));
 
-	/* B2: later versions, oldest first, incrementals */
+	/*
+	 * B2: later versions, oldest first, incrementals; ST11: each
+	 * version counted once over its datasets' streams, the stream
+	 * under way's among them: two at the first, one at the last
+	 */
 	take(LF "/g", "v2", "update");
 	take(LF "/g", "v3", "update");
 	mark();
-	CHECK(is(again(), "beam converged\n"));
+	sh_beam_converge(b);
+	CHECK(is(status(), "beam converging send " LF "/g@v2, 2 versions "
+	    "left\n"));
+	while (strncmp(status(), "beam converging", 15) == 0) {
+		(void) snprintf(last, sizeof (last), "%s", status());
+		CHECK(one(20000));
+	}
+	CHECK(strstr(last, "@v3, 1 version left\n") != NULL);
+	CHECK(is(status(), "beam converged\n"));
 	CHECK(same(LF "/g@v3", RF "/g@v3") &&
 	    same(LF "/g/usr/local@v2", RF "/g/usr/local@v2"));
 	CHECK(before("# send " LF "/g@v2\n", "# send " LF "/g@v3\n"));
@@ -676,7 +716,7 @@ main(void)
 	take(LF "/g", "v5", "update");
 	zfake_cut_nth(2);
 	mark();
-	CHECK(is(again(), "beam failing send " LF "/g/usr@v5: zfake: "
+	CHECK(is(retried(again()), "beam failing send " LF "/g/usr@v5: zfake: "
 	    RF "/g/usr@v5: the stream broken off\n"));
 	CHECK(count("# failed: send " LF "/g/usr@v5: zfake: ") == 1 &&
 	    count("# arrived ") == 0);
@@ -684,7 +724,11 @@ main(void)
 	    there(RF "/g/usr/local@v5") && is(user(RF "/g@v5", "shtetl:kind"),
 	    "(unset)") && sh_zfs_resumable(z, RF "/g/usr", &c.c_err) == 1);
 	mark();
-	CHECK(is(again(), "beam converged\n") && count("# send ") == 0);
+	/* ST11: a resume counted by its top */
+	sh_beam_converge(b);
+	CHECK(is(status(), "beam converging resume " RF "/g/usr, 1 version "
+	    "left\n"));
+	CHECK(is(settle(), "beam converged\n") && count("# send ") == 0);
 	CHECK(before("# resume " RF "/g/usr\n", "# arrived " RF "/g@v5\n"));
 	CHECK(is(user(RF "/g@v5", "shtetl:kind"), "update") &&
 	    count("# arrived " RF "/g@v5\n") == 1);
@@ -705,7 +749,7 @@ main(void)
 	zfake_cut();
 	CHECK(strstr(again(), "the stream broken off") != NULL);
 	unsnap(LF "/g", "v6");
-	CHECK(is(again(), "beam failing resume " RF "/g: zfake: " LF
+	CHECK(is(retried(again()), "beam failing resume " RF "/g: zfake: " LF
 	    "/g@v6: no such snapshot\n"));
 	CHECK(sh_zfs_resumable(z, RF "/g", &c.c_err) == 1);
 	/*
@@ -727,7 +771,7 @@ main(void)
 	}
 	take(LF "/g", "v7", "update");
 	mark();
-	CHECK(is(again(), "beam failing send " LF "/g@v7: zfake: " RF
+	CHECK(is(retried(again()), "beam failing send " LF "/g@v7: zfake: " RF
 	    "/g: newest snapshot is not " LF "/g@v8's counterpart\n"));
 	CHECK(there(RF "/g/var@v7") && there(RF "/g@mine") &&
 	    count("# arrived ") == 0);
@@ -755,7 +799,7 @@ main(void)
 	take(LF "/g", "v3", "update");
 	mark();
 	cap_reset(&sys);
-	CHECK(is(again(), "beam failing send " LF "/g@v3: zfake: " RF
+	CHECK(is(retried(again()), "beam failing send " LF "/g@v3: zfake: " RF
 	    "/g: newest snapshot is not " LF "/g@v2's counterpart\n"));
 	CHECK(same(LF "/h@v2", RF "/h@v2") &&
 	    count("# arrived " RF "/h@v2\n") == 1 &&
@@ -772,7 +816,7 @@ main(void)
 	}
 	take(LF "/h", "v3", "update");
 	/* B23: a line for each failure */
-	CHECK(is(again(), "beam failing send " LF "/g@v3: zfake: " RF
+	CHECK(is(retried(again()), "beam failing send " LF "/g@v3: zfake: " RF
 	    "/g: newest snapshot is not " LF "/g@v2's counterpart\n"
 	    "beam failing send " LF "/h@v3: zfake: " RF
 	    "/h: newest snapshot is not " LF "/h@v2's counterpart\n"));
@@ -932,7 +976,7 @@ main(void)
 	cap_reset(&sys);
 	(void) clock_gettime(CLOCK_MONOTONIC, &t0);
 	b = sh_beam_start(&env);
-	CHECK(is(status(), "beam failing look: zfake: " RUN
+	CHECK(is(retried(status()), "beam failing look: zfake: " RUN
 	    ": no such filesystem\n"));
 	{
 		static const long least[] = { 50, 100, 200, 400, 400 };
@@ -1159,7 +1203,7 @@ main(void)
 	refuse = "tank/x: busy";
 	cap_reset(&sys);
 	mark();
-	CHECK(is(again(), "beam failing prune: tank/x: busy\n") &&
+	CHECK(is(retried(again()), "beam failing prune: tank/x: busy\n") &&
 	    prunes == 2);
 	CHECK(is(cap_text(&sys), "beam: prune: tank/x: busy\n") &&
 	    count("# failed: prune: tank/x: busy\n") == 1);

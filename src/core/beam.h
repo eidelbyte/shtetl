@@ -124,8 +124,12 @@ void sh_beam_restore(struct sh_beam *b, const char *top, const char *house,
 void sh_beam_timer(struct sh_beam *b);
 
 /*
- * B's status: "beam converging STEP", "beam converged", or a line
- * "beam failing WHY" for each failure of the last convergence.
+ * B's status: "beam converging STEP, N versions left", N the versions
+ * the stream under way and those after it in the pass bring, each a
+ * top's snapshot whatever number of datasets it holds; "beam
+ * converged"; or a line "beam failing WHY" for each failure of the
+ * last convergence, then "beam retrying at HH:MM", the local time its
+ * timer is set for (m7-status).
  */
 void sh_beam_status(const struct sh_beam *b, FILE *out);
 

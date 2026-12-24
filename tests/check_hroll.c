@@ -1260,6 +1260,59 @@ test_hold(void)
 	    times(slurp("logs/web.log"), "# views\n") == 1);
 }
 
+/* NAME's queue in status, "" for none. */
+static const char *
+queued(const char *name)
+{
+	static char *buf;
+	size_t len = 0;
+	FILE *f;
+
+	free(buf);
+	buf = NULL;
+	CHECK((f = open_memstream(&buf, &len)) != NULL);
+	cap_reset(&c);
+	CHECK(sh_house_queued(house(name), config, f, &c.c_err) == 0);
+	(void) fclose(f);
+	return (buf != NULL ? buf : "");
+}
+
+/*
+ * Family ST, a house's queue in status (m7-status): what the queue
+ * would take, oldest first, after the version a roll is on or else the
+ * active version's origin.
+ */
+static void
+test_queued(void)
+{
+	static const char *const raw[] = { RF "/g@raw" };
+
+	/* ST9: nothing newer than web's origin, V */
+	made();
+	CHECK(is(queued("web"), ""));
+	/* ST6: frozen, V2 and then V3 newer: both, oldest first */
+	CHECK(sh_house_freeze(house("web"), &c.c_err) == 0);
+	next();
+	CHECK(is(queued("web"), "house web queued " V2 "\n"));
+	/* ST7: V3's branch one web's ver refuses; one not arrived */
+	third("releng/16.0");
+	CHECK(sh_zfs_snapshot(z, raw, 1, NULL, 0, &c.c_err) == 0);
+	CHECK(is(queued("web"), "house web queued " V2 "\n"));
+	CHECK(sh_zfs_set(z, RF "/g@" V3, "shtetl:branch", "releng/15.1",
+	    &c.c_err) == 0);
+	CHECK(is(queued("web"), "house web queued " V2 " " V3 "\n"));
+	/* ST8: rolled onto V2: V3 alone, under way and after */
+	CHECK(roll() == 0);
+	CHECK(strncmp(status(), "house web rolling ", 18) == 0 &&
+	    is(queued("web"), "house web queued " V3 "\n"));
+	CHECK(is(settle(), "house web active 15.1-releng-U-web\n") &&
+	    is(queued("web"), "house web queued " V3 "\n"));
+	/* ST9: a house asked to be made, with no version yet */
+	CHECK(sh_house_create(&hs, &nh, "app", LF "/g", V, &env, config,
+	    &c.c_err) == 0);
+	CHECK(is(queued("app"), ""));
+}
+
 int
 main(void)
 {
@@ -2703,6 +2756,7 @@ main(void)
 	CHECK(is(settle(), "house web stalled frozen\n"));
 
 	test_hold();
+	test_queued();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

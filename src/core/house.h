@@ -296,6 +296,18 @@ int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 void sh_house_status(const struct sh_house *h, FILE *out);
 
 /*
+ * H's queue in shtetl status (m7-status), its recipe read from CONFIG,
+ * zconfig where it is mounted: "house H queued V1 V2", the foundation
+ * versions the queue would take for H (plan 7.2) after the one a roll
+ * of it is on, or else after its active version's origin, by their
+ * snapshots' names, oldest first; no line where none waits, H has no
+ * version yet, or its version is a clone of none. 0, or -1 said to E
+ * as "house H: queued: why".
+ */
+int sh_house_queued(const struct sh_house *h, const char *config,
+    FILE *out, struct sh_err *e);
+
+/*
  * H's act stopped where it stands, as when the daemon stops: its child
  * killed, the houses a revert of it holds let go, and their jails left
  * as they are. A create's version, not complete, is destroyed by the

@@ -2296,28 +2296,74 @@ exists(struct sh_zfs *z, const char *name)
 }
 
 /*
+ * The versions of COPY, the run's copy of H's foundation, that the
+ * queue takes for H (plan 7.2), read from the run alone (ruled
+ * 2026-11-29, Q-R1): the snapshots newer than the txg AT that have
+ * arrived, their shtetl:kind set, the beam's last word on them, and
+ * whose shtetl:branch H's ver allows, its recipe resolved from CONFIG
+ * and REPOS as it is now; into W, oldest first, MAX at most, or every
+ * one where MAX is 0. 0, or -1 said to E.
+ */
+static int
+waiting(const struct sh_house *h, const char *copy, uint64_t at,
+    const char *config, const char **repos, size_t max, struct names *w,
+    struct sh_err *e)
+{
+	struct sh_zfs *z = h->h_env->he_z;
+	struct names s = { NULL, 0 };
+	struct sh_recipe rec;
+	struct sh_branch b;
+	char kind[16], branch[64], target[300], *snap, *buf = NULL;
+	uint64_t g, txg;
+	struct sh_err q;
+	size_t i, len = 0;
+	FILE *f;
+	int rc;
+
+	(void) snprintf(target, sizeof (target), "containers/%s", h->h_name);
+	if (sh_recipe_resolve(config, repos, target, NULL, &rec, e,
+	    NULL) != 0) {
+		sh_recipe_free(&rec);
+		return (-1);
+	}
+	/* what a version not taken says is no one's */
+	f = sh_memstream(&buf, &len);
+	sh_err_init(&q, f, "");
+	rc = sh_zfs_snapshots(z, copy, name_add, &s, e);
+	for (i = 0; rc == 0 && (max == 0 || w->n_n < max) && i < s.n_n;
+	    i++) {
+		snap = join(copy, "@", s.n_v[i]);
+		if ((rc = sh_zfs_snapinfo(z, snap, &g, &txg, e)) == 0 &&
+		    txg > at && sh_zfs_user(z, snap, "shtetl:kind", kind,
+		    sizeof (kind), &q) == 0 && sh_zfs_user(z, snap,
+		    "shtetl:branch", branch, sizeof (branch), &q) == 0 &&
+		    sh_syn_branch(branch, &b) == NULL &&
+		    sh_recipe_branch(&rec, &b, branch, &q) == 0)
+			(void) name_add(w, s.n_v[i]);
+		free(snap);
+	}
+	(void) fclose(f);
+	free(buf);
+	names_free(&s);
+	sh_recipe_free(&rec);
+	return (rc != 0 ? -1 : 0);
+}
+
+/*
  * The next version of the foundation the run's copy holds for R's
- * house (plan 7.2), read from the run alone (ruled 2026-11-29, Q-R1):
- * the oldest snapshot of the copy newer than its active version's
- * origin that has arrived, its shtetl:kind set, the beam's last word
- * on it, and whose shtetl:branch the house's ver allows, its recipe
- * resolved from zconfig as it is now. After a restore that is the
- * foundation version of a version the revert destroys (m5-revert), and
- * the roll a fresh build. 0; 1 where none waits; -1 said to E.
+ * house, the oldest waiting after its active version's origin. After a
+ * restore that is the foundation version of a version the revert
+ * destroys (m5-revert), and the roll a fresh build. 0; 1 where none
+ * waits; -1 said to E.
  */
 static int
 roll_next(struct sh_hroll *r, struct sh_err *e)
 {
 	const struct sh_house *h = r->hr_h;
 	struct sh_zfs *z = h->h_env->he_z;
-	struct names s = { NULL, 0 };
-	struct sh_recipe rec;
-	struct sh_branch b;
-	char o[1024], kind[16], branch[64], target[300], *snap, *buf = NULL;
-	uint64_t g, at, txg;
-	struct sh_err q;
-	size_t i, len = 0;
-	FILE *f;
+	struct names w = { NULL, 0 };
+	char o[1024];
+	uint64_t g, at;
 	int rc;
 
 	/* a version that is a clone of none, a hand's, has none waiting */
@@ -2329,33 +2375,12 @@ roll_next(struct sh_hroll *r, struct sh_err *e)
 	*strchr(r->hr_copy, '@') = '\0';
 	r->hr_fds = join(h->h_env->he_lake, "/foundations",
 	    strrchr(r->hr_copy, '/'));
-	(void) snprintf(target, sizeof (target), "containers/%s", h->h_name);
-	if (sh_recipe_resolve(r->hr_config, r->hr_repos, target, NULL, &rec,
-	    e, NULL) != 0) {
-		sh_recipe_free(&rec);
+	if (waiting(h, r->hr_copy, at, r->hr_config, r->hr_repos, 1, &w,
+	    e) != 0)
 		return (-1);
-	}
-	/* what a version not taken says is no one's */
-	f = sh_memstream(&buf, &len);
-	sh_err_init(&q, f, "");
-	rc = sh_zfs_snapshots(z, r->hr_copy, name_add, &s, e);
-	for (i = 0; rc == 0 && r->hr_next == NULL && i < s.n_n; i++) {
-		snap = join(r->hr_copy, "@", s.n_v[i]);
-		if ((rc = sh_zfs_snapinfo(z, snap, &g, &txg, e)) == 0 &&
-		    txg > at && sh_zfs_user(z, snap, "shtetl:kind", kind,
-		    sizeof (kind), &q) == 0 && sh_zfs_user(z, snap,
-		    "shtetl:branch", branch, sizeof (branch), &q) == 0 &&
-		    sh_syn_branch(branch, &b) == NULL &&
-		    sh_recipe_branch(&rec, &b, branch, &q) == 0)
-			r->hr_next = sh_strdup(s.n_v[i]);
-		free(snap);
-	}
-	(void) fclose(f);
-	free(buf);
-	names_free(&s);
-	sh_recipe_free(&rec);
-	if (rc != 0)
-		return (-1);
+	if (w.n_n > 0)
+		r->hr_next = sh_strdup(w.n_v[0]);
+	names_free(&w);
 	return (r->hr_next == NULL);
 }
 
@@ -3635,6 +3660,51 @@ sh_house_status(const struct sh_house *h, FILE *out)
 		step = sh_job_step(&h->h_job);
 	(void) fprintf(out, "house %s %s %s\n", h->h_name,
 	    states[h->h_state], step != NULL ? step : "");
+}
+
+int
+sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
+    struct sh_err *e)
+{
+	const struct sh_hroll *r = h->h_roll;
+	struct sh_zfs *z = h->h_env->he_z;
+	struct names w = { NULL, 0 };
+	struct sh_site site;
+	const char **repos;
+	char o[1024], pfx[300], *snap;
+	struct sh_err q;
+	uint64_t g, at;
+	size_t i;
+	int rc = 0;
+
+	(void) snprintf(pfx, sizeof (pfx), "%shouse %s: queued: ",
+	    e->se_prefix, h->h_name);
+	sh_err_init(&q, e->se_out, pfx);
+	/* after the version a roll is on, else the active one's origin */
+	if (r != NULL && r->hr_next != NULL)
+		snap = join(r->hr_copy, "@", r->hr_next);
+	else if (h->h_active == NULL || (rc = sh_zfs_origin(z, h->h_active,
+	    o, sizeof (o), &q)) != 1)
+		return (rc);	/* none made, or a hand's: none queued */
+	else
+		snap = sh_strdup(o);
+	if ((rc = sh_zfs_snapinfo(z, snap, &g, &at, &q)) == 0 &&
+	    (rc = sh_site_load(config, &site, &q)) == 0) {
+		repos = sh_site_repos(&site);
+		*strchr(snap, '@') = '\0';
+		rc = waiting(h, snap, at, config, repos, 0, &w, &q);
+		free(repos);
+		sh_site_free(&site);
+	}
+	if (w.n_n > 0) {
+		(void) fprintf(out, "house %s queued", h->h_name);
+		for (i = 0; i < w.n_n; i++)
+			(void) fprintf(out, " %s", w.n_v[i]);
+		(void) fputc('\n', out);
+	}
+	names_free(&w);
+	free(snap);
+	return (rc);
 }
 
 void

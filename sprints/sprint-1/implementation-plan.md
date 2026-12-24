@@ -595,6 +595,18 @@ the step and why, the only line a roll puts there (ruled 2026-10-20).
 A scheduled roll, `shtetl roll F --scheduled` from the person's
 crontab (ruled 2026-12-23, 18), is refused by a stalled foundation,
 "F: stalled", so that the stall waits for the person.
+
+As built (m7-status): `shtetl status` shows the spaces, then each
+foundation's line, then each house's line followed by its queue,
+"house H queued V1 V2", the foundation versions the queue would take
+for it (7.2) after the version a roll of it is on, or else after its
+active version's origin, by their snapshots' names, oldest first, and
+no line where none waits; then the beam's (8.1). `shtetl status NAME`
+shows the lines of that foundation or house alone. A queue is read
+as the queue reads it, its house's recipe resolved from zconfig as it
+is now; one that cannot be read is said, "house H: queued: why", the
+other lines are shown, and the command exits 1. Syslog is as ruled
+on 2026-10-20: errors alone, one line each.
 What a roll's programs write, a line of each step's start, and what
 the roll says of itself is in /var/log/shtetl/F.log, the foundation's,
 replaced when a roll of it is asked. Notifying the person is a
@@ -795,7 +807,11 @@ converges at the daemon's start, when a roll makes a version, and
 hourly; failing, a minute after, doubled with each failure to the
 hour. A failure is said to syslog once, "beam: why", when the
 convergence before did not fail so; status has a line "beam failing
-WHY" for each. The copies' roots are readonly, inherited: an
+WHY" for each, then "beam retrying at HH:MM", the local time the next
+convergence is set for. While it converges, status says "beam
+converging STEP, N versions left", N the versions the stream under
+way and those after it bring, a version a top's snapshot, counted
+once over its datasets (m7-status, ruled 2026-12-23, 18). The copies' roots are readonly, inherited: an
 incremental receive refuses a copy changed since its base (dmu_recv.c,
 "there must be no changes since fromsnap"), and with atime on a read
 is a change (main's probe P8); the lake's copies are mountpoint none.

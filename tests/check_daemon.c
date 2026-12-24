@@ -34,7 +34,7 @@ static const char usage[] =
 	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
-	"       shtetl status\n";
+	"       shtetl status [NAME]\n";
 
 #define	BIG	(256 * 1024)	/* more than any socket takes at once */
 
@@ -290,7 +290,11 @@ main(void)
 	const char *p;
 	char *noargs[] = { NULL };
 	char *frob[] = { "frob" };
-	char *extra[] = { "status", "x" };
+	char *extra[] = { "status", "web", "x" };
+	char *statweb[] = { "status", "web" };
+	char *statgen[] = { "status", "generic" };
+	char *statnope[] = { "status", "nope" };
+	char *statbad[] = { "status", "bad/name" };
 	char *rollsweb[] = { "roll", "web", "--scheduled" };
 	char *rollsx[] = { "roll", "generic", "--x" };
 	char *rollsmore[] = { "roll", "generic", "--scheduled", "x" };
@@ -479,14 +483,27 @@ main(void)
 	CHECK(strcmp(buf, wantpid) == 0);
 	CHECK(stat(sockp, &st) == 0 && (st.st_mode & 0777) == 0600);
 
-	/* D2, D3, D4: no verb, an unknown one, too many words */
+	/* D2, D3, ST5: no verb, an unknown one, too many words */
 	CHECK(sht(0, noargs) == 2);
 	CHECK(strcmp(obuf, "") == 0 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(1, frob) == 2);
 	CHECK(strncmp(ebuf, "shtetl: frob: unknown command\n", 30) == 0 &&
 	    strcmp(ebuf + 30, usage) == 0);
-	CHECK(sht(2, extra) == 2);
+	CHECK(sht(3, extra) == 2);
 	CHECK(strcmp(ebuf, usage) == 0);
+	/*
+	 * ST1 - ST4: a house's lines alone, web's a hand's version with no
+	 * queue; a foundation's; a name of neither; an invalid name
+	 */
+	CHECK(sht(2, statweb) == 0 && strcmp(obuf, "house web active "
+	    "v1-web\n") == 0 && strcmp(ebuf, "") == 0);
+	CHECK(sht(2, statgen) == 0 && strcmp(obuf, "foundation generic "
+	    "idle v1\n") == 0 && strcmp(ebuf, "") == 0);
+	CHECK(sht(2, statnope) == 1 && strcmp(obuf, "") == 0 &&
+	    strcmp(ebuf, "shtetl: nope: no such house or foundation\n") == 0);
+	CHECK(sht(2, statbad) == 1 && strncmp(ebuf, "shtetl: bad/name: "
+	    "invalid name: ", sizeof ("shtetl: bad/name: invalid name: ") -
+	    1) == 0);
 
 	/* D5: a second daemon while this one runs */
 	cap_reset(&c);
@@ -753,6 +770,7 @@ main(void)
 		const char *const c1[] = { "fast/run/containers/v1-app@c" };
 		char *rollapp[] = { "roll", "app" };
 		char *stat1[] = { "status" };
+		char *statapp[] = { "status", "app" };
 		char said[1200];
 		struct sh_spaces sp;
 		int fds[3], w;
@@ -796,6 +814,19 @@ main(void)
 		    "shtetl:stall", "frozen", &c.c_err) == 0);
 		up();
 		CHECK(until_status("house app stalled frozen\n"));
+		/* ST1: app's lines alone: its state, s2 queued after s1 */
+		CHECK(sht(2, statapp) == 0 && strcmp(obuf, "house app stalled "
+		    "frozen\nhouse app queued s2\n") == 0 &&
+		    strcmp(ebuf, "") == 0);
+		/* ST10: its recipe refused now: said, its state shown, 1 */
+		(void) scratch_write("zconfig/containers/app.conf",
+		    "pkgs = 1;\n");
+		CHECK(status() == 1 && strstr(obuf, "house app stalled "
+		    "frozen\nbeam ") != NULL && strcmp(ebuf, "shtetl: house "
+		    "app: queued: containers/app.conf: pkgs: invalid key\n") ==
+		    0);
+		(void) scratch_write("zconfig/containers/app.conf",
+		    "pkg = [ \"x\" ];\n");
 
 		/* D26: descriptors with a request no act takes: let go */
 		w = term(fds);
