@@ -115,6 +115,11 @@ settled() {	# KIND NAME
 			echo "$_l"
 			return 0
 			;;
+		"")
+			# a foundation's first roll that failed leaves no
+			# version, and no line
+			[ "$1" = house ] || return 0
+			;;
 		esac
 		sleep 30
 	done
