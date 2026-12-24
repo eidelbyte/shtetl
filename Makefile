@@ -128,8 +128,8 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 	src/core/builder.h \
 	src/core/err.h src/core/foundation.h src/core/house.h src/core/job.h \
 	src/core/mem.h \
-	src/core/prune.h src/core/roll.h src/core/show.h src/core/site.h \
-	src/core/spaces.h src/core/syntax.h \
+	src/core/prune.h src/core/roll.h src/core/schema.h src/core/show.h \
+	src/core/site.h src/core/spaces.h src/core/syntax.h \
 	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/daemon.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
@@ -156,8 +156,8 @@ $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
 	src/core/commands.h src/core/err.h src/core/jail.h src/core/job.h \
 	src/core/mem.h src/core/rebase.h src/core/resolution.h \
-	src/core/shake.h src/core/show.h src/core/site.h src/core/syntax.h \
-	src/core/tree.h src/core/trim.h src/core/zfs.h
+	src/core/schema.h src/core/shake.h src/core/show.h src/core/site.h \
+	src/core/syntax.h src/core/tree.h src/core/trim.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
 	src/core/job.h src/core/shake.h src/core/tree.h
