@@ -58,6 +58,9 @@ follows:
    hand; a house rolls when a new version of its foundation reaches
    zrun, or by hand (ruled). The foundation's schedule is the only
    schedule (ruled), a timer sending the message a person could send.
+   The timer is the host's cron, a line the person writes,
+   `shtetl roll F --scheduled`; shtetl keeps no clock (ruled
+   2026-12-23, 18).
 5. Nothing blocks on the network. Beaming is convergence that resumes
    where it stopped.
 6. Facts come from their binary source; names are for people.
@@ -266,8 +269,8 @@ its tree, children first, unmounted and rolled back to its newest
 snapshot, which changes nothing where nothing was written, so no
 written@ is asked; a dataset with no snapshot holds no version and is
 destroyed, which is what a first build that never finished leaves.
-The next roll comes from the clock or a person (built,
-m1-foundation-start).
+The next roll comes from the person's crontab or the person (built,
+m1-foundation-start; ruled 2026-12-23, 18).
 
 A pkg upgrade is a roll of steps 5 to 7 with only pkg in step 5, kind
 pkg: the packages its version's foundation.conf lists upgraded, the
@@ -980,8 +983,11 @@ prune: why", and as a line of status while it fails (ruled
 | house | house | its versions by `shtetl:house`, and the one it was making by `shtetl:making` (m5-owned), the newest complete one; the foundation versions on zrun newer than its origin; `shtetl:stall` | roll, save, pkg, freeze, restore | snapshot, stall |
 | beam | pair of spaces | both spaces' snapshots; resume tokens | converge | arrived |
 | builder | host | nothing | a turn | turn over |
-| clock | host | the schedules in the shaken recipes and shtetl.conf | nothing | the messages above, on time |
 | notifier | host | nothing | stall | the person, through its interface |
+
+There is no clock actor (ruled 2026-12-23, 18): a foundation's
+schedule is a line of the host's crontab, which runs `shtetl roll F
+--scheduled` as a person would run the roll.
 
 Everything else is a process an actor runs and watches: zfs_rebase,
 make, git, pkg, jail, a forked lzc_send. A step that takes long, a
@@ -1030,7 +1036,7 @@ Elixir was looked at and found viable, and set aside for one language.
 | the patch pause, --continue, --skip, --abort, paused.conf | a patch failing part way through a build | roll back, stall, and start over on a warm obj cache |
 | beam's forward-only checks, destroying a half-received beam, "a save whose mirror failed is done" | sends were blocking calls | convergence over resumable receives |
 | age retention in date(1) units | pruning by age | counts |
-| /usr/local/etc/cron.d/shtetl | schedules | the clock actor |
+| /usr/local/etc/cron.d/shtetl | schedules | the person's own crontab line, `shtetl roll F --scheduled`; shtetl installs and writes no cron file (ruled 2026-12-23) |
 | S-staging, the one-shot boot, systems' own verbs | systems differed from containers | one house roll; only stop, swap and start differ |
 | "builds meeting one under way wait their turn" (a TODO) | concurrent builds | the builder's queue |
 
@@ -1078,7 +1084,7 @@ Not carried: everything in the first column of section 11.
 | M4 | beam and prune: both directions, resume after a cut, the counts, pruning that waits for the beam |
 | M5 | containers: create, save, pkg, the roll on a foundation's arrival, the swap, a stall, freeze; a real jail rolled across two foundation versions on the box |
 | M6 | systems: outer space, boot environments, a roll through a reboot, on a VM |
-| M7 | status and syslog, the notifier's interface, the clock |
+| M7 | status and syslog, the notifier's interface, the scheduled roll |
 
 Epics: design, probes, skeleton, config, foundations, beam, houses,
 systems, clock, housekeeping. The issues of M1 to M7 are written with
@@ -2147,3 +2153,44 @@ tests/box/results/20261224T021206Z.log, 146 ok and 0 failed, and
 build-20261224T021341Z.log, 166 ok and 0 failed. m5-own-line, m5-nest
 and m5-syntax were closed then, and M5 with them.
 
+### 2026-12-23 (m7: no clock actor; the beam's lag)
+
+Asked how a foundation recipe should say when shtetl rolls it on its
+own (m7-clock: an interval, a day and time, or cron syntax), and what
+status should say of the beam's lag (m7-status: the streams left and
+the next retry, the versions one space lacks, or nothing more), the
+author answered with two questions:
+
+    can you not parse cron syntax with a library? or even just
+    offload the work onto cron proper by reading the config and
+    making a cron entry?
+
+    why would there be "3 streams left"? can't you always converge in
+    one step by doing a several snapshot send at once?
+
+Told that FreeBSD installs no cron parser (usr.sbin/cron/lib is an
+internal library), that a cron file shtetl wrote from the recipes
+would be a derived file to keep in step with zconfig, as main's
+/usr/local/etc/cron.d/shtetl was, and that a person's own crontab line
+running `shtetl roll F --scheduled` needs nothing of shtetl but that
+flag; and that a convergence is many streams because a stream carries
+one dataset (zfs send -I too), zfs send -R makes the other side an
+exact copy where the lake and the run differ by design, and a cut
+stream resumes one dataset's stream at a time, the author answered:
+
+    yeah let's not build a clock actor into shtetl. it's a little sad
+    that we will then have a file OUTSIDE shtetl that we need to
+    maintain, but we'll come back to this later. ok let's use number
+    of versions left.
+
+So shtetl has no clock (2 rule 4, 9). A foundation's schedule is a
+line the person writes in the host's crontab, `shtetl roll F
+--scheduled`: the roll a person asks, except that a stalled
+foundation refuses it, since only the person's roll lifts a stall
+(7.4), and that it names a foundation, a house rolling when its
+foundation's version arrives. m7-clock builds that flag and its docs.
+That the schedule lives outside shtetl is future work
+(sprints/future-work.md). While the beam converges, status counts the
+versions it has left to copy, each top's snapshot a stream of the pass
+still brings; after a convergence that failed, it says when the beam
+tries again (m7-status).

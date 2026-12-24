@@ -215,3 +215,19 @@ out:
   and left behind.
 - Whether a house that exists is shown the same way, from its own
   house.conf.
+
+## A schedule kept with shtetl (2026-12-23)
+
+shtetl has no clock (plan 18, 2026-12-23): a foundation's schedule is
+a line the person writes in the host's crontab, `shtetl roll F
+--scheduled`. The author: "it's a little sad that we will then have a
+file OUTSIDE shtetl that we need to maintain, but we'll come back to
+this later." So the schedule is not in the recipe, travels with no
+recipe repository, and `shtetl show` does not show it. To flesh out:
+
+- Where a schedule kept with shtetl would live: a foundation recipe's
+  key, or shtetl.conf.
+- Who reads it: a clock in the daemon, which needs a cron parser
+  FreeBSD does not install, or cron itself through a file shtetl
+  writes and keeps in step with zconfig.
+

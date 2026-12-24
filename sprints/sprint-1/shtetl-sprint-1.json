@@ -1079,7 +1079,8 @@
     ],
     "provides": "shtetl status showing every actor's state, step under way, queue and stall; every tell in syslog.",
     "estimated_size": "medium",
-    "completed": "not-started"
+    "completed": "not-started",
+    "note": "2026-12-23: ruled (plan 18): the beam's lag is the number of versions it has left to copy while it converges, and after a failed convergence when it tries again. Syslog stays as the 2026-10-20 rulings have it, errors only, one line each, which is built; the description's every message logged to syslog is superseded by them."
   },
   "m7-notifier": {
     "description": "The notifier (plan 7.4, ruled \"a pluggable interface\", worked out at the very end): an actor told of every stall, handing it to whatever the site plugs in. What a plug-in is (a program run with the stall on its standard input is the recommendation) is asked of the author when this issue starts. Verify: make check.",
@@ -1116,6 +1117,7 @@
     ],
     "provides": "Each foundation's schedule, the only schedule: the clock sending the roll message a person could send.",
     "estimated_size": "small",
-    "completed": "not-started"
+    "completed": "not-started",
+    "note": "2026-12-23: ruled (plan 18): no clock actor. A foundation's schedule is a line the person writes in the host's crontab, shtetl roll F --scheduled, which a stalled foundation refuses and a house refuses; this issue builds that flag and its docs. The schedule outside shtetl is future work (sprints/future-work.md)."
   }
 }
