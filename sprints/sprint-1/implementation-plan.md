@@ -2213,3 +2213,59 @@ That the schedule lives outside shtetl is future work
 versions it has left to copy, each top's snapshot a stream of the pass
 still brings; after a convergence that failed, it says when the beam
 tries again (m7-status).
+
+### 2026-12-23 (Q-Y1 to Q-Y3: systems; the notifier's plug-in)
+
+Asked, as M6 began, whether a system rolls by itself when its
+foundation's new version reaches the run, as a container does, or
+only when the person asks (Q-Y1); whether a system's create ends by
+rebooting the machine into it or by leaving that to the person
+(Q-Y2); whether a run may hold more than one system, since bootfs
+names one root (Q-Y3); and what a notifier's plug-in is (m7-notifier),
+the author chose, of the options given:
+
+    Only when asked (Recommended): a new foundation version only
+    queues for the system, and status shows it waiting. The machine
+    reboots only when you, or a crontab line you wrote, run shtetl
+    roll for it.
+
+    Allow several: several systems may live on the run, but only the
+    one bootfs names is active.
+
+    Program named in shtetl.conf (Recommended): shtetl.conf's notify
+    key names a program, which may live in zconfig itself. At each
+    stall shtetl runs it with one line on its standard input.
+
+and answered Q-Y2:
+
+    creation and activation are not the same thing to a system. you
+    can create systems and you can activate systems. running the
+    activate word starts the dual reboot process, if this is possible
+
+So a system is made and rolled as a container is, and what differs is
+only whether the host runs it. `shtetl create S --on F` makes a
+version of S and leaves bootfs alone. `shtetl activate S` is the dual
+reboot: the system the host runs stopped into outer space, bootfs set
+there to S's active version, and a real reboot into it. A system's
+active version is its newest complete one, as a container's is (7.1);
+which system the host boots is the one bootfs names, and several may
+live on a run, one of them booted. A system the host does not run has
+nothing running, so it has no stop, swap or start: its versions are
+mounted at their own path only while an act makes or reads them. The
+system the host runs is stopped into outer space for a roll or a
+restore, bootfs is its swap and a real reboot its start (7.3,
+m6-outer-space). The queue never takes a system (7.2): what waits for
+it is shown in status, and the person's roll, by hand or from cron,
+takes it. The notifier is m7-notifier's: shtetl.conf's notify names a
+program, run at each stall with one line on its standard input.
+
+PROPOSAL (m6-boot-envs, the implementer's): a system version's root
+keeps a real mountpoint, `/` and its own dataset name, which it
+inherits from run/systems, set so in the skeleton, rather than `/` as
+P3 probed. rc.d/zfsbe mounts each child of the booted environment
+whose mountpoint is the environment's name and a path below it at
+that path below `/` (libexec/rc/rc.d/zfsbe, mount_subordinate), so
+such a version boots as P3's did, and shtetl mounts it at its own path
+wherever the host is, in outer space too, where zfs_rebase reads every
+side at its mountpoint (section 12). The VM run, m6-vm, is its
+evidence.
