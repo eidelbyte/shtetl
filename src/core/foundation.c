@@ -1,10 +1,11 @@
 /*
  * A foundation's start. A crash part way through a roll is not a
  * failure (plan 6): whatever was written since the newest version is
- * undone, without a stall, and the next roll comes from the clock or a
- * person. One rule puts every foundation there, whatever the crash
- * left: a rollback to the newest snapshot changes nothing where
- * nothing was written, and a dataset with no snapshot holds no version.
+ * undone, without a stall, and the next roll comes from the person or
+ * their crontab (plan 18, 2026-12-23). One rule puts every foundation
+ * there, whatever the crash left: a rollback to the newest snapshot
+ * changes nothing where nothing was written, and a dataset with no
+ * snapshot holds no version.
  *
  * Each foundation is its own allocation, held by pointer: a roll holds
  * its foundation while a first roll adds another to the list.

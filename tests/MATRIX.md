@@ -1583,7 +1583,7 @@ place, a word more).
 |------|--------------|----------|-------------|
 | SC1 | shtetl roll F --scheduled, F idle | the roll asked, as shtetl roll F asks it; the reply at once, empty; 0 | tests/check_daemon.c |
 | SC2 | F stalled | "shtetl: F: stalled", 1; shtetl:stall kept, nothing asked of the builder | tests/check_daemon.c |
-| SC3 | F rolling or waiting its turn | "shtetl: F: rolling", 1, as without the flag | tests/check_daemon.c |
+| SC3 | F rolling or waiting its turn | "shtetl: F: rolling", 1, as without the flag | maps to F19: the flag adds no path for a busy foundation, which act_roll hands to sh_roll_ask as it does without it (tests/check_roll.c) |
 | SC4 | a name with no foundation and no house | a first roll asked, as shtetl roll F asks one | tests/check_daemon.c |
 | SC5 | H, a house | "shtetl: H: no such foundation", 1; nothing asked of the house | tests/check_daemon.c |
 | SC6 | another word in the flag's place; a word more | the usage, 2 | tests/check_daemon.c |

@@ -1117,7 +1117,7 @@
     ],
     "provides": "Each foundation's schedule, the only schedule: the clock sending the roll message a person could send.",
     "estimated_size": "small",
-    "completed": "not-started",
-    "note": "2026-12-23: ruled (plan 18): no clock actor. A foundation's schedule is a line the person writes in the host's crontab, shtetl roll F --scheduled, which a stalled foundation refuses and a house refuses; this issue builds that flag and its docs. The schedule outside shtetl is future work (sprints/future-work.md)."
+    "completed": "testing",
+    "note": "2026-12-23: ruled (plan 18): no clock actor. A foundation's schedule is a line the person writes in the host's crontab, shtetl roll F --scheduled, which a stalled foundation refuses and a house refuses; this issue builds that flag and its docs. The schedule outside shtetl is future work (sprints/future-work.md). 2026-12-23: built on the mac as ruled (issue-docs/m7-clock.md): shtetl roll F --scheduled, a foundation's alone, refused by a stalled one (F: stalled), the stall kept; a house refused (H: no such foundation); the crontab line in docs/configuration.md 1 and the recipe page. SC1, SC2, SC4 - SC6 pass in check_daemon, SC3 maps to F19; make check, gate and xcheck pass."
   }
 }

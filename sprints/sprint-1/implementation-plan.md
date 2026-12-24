@@ -592,6 +592,9 @@ foundation still newer and roll straight into the same failure.
 
 A stall is shown by `shtetl status` and logged to syslog, one line,
 the step and why, the only line a roll puts there (ruled 2026-10-20).
+A scheduled roll, `shtetl roll F --scheduled` from the person's
+crontab (ruled 2026-12-23, 18), is refused by a stalled foundation,
+"F: stalled", so that the stall waits for the person.
 What a roll's programs write, a line of each step's start, and what
 the roll says of itself is in /var/log/shtetl/F.log, the foundation's,
 replaced when a roll of it is asked. Notifying the person is a

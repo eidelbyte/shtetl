@@ -118,6 +118,19 @@ shtetl: web/containers/base.conf: already defined in containers/base.conf
 there: `web/common/tls.conf`. `containers/base` is both the site's
 and the repository's, which is refused.
 
+A foundation rolls when the person runs `shtetl roll F`. To roll it
+on a schedule, the person adds a line to the host's crontab; no
+recipe holds a schedule. The line runs the roll with `--scheduled`,
+which a stalled foundation refuses (`shtetl: generic: stalled`),
+since only the person's own `shtetl roll F` lifts a stall. This line
+rolls generic every Sunday at 03:00:
+
+    # /etc/crontab
+    0   3   *   *   0   root   /usr/local/sbin/shtetl roll generic --scheduled
+
+A scheduled roll builds a new version even when nothing has changed,
+and every container on the foundation then rolls onto it.
+
 ## 2. Reading a file
 
 Each file is read alone, by libucl, under rules stricter than UCL's

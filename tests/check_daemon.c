@@ -31,6 +31,7 @@ static const char usage[] =
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
 	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
+	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
 	"       shtetl status\n";
@@ -290,6 +291,9 @@ main(void)
 	char *noargs[] = { NULL };
 	char *frob[] = { "frob" };
 	char *extra[] = { "status", "x" };
+	char *rollsweb[] = { "roll", "web", "--scheduled" };
+	char *rollsx[] = { "roll", "generic", "--x" };
+	char *rollsmore[] = { "roll", "generic", "--scheduled", "x" };
 	char *site[] = { "show" };
 	char *web[] = { "show", "containers/web" };
 	char *broken[] = { "show", "containers/broken" };
@@ -603,6 +607,11 @@ main(void)
 	    1) == 0);
 	CHECK(sht(2, rollgen) == 1 &&
 	    strcmp(ebuf, "shtetl: no build space\n") == 0);
+	/* SC5, SC6: a scheduled roll of a house; another word, one more */
+	CHECK(sht(3, rollsweb) == 1 &&
+	    strcmp(ebuf, "shtetl: web: no such foundation\n") == 0);
+	CHECK(sht(3, rollsx) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(4, rollsmore) == 2 && strcmp(ebuf, usage) == 0);
 	/* U6: pkg with no foundation, one that is not there */
 	CHECK(sht(1, pkg) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(2, pkgnope) == 1 &&
@@ -898,6 +907,67 @@ main(void)
 		CHECK(down() == 0);
 		CHECK(unsetenv("TERM") == 0);
 		rbfake_reset();
+	}
+
+	/*
+	 * SC1, SC2, SC4: scheduled rolls with a build space: g, idle,
+	 * rolled, its roll stalling at once for want of a recipe; s,
+	 * stalled, refused, its stall kept; n, no foundation, a first roll
+	 */
+	{
+		static const struct sh_zprop build[] = {
+			{ "shtetl:space", "build" }, { "mountpoint", NULL }
+		};
+		static const char *const g1[] = {
+			"tank/lake/foundations/g@v1"
+		};
+		static const char *const s1[] = {
+			"tank/lake/foundations/s@v1"
+		};
+		char *rollsg[] = { "roll", "g", "--scheduled" };
+		char *rollss[] = { "roll", "s", "--scheduled" };
+		char *rollsn[] = { "roll", "n", "--scheduled" };
+		struct sh_zprop bd[2];
+		char v[64];
+
+		bd[0] = build[0];
+		bd[1] = build[1];
+		bd[1].zp_value = scratch_path("zbuild");
+		zfake_reset();
+		zfake_pool("tank");
+		zfake_pool("fast");
+		CHECK(sh_zfs_create(z, "tank/lake", &lake, 1, &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "tank/config", config, 2,
+		    &c.c_err) == 0 && sh_zfs_mount(z, "tank/config",
+		    &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "tank/build", bd, 2, &c.c_err) == 0 &&
+		    sh_zfs_mount(z, "tank/build", &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "tank/lake/foundations", NULL, 0,
+		    &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "tank/lake/foundations/g", NULL, 0,
+		    &c.c_err) == 0 && sh_zfs_snapshot(z, g1, 1, NULL, 0,
+		    &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "tank/lake/foundations/s", NULL, 0,
+		    &c.c_err) == 0 && sh_zfs_snapshot(z, s1, 1, NULL, 0,
+		    &c.c_err) == 0);
+		CHECK(sh_zfs_set(z, "tank/lake/foundations/s", "shtetl:stall",
+		    "make: why", &c.c_err) == 0);
+		up();
+		CHECK(until_status("foundation s stalled make: why\n"));
+		CHECK(sht(3, rollss) == 1 &&
+		    strcmp(ebuf, "shtetl: s: stalled\n") == 0);
+		CHECK(sh_zfs_user(z, "tank/lake/foundations/s", "shtetl:stall",
+		    v, sizeof (v), &c.c_err) == 0 && strcmp(v, "make: why") ==
+		    0);
+		CHECK(sht(3, rollsg) == 0 && strcmp(obuf, "") == 0 &&
+		    strcmp(ebuf, "") == 0);
+		CHECK(until_status("foundation g stalled recipe: "
+		    "foundations/g.conf: no such file\n"));
+		CHECK(sht(3, rollsn) == 0 && strcmp(obuf, "") == 0 &&
+		    strcmp(ebuf, "") == 0);
+		CHECK(down() == 0);
+		CHECK((p = slurp(scratch_path("logs/n.log"))) != NULL &&
+		    strstr(p, "# failed: ") != NULL);
 	}
 
 	/* D11: no daemon: the command says what connect said, exit 1 */

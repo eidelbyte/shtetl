@@ -86,6 +86,7 @@ static const char usage[] =
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
 	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
+	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
 	"       shtetl status\n";
@@ -226,6 +227,9 @@ held_done(void *arg, int status, const char *text)
  * shows it. Houses and foundations share one namespace (ruled
  * 2026-11-05). A house's, asked from a terminal, its descriptors with
  * the request, is attended, and its reply held until it ends: -1.
+ * With --scheduled, the person's crontab's (ruled 2026-12-23), a
+ * foundation's alone, and refused where it is stalled: only the
+ * person's roll lifts a stall (plan 7.4).
  */
 static int
 act_roll(struct daemon *d, int argc, char **argv, FILE *out,
@@ -235,9 +239,11 @@ act_roll(struct daemon *d, int argc, char **argv, FILE *out,
 	struct sh_house *h;
 	char config[1024], build[1024];
 	const char *why;
+	int sched = argc == 3;
 
 	(void) out;
-	if (argc != 2) {
+	if (argc < 2 || argc > 3 ||
+	    (sched && strcmp(argv[2], "--scheduled") != 0)) {
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
@@ -251,12 +257,20 @@ act_roll(struct daemon *d, int argc, char **argv, FILE *out,
 	}
 	if (mounted(d, SH_SP_CONFIG, config, sizeof (config), e) != 0)
 		return (1);
-	if ((h = house_named(d, argv[1])) != NULL)
+	if ((h = house_named(d, argv[1])) != NULL && sched) {
+		sh_errf(e, "%s: no such foundation", argv[1]);
+		return (1);
+	}
+	if (h != NULL)
 		return (house_roll(d, h, config, e));
 	if (mounted(d, SH_SP_BUILD, build, sizeof (build), e) != 0)
 		return (1);
 	f = sh_foundation_find(&d->d_found, &d->d_nfound, d->d_froot,
 	    argv[1]);
+	if (sched && f->f_state == SH_F_STALLED) {
+		sh_errf(e, "%s: stalled", f->f_name);
+		return (1);
+	}
 	return (sh_roll_ask(f, &d->d_env, config, build, 0, e) != 0);
 }
 

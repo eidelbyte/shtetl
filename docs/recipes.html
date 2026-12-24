@@ -402,6 +402,9 @@ EOD</pre></div>
 <li>It takes the snapshot, named for the version, the date and the kind of build, such as <code>F@15.1-releng-2026-12-23T07_31_53Z-update</code>.</li>
 </ol>
 <p>The beam then carries the new version from the lake to the run, and every container on the foundation rolls onto it. If any step fails, the foundation is rolled back to its newest snapshot, which is the last version that worked, and it is <strong>stalled</strong> until you fix the cause and run <code>shtetl roll F</code> again. <code>shtetl pkg F</code> is a shorter build that only upgrades the packages the newest version lists and takes a snapshot.</p>
+<p>No recipe holds a schedule. To build a foundation on a schedule, add a line to the host's crontab that runs the roll with <code>--scheduled</code>. A stalled foundation refuses a scheduled roll, so that it waits for you, and only your own <code>shtetl roll F</code> lifts the stall. This line builds generic every Sunday at 03:00:</p>
+<pre><code>0   3   *   *   0   root   /usr/local/sbin/shtetl roll generic --scheduled</code></pre>
+<p>A scheduled build makes a new version even when nothing has changed, and every container on the foundation then rolls onto it.</p>
 <h2 id="f-example">An example</h2>
 <p>Here is a foundation with most of the keys a foundation can give. The site's <code>shtetl.conf</code> holds the shipped default, so the foundation starts from the <code>GENERIC</code> kernel and adds two lines to it.</p>
 <div class="files">
