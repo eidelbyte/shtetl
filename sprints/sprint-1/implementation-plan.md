@@ -2078,7 +2078,9 @@ nested in the reverted house's data is refused while a jail with a
 view on its directory runs, and the refusal names those houses; with
 the restore's flag, the revert stops them and starts them after its
 own start. Every other revert stops no jail but its own house's. It
-is to be built in m5-nest; until then (a) stands as built.
+is to be built in m5-nest; until then (a) stands as built. It was
+built later that day (adfecef) with the flag named --stop-nested, and
+passed on the box at 215b4f2 (NS34).
 
 Asked on the way whether apache's dataset could be mounted on the
 host inside nginx's, at /data/nginx/www/apache, a test on the dev VM
@@ -2138,4 +2140,10 @@ are settled here:
    own. Each version a house makes now takes the merged recipe's root
    properties, the foundation's and the house's, as the root key
    says.
+
+Q-S1 (0cad762), Q-N3 (b) (ce6ba15) and Q-N2 (c1) (adfecef) were built
+on 2026-12-23 and passed together on the box at 215b4f2:
+tests/box/results/20261224T021206Z.log, 146 ok and 0 failed, and
+build-20261224T021341Z.log, 166 ok and 0 failed. m5-own-line, m5-nest
+and m5-syntax were closed then, and M5 with them.
 

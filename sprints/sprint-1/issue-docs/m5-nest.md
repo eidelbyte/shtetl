@@ -258,13 +258,32 @@ s2php, and s2php's restart by its own job brought the directory and
 both views back. On 2026-12-23 Q-N1 was ruled (a), as built (plan
 18), and Q-N2 and Q-N3 were put to the author again, with new
 recommendations (open-questions.md). Later that day Q-N2 was ruled
-(c1) (plan 7.5, 18): a revert that would strand a nested view is
-refused while the jails with that view run, unless the restore is
-given a flag that stops them. It is not built yet, and neither is
-Q-N3's answer, which is still open, as is the recipe syntax of Q-S1.
+(c1) and Q-N3 (b), and both were built, with m5-syntax.
+
+For (b) and (c1), make check passed all 21 programs, with doccheck at
+"40 commands, 17 examples", make gate was clean, and
+tools/xcheck-freebsd.sh passed every source. The box ran on
+shtetl-dev on 2026-12-23 at 215b4f2.
+tests/box/results/20261224T021206Z.log, the unit tests on FreeBSD and
+families Z and A, ends "== 146 ok, 0 failed", and
+tests/box/results/build-20261224T021341Z.log ends "== 166 ok, 0
+failed". NS26 passes there. s2php was made while s2app ran, and s2app
+was given the view by a job of its own, "# views" in its log once,
+with its jid unchanged. Its block names the view, and a stop and a
+start of it by hand left nothing mounted in its root and brought the
+view back. NS34 passes too. s2app's revert to Q19's save, which has
+no php directory, was refused without --stop-nested, with the one line
+"house s2app: nested: s2php sees www/php, which the version predates:
+restore with --stop-nested" in syslog, and both jails stayed up with
+s2php's jid unchanged. Asked again with the flag, s2php was held,
+stopped and started again by its own job, and both views and the php
+directory were there after. NS4, NS5 and NS17 pass, and the revert's
+O16, O19, O30 and Y24 cells pass as before.
 
 ## Commits
 
 The matrix (615ab45), and this issue's code, tests, docs, plan and
 tracker in one commit after it (1ce16e3). readonly reserved, as ruled
-on 2026-12-23, in a commit of its own.
+on 2026-12-23, in a commit of its own. Q-N3 (b) in ce6ba15, Q-N2 (c1)
+in adfecef, and the box's cells NS26 and NS34 in 215b4f2, after the
+matrix's d784590.

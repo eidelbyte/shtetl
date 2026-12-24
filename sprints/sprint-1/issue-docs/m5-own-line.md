@@ -222,7 +222,12 @@ the box passed its cells on 2026-12-23 (m5-box).
 - Q-L1 was ruled (a) on 2026-12-23 (plan 18).
 - m5-nest, requires and nested views (plan 7.5), has been built since
   (1ce16e3). Q-N1 was ruled (a) on 2026-12-23, and Q-N2 and Q-N3 were
-  put to the author again then.
+  put to the author again then. Both were ruled that day and built,
+  with m5-syntax, which names a house's own data data/H/K in ZFS.
+- Nothing is owed now. The box ran again on 2026-12-23 at 215b4f2
+  with the new syntax (tests/box/results/build-20261224T021341Z.log,
+  "== 166 ok, 0 failed"), and Y10, Y23, Y24 and O30 passed there
+  again.
 
 ## Commits
 

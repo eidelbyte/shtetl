@@ -120,12 +120,24 @@ make_props and root_props, which had each written the conversion.
 ## Verification
 
 On the mac, `make check` passed: 21 unit suites, and doccheck ran 40
-commands in 17 examples of the guide. `make gate` was clean. The box
-is owed with m5-nest (tests/box/build.sh now writes the new syntax,
-and its cell NS17 replaces NS2).
+commands in 17 examples of the guide. `make gate` was clean.
+
+The box ran once for this issue and m5-nest's (c1) and (b), on
+shtetl-dev on 2026-12-23. tests/box/results/20261224T021206Z.log, the
+unit tests on FreeBSD and families Z and A at 215b4f2, ends "== 146
+ok, 0 failed". tests/box/results/build-20261224T021341Z.log, at the
+same commit, ends "== 166 ok, 0 failed". Every recipe in that run is
+written in the new syntax, and every foundation and container is made
+anew from it. s2app's www is `data`, and s2php gives `requires` as a
+list and places its php with `in`. NS17 passes there: s2php's php
+carries shtetl:in s2app and shtetl:at www. Finding 1 does not arise
+on the box, since each run destroys the foundation it made before.
 
 ## Commits
 
 - d784590 matrix: the recipe syntax, Q-N2 (c1) and Q-N3 (b), before
   their code
-- this worklog's commit, m5-syntax: root, data and requires
+- 0cad762 m5-syntax: root, data and requires
+- 215b4f2 m5-box: NS26 and NS34, the live view and the stranding
+  revert, whose run covers this issue too
+- the commit of the box logs, the worklogs and the tracker

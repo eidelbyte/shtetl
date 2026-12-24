@@ -69,8 +69,8 @@
     font-variant-numeric: tabular-nums; }
   .track { position: relative; height: 24px;
     background: repeating-linear-gradient(90deg, transparent 0,
-    transparent calc(100% / 7 - 1px), #e7e7e7 calc(100% / 7 - 1px),
-    #e7e7e7 calc(100% / 7)); border-left: 1px solid #c2c2c2; }
+    transparent calc(100% / 8 - 1px), #e7e7e7 calc(100% / 8 - 1px),
+    #e7e7e7 calc(100% / 8)); border-left: 1px solid #c2c2c2; }
   .bar { display: flex; gap: 2px; height: 100%; }
   .seg { height: 100%; display: flex; align-items: center;
     justify-content: center; min-width: 4px; cursor: default;
@@ -96,27 +96,27 @@
 <main>
 <header>
 <h1>shtetl v2: where it stands and what is left</h1>
-<p class="sub">This page reads the sprint's tracker, plan, open questions and future work as they stand on 2026-12-23, after the box run that passed all 160 of its cells. It covers the v2 line only; the first history on <code>main</code> is frozen.</p>
+<p class="sub">This page reads the sprint's tracker, plan, open questions and future work as they stand on 2026-12-23, after the box runs that passed all of their 146 and 166 cells and closed M5. It covers the v2 line only. The first history on <code>main</code> is frozen.</p>
 </header>
-<nav class="sub"><a href="#glance">At a glance</a> &middot; <a href="#works">What works today</a> &middot; <a href="#m5">What closes M5</a> &middot; <a href="#left">What is left</a> &middot; <a href="#future">After this sprint</a> &middot; <a href="#watch">Things to watch</a></nav>
+<nav class="sub"><a href="#glance">At a glance</a> &middot; <a href="#works">What works today</a> &middot; <a href="#m5">How M5 closed</a> &middot; <a href="#left">What is left</a> &middot; <a href="#future">After this sprint</a> &middot; <a href="#watch">Things to watch</a></nav>
 <h2 id="glance">At a glance</h2>
 <div class="tiles">
-<div class="tile"><div class="big">41 of 49</div><div>issues are tested and closed.</div></div>
+<div class="tile"><div class="big">44 of 50</div><div>issues are tested and closed.</div></div>
 <div class="tile"><div class="big">M0 to M4</div><div>are finished. They are the probes, the skeleton, the recipe language, foundations, and the beam and prune.</div></div>
-<div class="tile"><div class="big">M5</div><div>is finished except for two issues, which wait only on four rulings.</div></div>
+<div class="tile"><div class="big">M5</div><div>closed on 2026-12-23, when the new recipe syntax and the two rulings on nested data passed on the box.</div></div>
 <div class="tile"><div class="big">M6 and M7</div><div>have not started. They hold 6 issues.</div></div>
 </div>
 <figure class="chart" aria-label="Issues by milestone and status">
 <div class="legend"><span><i class="s3"></i>Tested</span><span><i class="s2"></i>In testing</span><span><i class="s1"></i>Not started</span></div>
-<div class="row"><div class="rl"><strong>M0</strong> The probes</div><div class="track"><div class="bar" style="width:64.286%"><span class="seg s3" style="flex:9" data-tip="M0, The probes: 9 of 9 issues are tested" tabindex="0"><b>9</b></span></div></div><div class="rn">9</div></div>
-<div class="row"><div class="rl"><strong>M1</strong> The skeleton</div><div class="track"><div class="bar" style="width:35.714%"><span class="seg s3" style="flex:5" data-tip="M1, The skeleton: 5 of 5 issues are tested" tabindex="0"><b>5</b></span></div></div><div class="rn">5</div></div>
-<div class="row"><div class="rl"><strong>M2</strong> The recipe language</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s3" style="flex:3" data-tip="M2, The recipe language: 3 of 3 issues are tested" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
-<div class="row"><div class="rl"><strong>M3</strong> Foundations</div><div class="track"><div class="bar" style="width:57.143%"><span class="seg s3" style="flex:8" data-tip="M3, Foundations: 8 of 8 issues are tested" tabindex="0"><b>8</b></span></div></div><div class="rn">8</div></div>
-<div class="row"><div class="rl"><strong>M4</strong> Beam and prune</div><div class="track"><div class="bar" style="width:28.571%"><span class="seg s3" style="flex:4" data-tip="M4, Beam and prune: 4 of 4 issues are tested" tabindex="0"><b>4</b></span></div></div><div class="rn">4</div></div>
-<div class="row"><div class="rl"><strong>M5</strong> Containers</div><div class="track"><div class="bar" style="width:100.000%"><span class="seg s3" style="flex:12" data-tip="M5, Containers: 12 of 14 issues are tested" tabindex="0"><b>12</b></span><span class="seg s2" style="flex:2" data-tip="M5, Containers: 2 of 14 issues are in testing" tabindex="0"><b>2</b></span></div></div><div class="rn">14</div></div>
-<div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s1" style="flex:3" data-tip="M6, Systems: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
-<div class="row"><div class="rl"><strong>M7</strong> Status, notifier and clock</div><div class="track"><div class="bar" style="width:21.429%"><span class="seg s1" style="flex:3" data-tip="M7, Status, notifier and clock: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
-<div class="row axis"><div class="rl"></div><div class="track ticks"><span style="left:0.000%">0</span><span style="left:14.286%">2</span><span style="left:28.571%">4</span><span style="left:42.857%">6</span><span style="left:57.143%">8</span><span style="left:71.429%">10</span><span style="left:85.714%">12</span><span style="left:100.000%">14</span></div><div class="rn"></div></div>
+<div class="row"><div class="rl"><strong>M0</strong> The probes</div><div class="track"><div class="bar" style="width:56.250%"><span class="seg s3" style="flex:9" data-tip="M0, The probes: 9 of 9 issues are tested" tabindex="0"><b>9</b></span></div></div><div class="rn">9</div></div>
+<div class="row"><div class="rl"><strong>M1</strong> The skeleton</div><div class="track"><div class="bar" style="width:31.250%"><span class="seg s3" style="flex:5" data-tip="M1, The skeleton: 5 of 5 issues are tested" tabindex="0"><b>5</b></span></div></div><div class="rn">5</div></div>
+<div class="row"><div class="rl"><strong>M2</strong> The recipe language</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s3" style="flex:3" data-tip="M2, The recipe language: 3 of 3 issues are tested" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M3</strong> Foundations</div><div class="track"><div class="bar" style="width:50.000%"><span class="seg s3" style="flex:8" data-tip="M3, Foundations: 8 of 8 issues are tested" tabindex="0"><b>8</b></span></div></div><div class="rn">8</div></div>
+<div class="row"><div class="rl"><strong>M4</strong> Beam and prune</div><div class="track"><div class="bar" style="width:25.000%"><span class="seg s3" style="flex:4" data-tip="M4, Beam and prune: 4 of 4 issues are tested" tabindex="0"><b>4</b></span></div></div><div class="rn">4</div></div>
+<div class="row"><div class="rl"><strong>M5</strong> Containers</div><div class="track"><div class="bar" style="width:93.750%"><span class="seg s3" style="flex:15" data-tip="M5, Containers: 15 of 15 issues are tested" tabindex="0"><b>15</b></span></div></div><div class="rn">15</div></div>
+<div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s1" style="flex:3" data-tip="M6, Systems: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M7</strong> Status, notifier and clock</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s1" style="flex:3" data-tip="M7, Status, notifier and clock: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row axis"><div class="rl"></div><div class="track ticks"><span style="left:0.000%">0</span><span style="left:12.500%">2</span><span style="left:25.000%">4</span><span style="left:37.500%">6</span><span style="left:50.000%">8</span><span style="left:62.500%">10</span><span style="left:75.000%">12</span><span style="left:87.500%">14</span><span style="left:100.000%">16</span></div><div class="rn"></div></div>
 <figcaption>Each bar shows one milestone's issues, and the number at its end is the milestone's total. Hover over a segment to read it. The table below gives the same numbers.</figcaption>
 <div id="tip" role="tooltip" hidden></div>
 </figure>
@@ -127,13 +127,13 @@
 <tr><td><strong>M2</strong> The recipe language</td><td>It gives the recipe language, the recipe repositories, and the shaken recipe that is written into each version.</td><td>3</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
 <tr><td><strong>M3</strong> Foundations</td><td>It builds foundations from FreeBSD's source, stalls a failed build, upgrades packages, and gives builds one turn at a time.</td><td>8</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
 <tr><td><strong>M4</strong> Beam and prune</td><td>It beams versions between the lake and the run in both directions, resumes a cut stream, and prunes old versions once the beam has them.</td><td>4</td><td>0</td><td>0</td><td>2026-11-03</td></tr>
-<tr><td><strong>M5</strong> Containers</td><td>It makes, saves, rolls, freezes, restores and reverts containers, and rolls a real jail across foundation versions on the box.</td><td>12</td><td>2</td><td>0</td><td>-</td></tr>
+<tr><td><strong>M5</strong> Containers</td><td>It makes, saves, rolls, freezes, restores and reverts containers, and rolls a real jail across foundation versions on the box.</td><td>15</td><td>0</td><td>0</td><td>2026-12-23</td></tr>
 <tr><td><strong>M6</strong> Systems</td><td>It will make systems as boot environments and roll them through a reboot, tested on a VM.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
 <tr><td><strong>M7</strong> Status, notifier and clock</td><td>It will complete status and syslog, add a pluggable notifier, and add the clock that schedules builds.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
 </tbody></table>
 <p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 6 issues left, one is large (m6-outer-space), three are medium and two are small.</p>
 <h2 id="works">What works today</h2>
-<p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 21 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 146 cells, and <code>tests/box/build.sh</code> passes 160 cells, which includes building FreeBSD itself.</p>
+<p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 21 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 146 cells, and <code>tests/box/build.sh</code> passes 166 cells, which includes building FreeBSD itself.</p>
 <div class="grid">
 <div class="card"><h3>M0: the probes</h3>
 <p>Seven probes tested the design on real ZFS before any of it was built. They covered resuming a cut stream (P1), mounting only the active version (P2), boot environments and the outer-space reboot on a VM (P3 and P4), a house's data across versions (P5), replaying saves with zfs_rebase (P6), and, this month, own data seen through nullfs (P7). The plan holds their results.</p>
@@ -151,25 +151,26 @@
 <p>The beam sends every version between the lake and the run, in both directions, and resumes a cut stream. The prune keeps the configured number of versions in each space and never removes something the other space still lacks.</p>
 </div>
 <div class="card"><h3>M5: containers</h3>
-<p>A container is made on a foundation, runs as a jail, and can be saved and have its packages upgraded. When its foundation's next version arrives, it rolls onto it by itself: its jail stops, its saves are replayed with zfs_rebase, conflicts are settled or remade from derivations, and the jail starts on the new version. A failed roll stalls only that container. <code>shtetl restore</code> reverts a container to an older version. A container's own data now keeps one line of snapshots outside its versions, and one container can share its data with others that nest their own data inside it.</p>
+<p>A container is made on a foundation, runs as a jail, and can be saved and have its packages upgraded. When its foundation's next version arrives, it rolls onto it by itself: its jail stops, its saves are replayed with zfs_rebase, conflicts are settled or remade from derivations, and the jail starts on the new version. A failed roll stalls only that container. <code>shtetl restore</code> reverts a container to an older version. A container's own data now keeps one line of snapshots outside its versions, and one container can share its data with others that nest their own data inside it. A recipe says this plainly: <code>root</code> gives the system's datasets, <code>data</code> the container's own, and <code>requires</code> what it borrows, and <code>in = "nginx:www"</code> places nested data. A new nested container's data appears in the running jails that see it without a restart, and a revert that would leave such a view with nothing to sit on is refused unless it is asked to stop those jails.</p>
 </div>
 </div>
 <p>The box measured how long a container is down while it rolls. The test container holds 3 GiB of its own writes, and it was down for 35 seconds for a plain roll, 65 seconds for a fresh roll after a revert, and 108 seconds for a roll in which a person answered a conflict.</p>
-<h2 id="m5">What closes M5</h2>
-<p>m5-own-line and m5-nest are built and pass on the box. They stay in testing only because of the questions about them, and every one of those is now ruled. On 2026-12-23 you ruled Q-N1 and Q-L1 as recommended, and the findings those rulings decided are built. Later the same day you ruled Q-N2 as (c1), Q-N3 as (b), and adopted the new recipe syntax of Q-S1, with <code>requires</code> in place of <code>sees</code>. Those three are being built together now, in one pass with one box run, and M5 closes when that passes. The rulings are in the plan's section 18, and the syntax proposal is <a href="sprint-1/recipe-syntax-proposal.md">recipe-syntax-proposal.md</a>.</p>
+<h2 id="m5">How M5 closed</h2>
+<p>M5 closed on 2026-12-23. m5-own-line and m5-nest had been built and had passed on the box, and they stayed in testing only because of the questions about them. You ruled Q-N1 and Q-L1 as recommended, then Q-N2 as (c1) and Q-N3 as (b), and you adopted the new recipe syntax of Q-S1 with <code>requires</code> in place of <code>sees</code>. The last three were built together, as m5-syntax and the rest of m5-nest, and one box run tested all of them at commit 215b4f2. tests/box/run.sh passed all 146 of its cells and tests/box/build.sh all 166 of its. The rulings are in the plan's section 18, and the recipe page <a href="../docs/recipes.html">Writing shtetl recipes</a> explains the new syntax.</p>
 <table class=""><thead><tr><th>question</th><th>what it asks</th><th>where it stands</th></tr></thead>
 <tbody>
 <tr><td><strong>Q-N1</strong> who may read and write shared data</td><td>When apache nests its data inside nginx's, should shtetl do more than make it read-only for everyone but its owner?</td><td>Ruled (a) on 2026-12-23. Nothing more is done, by design: a house that needs to change another's data does it through commands in its recipe.</td></tr>
-<tr><td><strong>Q-N2</strong> a revert of a house that another nests in</td><td>Rolling nginx's data back to a snapshot from before apache existed removes the empty directory that apache's view sits on, as probe P7 showed. How should a revert protect apache?</td><td>Ruled (c1) on 2026-12-23. Such a revert is refused while apache runs, and the refusal says so. The person can run the restore again with a flag that stops apache for the revert and starts it after. Every other revert leaves apache running. It is not being built now.</td></tr>
-<tr><td><strong>Q-N3</strong> a new nested house and the running jails</td><td>When apache is made, nginx's running jail does not see apache's data. Is that the app or the orchestration?</td><td>Ruled (b) on 2026-12-23. shtetl mounts the new view into nginx's running jail and writes its block again, so nginx stays up. It is being built now.</td></tr>
-<tr><td><strong>Q-S1</strong> a simpler recipe syntax</td><td>Should recipes say plainly which data is the system's, which is the container's own, and which it borrows from another, and where nested data sits?</td><td>Ruled on 2026-12-23: adopted, with <code>requires</code> in place of <code>sees</code>. A recipe gives its system's datasets in <code>root</code>, its own data in <code>data</code>, and what it borrows in <code>requires</code>, and it places nested data with <code>in = "nginx:www"</code>. It is being built now.</td></tr>
+<tr><td><strong>Q-N2</strong> a revert of a house that another nests in</td><td>Rolling nginx's data back to a snapshot from before apache existed removes the empty directory that apache's view sits on, as probe P7 showed. How should a revert protect apache?</td><td>Ruled (c1) and built. Such a revert is refused while apache runs, and the refusal names apache and the path it sees. <code>shtetl restore nginx VERSION --stop-nested</code> stops apache for the revert and starts it after. Every other revert leaves apache running. Cell NS34 passed on the box.</td></tr>
+<tr><td><strong>Q-N3</strong> a new nested house and the running jails</td><td>When apache is made, nginx's running jail does not see apache's data. Is that the app or the orchestration?</td><td>Ruled (b) and built. shtetl mounts the new view into nginx's running jail and writes its block again, so nginx stays up. Cell NS26 passed on the box.</td></tr>
+<tr><td><strong>Q-S1</strong> a simpler recipe syntax</td><td>Should recipes say plainly which data is the system's, which is the container's own, and which it borrows from another, and where nested data sits?</td><td>Adopted with <code>requires</code> in place of <code>sees</code>, and built as m5-syntax. A recipe gives its system's datasets in <code>root</code>, its own data in <code>data</code>, and what it borrows in <code>requires</code>, and it places nested data with <code>in = "nginx:www"</code>. Every recipe in the box run is written this way.</td></tr>
 <tr><td><strong>Q-L1</strong> a crash in the middle of trimming the lake</td><td>A crash at one exact moment, followed by a refused rollback, could leave the lake's copy of some data refusing sends until a person rolls it back by hand. Is that acceptable?</td><td>Ruled (a) on 2026-12-23. It is accepted, and docs/configuration.md says what to do if it is ever seen.</td></tr>
 </tbody></table>
 <p>M5's work found some smaller things as well. This is where each one stands.</p>
 <ul>
 <li>A recipe that listed <code>www/x</code> before <code>www</code> turned <code>www</code> into a placeholder. Datasets are now made in path order, and the datasets a recipe requires are checked before any is made, as you ruled.</li>
 <li>A recipe can no longer set <code>readonly</code> on a dataset. You ruled that every dataset is writable by its owner and readable by the others, and the views already do that, so shtetl reserves the property as it reserves mountpoint and canmount.</li>
-<li>A rolling container whose new recipe newly requires a reverted container's data is not held during that revert (m5-nest, finding 1). The recommendation is to leave it unbuilt, since it needs two actions by a person within the same few seconds.</li>
+<li>A revert checks the containers that see its nested views by their active recipes. A container that is rolling onto a new recipe that newly sees such a view is not counted (m5-nest, finding 1). The recommendation is to leave it unbuilt, since it needs two actions by a person within the same few seconds.</li>
+<li>An old foundation.conf that still gives <code>datasets</code> is refused now, since the key became <code>root</code> (m5-syntax, finding 1). A foundation version made before the change has to be rolled anew before a container is made on it.</li>
 <li>Cell W22, the daemon stopped at one exact point of a roll, is tested over the fake but not on the box, because nothing outside the daemon can stop it there. It needs a fault point.</li>
 <li>zfs_rebase lost a stop that arrived before its conflict picker opened. It is now filed in the zfs_rebase project as lost-stop and fixed on the tool's branch lost-stop, which waits for you to merge it.</li>
 <li>pw(8) writes <code>/var/log/userlog</code>, so a foundation and a container that both run pw conflict on that file at every roll. You ruled that this can be thought about later.</li>
@@ -197,7 +198,6 @@
 </div>
 <h3 class="sub3">A suggested order</h3>
 <ol class="steps">
-<li>Finish building Q-N2's (c1), Q-N3's (b) and the new recipe syntax, and run them on the box. Then M5 closes.</li>
 <li>Build m7-status and m7-clock. They need no VM, they depend only on finished work, and status is what a person reads every day.</li>
 <li>Bring up the scratch VM and build M6 in its own order: m6-boot-envs, then m6-outer-space, then the m6-vm run. This is the largest remaining piece, and the one with the most risk, since a mistake there leaves a machine that does not boot.</li>
 <li>Build m7-notifier last, once you have said what a plug-in should be.</li>
@@ -231,7 +231,7 @@
 <li>An active version whose foundation never moves collects saves without bound, and so does each container's own data until a keep exists.</li>
 </ul>
 
-<p class="foot">The counts and statuses come from sprints/sprint-1/shtetl-sprint-1.json at origin/v2 d21a446. To rebuild the page after the tracker changes, edit this file by hand or ask for it to be regenerated.</p>
+<p class="foot">The counts and statuses come from sprints/sprint-1/shtetl-sprint-1.json on origin/v2 as it stood when M5 closed on 2026-12-23. To rebuild the page after the tracker changes, edit this file by hand or ask for it to be regenerated.</p>
 </main>
 <script>
 (function () {
