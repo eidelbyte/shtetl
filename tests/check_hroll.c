@@ -927,9 +927,9 @@ lake_only(void)
 
 /*
  * Family NS (m5-nest): web made, then app on V beside it, requiring
- * web's www and nesting its own www/app in it; web restarted, as the
- * queue would when it is next idle; then web rolled onto V2 as family
- * O has it.
+ * web's www and placing its own app in it, at www/app; web given its
+ * views, as the queue would when it is next idle (Q-N3 (b)); then web
+ * rolled onto V2 as family O has it.
  */
 static void
 nested(void)
@@ -1104,7 +1104,7 @@ test_hold(void)
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
 	    "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "house app: restore: refused\n") &&
-	    times(slurp("logs/web.log"), "# restart\n") == 1);
+	    times(slurp("logs/web.log"), "# views\n") == 1);
 }
 
 int

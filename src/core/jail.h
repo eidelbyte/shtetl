@@ -54,6 +54,15 @@ void sh_jail_start(struct sh_job *j, const char *file, const char *name);
 void sh_jail_stop(struct sh_job *j, const char *file, const char *name);
 
 /*
+ * A step of J, a child named mount: where jls -j NAME finds the jail
+ * running, the view SRC mounted read-only at DST, a path below its
+ * root, so that it sees the view at once (Q-N3 (b), plan 7.5); where
+ * it does not, nothing, its next start mounting what its block names.
+ */
+void sh_jail_mount(struct sh_job *j, const char *name, const char *src,
+    const char *dst);
+
+/*
  * The directory each of the N VIEWS, sorted by path, is mounted on,
  * made where it is missing, never through a link (sh_shaken_mkdir):
  * in the source of the nearest view before it that holds its path, the

@@ -644,8 +644,10 @@ does not have on the run, or that is only a placeholder there, is
 refused before any dataset of its own is made, and so are two
 datasets that would be seen at one path.
 Once a nested container is made, every other container whose jail
-sees its data is restarted when it is next idle, so that its jail
-gets the new view. A revert of a container first stops the jail of
+sees its data is given the new views when it is next idle, without a
+restart: each view is mounted into its running jail, read-only, and
+its block is written again with it, so that the jail's stop takes it
+away. A revert of a container first stops the jail of
 every container that requires its data, which shows `held` in
 `shtetl status` meanwhile, and starts each one again after its own
 start. Only the container that owns a dataset writes to it, and every

@@ -468,6 +468,9 @@ house_free(struct sh_house *h)
 	while (h->h_nclean > 0)
 		free(h->h_clean[--h->h_nclean]);
 	free(h->h_clean);
+	while (h->h_nowed > 0)
+		free(h->h_owed[--h->h_nowed]);
+	free(h->h_owed);
 	free(h->h_name);
 	free(h->h_active);
 	free(h->h_stall);
@@ -921,8 +924,7 @@ act_end(struct sh_job *j, const char *why, void *arg)
 
 /*
  * H's jail stopped where it runs and started again by a job of its own,
- * its block written again (m5-nest): a revert held it, or a house's
- * data was made nested in what it sees.
+ * its block written again (m5-nest): a revert held it.
  */
 static void
 house_restart(struct sh_house *h)
@@ -931,7 +933,6 @@ house_restart(struct sh_house *h)
 	char file[1024];
 
 	h->h_hold = NULL;
-	h->h_restart = 0;
 	h->h_state = SH_H_ACTIVE;
 	if (house_log(h, "a", env->he_err) != 0)
 		return;
@@ -941,6 +942,72 @@ house_restart(struct sh_house *h)
 	block_path(h, file, sizeof (file));
 	sh_jail_stop(&h->h_job, file, h->h_name);
 	start_steps(h);
+	sh_job_run(&h->h_job, env->he_kq);
+}
+
+/*
+ * The views that the creates of the houses H is owed added to its
+ * running jail (Q-N3 (b), plan 7.5): each view of such a house's
+ * dataset that is not mounted at its path below the jail's root
+ * already, as a start since the create has mounted it, mounted there
+ * read-only where the jail runs (sh_jail_mount), its directory made
+ * first; then the block written with every view (start_block), so
+ * that the jail's stop takes them away. What H is owed is taken.
+ */
+static int
+views_mount(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_house *h = arg;
+	char root[1024], dst[2048], *layer;
+	struct statfs *mt;
+	struct views *w = NULL;
+	struct sh_node *n;
+	size_t i, k, c = 0;
+	int r = -1;
+
+	if ((n = shaken(h, SH_SHAKEN_HOUSE, &layer, root, sizeof (root),
+	    e)) != NULL && (r = house_views(h->h_env->he_z, h->h_env->he_run,
+	    h->h_name, sh_obj_get(n, "requires"), 0, &w, e)) == 0 &&
+	    (r = sh_views_dirs(root, w->vw_v, w->vw_n, e)) == 0 &&
+	    (c = (size_t)getmntinfo(&mt, MNT_NOWAIT)) == 0) {
+		sh_errf(e, "getmntinfo: %s", strerror(errno));
+		r = -1;
+	}
+	for (i = 0; r == 0 && i < w->vw_n; i++) {
+		for (k = 0; k < h->h_nowed &&
+		    strcmp(h->h_owed[k], w->vw_h[i]) != 0; k++)
+			;
+		if (k == h->h_nowed)
+			continue;
+		(void) snprintf(dst, sizeof (dst), "%s/%s", root,
+		    w->vw_v[i].v_rel);
+		for (k = 0; k < c && strcmp(mt[k].f_mntonname, dst) != 0; k++)
+			;
+		if (k == c)
+			sh_jail_mount(j, h->h_name, w->vw_v[i].v_src, dst);
+	}
+	if (r == 0)
+		sh_job_call(j, "block", start_block, h);
+	while (h->h_nowed > 0)
+		free(h->h_owed[--h->h_nowed]);
+	views_free(w);
+	sh_node_free(n);
+	free(layer);
+	return (r);
+}
+
+/* What H is owed mounted by a job of its own (views_mount). */
+static void
+house_mounts(struct sh_house *h)
+{
+	const struct sh_houseenv *env = h->h_env;
+
+	if (house_log(h, "a", env->he_err) != 0)
+		return;
+	h->h_state = SH_H_STARTING;
+	sh_errf(&h->h_lerr, "views");
+	sh_job_init(&h->h_job, h->h_log, act_end, h);
+	sh_job_call(&h->h_job, "views", views_mount, h);
 	sh_job_run(&h->h_job, env->he_kq);
 }
 
@@ -1334,28 +1401,33 @@ make_free(struct sh_hmake *m)
 
 /*
  * Every other house of HS whose jail sees one of H's datasets, nested
- * in what it sees, owed a restart when it is next idle (m5-nest,
- * Q-N3); one being made sees them when it starts. A house.conf not
- * read, or views refused, said to H's log.
+ * in what it sees, owed H's views, mounted into its jail when it is
+ * next idle (m5-nest, Q-N3 (b)); one being made sees them when it
+ * starts. A house.conf not read, or views refused, said to H's log.
  */
 static void
-owe_restarts(struct sh_house **hs, size_t n, struct sh_house *h)
+owe_views(struct sh_house **hs, size_t n, struct sh_house *h)
 {
 	const struct sh_houseenv *env = h->h_env;
+	struct sh_house *o;
 	struct sh_node *conf;
 	struct views *w;
 	size_t i, k;
 
 	for (i = 0; i < n; i++) {
-		if (hs[i] == h || hs[i]->h_make != NULL ||
-		    hs[i]->h_state == SH_H_FAILED ||
-		    (conf = house_conf(hs[i], &h->h_lerr)) == NULL)
+		o = hs[i];
+		if (o == h || o->h_make != NULL || o->h_state == SH_H_FAILED ||
+		    (conf = house_conf(o, &h->h_lerr)) == NULL)
 			continue;
-		if (house_views(env->he_z, env->he_run, hs[i]->h_name,
+		if (house_views(env->he_z, env->he_run, o->h_name,
 		    sh_obj_get(conf, "requires"), 0, &w, &h->h_lerr) == 0) {
-			for (k = 0; k < w->vw_n; k++) {
-				if (strcmp(w->vw_h[k], h->h_name) == 0)
-					hs[i]->h_restart = 1;
+			for (k = 0; k < w->vw_n &&
+			    strcmp(w->vw_h[k], h->h_name) != 0; k++)
+				;
+			if (k < w->vw_n) {
+				o->h_owed = sh_realloc(o->h_owed,
+				    (o->h_nowed + 1) * sizeof (*o->h_owed));
+				o->h_owed[o->h_nowed++] = sh_strdup(h->h_name);
 			}
 			views_free(w);
 		}
@@ -1381,7 +1453,7 @@ make_end(struct sh_job *j, const char *why, void *arg)
 	if (why == NULL) {
 		sh_errf(&h->h_lerr, "version %s", h->h_active);
 		h->h_state = SH_H_ACTIVE;
-		owe_restarts(*m->hm_list, *m->hm_n, h);
+		owe_views(*m->hm_list, *m->hm_n, h);
 		act_over(h);
 		make_free(m);
 		/* the version on to the lake now, not at the next period */
@@ -3391,8 +3463,8 @@ sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	size_t len = 0;
 	FILE *f;
 
-	if (h->h_state == SH_H_ACTIVE && h->h_restart) {
-		house_restart(h);
+	if (h->h_state == SH_H_ACTIVE && h->h_nowed > 0) {
+		house_mounts(h);
 		return;
 	}
 	if (h->h_state != SH_H_ACTIVE || h->h_stall != NULL)

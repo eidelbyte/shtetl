@@ -652,9 +652,23 @@ view. That directory is the only thing that one house's start writes
 into another house's data.
 
 A create of a house whose datasets are nested in another's changes
-the views of every jail that sees the outer dataset. Each of those
-houses is restarted when it is next idle: its jail is stopped, its
-block is written again, and its jail is started (asked as Q-N3).
+the views of every jail that sees the outer dataset. Ruled 2026-12-23
+(18, Q-N3, (b)): the new views are mounted into those jails while
+they run, and no jail is restarted. Each of those houses is owed the
+new house's views, and when it is next idle a job of its own, "#
+views" in its log, mounts each of them with mount -t nullfs -o ro at
+its path below the jail's root, where jls finds the jail running and
+the mount table does not hold it already, and then writes the jail's
+block again with every view. jail(8) cannot add a mount to a running
+jail itself, since jail -m runs no mount commands, so shtetl mounts
+the view and the block names it for the stop, which unmounts it with
+the rest. The block is written after the mounts, because jail -r
+stops at a `mount +=` entry that is not a mount point and leaves the
+jail's other mounts. A mount that is refused fails the job, and the
+block is not written. A house whose jail is not running gets its
+block written, and its next start mounts the views. A house being
+made, or one that failed at the daemon's start, is owed nothing,
+since its own start mounts what it sees.
 
 A revert of a house rolls its own data back (8.1). If the rollback
 removes the directory on which a running jail's nested view sits,

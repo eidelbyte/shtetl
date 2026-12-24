@@ -74,7 +74,8 @@ struct sh_house {
 	FILE				*h_log;		/* H.log, in one */
 	struct sh_err			h_lerr;		/* to it, "# " */
 	struct sh_house			*h_hold;	/* held, by */
-	int				h_restart;	/* when idle */
+	char				**h_owed;	/* views owed, */
+	size_t				h_nowed;	/* by house */
 };
 
 /* What every house is given: the daemon's, in a test the test's. */
@@ -150,13 +151,13 @@ void sh_houses_free(struct sh_house **h, size_t n);
  * properties are set on the version's clones, and its own data made at
  * <run>/data/NAME (m5-own-line), a dataset its recipe places with in
  * shtetl:in that house and shtetl:at the path there (m5-nest, plan 7.5,
- * m5-syntax); once it is made, every other house whose jail
- * sees one of its datasets is restarted when it is next idle
- * (sh_house_next, Q-N3). A failure destroys the version, its own data
- * and any block it wrote, takes the house away again, and is said to
- * ENV's sink, "house NAME: why". Refused also: "requires.O: O is
- * restoring", a house whose data it requires reverting. ENV outlives
- * the create.
+ * m5-syntax); once it is made, every other house whose jail sees one
+ * of its datasets is owed its views, mounted into that jail when the
+ * house is next idle (sh_house_next, Q-N3 (b)). A failure destroys
+ * the version, its own data and any block it wrote, takes the house
+ * away again, and is said to ENV's sink, "house NAME: why". Refused
+ * also: "requires.O: O is restoring", a house whose data it requires
+ * reverting. ENV outlives the create.
  */
 int sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
     const char *fds, const char *newest, const struct sh_houseenv *env,
@@ -231,9 +232,11 @@ void sh_house_hangup(struct sh_house *h);
 /*
  * H asked to take the next version waiting, as the daemon asks every
  * house when a convergence of the beam is over and a house when its
- * act is (plan 7.2): where H is active and owed a restart (Q-N3), its
- * jail stopped and started again by a job of its own, its block
- * written again; else, where it is not stalled, and one waits, an
+ * act is (plan 7.2): where H is active and owed views (Q-N3 (b)), a
+ * job of its own, "# views" in its log, which mounts each of them that
+ * is not mounted already into its jail where it runs, read-only, then
+ * writes its block again with every view, its jail never stopped;
+ * else, where it is not stalled, and one waits, an
  * automatic roll of it, as sh_house_roll's, which a conflict stalls.
  * Nothing waiting, or another house on the copy, nothing is said, H
  * asked again when that house's act ends; any other refusal stalls H,

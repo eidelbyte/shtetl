@@ -1,5 +1,6 @@
 #!/bin/sh
-# mount, faked for the tests (tests/bin/make says how the fakes log):
-# logged, nothing mounted.
+# mount, faked for the tests (tests/bin/make says how the fakes log and
+# fail): logged, nothing mounted.
 echo "mount $*" >> "${FAKE_LOG:-/dev/null}"
+[ "${FAKE_FAIL:-}" = mount ] && { echo "mount: failed" >&2; exit 1; }
 exit 0

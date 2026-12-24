@@ -75,6 +75,18 @@ sh_jail_stop(struct sh_job *j, const char *file, const char *name)
 	sh_job_child(j, "jail", argv);
 }
 
+void
+sh_jail_mount(struct sh_job *j, const char *name, const char *src,
+    const char *dst)
+{
+	static const char script[] = "jls -j \"$1\" >/dev/null 2>&1 || "
+	    "exit 0; exec mount -t nullfs -o ro \"$2\" \"$3\"";
+	const char *argv[] = { "sh", "-c", script, "sh", name, src, dst,
+	    NULL };
+
+	sh_job_child(j, "mount", argv);
+}
+
 int
 sh_views_dirs(const char *root, const struct sh_view *views, size_t n,
     struct sh_err *e)

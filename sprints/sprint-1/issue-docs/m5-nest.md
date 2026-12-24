@@ -50,7 +50,8 @@ tested. It was built on the mac, and the box passed NS15 on
    block (start_block) both use it, so the create's commands see
    nginx's www read-only with their own dataset read-write inside it
    (NS8). commands.c no longer needs shake.h, and jail.c now does.
-5. The restarts (Q-N3, house.c owe_restarts and house_restart). When
+5. The restarts (Q-N3, house.c owe_restarts and house_restart),
+   replaced on 2026-12-23 by the views job of Q-N3 (b), below. When
    a create ends well, every other house whose views now include one
    of the new house's datasets is owed a restart. sh_house_next takes
    the restart first, before any roll and whether the house is
@@ -78,6 +79,41 @@ tested. It was built on the mac, and the box passed NS15 on
    rollback of its own source (P7.5, NS14). When the daemon stops a
    revert, its held houses are let go and their jails are left as
    they are.
+
+## Q-N3 (b), built 2026-12-23
+
+The author ruled Q-N3 (b) on 2026-12-23 (plan 18): a nested create
+mounts its views into the running jails that see them, and restarts
+none. The cells NS22 to NS26 were written first (d784590), and NS10
+was retired.
+
+- owe_views replaces owe_restarts. When a create ends well, every
+  other house whose views include one of the new house's datasets is
+  owed the new house's name, in h_owed, a list that replaces the flag
+  h_restart. A house being made and a house that failed at the
+  daemon's start are skipped, as before, since their own starts
+  compute their views (NS24).
+- sh_house_next takes what a house is owed first, whether it is
+  stalled or not, as it took the restart. house_mounts begins a job
+  of the house's own, with "# views" in its log, and the job's one
+  call, views_mount, computes the house's views again. For each view
+  of a house that it is owed, views_mount looks for ROOT/PATH in the
+  mount table (getmntinfo), and where it is not there it adds a
+  mount step (jail.c sh_jail_mount). That step runs `jls -j NAME ||
+  exit 0; exec mount -t nullfs -o ro SRC DST`, so nothing is mounted
+  when the jail is not running (NS24). Then a step writes the block
+  again with every view (start_block), after the mounts, since jail
+  -r stops at a `mount +=` entry that is not a mount point (NS22). A
+  view that a start has mounted since the create is found in the
+  mount table and is not mounted again (NS23, on the box only, since
+  the mac's fakes mount nothing). A refused mount fails the job,
+  "house H: mount: exited 1", and the block is not written (NS25).
+  While the job runs, status shows the house as starting, as the
+  restart did.
+- house_restart remains for the houses that a revert holds.
+- tests/bin/mount fails when FAKE_FAIL is mount, as the other fakes
+  do. check_house's nginx now has a package, so that its upgrade
+  keeps it busy while the test asks it to take its views (NS23).
 
 ## Changes from the plan
 
@@ -125,9 +161,10 @@ tested. It was built on the mac, and the box passed NS15 on
    for example after the beam refused the revert. That costs a few
    seconds of downtime. I kept one rule rather than a branch on
    whether the stop step ran.
-5. A house owed a restart whose own act writes its block anyway, such
-   as a roll's start, is still restarted once more when it is next
-   idle. This is harmless.
+5. A house owed views whose own act writes its block anyway, such as
+   a roll's start, still runs the views job once more when it is next
+   idle. The job finds the views in the mount table, mounts nothing,
+   and writes the same block again. This is harmless.
 6. Every start now reads the tree of every house's data, so the cost
    of a start grows with the number of houses. With a handful of
    houses it is nothing.
@@ -142,7 +179,8 @@ tested. It was built on the mac, and the box passed NS15 on
 - check_jail: NS4's directories in a view's source, a sibling path
   that is not nested, and a link refused.
 - check_house test_nest: NS1 (three ways), NS2, NS3, NS4, NS5, NS6,
-  NS7, NS8 and NS10, with the daemon's ask on idle.
+  NS7, NS8 and NS10, with the daemon's ask on idle. Since Q-N3 (b),
+  NS22 to NS25 replace NS10.
 - check_hroll test_hold: NS9 (a roll of the nested house), NS11,
   NS12, NS13 (the beam's refusal, a failed final save, a failed trim
   after the update snapshot), NS14 and NS16.

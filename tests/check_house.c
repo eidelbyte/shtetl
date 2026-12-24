@@ -506,9 +506,10 @@ make(const char *name)
 }
 
 /*
- * Family NS (m5-nest, plan 7.5; m5-syntax): nginx gives www; apache
- * requires it and places its own apache in it, at www/apache, with
- * apache/cache below that; php requires it and has no data.
+ * Family NS (m5-nest, plan 7.5; m5-syntax): nginx gives www and has a
+ * package, so that its upgrade keeps it busy; apache requires www and
+ * places its own apache in it, at www/apache, with apache/cache below
+ * that; php requires it and has no data.
  */
 static void
 test_nest(void)
@@ -518,7 +519,8 @@ test_nest(void)
 	struct stat st;
 
 	(void) scratch_write("config/containers/nginx.conf",
-	    "data { www {} }\ncommands { site = \"echo nginx\"; }\n");
+	    "pkg = [ \"nginx\" ];\ndata { www {} }\n"
+	    "commands { site = \"echo nginx\"; }\n");
 	(void) scratch_write("config/containers/apache.conf",
 	    "requires { nginx = [ \"www\" ]; }\n"
 	    "data { apache { in = \"nginx:www\"; } \"apache/cache\" {} }\n"
@@ -632,22 +634,27 @@ test_nest(void)
 	    S_ISDIR(st.st_mode) &&
 	    stat(scratch_path("containers/apache/www/apache"), &st) != 0);
 	/*
-	 * NS10, NS5: nginx restarted when next idle, by a job of its own:
-	 * its jail stopped, its block written again with apache's dataset
-	 * read-only inside its own www, its jail started
+	 * NS22, NS5: nginx, idle, its jail running, given apache's views
+	 * at once by a job of its own, "# views": each mounted read-only
+	 * where jls finds the jail, then its block written again with
+	 * them inside its own www; its jail neither stopped nor started
 	 */
 	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/apache.conf -cm "
 	    "apache\n", jails);
-	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/nginx.conf -r "
-	    "nginx\n", jails);
-	(void) snprintf(l[2], sizeof (l[2]), "jail -f %s/nginx.conf -cm "
-	    "nginx\n", jails);
+	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs -o ro "
+	    "%s/apache/apache %s/nginx/www/apache\n", owns, conts);
+	(void) snprintf(l[2], sizeof (l[2]), "mount -t nullfs -o ro "
+	    "%s/apache/apache/cache %s/nginx/www/apache/cache\n", owns, conts);
 	v[0] = l[0];
-	v[1] = l[1];
-	v[2] = l[2];
-	v[3] = NULL;
-	CHECK(in_order(slurp("fake.log"), v));
-	CHECK(times(slurp("logs/nginx.log"), "# restart\n") == 1);
+	v[1] = "jls -j nginx\n";
+	v[2] = l[1];
+	v[3] = "jls -j nginx\n";
+	v[4] = l[2];
+	v[5] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v) &&
+	    strstr(text, " nginx.conf -r ") == NULL &&
+	    strstr(text, "-cm nginx\n") == NULL);
+	CHECK(times(slurp("logs/nginx.log"), "# views\n") == 1);
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
 	    "%s/nginx/www nullfs rw 0 0\";\n\tmount += \"%s/apache/apache "
 	    "%s/nginx/www/apache nullfs ro 0 0\";\n\tmount += "
@@ -668,8 +675,8 @@ test_nest(void)
 	CHECK(ends(block("php"), want));
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, " -r ") == NULL &&
-	    times(slurp("logs/nginx.log"), "# restart\n") == 1 &&
-	    times(slurp("logs/apache.log"), "# restart\n") == 0);
+	    times(slurp("logs/nginx.log"), "# views\n") == 1 &&
+	    times(slurp("logs/apache.log"), "# views\n") == 0);
 
 	/*
 	 * NS3: an own dataset where a required one is seen; NS1: a
@@ -704,7 +711,72 @@ test_nest(void)
 	CHECK(sh_zfs_mounted(z, RUN "/data/apache/apache", path,
 	    sizeof (path), &c.c_err) == 1 && is(path, want));
 	CHECK(strstr(block("php"), "/apache/apache ") != NULL);
+
+	/*
+	 * NS23: nginx and apache owed late's views, nginx busy and asked
+	 * meanwhile: nothing taken; taken when it is next idle, apache's
+	 * too. NS24: php, failed, owed nothing
+	 */
+	(void) scratch_write("config/containers/late.conf",
+	    "requires { nginx = [ \"www\" ]; }\n"
+	    "data { late { in = \"nginx:www\"; } }\n");
 	env.he_idle = idle_none;
+	house("php")->h_state = SH_H_FAILED;
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(strstr(make("late"), "house late active") != NULL &&
+	    is(cap_text(&sys), ""));
+	house("php")->h_state = SH_H_ACTIVE;
+	CHECK(house("nginx")->h_nowed == 1 && house("apache")->h_nowed == 1 &&
+	    house("php")->h_nowed == 0);
+	CHECK(sh_house_pkg(house("nginx"), &c.c_err) == 0);
+	sh_house_next(&hs, &nh, house("nginx"), config);
+	CHECK(times(slurp("logs/nginx.log"), "# views\n") == 1 &&
+	    strstr(status(), "house nginx upgrading pkg\n") != NULL);
+	env.he_idle = idle_next;
+	(void) settle();
+	CHECK(times(slurp("logs/nginx.log"), "# views\n") == 2 &&
+	    times(slurp("logs/apache.log"), "# views\n") == 1 &&
+	    house("nginx")->h_nowed == 0 && house("apache")->h_nowed == 0 &&
+	    is(cap_text(&sys), ""));
+	(void) snprintf(want, sizeof (want), "mount -t nullfs -o ro "
+	    "%s/late/late %s/nginx/www/late\n", owns, conts);
+	CHECK((text = slurp("fake.log")) != NULL && strstr(text, want) != NULL);
+	(void) snprintf(want, sizeof (want), "mount -t nullfs -o ro "
+	    "%s/late/late %s/apache/www/late\n", owns, conts);
+	CHECK(strstr(text, want) != NULL && strstr(text, "/php/www/late") ==
+	    NULL && strstr(block("nginx"), "/late/late ") != NULL);
+
+	/* NS24: nginx's jail not running: nothing mounted, its block written */
+	(void) scratch_write("config/containers/late2.conf",
+	    "requires { nginx = [ \"www\" ]; }\n"
+	    "data { late2 { in = \"nginx:www\"; } }\n");
+	CHECK(unlink(scratch_path("fake.log.jails/nginx")) == 0);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(strstr(make("late2"), "house late2 active") != NULL &&
+	    is(cap_text(&sys), ""));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, "/nginx/www/late2\n") == NULL &&
+	    strstr(text, "/apache/www/late2\n") != NULL &&
+	    strstr(block("nginx"), "/late2/late2 ") != NULL);
+	(void) scratch_write("fake.log.jails/nginx", "");
+
+	/*
+	 * NS25: the mount refused: the job failed, said, the block not
+	 * written, nginx active
+	 */
+	(void) scratch_write("config/containers/late3.conf",
+	    "requires { nginx = [ \"www\" ]; }\n"
+	    "data { late3 { in = \"nginx:www\"; } }\n");
+	env.he_idle = idle_none;
+	CHECK(strstr(make("late3"), "house late3 active") != NULL);
+	CHECK(setenv("FAKE_FAIL", "mount", 1) == 0);
+	cap_reset(&sys);
+	sh_house_next(&hs, &nh, house("nginx"), config);
+	CHECK(strstr(settle(), "house nginx active") != NULL &&
+	    is(cap_text(&sys), "house nginx: mount: exited 1\n") &&
+	    strstr(block("nginx"), "/late3/late3 ") == NULL &&
+	    house("nginx")->h_nowed == 0);
+	CHECK(unsetenv("FAKE_FAIL") == 0);
 }
 
 int
