@@ -1655,3 +1655,49 @@ one. A system's own data waits (plan 7.1): the schema gives `data` and
 | SY16 | an older version of S booted by hand from the loader's menu, its active one not | the start leaves the booted one as it is; S's acts take its active version, as of a system the host does not run | finding (issue-docs/m6-boot-envs.md) |
 | SY17 | the usage | create, freeze, pkg, restore, roll and save name a HOUSE | tests/check_daemon.c (D-cells' usage) |
 | SY18 | the daemon's start, a system first by name among the houses | its start, which runs no program, ends at once and asks the houses idle; a house not yet given its version is starting from the moment it is found, so none is asked to roll | tests/check_daemon.c |
+
+## Family OS: outer space (m6-outer-space)
+
+Plan 7.3, as ruled on 2026-10-15 (the protocol, probe P4), 2026-12-23
+(Q-Y2: activation is the dual reboot) and 2026-12-24 (Q-Y4: nothing
+of the machine is copied into a system; Q-O1 to Q-O3: the wait, a
+person's commands, activation's save). The stop of the system the
+host runs is outer space. The daemon copies the tree of the dataset
+at `/` into a pool on a swap-backed memory disk, records the act on
+the copy's root, points vfs.root.mountfrom at it and has init reroot
+(reboot -r). The daemon that starts there finds the record on `/`,
+starts no container, and asks the act of the record's system, which
+is not booted there, so that it runs as m6-boot-envs's roll and
+restore of a system the host does not run. When it is over, the
+daemon sets bootfs to that system's active version and has init
+reboot for real. The memory pool is named shtetl-outer and the copy's
+root shtetl-outer/root; the record is shtetl:act, shtetl:act-house and,
+for a restore, shtetl:act-version, and for an activation from a
+system's version, shtetl:act-save (PROPOSAL). Activation saves the
+system the host ran, in outer space, where it is at rest (Q-O3); a
+save asked of the running system is taken live (Q-O4).
+Dimensions: the act
+(roll, restore, activate); the root the host runs (S's active version,
+another system's, one no house owns); the entry's step that fails;
+the act's end in outer space (done, stalled, refused); what else is
+asked meanwhile.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| OS1 | shtetl roll S, S the system the host runs (its active version at `/`), a foundation version waiting for it | exit 0 at once; the entry, a job of S's: the tree of the dataset at `/` snapshotted; a swap-backed memory disk of twice the tree's referenced bytes, rounded up to a GiB; a pool shtetl-outer on it, no cache file, its top canmount=off; each filesystem of the tree sent below shtetl-outer/root as it sits below the root, one whose canmount is off keeping it; the tree's snapshots destroyed; on shtetl-outer/root, shtetl:act roll and shtetl:act-house S; vfs.root.mountfrom zfs:shtetl-outer/root; init sent SIGEMT | tests/check_outer.c, tests/check_daemon.c; m6-vm |
+| OS2 | shtetl roll S, S booted: no version waiting; S busy; S stalled or frozen | "S: up to date", or the busy refusal as ever, and nothing made; a stall is lifted in outer space, where the roll runs | tests/check_daemon.c |
+| OS3 | shtetl restore S V, S booted | as OS1, the record's act restore and shtetl:act-version the top V names on the lake; V refused before the entry as any restore's is (not S's, the active one) | tests/check_daemon.c |
+| OS4 | shtetl activate S, S a system the host does not run, the host on another system's version R, or on a root no house owns | exit 0 at once; the entry as OS1, of whatever tree is at `/`, its record activate S, and shtetl:act-save R where the root is R's active version | tests/check_outer.c, tests/check_daemon.c; m6-vm |
+| OS5 | shtetl activate S refused | a container, "S: not a system"; the system the host runs, "S: booted"; no such house; a busy system, the busy refusal; an invalid name; the usage for other arguments; nothing made | tests/check_daemon.c |
+| OS6 | an entry step refused: the snapshot, the memory disk, the pool, a send, the record, the kenv, the signal | "house S: outer space: WHY" to syslog, S as it was; what the entry made gone, its snapshots, the pool and the memory disk; vfs.root.mountfrom as it was | tests/check_outer.c |
+| OS7 | the daemon's start with a dataset at `/` that has shtetl:act (outer space) | the spaces, foundations and beam started as ever; the houses found, no container started (no block, no jail), the systems started as ever, none booted there; then the record's act asked of its system as the person's command asks it, unattended: roll S, restore S V; for activate, a save of the record's R where it names one (Q-O3) | tests/check_daemon.c |
+| OS8 | the act in outer space over: done, stalled, or refused | bootfs on the pool of S's active version set to it, the new version after a roll or a restore and the one it was otherwise; then init sent SIGINT; a stall is S's as any is (shtetl:stall), syslog's and the notifier's | tests/check_daemon.c; m6-vm |
+| OS9 | the daemon's start in outer space refused (the spaces, the record) | said to syslog; then outer.wait seconds waited and init sent SIGINT with bootfs untouched, so the machine comes up on the version it booted; 0, at once; -1, never; the daemon stopped while it waits, no reboot (Q-O1) | tests/check_daemon.c |
+| OS10 | an act asked of the daemon in outer space, by a person logged in there | answered as at any time (Q-O2) | tests/check_daemon.c |
+| OS11 | the memory copy's mounts in outer space | the copy's root at `/`; each child mounted by rc.d/zfsbe at its path below `/`, its mountpoint inherited from the pool's top; a placeholder with canmount=off not mounted; the disk pool's own filesystems by zfs mount -a as ever | m6-vm |
+| OS12 | the real reboot | the machine on bootfs's version; the memory pool gone with its disk, which no cache file names; the record gone with the copy | m6-vm |
+| OS13 | a crash or a power loss in outer space | the machine boots bootfs as it was; what the cut act left is put back by the start, as a cut roll's or restore's is (families W and O) | m6-vm, by reading |
+| OS14 | the machine up on S's new version | S booted on it, its start leaving it mounted (SY6); status shows S active on it | m6-vm |
+| OS16 | shtetl.conf's `outer { wait = N; }` | an integer, -1 or more; another value refused, "outer.wait: ..." as any setting's; none given, 3600 (PROPOSAL); shown by shtetl show | tests/check_site.c |
+| OS17 | shtetl save S, S the system the host runs | its active version snapshotted at once as SY8 says, the system running on; no outer space, which takes only the saves that end a run, a roll's and an activation's (Q-O4) | tests/check_house.c |
+| OS15 | a booted system's roll that meets a conflict | never attended, since outer space has no terminal of the person's: the conflict stalls it. To answer one, the person activates another system, rolls S from a terminal there, and activates S again | by reading (docs/configuration.md) |
