@@ -1075,7 +1075,8 @@
     ],
     "provides": "A system rolled through outer space: stopped by reboot -r into a memory-disk root, steps 2 to 8 done there, started by a real reboot.",
     "estimated_size": "large",
-    "completed": "not-started"
+    "completed": "not-started",
+    "note": "2026-12-24: ruled Q-Y4 (plan 18): a system is its recipe's alone; its recipe installs shtetl and gives the machine what it needs, and nothing of the machine is copied into a system, which may also be the base of a VM or a jail (sprints/future-work.md). Outer space therefore has no carry step."
   },
   "m6-vm": {
     "description": "The VM run of M6: a scratch FreeBSD 15.1 VM with root on ZFS, a system created from the M3 foundation and activated through outer space, booted on its own mountpoint layout (m6-boot-envs, PROPOSAL); the foundation rolled and beamed, the system rolled through outer space and coming up on its new version; a failing roll coming back up on the old one. Staged across reboots by state read from ZFS, as P3 and P4 are. Verify: the VM log.",
@@ -1094,7 +1095,7 @@
     "provides": "A system rolled through a reboot on a VM.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": "2026-12-24: its machine ruled by the author: a new VM, which the author makes on the box from a script of mine. tests/box/sysvm.sh makes shtetl-sys as devvm.sh makes shtetl-dev, under its own name, MAC and address (192.168.1.51/24), devvm.sh taking its name and MAC from DEV_NAME and DEV_MAC; checked under FreeBSD's sh on shtetl-dev (usage, console and stop of a VM not there). The VM is not made yet."
+    "note": "2026-12-24: its machine ruled by the author: a new VM, which the author makes on the box from a script of mine. tests/box/sysvm.sh makes shtetl-sys as devvm.sh makes shtetl-dev, under its own name, MAC and address (192.168.1.51/24), devvm.sh taking its name and MAC from DEV_NAME and DEV_MAC; checked under FreeBSD's sh on shtetl-dev (usage, console and stop of a VM not there). The VM is not made yet. 2026-12-24: Q-Y4: the run's system recipe installs shtetl itself, from a commands-external piece (make install DESTDIR=$SHTETL_ROOT, sysrc shtetl_enable=YES), with the machine's settings the VM needs."
   },
   "m7-status": {
     "description": "Status and syslog (plan 7.4, ruled): `shtetl status [NAME]` shows each actor: its state and the step under way, the foundation versions a house has waiting, a stall's step and reason, the beam's lag; every message an actor tells (a version, a snapshot, a stall, an arrival) logged to syslog once. Verify: make check.",

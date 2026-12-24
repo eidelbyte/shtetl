@@ -249,3 +249,16 @@ To flesh out:
 - Whether `shtetl pkg S` mounts a system the host does not run for
   its upgrade, and what it does for the one the host runs: refuse, or
   upgrade the host in place and take the snapshot.
+
+## Systems as the bases of VMs and jails (2026-12-24, ruled Q-Y4)
+
+The author: "Systems can also be used as bases to vms within shtetl
+(eg they can be treated like containers and stood up as jails)". A
+system's version boots a machine (M6), and the same version could
+also be stood up as a container's jail, or as the disk of a VM that
+shtetl runs. This is why a system is its recipe's alone and holds
+nothing of the machine that made it (plan 18, 2026-12-24). To flesh
+out: what such a jail's or VM's own identity is (its hostname, its
+network, its users), where it comes from if not from the recipe, and
+how a system that stands up as a jail and one that the machine boots
+share a line of versions.

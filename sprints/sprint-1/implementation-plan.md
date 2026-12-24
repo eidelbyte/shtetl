@@ -2318,3 +2318,38 @@ such a version boots as P3's did, and shtetl mounts it at its own path
 wherever the host is, in outer space too, where zfs_rebase reads every
 side at its mountpoint (section 12). The VM run, m6-vm, is its
 evidence.
+
+### 2026-12-24 (Q-Y4: a system's own shtetl; m6-vm's machine)
+
+Asked how shtetl gets into a system's version (Q-Y4), since a machine
+that boots a version without shtetl has nothing to roll it or to roll
+it back, and which machine m6-vm reboots, the author answered first:
+
+    is there any state that the existing system that the newly
+    create systems need to inherit beyond pkg install shtetl (any
+    maybe sysrc shtetl=YES)? I think mostly the behavior should be in
+    a shtetl.conf special config flag, but need to work through it...
+
+    I can make a new vm if you give me a configurator script that
+    matches the vm characteristics you want.
+
+and then, given the machine's state that FreeBSD keeps inside a boot
+environment (rc.conf, the users, sshd's keys, fstab, the hostid, the
+loader's console, the crontab) and a shtetl.conf list of paths that a
+system's create would copy from the machine into it:
+
+    I think each system just has to install shtetl on its own tbh.
+    Systems can also be used as bases to vms within shtetl (eg they
+    can be treated like containers and stood up as jails)
+
+So a system is its recipe's alone, and shtetl copies nothing of the
+machine into one. Its recipe installs shtetl, turns it on and gives
+the machine what it needs, as it would any software and setting: a
+`commands-external` piece, run on the host with the version's path in
+`$SHTETL_ROOT` (docs/configuration.md 4), can install shtetl from a
+checkout into it today, `make install DESTDIR=$SHTETL_ROOT`, and
+`sysrc -f $SHTETL_ROOT/etc/rc.conf shtetl_enable=YES`. A system that
+carried one machine's identity could not be the base of a VM or a
+jail, which the author means systems also to be (sprints/future-work.md,
+2026-12-24). m6-vm's machine is a VM of its own, shtetl-sys, which the
+author makes on the box with tests/box/sysvm.sh (m6-vm).
