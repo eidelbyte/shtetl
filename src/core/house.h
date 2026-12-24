@@ -15,7 +15,14 @@
  * whenever one waits and it is idle; m5-restore brings a version the
  * lake keeps back to the run and makes it active, and m5-revert makes
  * that a revert: the house frozen there, what it went back from left to
- * the prune.
+ * the prune. A system (m6-boot-envs; ruled 2026-12-23, Q-Y1 to Q-Y3) is
+ * a house whose versions are below <run>/systems, each with its own name
+ * for a mountpoint (plan 4), made, rolled and restored as a container's
+ * are, but with no jail: a system the host does not run has no stop,
+ * swap or start, its versions mounted at their own path only while an
+ * act makes or reads them; the system the host runs, its active version
+ * mounted at /, is never mounted or unmounted, and its roll and its
+ * restore are m6-outer-space's.
  */
 
 #ifndef	SH_HOUSE_H
@@ -26,6 +33,7 @@
 
 #include "core/err.h"
 #include "core/job.h"
+#include "core/schema.h"
 #include "core/zfs.h"
 
 enum sh_hstate {
@@ -61,6 +69,7 @@ struct sh_hattend {
 
 struct sh_house {
 	char				*h_name;	/* its shtetl:house */
+	enum sh_kind			h_kind;		/* or system */
 	enum sh_hstate			h_state;
 	char				*h_active;	/* the active root */
 	char				*h_stall;	/* its shtetl:stall */
@@ -109,9 +118,10 @@ struct sh_houseenv {
 };
 
 /*
- * The houses among ENV's run's containers, sorted by name into *HP and
- * *NP, each started from ZFS. First every copy of a foundation on the
- * run is unmounted, a roll a crash cut short having left it mounted. A
+ * The houses among ENV's run's containers and systems, sorted by name
+ * into *HP and *NP, each started from ZFS. First every copy of a
+ * foundation on the run is unmounted, a roll a crash cut short having
+ * left it mounted. A
  * version is its house's by its shtetl:house, or, whatever its own
  * properties say, by the marker on the root of a version of the house,
  * shtetl:making as that root itself holds it, naming the version a roll
@@ -124,8 +134,10 @@ struct sh_houseenv {
  * naming no version, or a complete one, a swap a crash cut short, let
  * go; then its jail started (sh_house_create's last steps), the house
  * starting until it is, and a start that fails said to ENV's sink,
- * "house H: why". A version that is not complete is destroyed: a
- * house's, after its start, by its job, every open zfs_rebase run on it
+ * "house H: why". A system's versions are each unmounted instead, the
+ * active one too, but where the host runs one, mounted at /. A version
+ * that is not complete is destroyed: a house's, after its start, by
+ * its job, every open zfs_rebase run on it
  * aborted first, a roll or a restore a crash cut short, and the marker
  * naming it let go once it is gone; one of a house with no complete
  * version, a create cut short, at once. A house ZFS refuses a step of
@@ -139,7 +151,7 @@ int sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 void sh_houses_free(struct sh_house **h, size_t n);
 
 /*
- * The container NAME made on the foundation whose lake dataset is FDS,
+ * The house NAME made on the foundation whose lake dataset is FDS,
  * at its version NEWEST, the snapshot's name after the @, as shtetl
  * create NAME --on F asks (tests/MATRIX.md family H). Refused, said to
  * E: "NAME: exists", "NAME: creating", the recipe's words; CONFIG is
@@ -158,6 +170,13 @@ void sh_houses_free(struct sh_house **h, size_t n);
  * away again, and is said to ENV's sink, "house NAME: why". Refused
  * also: "requires.O: O is restoring", a house whose data it requires
  * reverting. ENV outlives the create.
+ *
+ * Its recipe is containers/NAME, or a system's, systems/NAME
+ * (m6-boot-envs): then its version is below <run>/systems, its own name
+ * its mountpoint, unmounted once its create snapshot is taken, with no
+ * block or jail; bootfs is left alone, shtetl activate S being the
+ * system's start (Q-Y2). Refused: "NAME: a container and a system",
+ * both recipes there.
  */
 int sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
     const char *fds, const char *newest, const struct sh_houseenv *env,
@@ -208,7 +227,11 @@ int sh_house_pkg(struct sh_house *h, struct sh_err *e);
  * houses, to see that no other is on the same copy. Refused, said to
  * E: "H: up to date"; "H: G is rolling on F", or "H: G is starting",
  * cleaning up after a crash, while another house is on the copy, one
- * roll at a time taking it (Q20); or as a save is.
+ * roll at a time taking it (Q20); or as a save is. A system's roll
+ * stops and starts nothing, its active version mounted at its own path
+ * first, which zfs_rebase reads; the swap unmounts it and the start the
+ * new one; refused, "H: booted", where the host runs it
+ * (m6-outer-space's).
  *
  * With ATTEND, allocated, the roll is attended (Q13, Q14): a replay
  * stopped at its conflicts runs zfs_rebase -c -m -i on ATTEND's
@@ -241,7 +264,8 @@ void sh_house_hangup(struct sh_house *h);
  * Nothing waiting, or another house on the copy, nothing is said, H
  * asked again when that house's act ends; any other refusal stalls H,
  * "next: why", said once to ENV's sink, "house H: next: why", so that
- * it is not asked again until it is rolled by hand.
+ * it is not asked again until it is rolled by hand. A system is never
+ * rolled so: only the person's roll takes what waits for it (Q-Y1).
  */
 void sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
     const char *config);
@@ -287,7 +311,8 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
  * started again by a job of its own, its jail stopped first where it
  * runs. Refused, said to E: as a save is; "VERSION: not H's", the
  * lake's copy no version of H; "VERSION: active", H's active version;
- * what ZFS says of TOP or of the marker. *HP and *NP outlive the job.
+ * what ZFS says of TOP or of the marker; a system the host runs, "H:
+ * booted", as for a roll. *HP and *NP outlive the job.
  */
 int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
     const char *top, int stop, struct sh_err *e);

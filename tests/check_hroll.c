@@ -1,7 +1,8 @@
 /*
  * Family W of tests/MATRIX.md: a container's roll onto the next version
  * of its foundation the run holds (src/core/house.h, sh_house_roll),
- * and the house's side of family O, a restore (sh_house_restore), over
+ * the house's side of family O, a restore (sh_house_restore), and a
+ * system's of both, family SY's (m6-boot-envs), over
  * the fake ZFS, the fake zfs_rebase (tests/rbfake.h), and the chroot's
  * programs and jail(8) tests/bin's, which log their words. The house
  * is made as tests/check_house.c makes one, the beam's sends the
@@ -42,6 +43,10 @@
 #define	V3	"15.1-releng-W-create"
 #define	OLD	RC "/15.1-releng-T-web"
 #define	NEW	RC "/15.1-releng-U-web"
+#define	RS	RUN "/systems"
+#define	LS	LAKE "/systems"
+#define	BOLD	RS "/15.1-releng-T-box"
+#define	BNEW	RS "/15.1-releng-U-box"
 
 /* A foundation version's shaken recipe, on the branch B. */
 #define	FCONF(b)							\
@@ -85,6 +90,7 @@ static struct sh_zfs *z;
 static struct sh_houseenv env;
 static char conts[1024], copies[1024], logdir[1024];
 static char resolv[1024], jails[1024], store[1024], owns[1024];
+static char syss[1024];
 
 /* How often the beam was told a version or a snapshot was made. */
 static int beamed;
@@ -474,29 +480,36 @@ relay(const char *rel, const char *text)
 
 /*
  * What the version VN's tree holds, laid where it mounts at its own
- * path: foundation.conf on the branch B, and the etc a chroot lends
- * resolv.conf to.
+ * path, below the scratch DIR, containers or systems: foundation.conf
+ * on the branch B, and the etc a chroot lends resolv.conf to.
  */
 static void
-lay(const char *vn, const char *b)
+lay_in(const char *dir, const char *vn, const char *b)
 {
 	char rel[512];
 
-	(void) snprintf(rel, sizeof (rel), "containers/%s/var/db/shtetl/"
-	    "foundation.conf", vn);
+	(void) snprintf(rel, sizeof (rel), "%s/%s/var/db/shtetl/"
+	    "foundation.conf", dir, vn);
 	if (strcmp(b, "releng/15.1") == 0)
 		relay(rel, FCONF("releng/15.1"));
 	else
 		relay(rel, FCONF("releng/16.0"));
-	(void) snprintf(rel, sizeof (rel), "containers/%s/etc/motd", vn);
+	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	relay(rel, "\n");
+}
+
+static void
+lay(const char *vn, const char *b)
+{
+	lay_in("containers", vn, b);
 }
 
 /*
  * The lake and the run, their skeleton, the run's containers and
  * copies below the scratch directory, emptied with the jails' blocks
- * and what tests/bin/jail keeps; g on the lake at V, its usr a
- * placeholder, var a dataset of its own; web's recipe as made; no
+ * and what tests/bin/jail keeps, and the run's systems; g on the lake
+ * at V, its usr a placeholder, var a dataset of its own; web's recipe
+ * as made, and box's, a system's; no
  * shtetl.conf; the fakes' failures and the programs' log anew.
  */
 static void
@@ -506,13 +519,13 @@ fresh(void)
 	static const struct sh_zprop run = { "shtetl:space", "run" };
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_spaces sp;
-	char cmd[7200];
+	char cmd[8300];
 
 	sh_houses_free(hs, nh);
 	hs = NULL;
 	nh = 0;
 	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s' "
-	    "'%s'", conts, copies, jails, store, owns,
+	    "'%s' '%s'", conts, copies, jails, store, owns, syss,
 	    scratch_path("fake.log.jails"));
 	CHECK(system(cmd) == 0 && mkdir(jails, 0755) == 0);
 	zfake_reset();
@@ -529,6 +542,7 @@ fresh(void)
 	sh_spaces_free(&sp);
 	CHECK(sh_zfs_set(z, RC, "mountpoint", conts, &c.c_err) == 0);
 	CHECK(sh_zfs_set(z, RF, "mountpoint", copies, &c.c_err) == 0);
+	CHECK(sh_zfs_set(z, RS, "mountpoint", syss, &c.c_err) == 0);
 	CHECK(sh_zfs_set(z, RUN "/data", "mountpoint", owns, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g", NULL, 0, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr", &off, 1, &c.c_err) == 0);
@@ -537,6 +551,7 @@ fresh(void)
 	take(LF "/g", V, "create");
 	relay("config/containers/web.conf", WEB);
 	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n");
+	relay("config/systems/box.conf", "pkg = [ \"zsh\" ];\n");
 	(void) unlink(scratch_path("config/shtetl.conf"));
 	(void) unlink(scratch_path("fake.log"));
 	memset(&pull, 0, sizeof (pull));
@@ -1313,6 +1328,148 @@ test_queued(void)
 	CHECK(is(queued("app"), ""));
 }
 
+/* box, a system, made on g at V, the run holding none of it: active. */
+static void
+box_made(void)
+{
+	fresh();
+	CHECK(sh_house_create(&hs, &nh, "box", LF "/g", V, &env, config,
+	    &c.c_err) == 0);
+	lay_in("systems", "15.1-releng-T-box", "releng/15.1");
+	beam(V, NULL);
+	cap_reset(&c);
+	pull.done(pull.arg, RF "/g@" V, NULL);
+	CHECK(is(settle(), "house box active 15.1-releng-T-box\n") &&
+	    is(cap_text(&sys), "") && is(where(BOLD), ""));
+}
+
+static int
+box_roll(void)
+{
+	cap_reset(&c);
+	return (sh_house_roll(&hs, &nh, house("box"), config, NULL,
+	    &c.c_err));
+}
+
+/*
+ * Family SY (m6-boot-envs; ruled 2026-12-23, Q-Y1 to Q-Y3): a system's
+ * roll and restore where the host does not run it, and both refused
+ * where it does.
+ */
+static void
+test_system(void)
+{
+	static const struct sh_zprop h = { "shtetl:house", "box" };
+	char want[1024], cr[128], fin[128];
+	const char *text;
+
+	/*
+	 * SY9: box rolled onto V2: nothing of a jail; the old version
+	 * mounted at its own path for the replay; the final save; its own
+	 * package installed in the new version; both versions unmounted at
+	 * the end, each at its own path; the beam told once
+	 */
+	box_made();
+	next();
+	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
+	CHECK(box_roll() == 0);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n") &&
+	    is(cap_text(&sys), "") && beamed == 1);
+	snap_at(BOLD, 0, cr, sizeof (cr));
+	(void) snprintf(want, sizeof (want), "zfs_rebase -m -qq --from " BOLD
+	    "@%s --onto " RF "/g@" V2 " --result " BNEW "\n", cr);
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, want) != NULL && strstr(text, "jail") == NULL &&
+	    strstr(text, "jls") == NULL);
+	(void) snprintf(want, sizeof (want), "pkg -c %s/15.1-releng-U-box "
+	    "install -y -- zsh (resolv.conf)\n", syss);
+	CHECK(strstr(text, want) != NULL);
+	CHECK(is(newest_kind(BOLD), "save") && is(newest_kind(BNEW), "update"));
+	CHECK(is(where(BOLD), "") && is(where(BOLD "/var"), "") &&
+	    is(where(BNEW), "") && is(where(BNEW "/var"), "") &&
+	    is(where(RF "/g"), ""));
+	CHECK(zfake_local(BOLD, "mountpoint") == NULL &&
+	    zfake_local(BNEW, "mountpoint") == NULL &&
+	    marker(BOLD) == NULL && marker(BNEW) == NULL);
+
+	/*
+	 * SY12: V3 arrived: the queue takes nothing of a system, which
+	 * status shows queued (ruled 2026-12-23, Q-Y1)
+	 */
+	third("releng/15.1");
+	lay_in("systems", "15.1-releng-W-box", "releng/15.1");
+	asking = 1;
+	converged();
+	CHECK(is(status(), "house box active 15.1-releng-U-box\n") &&
+	    is(queued("box"), "house box queued " V3 "\n"));
+	asking = 0;
+
+	/*
+	 * SY13: BOLD restored from the lake's systems, the run holding it
+	 * still: frozen on it, unmounted; BNEW kept at its own path
+	 */
+	CHECK(sh_zfs_create(z, LS "/15.1-releng-T-box", &h, 1, &c.c_err) == 0);
+	(void) sleep(1);
+	cap_reset(&c);
+	CHECK(sh_house_restore(&hs, &nh, house("box"), LS "/15.1-releng-T-box",
+	    0, &c.c_err) == 0 && is(rest.top, LS "/15.1-releng-T-box") &&
+	    is(rest.house, "box"));
+	rest.done(rest.arg, BOLD, NULL);
+	CHECK(is(settle(), "house box stalled frozen\n") &&
+	    is(cap_text(&sys), "") && is(newest_kind(BOLD), "update") &&
+	    is(where(BOLD), "") && is(where(BNEW), "") && there(BNEW));
+	/* the own data's line trimmed back to BOLD's final save (Y17) */
+	snap_at(BOLD, 1, fin, sizeof (fin));
+	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
+	CHECK(is(snaps(RUN "/data/box"), want) &&
+	    zfake_local(RUN "/data/box", "shtetl:trim") == NULL);
+
+	/*
+	 * SY11: the host running box, BOLD booted: a roll and a restore
+	 * refused, "box: booted", nothing done; nothing unmounted
+	 */
+	zfake_boot(BOLD);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(box_roll() == -1 && is(cap_text(&c), "box: booted\n"));
+	cap_reset(&c);
+	CHECK(sh_house_restore(&hs, &nh, house("box"), LS "/15.1-releng-T-box",
+	    0, &c.c_err) == -1 && is(cap_text(&c), "box: booted\n"));
+	CHECK(is(status(), "house box stalled frozen\n") &&
+	    slurp("fake.log") == NULL && is(where(BOLD), "/") &&
+	    is(where(BOLD "/var"), "/var"));
+
+	/*
+	 * SY14: web restored, box beside it: box's house.conf, its version
+	 * unmounted, not read for the nested check (Q-N2 (c1))
+	 */
+	rolled();
+	CHECK(sh_house_create(&hs, &nh, "box", LF "/g", V2, &env, config,
+	    &c.c_err) == 0);
+	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
+	pull.done(pull.arg, RF "/g@" V2, NULL);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n"
+	    "house web active 15.1-releng-U-web\n"));
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n"
+	    "house web stalled frozen\n") && is(cap_text(&sys), ""));
+
+	/*
+	 * SY10: a roll failed at its own package: stalled, said once; the
+	 * new version destroyed, the old one active and unmounted again
+	 */
+	box_made();
+	next();
+	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
+	CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
+	CHECK(box_roll() == 0);
+	CHECK(is(settle(), "house box stalled pkg: exited 1\n") &&
+	    is(cap_text(&sys), "house box: pkg: exited 1\n"));
+	CHECK(!there(BNEW) && is(where(BOLD), "") &&
+	    is(where(BOLD "/var"), "") && is(where(RF "/g"), ""));
+	(void) unsetenv("FAKE_FAIL");
+}
+
 int
 main(void)
 {
@@ -1335,6 +1492,7 @@ main(void)
 	(void) snprintf(copies, sizeof (copies), "%s", scratch_path("copies"));
 	(void) snprintf(jails, sizeof (jails), "%s", scratch_path("jails"));
 	(void) snprintf(owns, sizeof (owns), "%s", scratch_path("data"));
+	(void) snprintf(syss, sizeof (syss), "%s", scratch_path("systems"));
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
@@ -2757,6 +2915,7 @@ main(void)
 
 	test_hold();
 	test_queued();
+	test_system();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

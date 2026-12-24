@@ -231,3 +231,21 @@ recipe repository, and `shtetl show` does not show it. To flesh out:
   FreeBSD does not install, or cron itself through a file shtetl
   writes and keeps in step with zconfig.
 
+## A system's own data and packages (2026-12-23, m6-boot-envs)
+
+A system is made, rolled and restored as a container is (plan 7.3, as
+built in m6-boot-envs), but two things a container has wait for it.
+Its own data: the schema gives `data` and `requires` to containers
+alone, so a system's own data line holds only its placeholder. A
+system has no jail, so its own data would be mounted at its paths in
+the booted version itself, and the outer space stop would have to
+carry it. Its packages: `shtetl pkg S` is refused at its packages
+step, because a system the host does not run is not mounted, and an
+upgrade of the system the host runs is the host's own `pkg upgrade`.
+To flesh out:
+
+- Where a system's own data is mounted, and whether rc.d/zfsbe or
+  shtetl mounts it at the boot.
+- Whether `shtetl pkg S` mounts a system the host does not run for
+  its upgrade, and what it does for the one the host runs: refuse, or
+  upgrade the host in place and take the snapshot.

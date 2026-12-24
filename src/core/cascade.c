@@ -762,9 +762,8 @@ ck_ver(const struct sh_recipe *r, struct sh_err *e)
 		    high->sn_from);
 }
 
-/* Whether the recipe REL is at zconfig's top or in one of REPOS. */
-static int
-ck_any(const char *root, const char *const *repos, const char *rel)
+int
+sh_recipe_found(const char *root, const char *const *repos, const char *rel)
 {
 	char *path;
 	int i, k = 0;
@@ -929,7 +928,7 @@ ck_merged(const struct sh_recipe *r, const char *root,
 		    pr->pr_key);
 		if (strcmp(pr->pr_key, r->sr_name) == 0)
 			sh_err_at(e, pr->pr_from, &path, "requires itself");
-		else if (!ck_any(root, repos, rel))
+		else if (!sh_recipe_found(root, repos, rel))
 			sh_err_at(e, pr->pr_from, &path, "no such container");
 		sh_path_pop(&path, 0);
 	}

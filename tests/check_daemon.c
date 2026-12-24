@@ -26,13 +26,13 @@
 
 static const char usage[] =
 	"usage: shtetl daemon\n"
-	"       shtetl create CONTAINER --on FOUNDATION\n"
-	"       shtetl freeze CONTAINER\n"
-	"       shtetl pkg CONTAINER|FOUNDATION\n"
-	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
-	"       shtetl roll CONTAINER|FOUNDATION\n"
+	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl freeze HOUSE\n"
+	"       shtetl pkg HOUSE|FOUNDATION\n"
+	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
+	"       shtetl roll HOUSE|FOUNDATION\n"
 	"       shtetl roll FOUNDATION --scheduled\n"
-	"       shtetl save CONTAINER\n"
+	"       shtetl save HOUSE\n"
 	"       shtetl show [RECIPE]\n"
 	"       shtetl status [NAME]\n";
 
@@ -275,6 +275,7 @@ main(void)
 	    "space config tank/config\n"
 	    "space run fast/run\n"
 	    "foundation generic idle v1\n"
+	    "house box active v1-box\n"
 	    "house db active v2-db\n"
 	    "house web active v1-web\n"
 	    "beam converged\n";
@@ -328,6 +329,7 @@ main(void)
 	char *restoreat[] = { "restore", "web", "v@x" };
 	char *restorestop[] = { "restore", "web", "nope", "--stop-nested" };
 	char *restoreword[] = { "restore", "web", "nope", "--stop" };
+	char *restorebox[] = { "restore", "box", "nope" };
 	static const struct sh_zprop house[] = {
 		{ "shtetl:house", "web" }, { "canmount", "noauto" }
 	};
@@ -336,6 +338,12 @@ main(void)
 	};
 	static const struct sh_zprop dweb[] = {
 		{ "shtetl:house", "web" }, { "canmount", "off" }
+	};
+	static const struct sh_zprop boxhouse[] = {
+		{ "shtetl:house", "box" }, { "canmount", "noauto" }
+	};
+	static const struct sh_zprop dbox[] = {
+		{ "shtetl:house", "box" }, { "canmount", "off" }
 	};
 	static const struct sh_zprop ddb[] = {
 		{ "shtetl:house", "db" }, { "canmount", "off" }
@@ -347,7 +355,11 @@ main(void)
 	static const struct sh_zprop updated = { "shtetl:kind", "update" };
 	static const char *const made[] = { "fast/run/containers/v1-web@c" };
 	static const char *const rolled[] = { "fast/run/containers/v2-db@u" };
+	static const char *const booted[] = { "fast/run/systems/v1-box@c" };
 	struct sh_zprop conts = { "mountpoint", NULL };
+	struct sh_zprop syss[2] = {
+		{ "mountpoint", NULL }, { "canmount", "off" }
+	};
 	char *big;
 	char buf[64], wantpid[32], zconfig[1024], path[2048], cwd[1024];
 	char other[1024];
@@ -419,11 +431,24 @@ main(void)
 	(void) scratch_write("containers/db/var/db/shtetl/house.conf",
 	    "jailconf { x = \"allow.mount;\"; }\n");
 
+	/*
+	 * SY13: a system with a complete version, the run's systems below
+	 * the scratch directory: started with the daemon, active, nothing
+	 * of a jail; SY18: its start ends at once, box being first, and
+	 * the houses not yet given a version are not asked to roll
+	 */
+	syss[0].zp_value = scratch_path("systems");
+	CHECK(sh_zfs_create(z, "fast/run/systems", syss, 2, &c.c_err) == 0 &&
+	    sh_zfs_create(z, "fast/run/systems/v1-box", boxhouse, 2,
+	    &c.c_err) == 0 &&
+	    sh_zfs_snapshot(z, booted, 1, &created, 1, &c.c_err) == 0);
+
 	/* each house's place for its own data (m5-own-line): none in it */
 	data[0].zp_value = scratch_path("data");
 	CHECK(sh_zfs_create(z, "fast/run/data", data, 2, &c.c_err) == 0 &&
 	    sh_zfs_create(z, "fast/run/data/web", dweb, 2, &c.c_err) == 0 &&
-	    sh_zfs_create(z, "fast/run/data/db", ddb, 2, &c.c_err) == 0);
+	    sh_zfs_create(z, "fast/run/data/db", ddb, 2, &c.c_err) == 0 &&
+	    sh_zfs_create(z, "fast/run/data/box", dbox, 2, &c.c_err) == 0);
 
 	/* D12: a socket's path holding what a dead daemon left */
 	scratch_write("sock", "left\n");
@@ -700,7 +725,11 @@ main(void)
 	CHECK(sht(2, restoreweb) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(3, restoregen) == 1 &&
 	    strcmp(ebuf, "shtetl: generic: no such house\n") == 0);
-	CHECK(sht(3, restorenope) == 1 && strstr(ebuf, "nope") != NULL);
+	CHECK(sht(3, restorenope) == 1 &&
+	    strstr(ebuf, "tank/lake/containers/nope") != NULL);
+	/* SY13: a system's version, of the lake's systems */
+	CHECK(sht(3, restorebox) == 1 &&
+	    strstr(ebuf, "tank/lake/systems/nope") != NULL);
 	CHECK(sht(3, restorechild) == 1 && strcmp(ebuf, "shtetl: "
 	    "15.1-releng-T-web/var: invalid name: not one name\n") == 0);
 	CHECK(sht(3, restoreat) == 1 && strcmp(ebuf, "shtetl: v@x: invalid "

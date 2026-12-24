@@ -81,13 +81,13 @@ struct daemon {
 
 static const char usage[] =
 	"usage: shtetl daemon\n"
-	"       shtetl create CONTAINER --on FOUNDATION\n"
-	"       shtetl freeze CONTAINER\n"
-	"       shtetl pkg CONTAINER|FOUNDATION\n"
-	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
-	"       shtetl roll CONTAINER|FOUNDATION\n"
+	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl freeze HOUSE\n"
+	"       shtetl pkg HOUSE|FOUNDATION\n"
+	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
+	"       shtetl roll HOUSE|FOUNDATION\n"
 	"       shtetl roll FOUNDATION --scheduled\n"
-	"       shtetl save CONTAINER\n"
+	"       shtetl save HOUSE\n"
 	"       shtetl show [RECIPE]\n"
 	"       shtetl status [NAME]\n";
 
@@ -251,7 +251,7 @@ held_done(void *arg, int status, const char *text)
 }
 
 /*
- * shtetl roll CONTAINER|FOUNDATION: the house's roll onto the next
+ * shtetl roll HOUSE|FOUNDATION: the house's roll onto the next
  * version of its foundation the run holds, or the foundation's roll,
  * asked for, the reply at once; the roll is the daemon's, and status
  * shows it. Houses and foundations share one namespace (ruled
@@ -305,7 +305,7 @@ act_roll(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl create CONTAINER --on FOUNDATION: the house asked for, on the
+ * shtetl create HOUSE --on FOUNDATION: the house asked for, on the
  * foundation's newest version, the reply at once; the create is the
  * daemon's, and status shows it. The person picks the foundation, and
  * the container's requirements are checked against it, its ver for now
@@ -350,7 +350,7 @@ act_create(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl pkg CONTAINER|FOUNDATION: the house's own packages upgraded,
+ * shtetl pkg HOUSE|FOUNDATION: the house's own packages upgraded,
  * or the foundation's pkg roll, whichever the name is (one namespace,
  * ruled 2026-11-05); the reply at once.
  */
@@ -374,7 +374,7 @@ act_pkg(struct daemon *d, int argc, char **argv, FILE *out,
 	return (1);
 }
 
-/* shtetl freeze CONTAINER: the house pinned where it is (plan 7.2) */
+/* shtetl freeze HOUSE: the house pinned where it is (plan 7.2) */
 static int
 act_freeze(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
@@ -394,14 +394,14 @@ act_freeze(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl restore CONTAINER VERSION [--stop-nested]: a version of the
- * house the lake keeps, <lake>/containers/VERSION, as status and
- * beam.log name it, brought back to the run and made active
- * (m5-restore); with --stop-nested, the jails it would strand a nested
- * view of stopped around it (m5-nest, Q-N2 (c1)); the reply at once,
- * and status shows it. VERSION is one dataset's name, of the
- * characters ZFS takes: a child's would read its parent's shtetl:house,
- * inherited, as its own.
+ * shtetl restore HOUSE VERSION [--stop-nested]: a version of the
+ * house the lake keeps, <lake>/containers/VERSION or, a system's,
+ * <lake>/systems/VERSION, as status and beam.log name it, brought back
+ * to the run and made active (m5-restore); with --stop-nested, the
+ * jails it would strand a nested view of stopped around it (m5-nest,
+ * Q-N2 (c1)); the reply at once, and status shows it. VERSION is one
+ * dataset's name, of the characters ZFS takes: a child's would read
+ * its parent's shtetl:house, inherited, as its own.
  */
 static int
 act_restore(struct daemon *d, int argc, char **argv, FILE *out,
@@ -430,13 +430,13 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 		sh_errf(e, "no lake space");
 		return (1);
 	}
-	(void) snprintf(top, sizeof (top), "%s/containers/%s",
-	    d->d_benv.be_lake, argv[2]);
+	(void) snprintf(top, sizeof (top), "%s/%ss/%s", d->d_benv.be_lake,
+	    sh_kind_name(h->h_kind), argv[2]);
 	return (sh_house_restore(&d->d_houses, &d->d_nhouses, h, top,
 	    argc == 4, e) != 0);
 }
 
-/* shtetl save CONTAINER: the house's active version saved */
+/* shtetl save HOUSE: the house's active version saved */
 static int
 act_save(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)

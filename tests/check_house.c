@@ -1,13 +1,13 @@
 /*
- * Families H and N of tests/MATRIX.md: a house made and its jail
- * started (src/core/house.h) over the fake ZFS, the chroot's programs
- * and jail(8) tests/bin's, which log their words. The beam's pull is
- * the test's to deliver, as the beam would: the copy made whole and
- * arrived, then the asker told. The fake keeps no files in a clone, so
- * the foundation.conf a version holds is laid where the version mounts
- * at its own path, as a clone would show it; it keeps a mounted
- * filesystem's files for a snapshot's view and a move (zfake_files),
- * which the start reads house.conf through.
+ * Families H, N and SY of tests/MATRIX.md: a house made and its jail
+ * started, and a system made (src/core/house.h), over the fake ZFS,
+ * the chroot's programs and jail(8) tests/bin's, which log their
+ * words. The beam's pull is the test's to deliver, as the beam would:
+ * the copy made whole and arrived, then the asker told. The fake keeps
+ * no files in a clone, so the foundation.conf a version holds is laid
+ * where the version mounts at its own path, as a clone would show it;
+ * it keeps a mounted filesystem's files for a snapshot's view and a
+ * move (zfake_files), which the start reads house.conf through.
  */
 
 #include <sys/types.h>
@@ -28,15 +28,17 @@
 #define	LF	LAKE "/foundations"
 #define	RF	RUN "/foundations"
 #define	RC	RUN "/containers"
+#define	RS	RUN "/systems"
 #define	V	"15.1-releng-T-create"
 #define	VWEB	"15.1-releng-T-web"
+#define	VBOX	"15.1-releng-T-box"
 
 static struct cap c;
 static struct cap sys;		/* the houses' error sink, syslog's */
 static struct sh_zfs *z;
 static struct sh_houseenv env;
 static char conts[1024], logdir[1024], resolv[1024];
-static char jails[1024], store[1024], owns[1024];
+static char jails[1024], store[1024], owns[1024], syss[1024];
 
 /* How often the beam was told a version or a snapshot was made. */
 static int beamed;
@@ -424,22 +426,42 @@ where(const char *ds)
 	return (p + strlen(conts));
 }
 
-/* What the version VN's clone holds, laid where it mounts. */
+/* Where DS is mounted, the whole path, or "". */
+static const char *
+at(const char *ds)
+{
+	static char p[1024];
+
+	if (sh_zfs_mounted(z, ds, p, sizeof (p), &c.c_err) != 1)
+		return ("");
+	return (p);
+}
+
+/*
+ * What the version VN's clone holds, laid where it mounts, below the
+ * scratch DIR, containers or systems.
+ */
 static void
-lay(const char *vn)
+lay_in(const char *dir, const char *vn)
 {
 	char rel[512];
 
-	(void) snprintf(rel, sizeof (rel), "containers/%s/var/db/shtetl/"
-	    "foundation.conf", vn);
+	(void) snprintf(rel, sizeof (rel), "%s/%s/var/db/shtetl/"
+	    "foundation.conf", dir, vn);
 	/* pkg as show writes it in a shaken recipe, an object */
 	(void) scratch_write(rel, "src_branch = \"releng/15.1\";\n"
 	    "pkg { tmux = true; }\n"
 	    "root { \"usr/local\" { compression = \"zstd\"; } }\n"
 	    "commands { base = \"echo base\"; }\n");
 	/* and the tree it was made in: what the chroot lends resolv.conf to */
-	(void) snprintf(rel, sizeof (rel), "containers/%s/etc/motd", vn);
+	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	(void) scratch_write(rel, "\n");
+}
+
+static void
+lay(const char *vn)
+{
+	lay_in("containers", vn);
 }
 
 /*
@@ -455,13 +477,13 @@ fresh(void)
 	static const struct sh_zprop run = { "shtetl:space", "run" };
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_spaces sp;
-	char cmd[4400];
+	char cmd[5500];
 
 	sh_houses_free(hs, nh);
 	hs = NULL;
 	nh = 0;
-	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s'", conts,
-	    jails, store, owns);
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s'",
+	    conts, jails, store, owns, syss);
 	CHECK(system(cmd) == 0 && mkdir(jails, 0755) == 0);
 	zfake_reset();
 	zfake_pool("tank");
@@ -474,6 +496,7 @@ fresh(void)
 	CHECK(sh_spaces_skeleton(z, &sp, &c.c_err) == 0);
 	sh_spaces_free(&sp);
 	CHECK(sh_zfs_set(z, RC, "mountpoint", conts, &c.c_err) == 0);
+	CHECK(sh_zfs_set(z, RS, "mountpoint", syss, &c.c_err) == 0);
 	CHECK(sh_zfs_set(z, RUN "/data", "mountpoint", owns, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g", NULL, 0, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/usr", &off, 1, &c.c_err) == 0);
@@ -779,6 +802,138 @@ test_nest(void)
 	CHECK(unsetenv("FAKE_FAIL") == 0);
 }
 
+/*
+ * Family SY (m6-boot-envs; ruled 2026-12-23, Q-Y1 to Q-Y3): box is a
+ * system, systems/box.conf its recipe, its versions below run/systems
+ * at their own path, the scratch systems; web a container beside it.
+ */
+static void
+test_system(void)
+{
+	char want[1024], vb[1024];
+	const char *text;
+	struct stat st;
+
+	(void) snprintf(vb, sizeof (vb), "%s/" VBOX, syss);
+	/*
+	 * SY2: made as a container is, below run/systems: the copy's tree
+	 * cloned, the root box's, canmount as the lake's owner says, the
+	 * mountpoint inherited, its own path; mounted there for the recipe's
+	 * package and piece, in a chroot of it, the foundation's not again,
+	 * and its external piece, told SHTETL_KIND system;
+	 * house.conf; the create snapshot, the own data's placeholder too;
+	 * then unmounted, with no block and no jail; the beam told
+	 */
+	fresh();
+	beamed = 0;
+	CHECK(create("box") == 0 && nh == 1 && pull.asked == 1 &&
+	    is(pull.snap, LF "/g@" V));
+	lay_in("systems", VBOX);
+	deliver(NULL);
+	CHECK(is(settle(), "house box active " VBOX "\n") &&
+	    is(cap_text(&sys), "") && beamed == 1);
+	CHECK(house("box")->h_kind == SH_SYSTEM);
+	CHECK(is(origin(RS "/" VBOX), RF "/g@" V) &&
+	    is(origin(RS "/" VBOX "/usr/local"), RF "/g/usr/local@" V) &&
+	    is(user(RS "/" VBOX, "shtetl:house"), "box"));
+	CHECK(is(native(RS "/" VBOX, "canmount"), "noauto") &&
+	    is(native(RS "/" VBOX "/usr", "canmount"), "off") &&
+	    is(native(RS "/" VBOX "/var", "canmount"), "noauto"));
+	CHECK(zfake_local(RS "/" VBOX, "mountpoint") == NULL &&
+	    is(native(RS "/" VBOX, "mountpoint"), vb));
+	CHECK(is(at(RS "/" VBOX), "") && is(at(RS "/" VBOX "/var"), "") &&
+	    is(at(RS "/" VBOX "/usr/local"), ""));
+	CHECK(kinds_all(RS "/" VBOX, "create ") &&
+	    kinds_all(RUN "/data/box", "create "));
+	CHECK(block("box") == NULL);
+	(void) snprintf(want, sizeof (want),
+	    "chroot %s /bin/sh -e -c echo box\n", vb);
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, want) != NULL &&
+	    strstr(text, "external box system\n") != NULL &&
+	    strstr(text, "install -y -- zsh (resolv.conf)\n") != NULL &&
+	    strstr(text, "echo base") == NULL && strstr(text, "jail") == NULL);
+	CHECK(sh_zfs_mount(z, RS "/" VBOX, &c.c_err) == 0 &&
+	    sh_zfs_mount(z, RS "/" VBOX "/var", &c.c_err) == 0);
+	CHECK(stat(scratch_path("systems/" VBOX "/var/db/shtetl/house.conf"),
+	    &st) == 0 && (st.st_mode & 0777) == 0444);
+	CHECK((text = slurp("systems/" VBOX "/var/db/shtetl/house.conf")) !=
+	    NULL && strstr(text, "zsh") != NULL);
+
+	/*
+	 * SY5: started again, a crash having left it mounted at its own
+	 * path: active, every version unmounted; no block, no jail
+	 */
+	(void) unlink(scratch_path("fake.log"));
+	restart();
+	CHECK(nh == 1 && is(settle(), "house box active " VBOX "\n") &&
+	    is(cap_text(&sys), ""));
+	CHECK(is(at(RS "/" VBOX), "") && is(at(RS "/" VBOX "/var"), "") &&
+	    slurp("fake.log") == NULL && block("box") == NULL);
+
+	/* SY8: saved, as a container is, unmounted; the beam told */
+	CHECK(sh_house_save(house("box"), &c.c_err) == 0 && beamed == 2 &&
+	    kinds_all(RS "/" VBOX, "create save ") &&
+	    kinds_all(RUN "/data/box", "create save "));
+
+	/*
+	 * SY15: pkg: no package upgraded, nothing snapshotted, its step
+	 * refused and said once (a system's packages wait)
+	 */
+	cap_reset(&sys);
+	CHECK(sh_house_pkg(house("box"), &c.c_err) == 0);
+	CHECK(is(settle(), "house box active " VBOX "\n") &&
+	    strncmp(cap_text(&sys), "house box: packages: ", 21) == 0 &&
+	    slurp("fake.log") == NULL &&
+	    kinds_all(RS "/" VBOX, "create save "));
+
+	/*
+	 * SY14: a container made beside it: the system's house.conf not
+	 * read for the views it is owed, nothing said of it
+	 */
+	cap_reset(&sys);
+	CHECK(create("web") == 0);
+	lay(VWEB);
+	deliver(NULL);
+	CHECK(is(settle(), "house box active " VBOX "\nhouse web active "
+	    VWEB "\n") && is(cap_text(&sys), ""));
+	CHECK((text = slurp("logs/web.log")) != NULL &&
+	    strstr(text, "box") == NULL);
+
+	/*
+	 * SY6: the host running box, its active version booted: nothing of
+	 * it unmounted at the start, nothing mounted; active
+	 */
+	zfake_boot(RS "/" VBOX);
+	restart();
+	CHECK(is(settle(), "house box active " VBOX "\nhouse web active "
+	    VWEB "\n") && is(cap_text(&sys), ""));
+	CHECK(is(at(RS "/" VBOX), "/") && is(at(RS "/" VBOX "/var"), "/var") &&
+	    is(at(RS "/" VBOX "/usr/local"), "/usr/local") &&
+	    is(at(RS "/" VBOX "/usr"), ""));
+
+	/*
+	 * SY7: a version a create cut short, alone, destroyed at once; one
+	 * beside box's complete one, by its start's job
+	 */
+	CHECK(sh_zfs_clone(z, RF "/g@" V, RS "/cut-new", NULL, 0,
+	    &c.c_err) == 0 && sh_zfs_set(z, RS "/cut-new", "shtetl:house",
+	    "new", &c.c_err) == 0);
+	CHECK(sh_zfs_clone(z, RF "/g@" V, RS "/cut-box", NULL, 0,
+	    &c.c_err) == 0 && sh_zfs_set(z, RS "/cut-box", "shtetl:house",
+	    "box", &c.c_err) == 0);
+	restart();
+	CHECK(is(settle(), "house box active " VBOX "\nhouse web active "
+	    VWEB "\n") && !there(RS "/cut-new") && !there(RS "/cut-box") &&
+	    is(cap_text(&sys), "") && is(at(RS "/" VBOX), "/"));
+
+	/* SY3: a name with both recipes: refused, nothing pulled */
+	pull.asked = 0;
+	CHECK(create("dup") == -1 &&
+	    is(cap_text(&c), "dup: a container and a system\n") && nh == 2 &&
+	    pull.asked == 0);
+}
+
 int
 main(void)
 {
@@ -810,12 +965,20 @@ main(void)
 	(void) scratch_write("config/containers/bare.conf",
 	    "pkg = [ \"tmux\" ];\n");
 	(void) scratch_write("config/containers/old.conf", "ver = \"<15\";\n");
+	/* SY2: a system's recipe; SY3: a name with both */
+	(void) scratch_write("config/systems/box.conf", "pkg = [ \"zsh\" ];\n"
+	    "commands { motd = \"echo box\"; }\n"
+	    "commands-external { ext = \"echo external $SHTETL_NAME "
+	    "$SHTETL_KIND >> $FAKE_LOG\"; }\n");
+	(void) scratch_write("config/containers/dup.conf", "\n");
+	(void) scratch_write("config/systems/dup.conf", "\n");
 	(void) scratch_write("resolv.conf", "nameserver 127.0.0.1\n");
 	(void) snprintf(config, sizeof (config), "%s", scratch_path("config"));
 	(void) snprintf(conts, sizeof (conts), "%s",
 	    scratch_path("containers"));
 	(void) snprintf(jails, sizeof (jails), "%s", scratch_path("jails"));
 	(void) snprintf(owns, sizeof (owns), "%s", scratch_path("data"));
+	(void) snprintf(syss, sizeof (syss), "%s", scratch_path("systems"));
 	CHECK(mkdir(scratch_path("logs"), 0755) == 0);
 	CHECK((env.he_kq = kqueue()) >= 0);
 	env.he_z = z;
@@ -1306,6 +1469,7 @@ main(void)
 	CHECK(strstr(cap_text(&sys), "house web: snapshot: ") != NULL);
 
 	test_nest();
+	test_system();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);

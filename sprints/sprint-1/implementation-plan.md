@@ -157,6 +157,16 @@ as, and every running container's active version and own data.
                     apache/             apache's own; nested in
                                         nginx's www in the jails (7.5)
 
+As built (m6-boot-envs, PROPOSAL; ruled 2026-12-23, 18): run/systems
+is canmount=off, and its mountpoint is `/` and its own dataset's name,
+`/<run root>/systems`, so each system version's root inherits its own
+name for a mountpoint, `/<run root>/systems/<version>`, and each child
+the path below it. rc.d/zfsbe mounts a booted version's children at
+their path less the version's own name, so the booted system is whole
+at `/`, and any other version mounts at its own path while an act
+makes or reads it. A run made before this keeps run/systems as it
+was, and its skeleton is made again (nothing but the box runs one).
+
 A house version is named for the foundation snapshot it was cloned
 from, its kind left off, and then the house (ruled):
 `15.1-releng-2026-10-18T09_30_12Z-nginx`. The name is new for every
@@ -317,7 +327,12 @@ one to run, no property marks it, and nothing can disagree with ZFS:
 starting, shtetl mounts each container's active version, and a
 system's is the one bootfs names. Every version's datasets are
 canmount=noauto, so nothing but shtetl, or a system's boot, mounts
-one.
+one. As built (m6-boot-envs; ruled 2026-12-23, Q-Y2 and Q-Y3): a
+system's active version is its newest complete one as well, and there
+may be several systems. bootfs is not read: the system the host runs
+is the one whose active version is mounted at `/`. A create does not
+set bootfs, since making a system and activating it are two acts;
+`shtetl activate S` (m6-outer-space) makes S the one the host boots.
 
 A house's versions are a line (ruled 2026-11-29, 18, Q-R1; as built,
 m5-revert): each is on a later foundation version than the one before
@@ -392,7 +407,11 @@ house is made again (PROPOSAL; nothing but the box runs one yet).
 
 A system's own data waits for M6 (m6-boot-envs). A system's versions
 are boot environments with no jail, so its own data will be mounted
-directly at its paths in each of them.
+directly at its paths in each of them. As built (m6-boot-envs): it
+still waits (sprints/future-work.md). The schema gives `data` and
+`requires` to containers alone, and a system's own data is only its
+placeholder, snapshotted with its versions and trimmed at its start
+as a container's is.
 
 ### 7.2 The roll
 
@@ -573,6 +592,22 @@ starts again there from rc, finds itself on that pool, and does steps
 the system is stopped, so none of its containers start. Start is a
 real reboot, which loads the new kernel. A failed roll reboots into
 the bootfs it did not change.
+
+As built (m6-boot-envs, PROPOSAL; ruled 2026-12-23, Q-Y1 to Q-Y3):
+each version's mountpoint is its own name, not `/` (section 4). A
+system the host does not run has no stop, swap or start. Its versions
+are mounted at their own path only while a create, a roll or a restore
+makes or reads them, and its start, which those acts end with too,
+trims its own data's line and unmounts its active version. Its roll
+is a container's with no jail: the active version is mounted at its
+own path first, since zfs_rebase reads its saves there, and both
+versions are unmounted at the end. The queue never rolls a system;
+only the person's `shtetl roll S` does (Q-Y1). The system the host
+runs, its active version mounted at `/`, is never mounted or
+unmounted by shtetl, and its roll and its restore are refused, `S:
+booted`, until m6-outer-space builds the stop through outer space.
+`shtetl pkg S` is refused at its packages step, the version not being
+mounted, since a system's packages wait (sprints/future-work.md).
 
 ### 7.4 Stalls
 

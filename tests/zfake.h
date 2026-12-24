@@ -40,6 +40,14 @@ void zfake_cut_nth(int nth);
 void zfake_export(const char *pool);
 void zfake_import(void);
 
+/*
+ * The filesystem DS booted, as the loader and rc.d/zfsbe mount a boot
+ * environment (m6-boot-envs): DS mounted at /, and each filesystem
+ * below it that is not canmount=off at its path below DS, from /; the
+ * files there the host's, none of them the fake's.
+ */
+void zfake_boot(const char *ds);
+
 /* PROP as set on the filesystem DS itself, native or user; or NULL. */
 const char *zfake_local(const char *ds, const char *prop);
 

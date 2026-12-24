@@ -50,7 +50,10 @@ Its directory says its kind; its name, the file's name without
 `.conf`, takes letters, digits, `-` and `_`, and begins with a letter
 or a digit, since it is a dataset's name, a jail's name and a file's
 name at once; a name of digits only is refused, since jail(8) takes
-it for a jail's id. Files in other directories are not recipes; a
+it for a jail's id. A container and a system are both houses, named
+by that name alone, so `shtetl create NAME` refuses a name that both
+`containers/` and `systems/` give, `NAME: a container and a system`.
+Files in other directories are not recipes; a
 recipe names them in `import`, by their path in the root, `.conf`
 included.
 

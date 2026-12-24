@@ -61,6 +61,13 @@ int sh_recipe_resolve(const char *root, const char *const *repos,
     struct sh_err *e, struct sh_err *w);
 void sh_recipe_free(struct sh_recipe *r);
 
+/*
+ * Whether the recipe REL, a path such as systems/S.conf, is at ROOT's
+ * top, zconfig's, or in one of REPOS: 1, or 0.
+ */
+int sh_recipe_found(const char *root, const char *const *repos,
+    const char *rel);
+
 /* The layer FROM (a pointer out of sr_merged) names, or NULL. */
 const struct sh_layer *sh_recipe_layer(const struct sh_recipe *r,
     const char *from);

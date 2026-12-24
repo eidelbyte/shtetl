@@ -45,7 +45,14 @@ static const struct {
 	{ SH_SP_RUN, "foundations",
 	    { { "canmount", "off" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_RUN, "containers", { { "mountpoint", "/containers" } }, 1 },
-	{ SH_SP_RUN, "systems", { { "canmount", "off" } }, 1 },
+	/*
+	 * a mountpoint of NULL is / and the dataset's own name: each system
+	 * version's then, inherited, which rc.d/zfsbe boots as it boots one
+	 * at /, its children mounted at their paths below the root's
+	 * (m6-boot-envs, PROPOSAL)
+	 */
+	{ SH_SP_RUN, "systems", { { "canmount", "off" },
+	    { "mountpoint", NULL } }, 2 },
 	{ SH_SP_RUN, "data",
 	    { { "mountpoint", "/data" }, { "canmount", "off" } }, 2 }
 };
@@ -163,9 +170,10 @@ int
 sh_spaces_skeleton(struct sh_zfs *z, const struct sh_spaces *sp,
     struct sh_err *e)
 {
+	struct sh_zprop p[2];
 	const char *root;
-	char name[512];
-	size_t i;
+	char name[512], own[513];
+	size_t i, k;
 	int r;
 
 	for (i = 0; i < sizeof (sp_skeleton) / sizeof (sp_skeleton[0]);
@@ -174,9 +182,15 @@ sh_spaces_skeleton(struct sh_zfs *z, const struct sh_spaces *sp,
 			continue;
 		(void) snprintf(name, sizeof (name), "%s/%s", root,
 		    sp_skeleton[i].sk_name);
+		(void) snprintf(own, sizeof (own), "/%s", name);
+		for (k = 0; k < sp_skeleton[i].sk_n; k++) {
+			p[k] = sp_skeleton[i].sk_props[k];
+			if (p[k].zp_value == NULL)
+				p[k].zp_value = own;
+		}
 		if ((r = sh_zfs_children(z, root, sp_is, name, e)) < 0 ||
-		    (r == 0 && sh_zfs_create(z, name, sp_skeleton[i].sk_props,
-		    sp_skeleton[i].sk_n, e) != 0))
+		    (r == 0 && sh_zfs_create(z, name, p, sp_skeleton[i].sk_n,
+		    e) != 0))
 			return (-1);
 	}
 	return (0);

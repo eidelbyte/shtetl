@@ -1001,6 +1001,27 @@ zfake_import(void)
 	zf->zs_gone[0] = '\0';
 }
 
+void
+zfake_boot(const char *ds)
+{
+	struct zf_obj *d;
+	const char *cm;
+	size_t n = strlen(ds);
+	int i;
+
+	for (i = 0; i < zf->zs_n; i++) {
+		d = &zf->zs_ds[i];
+		cm = zf_prop(d, "canmount");
+		if (strcmp(d->zo_name, ds) == 0)
+			(void) snprintf(d->zo_at, sizeof (d->zo_at), "/");
+		else if (strncmp(d->zo_name, ds, n) == 0 &&
+		    d->zo_name[n] == '/' && (cm == NULL ||
+		    strcmp(cm, "off") != 0))
+			(void) snprintf(d->zo_at, sizeof (d->zo_at), "%s",
+			    d->zo_name + n);
+	}
+}
+
 int
 sh_zfs_snapinfo(struct sh_zfs *z, const char *name, uint64_t *guid,
     uint64_t *txg, struct sh_err *e)

@@ -127,6 +127,8 @@ main(void)
 	    is("fast/run/foundations", "readonly", "on") &&
 	    is("fast/run/containers", "mountpoint", "/containers") &&
 	    is("fast/run/systems", "canmount", "off"));
+	/* SY1: a system version's mountpoint its own name, inherited */
+	CHECK(is("fast/run/systems", "mountpoint", "/fast/run/systems"));
 	/* S13, Y1: the own data's rows (m5-own-line) */
 	CHECK(is("tank/lake/data", "mountpoint", "none") &&
 	    is("tank/lake/data", "readonly", "on") &&

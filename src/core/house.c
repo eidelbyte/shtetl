@@ -21,7 +21,10 @@
  * makes is named on the active version's root, shtetl:making, before
  * zfs_rebase or the beam is asked to make it, and let go at the swap or
  * its undoing (m5-owned): a start after a crash finds it by that name,
- * whatever its own properties say.
+ * whatever its own properties say. A system (m6-boot-envs) is a house
+ * whose versions are below <run>/systems, with no jail: a system the
+ * host does not run has no stop, swap or start, and the one it runs,
+ * its active version mounted at /, is never mounted or unmounted here.
  */
 
 #include <sys/param.h>
@@ -46,6 +49,7 @@
 #include "core/mem.h"
 #include "core/rebase.h"
 #include "core/resolution.h"
+#include "core/schema.h"
 #include "core/shake.h"
 #include "core/show.h"
 #include "core/site.h"
@@ -435,6 +439,34 @@ place(struct sh_zfs *z, const char *run, const char *name, char *buf,
 	return (r);
 }
 
+/* Whether ROOT is mounted at /, the system the host runs: 1, 0, -1. */
+static int
+booted(struct sh_zfs *z, const char *root, struct sh_err *e)
+{
+	char at[1024];
+	int r;
+
+	if ((r = sh_zfs_mounted(z, root, at, sizeof (at), e)) == 1)
+		r = strcmp(at, "/") == 0;
+	return (r);
+}
+
+/*
+ * A system's version ROOT unmounted where the host does not run it: a
+ * system's versions are mounted at their own path only while an act
+ * makes or reads them, and the one the host runs, at /, is not shtetl's
+ * to unmount (m6-boot-envs).
+ */
+static int
+sys_unmount(struct sh_zfs *z, const char *root, struct sh_err *e)
+{
+	int r;
+
+	if ((r = booted(z, root, e)) == 0)
+		r = tree_unmount(z, root, e);
+	return (r < 0 ? -1 : 0);
+}
+
 /* The house NAME in the N of H, or NULL. */
 static struct sh_house *
 house_of(struct sh_house **h, size_t n, const char *name)
@@ -448,16 +480,23 @@ house_of(struct sh_house **h, size_t n, const char *name)
 	return (NULL);
 }
 
-/* A house NAME added to *HP in its place by name. */
+/*
+ * A house NAME of KIND added to *HP in its place by name, starting
+ * until its first act says otherwise: a start that ends at once, a
+ * system's, asks the houses idle, and one not yet given its version
+ * is not (m6-boot-envs).
+ */
 static struct sh_house *
 house_add(struct sh_house ***hp, size_t *np, const char *name,
-    const struct sh_houseenv *env)
+    enum sh_kind kind, const struct sh_houseenv *env)
 {
 	struct sh_house *h = sh_calloc(1, sizeof (*h));
 	size_t i;
 
 	h->h_name = sh_strdup(name);
+	h->h_kind = kind;
 	h->h_env = env;
+	h->h_state = SH_H_STARTING;
 	*hp = sh_realloc(*hp, (*np + 1) * sizeof (**hp));
 	for (i = *np; i > 0 && strcmp((*hp)[i - 1]->h_name, name) > 0; i--)
 		(*hp)[i] = (*hp)[i - 1];
@@ -905,16 +944,48 @@ start_trim(struct sh_job *j, void *arg, struct sh_err *e)
 	return (r);
 }
 
-/* A start's steps added to H's job: the trim, the block, jail -cm. */
+/* A system's start: its active version unmounted (sys_unmount). */
+static int
+start_system(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_house *h = arg;
+
+	(void) j;
+	return (sys_unmount(h->h_env->he_z, h->h_active, e));
+}
+
+/*
+ * A start's steps added to H's job: the trim, then the block and
+ * jail -cm; a system's, start_system (plan 7.3, m6-boot-envs).
+ */
 static void
 start_steps(struct sh_house *h)
 {
 	char file[1024];
 
-	block_path(h, file, sizeof (file));
 	sh_job_call(&h->h_job, "trim", start_trim, h);
+	if (h->h_kind == SH_SYSTEM) {
+		sh_job_call(&h->h_job, "unmount", start_system, h);
+		return;
+	}
+	block_path(h, file, sizeof (file));
 	sh_job_call(&h->h_job, "block", start_block, h);
 	sh_jail_start(&h->h_job, file, h->h_name);
+}
+
+/*
+ * H's stop added to J (plan 7.3): its jail stopped; a system the host
+ * does not run has nothing running, and nothing to stop (m6-boot-envs).
+ */
+static void
+stop_steps(struct sh_job *j, struct sh_house *h)
+{
+	char file[1024];
+
+	if (h->h_kind == SH_SYSTEM)
+		return;
+	block_path(h, file, sizeof (file));
+	sh_jail_stop(j, file, h->h_name);
 }
 
 /*
@@ -1150,7 +1221,8 @@ struct hver {
 
 /*
  * The version ROOT of its house HV made active: placed, mounted, where
- * a crash or a step left it at its own path or unmounted.
+ * a crash or a step left it at its own path or unmounted. A system's is
+ * neither, its start unmounting it (start_system).
  */
 static int
 activate(struct sh_zfs *z, const char *run, struct sh_house *h,
@@ -1159,6 +1231,10 @@ activate(struct sh_zfs *z, const char *run, struct sh_house *h,
 	char want[1024], mp[1024];
 	int r;
 
+	if (h->h_kind == SH_SYSTEM) {
+		h->h_active = sh_strdup(root);
+		return (0);
+	}
 	if ((r = place(z, run, h->h_name, want, sizeof (want), e)) == 0 &&
 	    (r = sh_zfs_native(z, root, "mountpoint", mp, sizeof (mp),
 	    e)) == 0 && strcmp(mp, want) != 0)
@@ -1173,7 +1249,8 @@ activate(struct sh_zfs *z, const char *run, struct sh_house *h,
 /*
  * ROOT, a version of H not its newest, unmounted, since only the active
  * version is (plan 7.1), and given back its own path where a swap a
- * crash cut short left it at <containers>/<house> (W12, H14).
+ * crash cut short left it at <containers>/<house> (W12, H14); a
+ * system's, unmounted where the host does not run it (sys_unmount).
  */
 static int
 put_back(struct sh_zfs *z, const char *run, const struct sh_house *h,
@@ -1181,6 +1258,8 @@ put_back(struct sh_zfs *z, const char *run, const struct sh_house *h,
 {
 	char want[1024], mp[1024];
 
+	if (h->h_kind == SH_SYSTEM)
+		return (sys_unmount(z, root, e));
 	if (tree_unmount(z, root, e) != 0 ||
 	    place(z, run, h->h_name, want, sizeof (want), e) != 0 ||
 	    sh_zfs_native(z, root, "mountpoint", mp, sizeof (mp), e) != 0)
@@ -1190,15 +1269,15 @@ put_back(struct sh_zfs *z, const char *run, const struct sh_house *h,
 	return (0);
 }
 
-/* The house NAME of *HP, added where it is not, failed: left out. */
+/* The house NAME of KIND of *HP, added where it is not, failed. */
 static void
 house_fail(struct sh_house ***hp, size_t *np, const char *name,
-    const struct sh_houseenv *env)
+    enum sh_kind kind, const struct sh_houseenv *env)
 {
 	struct sh_house *h;
 
 	if ((h = house_of(*hp, *np, name)) == NULL)
-		h = house_add(hp, np, name, env);
+		h = house_add(hp, np, name, kind, env);
 	h->h_state = SH_H_FAILED;
 }
 
@@ -1215,8 +1294,9 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 	struct hver *v = NULL;
 	struct sh_house *h;
 	struct sh_err he;
+	enum sh_kind kind;
 	uint64_t txg;
-	size_t i, k, n = 0;
+	size_t i, k, n = 0, nc;
 	int r, best, got;
 
 	*hp = NULL;
@@ -1229,8 +1309,14 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 	}
 	names_free(&copies);
 	free(c);
+	/* the containers' versions, then from NC on the systems' */
 	c = join(env->he_run, "/containers", "");
 	r = sh_zfs_children(z, c, name_add, &tops, e);
+	nc = tops.n_n;
+	free(c);
+	c = join(env->he_run, "/systems", "");
+	if (r == 0)
+		r = sh_zfs_children(z, c, name_add, &tops, e);
 	/*
 	 * What ZFS refuses of one house is said once, to the sink, "house
 	 * H: why", and the house is left out; the rest go on (ruled
@@ -1239,6 +1325,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 	 */
 	for (i = 0; r == 0 && i < tops.n_n; i++) {
 		made = NULL;
+		kind = i < nc ? SH_CONTAINER : SH_SYSTEM;
 		if (sh_zfs_user(z, tops.n_v[i], "shtetl:house", house,
 		    sizeof (house), env->he_err) != 0) {
 			house[0] = '\0';
@@ -1248,7 +1335,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 			sh_err_init(&he, env->he_err->se_out, pfx);
 			if (sh_zfs_props(z, tops.n_v[i], making_one, &made,
 			    &he) != 0)
-				house_fail(hp, np, house, env);
+				house_fail(hp, np, house, kind, env);
 		}
 		(void) name_add(&own, house);
 		(void) name_add(&mk, made != NULL ? made : "");
@@ -1271,6 +1358,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 		(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ",
 		    env->he_err->se_prefix, house);
 		sh_err_init(&he, env->he_err->se_out, pfx);
+		kind = i < nc ? SH_CONTAINER : SH_SYSTEM;
 		if ((got = complete(z, tops.n_v[i], snap, sizeof (snap), &txg,
 		    &he)) == 0) {
 			/* a create, a roll or a restore a crash cut short */
@@ -1279,7 +1367,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 			continue;
 		}
 		if (got < 0) {
-			house_fail(hp, np, house, env);
+			house_fail(hp, np, house, kind, env);
 			continue;
 		}
 		v = sh_realloc(v, (n + 1) * sizeof (*v));
@@ -1287,7 +1375,7 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 		v[n].hv_house = sh_strdup(house);
 		v[n++].hv_txg = txg;
 		if (h == NULL)
-			(void) house_add(hp, np, house, env);
+			(void) house_add(hp, np, house, kind, env);
 	}
 	/*
 	 * An incomplete version: a house's, a roll cut short, cleaned by its
@@ -1431,9 +1519,11 @@ owe_views(struct sh_house **hs, size_t n, struct sh_house *h)
 	struct views *w;
 	size_t i, k;
 
+	/* a system requires nothing (plan 7.1): it sees no house's data */
 	for (i = 0; i < n; i++) {
 		o = hs[i];
-		if (o == h || o->h_make != NULL || o->h_state == SH_H_FAILED ||
+		if (o == h || o->h_kind == SH_SYSTEM || o->h_make != NULL ||
+		    o->h_state == SH_H_FAILED ||
 		    (conf = house_conf(o, &h->h_lerr)) == NULL)
 			continue;
 		if (house_views(env->he_z, env->he_run, o->h_name,
@@ -1681,7 +1771,7 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 		return (-1);
 	m->hm_cm.cm_head = m->hm_head;
 	m->hm_cm.cm_name = m->hm_h->h_name;
-	m->hm_cm.cm_kind = "container";
+	m->hm_cm.cm_kind = sh_kind_name(m->hm_h->h_kind);
 	m->hm_cm.cm_ran = m->hm_under->sn_from;
 	m->hm_cm.cm_recipe = &m->hm_recipe;
 	m->hm_cm.cm_pkgs = sh_obj_get(m->hm_recipe.sr_merged, "pkg");
@@ -1726,13 +1816,14 @@ make_inject(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * The container NAME's recipe resolved into REC on UNDER, the shaken
- * recipe of the foundation version it is made on, its layer named as
- * that version is: its ver held against UNDER's src_branch.
+ * The recipe of the house NAME of KIND resolved into REC on UNDER, the
+ * shaken recipe of the foundation version it is made on, its layer
+ * named as that version is: its ver held against UNDER's src_branch.
  */
 static int
-resolve(const char *config, const char **repos, const char *name,
-    struct sh_node *under, struct sh_recipe *rec, struct sh_err *e)
+resolve(const char *config, const char **repos, enum sh_kind kind,
+    const char *name, struct sh_node *under, struct sh_recipe *rec,
+    struct sh_err *e)
 {
 	const struct sh_node *branch;
 	struct sh_branch b;
@@ -1744,7 +1835,8 @@ resolve(const char *config, const char **repos, const char *name,
 		sh_errf(e, "%s: src_branch: invalid", under->sn_from);
 		return (-1);
 	}
-	(void) snprintf(target, sizeof (target), "containers/%s", name);
+	(void) snprintf(target, sizeof (target), "%ss/%s", sh_kind_name(kind),
+	    name);
 	if (sh_recipe_resolve(config, repos, target, under, rec, e,
 	    NULL) != 0 || sh_recipe_branch(rec, &b, branch->sn_str, e) != 0)
 		return (-1);
@@ -1824,7 +1916,8 @@ make_snapshot(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * The version placed at <containers>/<house>, moved there mounted: the
- * house's active version, which its start reads.
+ * house's active version, which its start reads. A system's stays at
+ * its own path, which its start unmounts it from (start_system).
  */
 static int
 make_place(struct sh_job *j, void *arg, struct sh_err *e)
@@ -1834,9 +1927,9 @@ make_place(struct sh_job *j, void *arg, struct sh_err *e)
 	char want[1024];
 
 	(void) j;
-	if (place(env->he_z, env->he_run, m->hm_h->h_name, want,
-	    sizeof (want), e) != 0 ||
-	    sh_zfs_set(env->he_z, m->hm_root, "mountpoint", want, e) != 0)
+	if (m->hm_h->h_kind == SH_CONTAINER && (place(env->he_z, env->he_run,
+	    m->hm_h->h_name, want, sizeof (want), e) != 0 ||
+	    sh_zfs_set(env->he_z, m->hm_root, "mountpoint", want, e) != 0))
 		return (-1);
 	m->hm_h->h_active = sh_strdup(m->hm_root);
 	return (0);
@@ -1858,8 +1951,8 @@ make_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 	    strrchr(m->hm_fds, '/') + 1, m->hm_newest);
 	if ((m->hm_under = sh_shaken_read(m->hm_head, NULL,
 	    SH_SHAKEN_FOUNDATION, target, e)) == NULL ||
-	    resolve(m->hm_config, m->hm_repos, m->hm_h->h_name, m->hm_under,
-	    &m->hm_recipe, e) != 0)
+	    resolve(m->hm_config, m->hm_repos, m->hm_h->h_kind, m->hm_h->h_name,
+	    m->hm_under, &m->hm_recipe, e) != 0)
 		return (-1);
 	sh_job_call(j, "datasets", make_datasets, m);
 	return (0);
@@ -1882,13 +1975,14 @@ make_mount(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * The root of the house HOUSE's version made from the foundation
- * snapshot SNAP, below <run>/containers: SNAP's name, its kind left
- * off, then HOUSE, names being for people; or NULL, said to E.
+ * The root of the version of HOUSE, of KIND, made from the foundation
+ * snapshot SNAP, below <run>/containers or <run>/systems: SNAP's name,
+ * its kind left off, then HOUSE, names being for people; or NULL, said
+ * to E.
  */
 static char *
 version_name(struct sh_zfs *z, const char *run, const char *snap,
-    const char *house, struct sh_err *e)
+    enum sh_kind hk, const char *house, struct sh_err *e)
 {
 	char kind[16], *base, *root;
 	size_t n, k;
@@ -1901,7 +1995,8 @@ version_name(struct sh_zfs *z, const char *run, const char *snap,
 	    strcmp(base + n - k + 1, kind) == 0)
 		base[n - k] = '\0';
 	root = sh_calloc(1, strlen(run) + strlen(base) + strlen(house) + 32);
-	(void) sprintf(root, "%s/containers/%s-%s", run, base, house);
+	(void) sprintf(root, "%s/%ss/%s-%s", run, sh_kind_name(hk), base,
+	    house);
 	free(base);
 	return (root);
 }
@@ -1939,8 +2034,8 @@ make_clone(struct sh_hmake *m, const char *copy, struct sh_err *e)
 	size_t i;
 	int r;
 
-	if ((m->hm_root = version_name(z, env->he_run, copy, m->hm_h->h_name,
-	    e)) == NULL)
+	if ((m->hm_root = version_name(z, env->he_run, copy, m->hm_h->h_kind,
+	    m->hm_h->h_name, e)) == NULL)
 		return (-1);
 	top = sh_strdup(copy);
 	*strchr(top, '@') = '\0';
@@ -2038,6 +2133,7 @@ sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 	struct sh_hmake *m;
 	struct sh_house *h;
 	char path[1024], *snap;
+	enum sh_kind kind;
 	int r;
 
 	if ((h = house_of(*hp, *np, name)) != NULL) {
@@ -2051,12 +2147,23 @@ sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 		return (-1);
 	}
 	m->hm_repos = sh_site_repos(&m->hm_site);
-	(void) snprintf(path, sizeof (path), "containers/%s", name);
-	if ((r = sh_recipe_resolve(config, m->hm_repos, path, NULL,
-	    &m->hm_check, e, NULL)) == 0)
-		r = restoring(*hp, *np, &m->hm_check, e);
+	/* a system's recipe, or else a container's (m6-boot-envs) */
+	(void) snprintf(path, sizeof (path), "systems/%s.conf", name);
+	kind = sh_recipe_found(config, m->hm_repos, path) ? SH_SYSTEM :
+	    SH_CONTAINER;
+	(void) snprintf(path, sizeof (path), "containers/%s.conf", name);
+	if (kind == SH_SYSTEM && sh_recipe_found(config, m->hm_repos, path)) {
+		sh_errf(e, "%s: a container and a system", name);
+		r = -1;
+	} else {
+		(void) snprintf(path, sizeof (path), "%ss/%s",
+		    sh_kind_name(kind), name);
+		if ((r = sh_recipe_resolve(config, m->hm_repos, path, NULL,
+		    &m->hm_check, e, NULL)) == 0)
+			r = restoring(*hp, *np, &m->hm_check, e);
+	}
 	if (r == 0) {
-		h = house_add(hp, np, name, env);
+		h = house_add(hp, np, name, kind, env);
 		if ((r = house_log(h, "w", e)) != 0)
 			house_drop(hp, np, h);
 	}
@@ -2320,7 +2427,8 @@ waiting(const struct sh_house *h, const char *copy, uint64_t at,
 	FILE *f;
 	int rc;
 
-	(void) snprintf(target, sizeof (target), "containers/%s", h->h_name);
+	(void) snprintf(target, sizeof (target), "%ss/%s",
+	    sh_kind_name(h->h_kind), h->h_name);
 	if (sh_recipe_resolve(config, repos, target, NULL, &rec, e,
 	    NULL) != 0) {
 		sh_recipe_free(&rec);
@@ -2634,7 +2742,9 @@ roll_update(struct sh_job *j, void *arg, struct sh_err *e)
  * The swap (plan 7.3): H's active version unmounted and given back its
  * own path and its marker let go, NEW complete and its house's; then
  * NEW's mountpoint set to <containers>/<house>, which moves it there
- * mounted; it is the active version. A roll's and a restore's.
+ * mounted; it is the active version. A roll's and a restore's. A
+ * system's NEW stays at its own path, which its start unmounts it from
+ * (start_system), and its old version had never left it.
  */
 static int
 swap(struct sh_house *h, const char *new, struct sh_err *e)
@@ -2645,9 +2755,9 @@ swap(struct sh_house *h, const char *new, struct sh_err *e)
 	if (tree_unmount(env->he_z, h->h_active, e) != 0 ||
 	    sh_zfs_inherit(env->he_z, h->h_active, "mountpoint", e) != 0 ||
 	    sh_zfs_inherit(env->he_z, h->h_active, "shtetl:making", e) != 0 ||
-	    place(env->he_z, env->he_run, h->h_name, want, sizeof (want),
-	    e) != 0 ||
-	    sh_zfs_set(env->he_z, new, "mountpoint", want, e) != 0)
+	    (h->h_kind == SH_CONTAINER && (place(env->he_z, env->he_run,
+	    h->h_name, want, sizeof (want), e) != 0 ||
+	    sh_zfs_set(env->he_z, new, "mountpoint", want, e) != 0)))
 		return (-1);
 	free(h->h_active);
 	h->h_active = sh_strdup(new);
@@ -2695,8 +2805,8 @@ roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 	    r->hr_next, SH_SHAKEN_FOUNDATION, r->hr_ulayer, mnt, sizeof (mnt),
 	    e)) == NULL || (r->hr_had = shaken(h, SH_SHAKEN_HOUSE,
 	    &r->hr_hlayer, mnt, sizeof (mnt), e)) == NULL ||
-	    resolve(r->hr_config, r->hr_repos, h->h_name, r->hr_under,
-	    &r->hr_recipe, e) != 0)
+	    resolve(r->hr_config, r->hr_repos, h->h_kind, h->h_name,
+	    r->hr_under, &r->hr_recipe, e) != 0)
 		return (-1);
 	return (0);
 }
@@ -2800,7 +2910,7 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	free(dev);
 	r->hr_cm.cm_name = h->h_name;
-	r->hr_cm.cm_kind = "container";
+	r->hr_cm.cm_kind = sh_kind_name(h->h_kind);
 	r->hr_cm.cm_ran = r->hr_under->sn_from;
 	r->hr_cm.cm_had = r->hr_had;
 	r->hr_cm.cm_recipe = &r->hr_recipe;
@@ -2847,7 +2957,9 @@ from_foundation(struct sh_hroll *r, const char *ds, struct sh_err *e)
  * one mounted would hide the directories below it that its children
  * mount on (build run 13). A dataset the old version took from the
  * foundation that the next version lacks stops it here, before
- * anything is made.
+ * anything is made. First the old version mounted where it says, which
+ * a container's is and a system's at its own path is not (m6-boot-envs),
+ * since zfs_rebase reads its saves there and the recipe its house.conf.
  */
 static int
 roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2862,7 +2974,8 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	size_t i, k, n = strlen(h->h_active);
 	int rc, off;
 
-	if (sh_zfs_snapshots(z, h->h_active, name_add, &all, e) != 0) {
+	if (tree_mount(z, h->h_active, e) != 0 ||
+	    sh_zfs_snapshots(z, h->h_active, name_add, &all, e) != 0) {
 		names_free(&all);
 		return (-1);
 	}
@@ -2884,7 +2997,8 @@ roll_plan(struct sh_job *j, void *arg, struct sh_err *e)
 	names_free(&all);
 	snap = join(r->hr_copy, "@", r->hr_next);
 	if (rc != 0 || (r->hr_new = version_name(z, h->h_env->he_run, snap,
-	    h->h_name, e)) == NULL || tree(z, h->h_active, &old, e) != 0 ||
+	    h->h_kind, h->h_name, e)) == NULL ||
+	    tree(z, h->h_active, &old, e) != 0 ||
 	    tree(z, r->hr_copy, &cp, e) != 0)
 		rc = -1;
 	free(snap);
@@ -3069,7 +3183,6 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	const struct sh_houseenv *env = h->h_env;
 	const struct sh_house *o;
 	struct sh_hroll *r;
-	char file[1024];
 	int rc;
 
 	r = sh_calloc(1, sizeof (*r));
@@ -3099,12 +3212,28 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	h->h_roll = r;
 	r->hr_attend = attend;
 	sh_job_init(&h->h_job, h->h_log, roll_end, r);
-	block_path(h, file, sizeof (file));
-	sh_jail_stop(&h->h_job, file, h->h_name);
+	stop_steps(&h->h_job, h);
 	sh_job_call(&h->h_job, "save", roll_save, r);
 	sh_job_call(&h->h_job, "replay", roll_plan, r);
 	sh_job_run(&h->h_job, env->he_kq);
 	return (0);
+}
+
+/*
+ * H refused where it is a system the host runs, "H: booted": its stop
+ * is outer space, m6-outer-space's. -1, or 0.
+ */
+static int
+not_booted(const struct sh_house *h, struct sh_err *e)
+{
+	int r;
+
+	if (h->h_kind == SH_CONTAINER ||
+	    (r = booted(h->h_env->he_z, h->h_active, e)) == 0)
+		return (0);
+	if (r == 1)
+		sh_errf(e, "%s: booted", h->h_name);
+	return (-1);
 }
 
 int
@@ -3113,7 +3242,7 @@ sh_house_roll(struct sh_house ***hp, size_t *np, struct sh_house *h,
 {
 	int rc;
 
-	if (busy(h, e) != 0)
+	if (busy(h, e) != 0 || not_booted(h, e) != 0)
 		return (-1);
 	/* any stall lifted first, a freeze among them (plan 7.4) */
 	if (h->h_stall != NULL) {
@@ -3372,8 +3501,7 @@ restore_steps(struct sh_job *j, struct sh_hrestore *s)
 		block_path(s->rs_held[i], file, sizeof (file));
 		sh_jail_stop(j, file, s->rs_held[i]->h_name);
 	}
-	block_path(h, file, sizeof (file));
-	sh_jail_stop(j, file, h->h_name);
+	stop_steps(j, h);
 	sh_job_call(j, "save", restore_save, s);
 	sh_job_call(j, "update", restore_update, s);
 	sh_job_call(j, "swap", restore_swap, s);
@@ -3475,7 +3603,9 @@ restore_nested(struct sh_job *j, void *arg, struct sh_err *e)
 	f = sh_memstream(&buf, &len);
 	for (i = 0; r == 0 && i < *s->rs_n; i++) {
 		o = (*s->rs_list)[i];
-		if (o == h || o->h_state == SH_H_FAILED)
+		/* a system requires nothing: it sees no house's data */
+		if (o == h || o->h_kind == SH_SYSTEM ||
+		    o->h_state == SH_H_FAILED)
 			continue;
 		conf = NULL;
 		if (o->h_make != NULL)
@@ -3557,8 +3687,9 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	char house[256], *new;
 	int r;
 
-	if (busy(h, e) != 0 || (r = sh_zfs_user(env->he_z, top,
-	    "shtetl:house", house, sizeof (house), e)) < 0)
+	if (busy(h, e) != 0 || not_booted(h, e) != 0 ||
+	    (r = sh_zfs_user(env->he_z, top, "shtetl:house", house,
+	    sizeof (house), e)) < 0)
 		return (-1);
 	if (r == 1 || strcmp(house, h->h_name) != 0) {
 		sh_errf(e, "%s: not %s's", vn, h->h_name);
@@ -3609,7 +3740,9 @@ sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
 		house_mounts(h);
 		return;
 	}
-	if (h->h_state != SH_H_ACTIVE || h->h_stall != NULL)
+	/* a system rolls only when the person asks (ruled 2026-12-23, Q-Y1) */
+	if (h->h_state != SH_H_ACTIVE || h->h_stall != NULL ||
+	    h->h_kind == SH_SYSTEM)
 		return;
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");

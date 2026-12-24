@@ -1,0 +1,139 @@
+# m6-boot-envs: systems as houses
+
+## What was built
+
+The author ruled on 2026-12-23 (plan 18, Q-Y1 to Q-Y3) that a system
+rolls only when the person asks, that making a system and activating
+it are two acts, and that there may be several systems. So a system is
+made, rolled and restored as a container is, and what differs is
+whether the host runs it. The ruling and the tracker's new
+descriptions were recorded first, and the cells SY1 to SY18 of
+tests/MATRIX.md were written before the code.
+
+1. The skeleton (spaces.c). The run's systems row is canmount=off, and
+   its mountpoint is `/` and its own dataset's name. A NULL value in
+   the table stands for that path. So each system version's root
+   inherits its own name for a mountpoint, and each child its path
+   below it. rc.d/zfsbe mounts a booted version's children at their
+   path less the version's name, so the booted system is whole at `/`.
+   This differs from probe P3's `mountpoint=/`, and it is a PROPOSAL
+   (plan 4, as built). It is what lets zfs_rebase read a system's
+   versions at their mountpoint, as it reads a container's.
+2. The kind of a house (house.h, `h_kind`). The start learns it from
+   where a version lives, run/containers or run/systems. The create
+   learns it from which recipe exists, systems/NAME.conf or
+   containers/NAME.conf. It asks through `sh_recipe_found`, which is
+   cascade.c's former `ck_any`, now exported. A name that both give is
+   refused, "NAME: a container and a system", before anything is
+   pulled.
+3. Paths by kind. The version's name (`version_name`), the recipe's
+   target (`resolve`, `waiting`), the commands' SHTETL_KIND and the
+   restore's lake path in daemon.c all take the kind's directory.
+4. The start, the stop and the swap. `start_steps` adds the trim for
+   every house. A container then gets its block and `jail -cm`, and a
+   system gets `start_system`, which unmounts its active version.
+   `stop_steps` stops a container's jail and does nothing for a
+   system. `make_place` and `swap` move only a container's version to
+   /containers/<house>, and `activate` and `put_back` unmount a
+   system's versions.
+5. The booted system. `booted` says whether a version's root is
+   mounted at `/`. `sys_unmount` leaves such a version alone, which
+   matters because `tree_unmount` releases every devfs and nullfs
+   mounted below the root's path, and below `/` that is the whole
+   host. `not_booted` refuses a roll and a restore of the system the
+   host runs, "S: booted", until m6-outer-space builds them.
+6. The roll. `roll_plan` first mounts the active version where its
+   mountpoint says, since zfs_rebase reads its saves there and the
+   recipe reads its house.conf. A container's version is mounted
+   already, and `sh_zfs_mount` does nothing then, so the step needs no
+   branch for the kind.
+7. The queue. `sh_house_next` passes a system by (Q-Y1). Status still
+   shows what waits for it.
+8. Two readers of house.conf. `owe_views` and `restore_nested` pass
+   systems by. A system requires nothing and has no data, and its
+   version is not mounted, so reading its house.conf would fail every
+   container's create and restore beside it.
+9. A house is starting from the moment it is found (`house_add`). See
+   finding 1.
+10. The usage names a HOUSE for create, freeze, pkg, restore, roll and
+    save.
+11. The docs. docs/configuration.md, section 1, says that a container
+    and a system cannot share a name. The plan gains "As built" text in
+    sections 4, 7.1 and 7.3, and sprints/future-work.md gains "A
+    system's own data and packages".
+
+## Decisions
+
+- Whether the host runs a system is read from ZFS at each decision
+  point, the start, `put_back`, the roll and the restore. There is no
+  guard inside `tree_unmount`, because the rules say nothing tests an
+  invariant the pipeline already guarantees, and a container's acts
+  never hand it a root at `/`.
+- The trim runs for a system too. The create makes the own data's
+  placeholder for every house, and the saves and the roll snapshot it
+  with the versions, so a restore leaves later snapshots there for the
+  start to cut, as it does for a container (SY13).
+- `shtetl pkg S` gets no branch. It fails where its step needs a
+  mounted version: "house S: packages: <version>: not mounted". A
+  system's packages are future work.
+- A create of a system leaves bootfs alone (Q-Y2). `shtetl activate S`
+  is m6-outer-space's.
+
+## Findings
+
+1. A latent crash, fixed. `SH_H_ACTIVE` is the zero value of the
+   house state, so a house read as active, with no version, from
+   `house_add` until `house_start` marked it starting. A container's
+   start always waits on jail(8), so it never ended inside
+   `sh_houses_start`. A system's start runs no program and ends at
+   once, and its end asks every house to take its next version. In
+   check_daemon, box sorts first, so web and db were asked before
+   they had a version, and `sh_zfs_origin` was handed NULL. The fix is
+   one line: `house_add` marks the house starting (SY18). This is the
+   state being wrong, not a special case, so I fixed it without
+   asking.
+2. An older version booted by hand (SY16). The loader's menu lists the
+   boot environments under the parent of bootfs. Once bootfs names a
+   version under run/systems, the person can boot an older version
+   from the menu. Then the start finds the active version, the newest
+   complete one, not mounted at `/`, and treats S as a system the host
+   does not run: a roll would make a new version from the active one
+   while the host runs an older one. I left this as it is, and
+   m6-outer-space should decide what `shtetl activate` and a roll mean
+   there.
+3. Until `shtetl activate S` sets bootfs to a version under
+   run/systems, the loader's menu does not show shtetl's systems at
+   all. It lists the children of zfs_be_root, which
+   stand/libsa/zfs/zfs.c sets to the boot dataset less its last
+   element, zroot/ROOT on shtetl-dev.
+4. A run made before this change keeps its run/systems row as it was,
+   since the skeleton only makes rows that are missing. Its mountpoint
+   is then whatever it inherits, which is the same path wherever no
+   ancestor sets a mountpoint other than its own name. Nothing but the
+   box runs a run yet, and the box makes its runs afresh.
+5. A system's own data and packages wait (sprints/future-work.md).
+
+## Tests
+
+- check_spaces: SY1.
+- check_house: SY2, SY3, SY5, SY6, SY7, SY8, SY14 (a container's
+  create beside a system) and SY15. The fixture gains the run's
+  systems below the scratch directory and systems/box.conf, whose
+  external piece shows SHTETL_KIND system. `zfake_boot` mounts a
+  version as the loader and rc.d/zfsbe would.
+- check_hroll: SY9 to SY14, SY14 being a container's restore beside a
+  system, and SY13's trim of the own data.
+- check_daemon: SY13's lake path, SY17's usage and SY18, with a system
+  among the daemon's houses.
+- Breaks tried, each failing its cell: no unmount at a system's start
+  (SY2); an unmount of a booted version (SY6); no mount in `roll_plan`
+  (SY9); the queue taking a system (SY12); no "booted" refusal (SY11);
+  `owe_views` reading a system (SY14 in check_house); `restore_nested`
+  reading one (SY14 in check_hroll); no trim for a system (SY13).
+
+## Verification
+
+On the mac, make check passed all 21 programs, make gate was clean,
+and tools/xcheck-freebsd.sh passed every source.
+
+## Commits
