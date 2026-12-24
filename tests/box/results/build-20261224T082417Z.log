@@ -1,0 +1,340 @@
+shtetl c36f72a build on shtetl-dev 2026-12-24T08:24:17Z
+host: 15.1-RELEASE amd64
+branch: releng/15.1 from https://git.freebsd.org/src.git
+
+# make -C /home/claude/shtetl install
+install -d /usr/local/sbin /usr/local/etc/rc.d
+install -m 0555 shtetl /usr/local/sbin/shtetl
+install -m 0555 etc/rc.d/shtetl /usr/local/etc/rc.d/shtetl
+# zpool import -d /var/tmp -R /var/tmp/s2box s2box
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-24T04_49_07Z-s2web
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-24T04_53_56Z-s2app
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-24T04_53_56Z-s2php
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-24T04_58_03Z-s2app
+# zfs destroy -R s2box/lake/containers/15.1-releng-2026-12-24T05_00_40Z-s2app
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-24T04_49_07Z-s2web
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-24T04_53_56Z-s2php
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-24T04_58_03Z-s2app
+# zfs destroy -R s2box/run/containers/15.1-releng-2026-12-24T05_00_40Z-s2app
+# zfs destroy -r s2box/lake/data/s2app
+# zfs destroy -r s2box/lake/data/s2php
+# zfs destroy -r s2box/lake/data/s2web
+# zfs destroy -r s2box/run/data/s2app
+# zfs destroy -r s2box/run/data/s2php
+# zfs destroy -r s2box/run/data/s2web
+# zfs destroy -r s2box/run/foundations/box
+# zfs destroy -r s2box/lake/foundations/box
+# rm -rf /var/tmp/s2box/config/foundations /var/tmp/s2box/config/containers /var/tmp/s2box/config/patches /var/tmp/s2box/config/shtetl.conf
+# mkdir -p /var/tmp/s2box/config/foundations /var/tmp/s2box/config/containers /var/tmp/s2box/config/patches/local
+# service shtetl onestart
+Starting shtetl.
+ok   R1 a create roll (F17, GS10)
+ok   R2 every dataset snapshotted, kind create
+ok   R2 shtetl:commit the checkout's
+ok   R2 usr a placeholder
+ok   R2 box and usr/local canmount noauto, set there
+ok   R2 its log: the build's step, the version
+ok   R3 a world and a kernel (K19)
+ok   R3 the package, in usr/local (X9)
+ok   R3 the command run in the chroot
+ok   R3 no resolv.conf left
+ok   R4 foundation.conf schg (F18)
+ok   R4 the head unmounted
+ok   P24 no house: no copy of box on the run
+# zfs send s2box/lake/foundations/box@15.1-releng-2026-12-24T08_26_16Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box@15.1-releng-2026-12-24T08_26_16Z-create
+# zfs send s2box/lake/foundations/box/usr@15.1-releng-2026-12-24T08_26_16Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box/usr@15.1-releng-2026-12-24T08_26_16Z-create
+# zfs send s2box/lake/foundations/box/usr/local@15.1-releng-2026-12-24T08_26_16Z-create | zfs receive -u -o canmount=noauto 		    s2box/run/foundations/box/usr/local@15.1-releng-2026-12-24T08_26_16Z-create
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-24T08_26_16Z-create s2box/run/containers/S1
+# zfs snapshot -o shtetl:kind=create s2box/run/containers/S1@c1
+ok   R5 an update roll
+ok   R5 kind update
+ok   B28 converged
+ok   B28 box's update beamed onto its copy
+ok   B28 S1 on the lake, a clone of box's first version
+ok   B28 arrived: its kind there, canmount=noauto set there
+ok   P24 S1 the only version: kept; box's versions all kept
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-24T08_27_33Z-update s2box/run/containers/S2
+# zfs mount s2box/run/containers/S2
+# dd if=/dev/random of=/var/tmp/s2box/containers/S2/fill 		    bs=64k count=128 2>/dev/null
+# zfs unmount s2box/run/containers/S2
+# zfs snapshot -o shtetl:kind=update s2box/run/containers/S2@c2
+# zfs send -i s2box/run/foundations/box@15.1-releng-2026-12-24T08_27_33Z-update s2box/run/containers/S2@c2 | head -c 1048576 |
+	    zfs receive -s -u -o origin=s2box/lake/foundations/box@15.1-releng-2026-12-24T08_27_33Z-update s2box/lake/containers/S2@c2 2>/dev/null
+warning: cannot send 's2box/run/containers/S2@c2': signal received
+-> exit 1
+ok   B28 S2's stream cut: a receive to resume on the lake
+# sed -i  1s/.*/shtetl box a/ /var/tmp/s2box/build/src/README.md
+# git -C /var/tmp/s2box/build/src checkout -q README.md
+# sed -i  1s/.*/shtetl box b/ /var/tmp/s2box/build/src/README.md
+# git -C /var/tmp/s2box/build/src checkout -q README.md
+ok   R6 a conflict: stalled
+ok   R6 shtetl:stall
+ok   R6 at its newest version still
+ok   R6 zbuild reset
+# rm /var/tmp/s2box/config/patches/local/2-b.patch
+ok   R7 asked again: the stall cleared, rolled
+ok   R7 the patch in the checkout
+ok   R7 no stall
+ok   B28 converged
+ok   B28 S2's receive resumed: no token, S2 there whole
+ok   B28 the resume in beam.log
+ok   P24 the run: S2 alone, S1 pruned
+ok   O8 box's first version kept on the run and the lake
+ok   P24 the lake: S1 and S2
+# zfs clone -o shtetl:house=standin -o canmount=noauto s2box/run/foundations/box@15.1-releng-2026-12-24T08_29_34Z-update s2box/run/containers/S3
+# zfs snapshot -o shtetl:kind=update s2box/run/containers/S3@c3
+ok   R8 a pkg roll
+ok   R8 kind pkg, the version's commit
+ok   P24 converged
+ok   P24 the run: S3 alone; the lake: S2 and S3
+ok   P24 box's first version gone from both spaces
+ok   O8 its update: on both, for S2's copy on the lake
+ok   P24 S3's version and the pkg on both
+ok   P24 each pruned in beam.log
+# zfs destroy -r s2box/run/containers/S3
+# zfs destroy -r s2box/lake/containers/S2
+# zfs destroy -r s2box/lake/containers/S3
+# /usr/local/sbin/shtetl roll box
+# service shtetl onestop
+Stopping shtetl.
+Waiting for PIDS: 48863.
+ok   R9 stopped: devfs left on the head
+ok   R9 and the roll's marker in it
+# service shtetl onestart
+Starting shtetl.
+ok   R9 started again: idle at the newest, no stall
+ok   R9 devfs gone
+ok   R9 the head unmounted
+ok   R9 what the roll wrote gone
+ok   R10 syslog: one line, the stall
+ok   H17 nothing on the run relies on box: no copy of it there
+# /usr/local/sbin/shtetl create s2web --on box
+ok   H17 s2web made on box, active
+ok   H17 its root a clone of box's copy at that version
+ok   H17 placed at the run's containers/s2web
+ok   N17 the block: the version's path, the recipe's jailconf
+ok   N17 the jail runs at that path
+ok   N17 devfs at its dev
+ok   N17 jexec reaches it: what the chroot's command wrote
+ok   N17 pkg -j reaches it: the foundation's package
+# /usr/local/sbin/shtetl save s2web
+ok   V10 saved: every filesystem, kind save
+ok   V10 the save beamed to the lake
+# /usr/local/sbin/shtetl pkg s2web
+ok   V10 upgraded: active again
+ok   V10 every filesystem, kind pkg
+ok   V10 pkg -j ran, its own package to upgrade
+ok   V10 syslog: nothing of the save's or the pkg's
+# service shtetl onestop
+Stopping shtetl.
+Waiting for PIDS: 68744.
+ok   N15 the daemon stopped: the jail runs on
+# service shtetl onestart
+Starting shtetl.
+ok   N14 started again: active
+ok   N14 the same jail, devfs mounted there once
+ok   N14 syslog: nothing from the daemon's stop and start
+# jail -f /etc/jail.conf.d/s2web.conf -r s2web
+Stopping cron.
+Waiting for PIDS: 69144.
+.
+Terminated
+s2web: removed
+ok   N17 jail -r: the jail gone, and its devfs
+# /usr/local/sbin/shtetl freeze s2web
+ok   Q11 s2web frozen
+ok   W16 zfs_rebase where the daemon's PATH finds it
+# /usr/local/sbin/shtetl create s2app --on box
+ok   W16 s2app made on box, active
+# /usr/local/sbin/shtetl freeze s2app
+ok   W16 box pkg-rolled
+ok   W16 its next version beamed to the run's copy
+# /usr/local/sbin/shtetl roll s2app
+ok   H20 stalled at the piece
+ok   H20 the stall on the old version, said once
+ok   H20 the new version destroyed, nothing mounted at its path
+ok   H20 the old version's jail started again
+ok   H20 the run's copy unmounted
+ok   Y23 www's view mounted for the piece, then released
+# /usr/local/sbin/shtetl roll s2app
+ok   Y10 stalled at the piece that writes into www
+ok   Y10 the view refused it: a read-only file system
+ok   Y10 nothing in www, the old version's jail started again
+# jexec s2app sh -c echo w16 > /root/w16; echo t > /www/t
+# /usr/local/sbin/shtetl roll s2app
+ok   W16 rolled: active
+time W16: s2app down 35 s
+ok   W16 on a clone of the run's copy at the next version
+ok   W16 what the container wrote, carried over
+ok   Y2 www no dataset of the version; what was written there kept
+ok   W16 what its command wrote, carried over
+ok   W16 the jail at its path, devfs there once
+ok   W16 its snapshots: the saves but the last, then the update
+ok   W16 every filesystem, an update snapshot
+ok   W16 no stall left, nothing of zfs_rebase's set
+ok   W16 the run's copy unmounted
+ok   W16 beamed: the old pruned from the run, the new on the lake
+ok   W16 syslog: nothing of the roll's or the prune's
+ok   Q19 box pkg-rolled again
+ok   Q19 s2app rolled onto it by itself
+ok   Q19 its root a clone of the run's copy at it
+ok   Q19 what the container wrote, carried over again
+ok   Q19 syslog: nothing of it
+# /usr/local/sbin/shtetl create s2php --on box
+ok   NS17 s2php made on box, its php placed in s2app's www
+ok   NS26 s2app given the view by a job of its own, not restarted
+# jexec s2php sh -c echo a > /www/php/a
+ok   NS5 what s2php writes in www/php, s2app's jail sees, read-only
+ok   NS4 s2php sees s2app's www read-only, its own read-write
+ok   NS26 s2app's block names the view
+# jail -f /etc/jail.conf.d/s2app.conf -r s2app
+Stopping cron.
+Waiting for PIDS: 72145.
+.
+Terminated
+s2app: removed
+ok   NS26 s2app stopped by hand: no view or devfs left in its root
+# jail -f /etc/jail.conf.d/s2app.conf -cm s2app
+s2app: created
+ELF ldconfig path: /lib /usr/lib /usr/lib/compat
+32-bit compatibility ldconfig path:
+Creating and/or trimming log files.
+Clearing /tmp (X related).
+Updating motd:.
+Updating /var/run/os-release done.
+Starting syslogd.
+Starting cron.
+
+Thu Dec 24 08:35:49 UTC 2026
+ok   NS26 started again by hand: the view there
+ok   NS34 the php directory in s2app's www, not in Q19's save
+# /usr/local/sbin/shtetl freeze s2php
+ok   NS34 s2php frozen
+ok   NS34 syslog: nothing
+# jexec s2app sh -c echo after > /root/after; echo u > /www/u
+# /usr/local/sbin/shtetl save s2app
+ok   O30 saved, beamed: W16's version the lake's alone
+ok   Y24 the save's www on the lake, on Q19's version's line
+# /usr/local/sbin/shtetl restore s2app 15.1-releng-2026-12-24T08_32_42Z-s2app
+ok   O19 the stream cut: a receive to resume on the version's top
+O19: the cut top's shtetl:house, its source: s2app	local
+ok   O19 the marker names it
+# service shtetl onestart
+Starting shtetl.
+FAIL O19 started again: active on Q19's version: got [], wanted [house s2app active 15.1-releng-DATE-s2app]
+FAIL O19 the partial version gone, the marker let go: got [yes s2box/run/containers/15.1-releng-2026-12-24T08_32_42Z-s2app], wanted [no -]
+FAIL O19 no receive to resume on the run: got [1], wanted [0]
+ok   O19 the jail on Q19's version, as it was
+FAIL NS34 s2php untouched by the cut restore: got [], wanted [house s2php stalled frozen]
+FAIL O19 syslog: nothing: got [1], wanted [0]
+# /usr/local/sbin/shtetl restore s2app 15.1-releng-2026-12-24T08_32_42Z-s2app
+shtetl: /var/run/shtetl.sock: No such file or directory
+-> exit 1
+FAIL NS34 refused without --stop-nested: s2app as it was: got [], wanted [house s2app active 15.1-releng-DATE-s2app]
+FAIL NS34 syslog: the refusal, naming s2php and www/php: got [0], wanted [1]
+ok   NS34 both jails up, s2php's never stopped
+# /usr/local/sbin/shtetl restore s2app 15.1-releng-2026-12-24T08_32_42Z-s2app --stop-nested
+shtetl: /var/run/shtetl.sock: No such file or directory
+-> exit 1
+FAIL O30 restored: frozen: got [], wanted [house s2app stalled frozen]
+FAIL NS34 s2php held while s2app was reverted: got [], wanted [house s2php held s2app]
+FAIL Y24 www rolled back along its line to Q19's save, no marker: got [s2box/run/data/s2app/www@2026-12-24T08_35_49Z-save -], wanted [s2box/run/data/s2app/www@2026-12-24T08_34_54Z-save -]
+FAIL NS34 s2php's jail stopped and started again, by its own job: got [ 0 same], wanted [house s2php stalled frozen 1 new]
+ok   NS34 both jails up, both views there, the php directory again
+FAIL O30 on W16's version, shtetl:stall frozen there: got [s2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-s2app -], wanted [s2box/run/containers/15.1-releng-2026-12-24T08_32_42Z-s2app frozen]
+ok   O16 a clone of box's copy at W16's foundation version
+FAIL O16 the jail started on it: what W16's held, not after: got [/var/tmp/s2box/containers/s2app devfs /root/w16 /www/t /root/after /www/u ], wanted [/var/tmp/s2box/containers/s2app devfs /root/w16 /www/t ]
+FAIL O30 converged: Q19's version gone from both spaces: got [ yes yes], wanted [beam converged no no]
+FAIL O30 pruned on the run, then on the lake: got [], wanted [# prune s2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-s2app # prune s2box/lake/containers/15.1-releng-2026-12-24T08_34_53Z-s2app ]
+FAIL Y24 the lake's www trimmed to the run's at the convergence: got [13037534955336340878 1], wanted [13037534955336340878 0]
+cannot open '': empty component or misplaced '@' or '#' delimiter in name
+FAIL O30 the lake's copy given the restore's update snapshot: got [16688188819262630968 save], wanted [ update]
+ok   O30 box's second and third versions kept on the run's copy
+ok   O30 syslog: nothing
+# /usr/local/sbin/shtetl roll s2app
+shtetl: /var/run/shtetl.sock: No such file or directory
+-> exit 1
+FAIL O30 shtetl roll: active: got [], wanted [house s2app active 15.1-releng-DATE-s2app]
+time O30: s2app down 0 s
+ok   O30 a fresh build onto box's third version, under its name
+FAIL O30 from W16's saves: what came after Q19 gone: got [/root/w16 /www/t /root/after /www/u ], wanted [/root/w16 /www/t ]
+FAIL O30 beamed: a new copy on the lake, W16's pruned from the run: got [ 17728289037356543354 yes], wanted [beam converged 17728289037356543354 no]
+ok   O30 syslog: nothing
+# jexec s2app pw useradd e16 -c e16 -s /usr/sbin/nologin
+shtetl: /var/run/shtetl.sock: No such file or directory
+FAIL E16 box rolled, www's line changed: got [shtetl roll box refused], wanted [foundation box idle 15.1-releng-DATE-update]
+FAIL E16 s2app rolled onto it by the queue: got [], wanted [house s2app active 15.1-releng-DATE-s2app]
+FAIL E16 pwd_mkdb run once in its chroot: got [], wanted [# derivations: etc/pwd.db]
+FAIL E16 pwd.db what pwd_mkdb made of the merged master.passwd: got [operator:s2app www:World Wide Web Owner e16:e16 / operator:s2app www:World Wide Web Owner e16:e16 ], wanted [operator:s2app www:box-www e16:e16 / operator:s2app www:box-www e16:e16 ]
+ok   E16 syslog: nothing
+# /usr/local/sbin/shtetl freeze s2app
+shtetl: /var/run/shtetl.sock: No such file or directory
+-> exit 1
+shtetl: /var/run/shtetl.sock: No such file or directory
+FAIL Q11 box rolled, operator's line changed: got [shtetl roll box refused], wanted [foundation box idle 15.1-releng-DATE-update]
+FAIL Q11 s2app frozen through its arrival, on its version: got [  s2box/run/containers/15.1-releng-2026-12-24T08_32_42Z-s2app s2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-s2app ], wanted [beam converged house s2app stalled frozen s2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-s2app ]
+FAIL ST6 status s2app: its line, then box's new version queued: got [shtetl: /var/run/shtetl.sock: No such file or directory 1], wanted [house s2app stalled frozen house s2app queued 15.1-releng-2026-12-24T08_34_53Z-pkg 0]
+FAIL W21 shtetl roll from a terminal: the picker: got [], wanted [picker]
+cannot open 's2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-pkg-s2app': dataset does not exist
+cannot open 's2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-pkg-s2app': dataset does not exist
+FAIL W21 the root a clone at its conflicts gate, no shtetl:house: got [ ], wanted [s2box/run/foundations/box@15.1-releng-2026-12-24T08_34_53Z-pkg conflicts]
+cannot open 's2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-pkg-s2app': dataset does not exist
+FAIL W21 ... no shtetl:house, the marker naming it: got [ s2box/run/containers/15.1-releng-2026-12-24T08_32_42Z-s2app], wanted [- s2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-pkg-s2app]
+W21: the terminal at the picker:
+shtetl: /var/run/shtetl.sock: No such file or directory
+shtetl-exit 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# service shtetl onestop
+shtetl not running? (check /var/run/shtetl.pid).
+-> exit 1
+cannot open 's2box/run/containers/15.1-releng-2026-12-24T08_34_53Z-pkg-s2app': dataset does not exist
+FAIL W21 stopped: the clone and its run left: got [], wanted [conflicts]
+# service shtetl onestart
+Starting shtetl.

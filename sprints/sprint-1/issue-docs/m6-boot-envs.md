@@ -136,4 +136,25 @@ tests/MATRIX.md were written before the code.
 On the mac, make check passed all 21 programs, make gate was clean,
 and tools/xcheck-freebsd.sh passed every source.
 
+On shtetl-dev, at c36f72a, run.sh gave 146 ok and none failed
+(tests/box/results/20261224T082247Z.log). build.sh passed every cell
+up to O19 and failed from there on
+(tests/box/results/build-20261224T082417Z.log, which I stopped after
+W21). At O19's restart the next daemon said "already running": the
+last daemon's lock was still held by a send it had forked. That is
+not this issue's, and m6-lock fixed it. At c587109, run.sh gave 147 ok,
+the new one check_notify, and build.sh 167 ok, none failed
+(20261224T085632Z.log and build-20261224T085813Z.log).
+
+The box makes no system, so the cells of family SY are the mac's. A
+version that boots on its own mountpoint layout, the PROPOSAL of
+section 4, is m6-vm's to show. The issue stays in testing until then.
+
 ## Commits
+
+- ce60837 sprints: systems as houses, and the notifier's plug-in
+- 50ca6b6 matrix: family SY, systems as houses
+- c36f72a m6-boot-envs: systems as houses, made and rolled with no jail
+- 05c4ed7 make: house.o and daemon.o depend on schema.h
+- the box's logs, run: 146 ok at c36f72a, and 147 ok and build: 167
+  ok at c587109, 0 failed

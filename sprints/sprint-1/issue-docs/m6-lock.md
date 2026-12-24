@@ -2,8 +2,8 @@
 
 ## What the box showed
 
-The m6-boot-envs build run of 2026-12-24 (build.sh at c36f72a, log
-build-20261224T082417Z.log on the dev VM) passed every cell up to
+The m6-boot-envs build run of 2026-12-24 (build.sh at c36f72a,
+tests/box/results/build-20261224T082417Z.log) passed every cell up to
 O19. O19 kills the daemon while a restore's stream is under way, then
 starts it again with `service shtetl onestart`. rc.subr found no
 daemon by the pidfile and said "Starting shtetl.", but the new daemon
@@ -76,4 +76,12 @@ the daemon (plan 10), so the host would be left with none.
 On the mac, make check passed all 22 programs, make gate was clean,
 and tools/xcheck-freebsd.sh passed every source.
 
+On shtetl-dev, at c587109, build.sh gave 167 ok, none failed, O19's
+restart among them (tests/box/results/build-20261224T085813Z.log),
+and run.sh gave 147 ok, none failed (20261224T085632Z.log). The cut
+run that showed the fault is build-20261224T082417Z.log.
+
 ## Commits
+
+- 749c020 matrix: D29, a forked child that outlives the daemon
+- c587109 m6-lock: the daemon's lock a record lock, its process's own

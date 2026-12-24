@@ -1032,7 +1032,8 @@
     ],
     "provides": "A system's versions as houses under run/systems, each mounted at its own name; the active one the newest complete version.",
     "estimated_size": "medium",
-    "completed": "not-started"
+    "completed": "testing",
+    "note": "2026-12-24: built on the mac as ruled 2026-12-23, Q-Y1 to Q-Y3 (issue-docs/m6-boot-envs.md): a system's versions as houses under run/systems, each mounted at its own name; made, rolled and restored with no jail, the queue never taking one; the booted one's roll and restore refused, S: booted, until m6-outer-space. SY1 - SY18 pass in check_spaces, check_house, check_hroll and check_daemon; make check, gate and xcheck pass. On shtetl-dev at c36f72a, run.sh 146 ok; build.sh failed from O19 on, the next daemon kept out by the last one's lock, which m6-lock fixed. At c587109, run.sh 147 ok and build.sh 167 ok, none failed. The box makes no system; m6-vm is owed."
   },
   "m6-lock": {
     "description": "The daemon's lock taken as a record lock (fcntl F_SETLK), the process's own, not an flock, which every child the daemon forks holds with it: the m6-boot-envs build run of 2026-12-24 cut a restore's stream (O19), and the beam child's send, forked from it and waited for by nobody once its parent was killed, still held the flock when the next daemon started, which said \"already running\" and left the rest of the run with no daemon. Verify: make check (D29); the box's O19 restart.",
@@ -1049,7 +1050,8 @@
     ],
     "provides": "A daemon that starts once the one before has exited, whatever that one's children still do.",
     "estimated_size": "small",
-    "completed": "not-started"
+    "completed": "tested",
+    "note": "2026-12-24: built (issue-docs/m6-lock.md): sh_daemon_listen takes a record lock, fcntl F_SETLK, the process's own, for the flock every forked child held; check_daemon's up has the daemon's own process take it. D29 passes, and fails with the flock put back; make check, gate and xcheck pass. 2026-12-24: tested. On shtetl-dev at c587109, build.sh 167 ok with O19's restart, and run.sh 147 ok, none failed."
   },
   "m6-outer-space": {
     "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2): a memory disk made a pool, the current root sent into it, vfs.root.mountfrom pointed at it, reboot -r; the daemon starting there finds itself in outer space and does the act asked for that system only: a roll's or a restore's steps 2 to 8, the swap zpool set bootfs; or shtetl activate S, the final save of the system the host ran and bootfs set to S's active version. The start is a real reboot, which loads the new kernel; a failed act reboots into the bootfs it did not change. Needs P4's VM result first. Verify: make check for the decisions; m6-vm.",
@@ -1135,8 +1137,8 @@
     ],
     "provides": "The notifier: a stall's line handed to the site's program.",
     "estimated_size": "small",
-    "completed": "not-started",
-    "note": "2026-12-23: the plug-in ruled (plan 18, Q-Y1 to Q-Y3's ruling): shtetl.conf's notify key names a program, which may live in zconfig itself, run at each stall with one line on its standard input."
+    "completed": "tested",
+    "note": "2026-12-23: the plug-in ruled (plan 18, Q-Y1 to Q-Y3's ruling): shtetl.conf's notify key names a program, which may live in zconfig itself, run at each stall with one line on its standard input. 2026-12-24: built as ruled 2026-12-23, 18 (issue-docs/m7-notifier.md): shtetl.conf's notify.program, run at each stall a failure makes with the stalled object's status line on its standard input, its output in notify.log, a failure said to syslog as notify: exited N; a freeze, a restore's freeze and a first roll not told. NO1 - NO9 pass in check_site, check_notify, check_hroll and check_roll, NO10 by reading; make check, gate and xcheck pass. 2026-12-24: tested. On shtetl-dev at c587109, run.sh 147 ok, its make check with check_notify, and build.sh 167 ok, none failed."
   },
   "m7-clock": {
     "description": "The clock (plan 2 rule 4, 9): a foundation recipe's schedule key (its form proposed with the issue), read from the shaken recipes; at each due time the clock sends the foundation actor the same roll message `shtetl roll F` sends, with EVFILT_TIMER; a stalled foundation ignores it as it ignores any roll but the person's. No other schedule exists. Verify: make check with the clock's time injected.",

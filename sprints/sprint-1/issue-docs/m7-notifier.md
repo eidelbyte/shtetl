@@ -82,4 +82,14 @@ the code.
 On the mac, make check passed all 22 programs, make gate was clean,
 and tools/xcheck-freebsd.sh passed every source.
 
+On shtetl-dev, at c587109, run.sh gave 147 ok, its make check passing
+check_notify on FreeBSD, and build.sh 167 ok, none failed
+(tests/box/results/20261224T085632Z.log and
+build-20261224T085813Z.log). The box's shtetl.conf names no program,
+so no stall there ran one, and none was meant to.
+
 ## Commits
+
+- ce60837 sprints: systems as houses, and the notifier's plug-in
+- ed4a33e matrix: family NO, the notifier
+- e11c2a3 m7-notifier: a stall's line to the program shtetl.conf names

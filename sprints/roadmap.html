@@ -96,15 +96,15 @@
 <main>
 <header>
 <h1>shtetl v2: where it stands and what is left</h1>
-<p class="sub">This page reads the sprint's tracker, plan, open questions and future work as they stand on 2026-12-23, after the box runs that passed all of their 146 and 166 cells and closed M5. It covers the v2 line only. The first history on <code>main</code> is frozen.</p>
+<p class="sub">This page reads the sprint's tracker, plan, open questions and future work as they stand on 2026-12-24, after the box runs that passed all of their 147 and 167 cells and closed M7. It covers the v2 line only. The first history on <code>main</code> is frozen.</p>
 </header>
 <nav class="sub"><a href="#glance">At a glance</a> &middot; <a href="#works">What works today</a> &middot; <a href="#m5">How M5 closed</a> &middot; <a href="#left">What is left</a> &middot; <a href="#future">After this sprint</a> &middot; <a href="#watch">Things to watch</a></nav>
 <h2 id="glance">At a glance</h2>
 <div class="tiles">
-<div class="tile"><div class="big">46 of 50</div><div>issues are tested and closed.</div></div>
+<div class="tile"><div class="big">48 of 51</div><div>issues are tested and closed.</div></div>
 <div class="tile"><div class="big">M0 to M4</div><div>are finished. They are the probes, the skeleton, the recipe language, foundations, and the beam and prune.</div></div>
 <div class="tile"><div class="big">M5</div><div>closed on 2026-12-23, when the new recipe syntax and the two rulings on nested data passed on the box.</div></div>
-<div class="tile"><div class="big">M7</div><div>has two of its three issues tested, status and the scheduled roll, on 2026-12-23. M6 and m7-notifier, 4 issues, have not started.</div></div>
+<div class="tile"><div class="big">M7</div><div>closed on 2026-12-24, when the notifier was tested. What is left is M6: m6-boot-envs is in testing until the VM run, and 2 issues have not started.</div></div>
 </div>
 <figure class="chart" aria-label="Issues by milestone and status">
 <div class="legend"><span><i class="s3"></i>Tested</span><span><i class="s2"></i>In testing</span><span><i class="s1"></i>Not started</span></div>
@@ -114,8 +114,8 @@
 <div class="row"><div class="rl"><strong>M3</strong> Foundations</div><div class="track"><div class="bar" style="width:50.000%"><span class="seg s3" style="flex:8" data-tip="M3, Foundations: 8 of 8 issues are tested" tabindex="0"><b>8</b></span></div></div><div class="rn">8</div></div>
 <div class="row"><div class="rl"><strong>M4</strong> Beam and prune</div><div class="track"><div class="bar" style="width:25.000%"><span class="seg s3" style="flex:4" data-tip="M4, Beam and prune: 4 of 4 issues are tested" tabindex="0"><b>4</b></span></div></div><div class="rn">4</div></div>
 <div class="row"><div class="rl"><strong>M5</strong> Containers</div><div class="track"><div class="bar" style="width:93.750%"><span class="seg s3" style="flex:15" data-tip="M5, Containers: 15 of 15 issues are tested" tabindex="0"><b>15</b></span></div></div><div class="rn">15</div></div>
-<div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s1" style="flex:3" data-tip="M6, Systems: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
-<div class="row"><div class="rl"><strong>M7</strong> Status, notifier, scheduled roll</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s3" style="flex:2" data-tip="M7, Status, notifier, scheduled roll: 2 of 3 issues are tested" tabindex="0"><b>2</b></span><span class="seg s1" style="flex:1" data-tip="M7, Status, notifier, scheduled roll: 1 of 3 issues have not started" tabindex="0"><b>1</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:25.000%"><span class="seg s3" style="flex:1" data-tip="M6, Systems: 1 of 4 issues are tested" tabindex="0"><b>1</b></span><span class="seg s2" style="flex:1" data-tip="M6, Systems: 1 of 4 issues are in testing" tabindex="0"><b>1</b></span><span class="seg s1" style="flex:2" data-tip="M6, Systems: 2 of 4 issues have not started" tabindex="0"><b>2</b></span></div></div><div class="rn">4</div></div>
+<div class="row"><div class="rl"><strong>M7</strong> Status, notifier, scheduled roll</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s3" style="flex:3" data-tip="M7, Status, notifier, scheduled roll: 3 of 3 issues are tested" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
 <div class="row axis"><div class="rl"></div><div class="track ticks"><span style="left:0.000%">0</span><span style="left:12.500%">2</span><span style="left:25.000%">4</span><span style="left:37.500%">6</span><span style="left:50.000%">8</span><span style="left:62.500%">10</span><span style="left:75.000%">12</span><span style="left:87.500%">14</span><span style="left:100.000%">16</span></div><div class="rn"></div></div>
 <figcaption>Each bar shows one milestone's issues, and the number at its end is the milestone's total. Hover over a segment to read it. The table below gives the same numbers.</figcaption>
 <div id="tip" role="tooltip" hidden></div>
@@ -128,12 +128,12 @@
 <tr><td><strong>M3</strong> Foundations</td><td>It builds foundations from FreeBSD's source, stalls a failed build, upgrades packages, and gives builds one turn at a time.</td><td>8</td><td>0</td><td>0</td><td>2026-10-19</td></tr>
 <tr><td><strong>M4</strong> Beam and prune</td><td>It beams versions between the lake and the run in both directions, resumes a cut stream, and prunes old versions once the beam has them.</td><td>4</td><td>0</td><td>0</td><td>2026-11-03</td></tr>
 <tr><td><strong>M5</strong> Containers</td><td>It makes, saves, rolls, freezes, restores and reverts containers, and rolls a real jail across foundation versions on the box.</td><td>15</td><td>0</td><td>0</td><td>2026-12-23</td></tr>
-<tr><td><strong>M6</strong> Systems</td><td>It will make systems as boot environments and roll them through a reboot, tested on a VM.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
-<tr><td><strong>M7</strong> Status, notifier, scheduled roll</td><td>It completes status, gives the person's crontab a scheduled roll, and will add a pluggable notifier.</td><td>2</td><td>0</td><td>1</td><td>-</td></tr>
+<tr><td><strong>M6</strong> Systems</td><td>It makes systems as boot environments, and will roll the one the host runs through a reboot, tested on a VM.</td><td>1</td><td>1</td><td>2</td><td>-</td></tr>
+<tr><td><strong>M7</strong> Status, notifier, scheduled roll</td><td>It completes status, gives the person's crontab a scheduled roll, and hands every stall to a program the site names.</td><td>3</td><td>0</td><td>0</td><td>2026-12-24</td></tr>
 </tbody></table>
-<p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 4 issues not started, one is large (m6-outer-space), two are medium and one is small.</p>
+<p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 2 issues not started, one is large (m6-outer-space) and one is medium (m6-vm).</p>
 <h2 id="works">What works today</h2>
-<p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 21 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 146 cells, and <code>tests/box/build.sh</code> passes 166 cells, which includes building FreeBSD itself.</p>
+<p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 22 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 147 cells, and <code>tests/box/build.sh</code> passes 167 cells, which includes building FreeBSD itself.</p>
 <div class="grid">
 <div class="card"><h3>M0: the probes</h3>
 <p>Seven probes tested the design on real ZFS before any of it was built. They covered resuming a cut stream (P1), mounting only the active version (P2), boot environments and the outer-space reboot on a VM (P3 and P4), a house's data across versions (P5), replaying saves with zfs_rebase (P6), and, this month, own data seen through nullfs (P7). The plan holds their results.</p>
@@ -152,6 +152,12 @@
 </div>
 <div class="card"><h3>M5: containers</h3>
 <p>A container is made on a foundation, runs as a jail, and can be saved and have its packages upgraded. When its foundation's next version arrives, it rolls onto it by itself: its jail stops, its saves are replayed with zfs_rebase, conflicts are settled or remade from derivations, and the jail starts on the new version. A failed roll stalls only that container. <code>shtetl restore</code> reverts a container to an older version. A container's own data now keeps one line of snapshots outside its versions, and one container can share its data with others that nest their own data inside it. A recipe says this plainly: <code>root</code> gives the system's datasets, <code>data</code> the container's own, and <code>requires</code> what it borrows, and <code>in = "nginx:www"</code> places nested data. A new nested container's data appears in the running jails that see it without a restart, and a revert that would leave such a view with nothing to sit on is refused unless it is asked to stop those jails.</p>
+</div>
+<div class="card"><h3>M6 so far: systems as houses</h3>
+<p>A system is made, rolled and restored as a container is, with no jail. Its versions live under <code>run/systems</code>, and each is mounted at its own name only while an act makes or reads it. The queue never rolls a system; only <code>shtetl roll S</code> does. The system the host runs is refused, <code>S: booted</code>, until outer space is built.</p>
+</div>
+<div class="card"><h3>M7: status, the scheduled roll, the notifier</h3>
+<p><code>shtetl status NAME</code> shows one foundation or house, the versions queued for each house, and how far the beam is behind. A foundation's schedule is a line in the host's crontab, <code>shtetl roll F --scheduled</code>. shtetl.conf's <code>notify</code> section names a program, which shtetl runs at each stall with the stalled line on its standard input.</p>
 </div>
 </div>
 <p>The box measured how long a container is down while it rolls. The test container holds 3 GiB of its own writes, and it was down for 35 seconds for a plain roll, 65 seconds for a fresh roll after a revert, and 108 seconds for a roll in which a person answered a conflict.</p>
@@ -176,14 +182,15 @@
 <li>pw(8) writes <code>/var/log/userlog</code>, so a foundation and a container that both run pw conflict on that file at every roll. You ruled that this can be thought about later.</li>
 </ul>
 <h2 id="left">What is left in this sprint</h2>
-<p>Four issues have not started. M6 needs a scratch FreeBSD VM with its root on ZFS, as probes P3 and P4 used. M7 needs nothing new, and two of its three issues were tested on 2026-12-23.</p>
+<p>Two issues have not started, and m6-boot-envs waits for the VM run. All three are in M6, which needs a scratch FreeBSD VM with its root on ZFS, as probes P3 and P4 used. M7 closed on 2026-12-24.</p>
 <div class="grid">
 <div class="card wide"><h3>M6: systems</h3>
 <p>A <strong>system</strong> is a whole machine whose root is a version of a foundation, kept as a ZFS boot environment. The recipes are already read and checked. What is missing is making, rolling and booting systems.</p>
 <table class="small"><thead><tr><th>issue</th><th>size</th><th>what it builds</th></tr></thead>
 <tbody>
-<tr><td>m6-boot-envs</td><td>medium</td><td>It keeps a system's versions as boot environments under <code>run/systems</code>. The active version is the one the pool's <code>bootfs</code> names, and switching versions is setting <code>bootfs</code>.</td></tr>
-<tr><td>m6-outer-space</td><td>large</td><td>Rolling a system means stopping it. shtetl copies the running root into a memory-disk pool, reroots into it with <code>reboot -r</code>, rolls the system from there, and then reboots for real into the new version. A failed roll reboots into the old one.</td></tr>
+<tr><td>m6-boot-envs</td><td>medium</td><td>In testing. A system's versions are houses under <code>run/systems</code>, each mounted at its own name. They are made, rolled and restored as a container's are, with no jail, and only when you ask. The VM run is to show that such a version boots.</td></tr>
+<tr><td>m6-lock</td><td>small</td><td>Tested. The box found that a child the daemon forked could hold the daemon's lock after the daemon exited, so that the next daemon refused to start. The lock now belongs to the daemon's own process.</td></tr>
+<tr><td>m6-outer-space</td><td>large</td><td>Rolling the system the host runs means stopping it. shtetl copies the running root into a memory-disk pool, reroots into it with <code>reboot -r</code>, rolls the system from there, and then reboots for real into the new version. A failed roll reboots into the old one. <code>shtetl activate S</code> makes another system the one the host boots, through the same two reboots.</td></tr>
 <tr><td>m6-vm</td><td>medium</td><td>It tests the two on a VM. A system is made, booted and rolled through a reboot, and a roll that fails comes back up on the old version.</td></tr>
 </tbody></table>
 </div>
@@ -192,16 +199,15 @@
 <tbody>
 <tr><td>m7-status</td><td>medium</td><td>Tested. <code>shtetl status NAME</code> shows one foundation or house. Each house's line is followed by the foundation versions waiting for it, as <code>house web queued V1 V2</code>. While the beam copies, it says how many versions it has left, and after a failure it says the time it will try again. Syslog keeps errors alone, as you ruled on 2026-10-20.</td></tr>
 <tr><td>m7-clock</td><td>small</td><td>Tested. You ruled that shtetl keeps no clock. A schedule is a line in the host's crontab, <code>shtetl roll F --scheduled</code>, which a stalled foundation refuses so that the stall waits for you.</td></tr>
-<tr><td>m7-notifier</td><td>small</td><td>It adds a pluggable notifier that hears of every stall and hands it to whatever the site plugs in. What a plug-in is, for example a program that reads the stall on its standard input, is a question for you when the issue starts.</td></tr>
+<tr><td>m7-notifier</td><td>small</td><td>Tested. shtetl.conf's <code>notify</code> section names a program, which may live in zconfig. At each stall that a failure makes, shtetl runs it with the stalled line, as <code>shtetl status</code> shows it, on its standard input. A freeze is yours and is not told.</td></tr>
 </tbody></table>
 </div>
 </div>
 <h3 class="sub3">A suggested order</h3>
 <ol class="steps">
-<li>Bring up the scratch VM and build M6 in its own order: m6-boot-envs, then m6-outer-space, then the m6-vm run. This is the largest remaining piece, and the one with the most risk, since a mistake there leaves a machine that does not boot.</li>
-<li>Build m7-notifier last, once you have said what a plug-in should be.</li>
+<li>Settle the open questions of m6-outer-space, among them how shtetl itself gets into a system's version, and choose the machine that the m6-vm run reboots.</li>
+<li>Build m6-outer-space, then run m6-vm. This is the largest remaining piece, and the one with the most risk, since a mistake there leaves a machine that does not boot.</li>
 </ol>
-<p>This order is my suggestion. M6 and M7 do not depend on each other, so they can also be done the other way around.</p>
 <h2 id="future">After this sprint</h2>
 <p>These are ideas you have asked for that no plan holds yet. Each one is described in <a href="future-work.md">future-work.md</a>, and moves into a sprint's plan when it is ruled.</p>
 <div class="grid">
@@ -230,7 +236,7 @@
 <li>An active version whose foundation never moves collects saves without bound, and so does each container's own data until a keep exists.</li>
 </ul>
 
-<p class="foot">The counts and statuses come from sprints/sprint-1/shtetl-sprint-1.json on origin/v2 as it stood when M5 closed on 2026-12-23. To rebuild the page after the tracker changes, edit this file by hand or ask for it to be regenerated.</p>
+<p class="foot">The counts and statuses come from sprints/sprint-1/shtetl-sprint-1.json on origin/v2 as it stood when M7 closed on 2026-12-24. To rebuild the page after the tracker changes, edit this file by hand or ask for it to be regenerated.</p>
 </main>
 <script>
 (function () {
