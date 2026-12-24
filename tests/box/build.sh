@@ -32,8 +32,10 @@
 # by the read-only view (Y10), the views go when a roll fails part way
 # (Y23), and the revert rolls www back along its one line, the lake's
 # copy trimmed after (Y24). s2php (m5-nest), made before the revert,
-# requires s2app's www and places its own php in it; it is held while
-# s2app goes back to a snapshot from before its directory (NS15). Its
+# requires s2app's www and places its own php in it, which s2app's
+# running jail is given at once (NS26); s2app's revert to a snapshot
+# from before its directory is refused, then held s2php when asked with
+# --stop-nested (NS34). Its
 # rolls but those two are asked from no terminal, so none waits on a
 # person. The first build takes hours; nothing here asks anything, so
 # start it and leave it.
@@ -985,42 +987,58 @@ held_seen() {
 # Q19's, once something is written in its root and its www and saved.
 # First s2php is made, nested in s2app's www (m5-nest), after Q19, so
 # that the www the revert goes back to, Q19's final save, has no php
-# directory: P7.7's case. Then the restore's first stream, which holds
-# s2app's 3 GiB, cut by the daemon's stop: the start takes the partial
-# version away (O19, O12's box half). Asked again: s2php held, frozen on
-# W16's version, www rolled back along its line, the third destroyed on
-# the run and then the lake at the convergence, the lake's www trimmed
-# (O16, O30, Y24, NS15); then shtetl roll, a fresh build onto box's third
+# directory: P7.7's case. s2app's running jail is given the view at
+# once, and a stop and start of it by hand after that is clean (NS26).
+# Then the restore's first stream, which holds s2app's 3 GiB, cut by the
+# daemon's stop: the start takes the partial version away (O19, O12's
+# box half). Asked again, without --stop-nested: refused at the check,
+# both jails up (NS34). Asked with it: s2php held, frozen on W16's
+# version, www rolled back along its line, the third destroyed on the
+# run and then the lake at the convergence, the lake's www trimmed (O16,
+# O30, Y24, NS34); then shtetl roll, a fresh build onto box's third
 # version under the third version's name.
 revert() {
 	_ap=$(dir $RC)/$J2
 	_q19=$(newest $DA/$J2/www)
 	_g3=$(prop guid "$RD@$AF3")
-	# NS15's pair: s2php made; s2app restarted when next idle, to see
-	# s2php's dataset in its www (NS10); s2php frozen, so that the queue
+	# NS34's pair: s2php made; s2app given the view when next idle,
+	# its jail not restarted (NS26); s2php frozen, so that the queue
 	# leaves it at box's rolls to come
 	php_recipe
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_jid=$(jls -j $J2 jid 2>&1)
 	x "$SH" create $J3 --on $F
 	cell NS17 "s2php made on box, its php placed in s2app's www" \
 	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/php) $(prop \
 	    shtetl:at $DA/$J3/php)" "house $J3 active $V-DATE-$J3 $J2 www"
-	cell NS10 "s2app restarted to see it" "$(house_settled $J2) $(grep -c \
-	    '^# restart$' "/var/log/shtetl/$J2.log")" \
-	    "house $J2 active $V-DATE-$J2 1"
+	cell NS26 "s2app given the view by a job of its own, not restarted" \
+	    "$(house_settled $J2) $(grep -c '^# views$' \
+	    "/var/log/shtetl/$J2.log") $([ "$(jls -j $J2 jid 2>&1)" = \
+	    "$_jid" ] && echo same || echo new)" \
+	    "house $J2 active $V-DATE-$J2 1 same"
 	x jexec $J3 sh -c 'echo a > /www/php/a'
 	cell NS5 "what s2php writes in www/php, s2app's jail sees, read-only" \
 	    "$(jexec $J2 cat /www/php/a 2>&1) $(rw $J2 /www/php/b)" "a ro"
 	cell NS4 "s2php sees s2app's www read-only, its own read-write" \
 	    "$(rw $J3 /www/x) $(rw $J3 /www/php/c)" "ro rw"
+	_blk=/etc/jail.conf.d/$J2.conf
+	cell NS26 "s2app's block names the view" "$(grep -cF \
+	    "\"$(dir $DA/$J3/php) $_ap/www/php nullfs ro 0 0\"" "$_blk")" 1
+	x jail -f "$_blk" -r $J2
+	cell NS26 "s2app stopped by hand: no view or devfs left in its root" \
+	    "$(mount -p | awk -v r="$_ap/" 'index($2, r) == 1 &&
+	    ($3 == "nullfs" || $3 == "devfs")' | wc -l | tr -d ' ')" 0
+	x jail -f "$_blk" -cm $J2
+	cell NS26 "started again by hand: the view there" \
+	    "$(jexec $J2 cat /www/php/a 2>&1)" a
 	_w=$(dir $DA/$J2/www)
-	cell NS15 "the php directory in s2app's www, not in Q19's save" \
+	cell NS34 "the php directory in s2app's www, not in Q19's save" \
 	    "$(isdir "$_w/php") $(isdir "$_w/.zfs/snapshot/${_q19#*@}/php")" \
 	    "yes no"
 	x "$SH" freeze $J3
-	cell NS15 "s2php frozen" "$(house_settled $J3)" \
+	cell NS34 "s2php frozen" "$(house_settled $J3)" \
 	    "house $J3 stalled frozen"
-	cell NS15 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+	cell NS34 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 	x jexec $J2 sh -c 'echo after > /root/after; echo u > /www/u'
 	x "$SH" save $J2
 	cell O30 "saved, beamed: W16's version the lake's alone" \
@@ -1066,28 +1084,41 @@ revert() {
 	cell O19 "the jail on Q19's version, as it was" \
 	    "$(jls -j $J2 path 2>&1) $(held)" \
 	    "$_ap /root/w16 /www/t /root/after /www/u "
-	cell NS15 "s2php started with the daemon, its hold gone with it" \
+	cell NS34 "s2php untouched by the cut restore" \
 	    "$(house_settled $J3)" "house $J3 stalled frozen"
 	cell O19 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 
-	# O30: asked again
+	# NS34: asked again, without --stop-nested: refused at the check
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
-	_bfrom=$(($(wc -l <$BEAMLOG) + 1))
 	_jid=$(jls -j $J3 jid 2>&1)
 	x "$SH" restore $J2 $AV2
+	cell NS34 "refused without --stop-nested: s2app as it was" \
+	    "$(house_settled $J2)" "house $J2 active $V-DATE-$J2"
+	cell NS34 "syslog: the refusal, naming s2php and www/php" \
+	    "$(said $_from | grep -cxF "house $J2: nested: $J3 sees www/php, \
+which the version predates: restore with --stop-nested")" 1
+	cell NS34 "both jails up, s2php's never stopped" \
+	    "$(jls -j $J2 name 2>&1) $(jls -j $J3 name 2>&1) $([ "$(jls -j \
+	    $J3 jid 2>&1)" = "$_jid" ] && echo same || echo new)" \
+	    "$J2 $J3 same"
+
+	# O30: asked again, with --stop-nested
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_bfrom=$(($(wc -l <$BEAMLOG) + 1))
+	x "$SH" restore $J2 $AV2 --stop-nested
 	_held=$(held_seen)
 	cell O30 "restored: frozen" "$(house_settled $J2)" \
 	    "house $J2 stalled frozen"
-	cell NS15 "s2php held while s2app was reverted" "$_held" \
+	cell NS34 "s2php held while s2app was reverted" "$_held" \
 	    "house $J3 held $J2"
 	cell Y24 "www rolled back along its line to Q19's save, no marker" \
 	    "$(newest $DA/$J2/www) $(prop shtetl:trim $DA/$J2/www)" "$_q19 -"
-	cell NS15 "s2php's jail stopped and started again, by its own job" \
+	cell NS34 "s2php's jail stopped and started again, by its own job" \
 	    "$(house_settled $J3) $(grep -c '^# restart$' \
 	    "/var/log/shtetl/$J3.log") $([ "$(jls -j $J3 jid 2>&1)" != \
 	    "$_jid" ] && echo new || echo same)" \
 	    "house $J3 stalled frozen 1 new"
-	cell NS15 "both jails up, both views there, the php directory again" \
+	cell NS34 "both jails up, both views there, the php directory again" \
 	    "$(jls -j $J2 name 2>&1) $(jls -j $J3 name 2>&1) $(jexec $J2 \
 	    cat /www/php/a 2>&1) $(rw $J3 /www/php/d) $(rw $J3 /www/y) $(isdir \
 	    "$(dir $DA/$J2/www)/php")" "$J2 $J3 a rw ro yes"
