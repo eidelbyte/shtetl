@@ -29,7 +29,7 @@ static const char usage[] =
 	"       shtetl create CONTAINER --on FOUNDATION\n"
 	"       shtetl freeze CONTAINER\n"
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
-	"       shtetl restore CONTAINER VERSION\n"
+	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
@@ -318,6 +318,8 @@ main(void)
 	char *restorenope[] = { "restore", "web", "nope" };
 	char *restorechild[] = { "restore", "web", "15.1-releng-T-web/var" };
 	char *restoreat[] = { "restore", "web", "v@x" };
+	char *restorestop[] = { "restore", "web", "nope", "--stop-nested" };
+	char *restoreword[] = { "restore", "web", "nope", "--stop" };
 	static const struct sh_zprop house[] = {
 		{ "shtetl:house", "web" }, { "canmount", "noauto" }
 	};
@@ -677,6 +679,9 @@ main(void)
 	    "15.1-releng-T-web/var: invalid name: not one name\n") == 0);
 	CHECK(sht(3, restoreat) == 1 && strcmp(ebuf, "shtetl: v@x: invalid "
 	    "name: invalid character\n") == 0);
+	/* NS33: --stop-nested taken, any other third word the usage */
+	CHECK(sht(4, restorestop) == 1 && strstr(ebuf, "nope") != NULL);
+	CHECK(sht(4, restoreword) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(status() == 0 && strcmp(obuf, want) == 0);
 
 	/* D10: SIGTERM: exit 0, the socket gone */

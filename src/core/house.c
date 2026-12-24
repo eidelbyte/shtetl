@@ -27,6 +27,7 @@
 #include <sys/param.h>
 #include <sys/ucred.h>
 #include <sys/mount.h>
+#include <sys/stat.h>
 
 #include <errno.h>
 #include <stdint.h>
@@ -106,9 +107,12 @@ struct names {
 /* A restore under way (m5-restore). */
 struct sh_hrestore {
 	struct sh_house	*rs_h;
+	struct sh_house	***rs_list;	/* every house, for the check */
+	size_t		*rs_n;
 	char		*rs_new;	/* the version's root on the run */
 	int		rs_beaming;	/* the beam bringing it back */
 	int		rs_complete;	/* its update snapshot taken */
+	int		rs_stop;	/* --stop-nested */
 	struct sh_house	**rs_held;	/* the houses it holds */
 	size_t		rs_nheld;
 };
@@ -727,35 +731,26 @@ cands_want(struct cand *c, size_t n, const struct sh_node *req,
 }
 
 /*
- * The views of the house NAME's jail, into *WP (plan 7.3, 7.5): its own
- * datasets, read-only where RO; each dataset of another house that REQ,
- * its recipe's requires, asks for, read-only; and every dataset nested
- * in one it sees, read-only: one of the same house below it, or one
- * whose shtetl:in names that house. Each at its path in a jail (struct
- * cand), mounted on the host where it is not, whatever house it is,
- * so that the houses start in any order; sorted by path, so each
- * comes before any below it. Refused: "requires.O: D: no such
- * dataset", O having none at D but a placeholder; "PATH: seen from two
- * datasets".
+ * What the house NAME's jail sees among the N candidates C (plan 7.3,
+ * 7.5), each one's c_ro set, the rest's -1: its own datasets,
+ * read-only where RO; each dataset of another house that REQ, its
+ * recipe's requires, asks for, read-only; and every dataset nested in
+ * one it sees, read-only: one of the same house below it, or one whose
+ * shtetl:in names that house. Refused: "requires.O: D: no such
+ * dataset", O having none at D but a placeholder.
  */
 static int
-house_views(struct sh_zfs *z, const char *run, const char *name,
-    const struct sh_node *req, int ro, struct views **wp, struct sh_err *e)
+seen(struct cand *c, size_t n, const char *name, const struct sh_node *req,
+    int ro, struct sh_err *e)
 {
-	struct views *w = sh_calloc(1, sizeof (*w));
-	struct cand *c = NULL, **v = NULL;
-	char at[1024];
-	size_t i, k, n = 0, nv = 0;
-	int r, more;
+	size_t i, k;
+	int more;
 
-	r = cands(z, run, &c, &n, e);
-	for (i = 0; r == 0 && i < n; i++) {
-		if (strcmp(c[i].c_house, name) == 0)
-			c[i].c_ro = ro;
-	}
-	if (r == 0)
-		r = cands_want(c, n, req, e);
-	for (more = r == 0; more; ) {
+	for (i = 0; i < n; i++)
+		c[i].c_ro = strcmp(c[i].c_house, name) == 0 ? ro : -1;
+	if (cands_want(c, n, req, e) != 0)
+		return (-1);
+	for (more = 1; more; ) {
 		more = 0;
 		for (i = 0; i < n; i++) {
 			for (k = 0; c[i].c_ro < 0 && k < n; k++) {
@@ -769,6 +764,28 @@ house_views(struct sh_zfs *z, const char *run, const char *name,
 			}
 		}
 	}
+	return (0);
+}
+
+/*
+ * The views of the house NAME's jail, into *WP: what it sees (seen),
+ * each at its path in a jail (struct cand), mounted on the host where
+ * it is not, whatever house it is, so that the houses start in any
+ * order; sorted by path, so each comes before any below it. Refused:
+ * what seen refuses; "PATH: seen from two datasets".
+ */
+static int
+house_views(struct sh_zfs *z, const char *run, const char *name,
+    const struct sh_node *req, int ro, struct views **wp, struct sh_err *e)
+{
+	struct views *w = sh_calloc(1, sizeof (*w));
+	struct cand *c = NULL, **v = NULL;
+	char at[1024];
+	size_t i, n = 0, nv = 0;
+	int r;
+
+	if ((r = cands(z, run, &c, &n, e)) == 0)
+		r = seen(c, n, name, req, ro, e);
 	for (i = 0, nv = 0; r == 0 && i < n; i++) {
 		if (c[i].c_ro < 0)
 			continue;
@@ -3312,14 +3329,185 @@ restore_end(struct sh_job *j, const char *why, void *arg)
 	sh_job_run(&h->h_job, env->he_kq);
 }
 
+/*
+ * The revert's steps after its check: the placeholders, the mount, each
+ * held house's jail stopped, then H's, the final save, the update
+ * snapshot, the swap and the start.
+ */
+static void
+restore_steps(struct sh_job *j, struct sh_hrestore *s)
+{
+	struct sh_house *h = s->rs_h;
+	char file[1024];
+	size_t i;
+
+	sh_job_call(j, "placeholders", restore_place, s);
+	sh_job_call(j, "mount", restore_mount, s);
+	for (i = 0; i < s->rs_nheld; i++) {
+		block_path(s->rs_held[i], file, sizeof (file));
+		sh_jail_stop(j, file, s->rs_held[i]->h_name);
+	}
+	block_path(h, file, sizeof (file));
+	sh_jail_stop(j, file, h->h_name);
+	sh_job_call(j, "save", restore_save, s);
+	sh_job_call(j, "update", restore_update, s);
+	sh_job_call(j, "swap", restore_swap, s);
+	start_steps(h);
+}
+
+/*
+ * The candidate among C's N that the dataset K is nested in, nearest
+ * above it: one of K's house, or of the house K is placed in; or N.
+ */
+static size_t
+enclosing(const struct cand *c, size_t n, size_t k)
+{
+	size_t i, best = n;
+
+	for (i = 0; i < n; i++) {
+		if (below(c[k].c_path, c[i].c_path) &&
+		    (strcmp(c[i].c_house, c[k].c_house) == 0 ||
+		    strcmp(c[i].c_house, c[k].c_in) == 0) && (best == n ||
+		    strlen(c[i].c_path) > strlen(c[best].c_path)))
+			best = i;
+	}
+	return (best);
+}
+
+/*
+ * Each candidate of C's N of another house than D's, the candidate I,
+ * nested in D (enclosing) whose directory D's snapshot TO lacks, marked
+ * in LOST: stranded, were D to go back to TO.
+ */
+static int
+strands(struct sh_zfs *z, const struct cand *c, size_t n, size_t d,
+    const char *to, int *lost, struct sh_err *e)
+{
+	struct stat st;
+	char at[1024], p[3072];
+	size_t k;
+
+	if (sh_zfs_mount(z, c[d].c_name, e) != 0 || sh_zfs_mounted(z,
+	    c[d].c_name, at, sizeof (at), e) != 1) {
+		sh_errf(e, "%s: not mounted", c[d].c_name);
+		return (-1);
+	}
+	for (k = 0; k < n; k++) {
+		if (strcmp(c[k].c_house, c[d].c_house) == 0 ||
+		    enclosing(c, n, k) != d)
+			continue;
+		(void) snprintf(p, sizeof (p), "%s/.zfs/snapshot/%s/%s", at,
+		    to, c[k].c_path + strlen(c[d].c_path) + 1);
+		if (lstat(p, &st) == 0)
+			continue;
+		if (errno != ENOENT) {
+			sh_errf(e, "%s: %s", p, strerror(errno));
+			return (-1);
+		}
+		lost[k] = 1;
+	}
+	return (0);
+}
+
+/*
+ * The revert's check (m5-nest, Q-N2 (c1), plan 7.5), its first step:
+ * each dataset of another house nested in one, D, of H's own data is
+ * stranded where the snapshot that D's trim goes to, by the restored
+ * version's line, lacks its directory (strands). Every other house
+ * whose jail sees a stranded one (seen), a house being made by the
+ * recipe its ask resolved, any other by its active house.conf, a
+ * failed one having no jail, is held where S was asked to stop them.
+ * Refused: "K is rolling", one of them not active; "K sees P, which
+ * the version predates: restore with --stop-nested", each such house
+ * and the stranded path it sees, S not asked. Then the rest of the
+ * steps.
+ */
+static int
+restore_nested(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_hrestore *s = arg;
+	struct sh_house *h = s->rs_h, *o;
+	struct sh_zfs *z = h->h_env->he_z;
+	const struct sh_node *req = NULL;
+	struct sh_node *conf;
+	struct sh_line l;
+	struct cand *c = NULL;
+	char to[256], *buf = NULL;
+	size_t i, k, n = 0, len = 0, listed = 0;
+	int r, t, *lost;
+	FILE *f;
+
+	if ((r = sh_line_read(z, s->rs_new, &l, e)) >= 0)
+		r = cands(z, h->h_env->he_run, &c, &n, e);
+	lost = sh_calloc(n + 1, sizeof (*lost));
+	for (i = 0; r == 0 && i < n; i++) {
+		if (strcmp(c[i].c_house, h->h_name) != 0)
+			continue;
+		if ((t = sh_trim_to(z, c[i].c_name, sh_line_later, &l, to,
+		    sizeof (to), e)) != 0)
+			r = t < 0 ? -1 : strands(z, c, n, i, to, lost, e);
+	}
+	f = sh_memstream(&buf, &len);
+	for (i = 0; r == 0 && i < *s->rs_n; i++) {
+		o = (*s->rs_list)[i];
+		if (o == h || o->h_state == SH_H_FAILED)
+			continue;
+		conf = NULL;
+		if (o->h_make != NULL)
+			req = sh_obj_get(o->h_make->hm_check.sr_merged,
+			    "requires");
+		else if ((conf = house_conf(o, e)) != NULL)
+			req = sh_obj_get(conf, "requires");
+		else
+			r = -1;
+		if (r == 0)
+			r = seen(c, n, o->h_name, req, 0, e);
+		sh_node_free(conf);
+		for (k = 0; r == 0 && k < n && !(lost[k] && c[k].c_ro >= 0);
+		    k++)
+			;
+		if (r != 0 || k == n)
+			continue;
+		if (o->h_state != SH_H_ACTIVE) {
+			sh_errf(e, "%s is %s", o->h_name, states[o->h_state]);
+			r = -1;
+		} else if (!s->rs_stop) {
+			(void) fprintf(f, "%s%s sees %s", listed++ > 0 ? ", " :
+			    "", o->h_name, c[k].c_path);
+		} else {
+			s->rs_held = sh_realloc(s->rs_held, (s->rs_nheld + 1) *
+			    sizeof (*s->rs_held));
+			s->rs_held[s->rs_nheld++] = o;
+		}
+	}
+	(void) fclose(f);
+	if (r == 0 && listed > 0) {
+		sh_errf(e, "%s, which the version predates: restore with "
+		    "--stop-nested", buf);
+		r = -1;
+	}
+	if (r != 0)
+		s->rs_nheld = 0;
+	for (i = 0; i < s->rs_nheld; i++) {
+		s->rs_held[i]->h_state = SH_H_HELD;
+		s->rs_held[i]->h_hold = h;
+	}
+	if (r == 0)
+		restore_steps(j, s);
+	free(buf);
+	free(lost);
+	cands_free(c, n);
+	sh_line_free(&l);
+	return (r);
+}
+
 /* The beam's word on the restore: the job begun, or the restore's end. */
 static void
 restored(void *arg, const char *copy, const char *why)
 {
 	struct sh_hrestore *s = arg;
 	struct sh_house *h = s->rs_h;
-	char file[1024], *w;
-	size_t i;
+	char *w;
 
 	(void) copy;
 	s->rs_beaming = 0;
@@ -3330,84 +3518,18 @@ restored(void *arg, const char *copy, const char *why)
 		free(w);
 		return;
 	}
-	sh_job_call(&h->h_job, "placeholders", restore_place, s);
-	sh_job_call(&h->h_job, "mount", restore_mount, s);
-	for (i = 0; i < s->rs_nheld; i++) {
-		block_path(s->rs_held[i], file, sizeof (file));
-		sh_jail_stop(&h->h_job, file, s->rs_held[i]->h_name);
-	}
-	block_path(h, file, sizeof (file));
-	sh_jail_stop(&h->h_job, file, h->h_name);
-	sh_job_call(&h->h_job, "save", restore_save, s);
-	sh_job_call(&h->h_job, "update", restore_update, s);
-	sh_job_call(&h->h_job, "swap", restore_swap, s);
-	start_steps(h);
+	sh_job_call(&h->h_job, "nested", restore_nested, s);
 	sh_job_run(&h->h_job, h->h_env->he_kq);
-}
-
-/*
- * The houses of HS, H aside, whose recipes ask for one of H's datasets,
- * into *KP and *NP, to hold for H's revert (m5-nest, Q-N2): a house
- * being made by the recipe its ask resolved, any other by its active
- * house.conf; a failed one has no jail. Refused, said to E, nothing
- * held: "H: K is rolling", one not active; what reading a house.conf
- * says.
- */
-static int
-holds(struct sh_house **hs, size_t n, struct sh_house *h,
-    struct sh_house ***kp, size_t *np, struct sh_err *e)
-{
-	const struct sh_node *req;
-	struct sh_node *conf;
-	struct sh_house **k = NULL;
-	size_t i, nk = 0;
-	int r = 0, asks;
-
-	for (i = 0; r == 0 && i < n; i++) {
-		if (hs[i] == h || hs[i]->h_state == SH_H_FAILED)
-			continue;
-		conf = NULL;
-		req = NULL;
-		if (hs[i]->h_make != NULL)
-			req = sh_obj_get(hs[i]->h_make->hm_check.sr_merged,
-			    "requires");
-		else if ((conf = house_conf(hs[i], e)) != NULL)
-			req = sh_obj_get(conf, "requires");
-		else
-			r = -1;
-		asks = r == 0 && wants(req, h->h_name) != NULL;
-		sh_node_free(conf);
-		if (!asks)
-			continue;
-		if (hs[i]->h_state != SH_H_ACTIVE) {
-			sh_errf(e, "%s: %s is %s", h->h_name, hs[i]->h_name,
-			    states[hs[i]->h_state]);
-			r = -1;
-			continue;
-		}
-		k = sh_realloc(k, (nk + 1) * sizeof (*k));
-		k[nk++] = hs[i];
-	}
-	if (r != 0) {
-		free(k);
-		k = NULL;
-		nk = 0;
-	}
-	*kp = k;
-	*np = nk;
-	return (r);
 }
 
 int
 sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
-    const char *top, struct sh_err *e)
+    const char *top, int stop, struct sh_err *e)
 {
 	const struct sh_houseenv *env = h->h_env;
 	const char *vn = strrchr(top, '/') + 1;
-	struct sh_house **held = NULL;
 	struct sh_hrestore *s;
 	char house[256], *new;
-	size_t i, nheld = 0;
 	int r;
 
 	if (busy(h, e) != 0 || (r = sh_zfs_user(env->he_z, top,
@@ -3425,27 +3547,22 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	if (strcmp(new, h->h_active) == 0) {
 		sh_errf(e, "%s: active", vn);
 		r = -1;
-	} else if ((r = holds(*hp, *np, h, &held, &nheld, e)) == 0 &&
-	    (r = house_log(h, "a", e)) == 0 &&
+	} else if ((r = house_log(h, "a", e)) == 0 &&
 	    (r = sh_zfs_set(env->he_z, h->h_active, "shtetl:making", new,
 	    e)) != 0) {
 		act_over(h);
 	}
 	if (r != 0) {
-		free(held);
 		free(new);
 		return (-1);
 	}
 	s = sh_calloc(1, sizeof (*s));
 	s->rs_h = h;
+	s->rs_list = hp;
+	s->rs_n = np;
 	s->rs_new = new;
 	s->rs_beaming = 1;
-	s->rs_held = held;
-	s->rs_nheld = nheld;
-	for (i = 0; i < nheld; i++) {
-		held[i]->h_state = SH_H_HELD;
-		held[i]->h_hold = h;
-	}
+	s->rs_stop = stop;
 	h->h_restore = s;
 	h->h_state = SH_H_RESTORING;
 	sh_errf(&h->h_lerr, "restore %s", top);

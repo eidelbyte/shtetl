@@ -676,26 +676,37 @@ that view can no longer be reached, jail -r cannot unmount it, and the
 jail cannot start again (P7.7). Ruled 2026-12-23 (18, Q-N2, (c1)):
 such a revert is refused while any jail that has a view on that
 directory runs, unless the person asks for those jails to be stopped.
-It is a revert to a snapshot older than a dataset nested in the
-reverted house's data, which shtetl tells from ZFS alone: the
-snapshot's createtxg is below that of the nested dataset's first
-snapshot, which the create takes after the directory is made. The
-refusal names every house whose running jail has such a view: the
-nested dataset's own house, and every other house that requires the
-outer dataset and so sees the nested one. Given a flag of the
-restore's (its name chosen when it is built; --stop-nested is
-proposed), the revert stops those jails first and starts them again
-after its own start. Every other revert stops no jail but its own
-house's. This is to be built in m5-nest. As built until then, a
-revert first stops the jails of every house that requires one of the
-reverted house's datasets, and starts them again after its own
-start: the revert's own job stops those jails, as steps just before it stops its
-own, so that no job waits on another. When the revert ends, whether
-it succeeded or failed, each held house starts again in a job of its
-own. While a house is held so, it takes no roll and refuses what a
-busy house refuses. A revert is refused while one of those houses is
-busy, and a create that requires the data of a house being reverted
-is refused at its ask. A crash between
+As built in m5-nest, the check is the revert's first step, after the
+beam has brought the version back to the run, since the lake's copy
+may lag the run. For each dataset D of the reverted house's own data,
+it finds the snapshot that D's trim will go to, by the restored
+version's line (trim.c sh_trim_to, the trim's own rule, nothing
+done). For each dataset of another house that is nested in D, D being
+the nearest dataset above it of its own house or of the house it is
+placed in, it looks for the nested view's directory in that snapshot,
+through D's .zfs/snapshot directory. A dataset whose directory the
+snapshot lacks is stranded. This reads the snapshot itself rather
+than comparing createtxgs, as the ruling's outline proposed, because
+the directory is what the view needs, and it stays right when a
+nested house is made again. Every other house whose jail sees a
+stranded dataset is counted: a house being made by the recipe its
+ask resolved, any other by its active house.conf, and a house that
+failed at the daemon's start not at all, since it has no jail and its
+next start makes the directory again. Without the flag, the revert
+fails at that step, before any jail is stopped, with "nested: apache
+sees www/apache, which the version predates: restore with
+--stop-nested", naming each counted house and the path it sees, and
+it is undone as any failure before the update snapshot is. With
+`shtetl restore H VERSION --stop-nested`, the counted houses are held
+from that step, "house K held H" in status, and the revert's own job
+stops their jails, as steps just before it stops its own, so that no
+job waits on another. When the revert ends, whether it succeeded or
+failed, each held house starts again in a job of its own. While a
+house is held so, it takes no roll and refuses what a busy house
+refuses. The check fails, with the flag or without, when a counted
+house is busy, "nested: K is rolling". Every other revert stops no
+jail but its own house's. A create that requires the data of a house
+being reverted is refused at its ask. A crash between
 a revert's update snapshot and its start leaves the trim to the
 daemon's next start, which starts every house at once (Q-H1). A house
 that requires the reverted one may then start first, and the trim
@@ -787,7 +798,9 @@ Every copy is canmount=noauto, set by the receive that makes it (4).
 Restore is a beam the other way, by hand: a house version and its
 foundation version from zlake to zrun.
 
-As built (m5-restore): `shtetl restore H VERSION`, VERSION a version
+As built (m5-restore): `shtetl restore H VERSION`, with
+`--stop-nested` for the jails a revert would strand a view of (7.5,
+m5-nest), VERSION a version
 of H the lake keeps, one dataset's name below lake/containers, as
 status and beam.log name it, H's by its shtetl:house; H's active
 version is refused. The house names <run>/containers/VERSION on its

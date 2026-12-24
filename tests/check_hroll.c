@@ -559,17 +559,25 @@ made(void)
 	CHECK(is(cap_text(&sys), ""));
 }
 
-/* app made on g at V beside web, the run's copy of it there already. */
+/*
+ * NAME made on g at ON, V or V2, beside web, the run's copy of it there
+ * already.
+ */
 static void
-app_made(void)
+beside(const char *name, const char *on)
 {
-	CHECK(sh_house_create(&hs, &nh, "app", LF "/g", V, &env, config,
+	char vn[300], snap[300], want[400];
+
+	CHECK(sh_house_create(&hs, &nh, name, LF "/g", on, &env, config,
 	    &c.c_err) == 0);
-	lay("15.1-releng-T-app", "releng/15.1");
+	(void) snprintf(vn, sizeof (vn), "%.*s%s",
+	    (int)(strlen(on) - strlen("create")), on, name);
+	lay(vn, "releng/15.1");
 	cap_reset(&c);
-	pull.done(pull.arg, RF "/g@" V, NULL);
-	CHECK(strstr(settle(), "house app active 15.1-releng-T-app\n") !=
-	    NULL);
+	(void) snprintf(snap, sizeof (snap), RF "/g@%s", on);
+	pull.done(pull.arg, snap, NULL);
+	(void) snprintf(want, sizeof (want), "house %s active %s\n", name, vn);
+	CHECK(strstr(settle(), want) != NULL);
 }
 
 /*
@@ -844,6 +852,9 @@ rolled(void)
 	onto_v2("house web active 15.1-releng-U-web\n");
 }
 
+/* Whether a restore is given --stop-nested (Q-N2 (c1)). */
+static int stop;
+
 /* sh_house_restore of web's version VN on the lake: 0, or -1. */
 static int
 restore(const char *vn)
@@ -852,7 +863,7 @@ restore(const char *vn)
 
 	(void) snprintf(top, sizeof (top), LC "/%s", vn);
 	cap_reset(&c);
-	return (sh_house_restore(&hs, &nh, house("web"), top, &c.c_err));
+	return (sh_house_restore(&hs, &nh, house("web"), top, stop, &c.c_err));
 }
 
 /* TOP's tree destroyed by hand, children first, snapshots first. */
@@ -938,12 +949,39 @@ nested(void)
 	relay("config/containers/app.conf",
 	    "requires { web = [ \"www\" ]; }\n"
 	    "data { app { in = \"web:www\"; } }\n");
-	app_made();
+	beside("app", V);
 	sh_house_next(&hs, &nh, house("web"), config);
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
 	    "house web active 15.1-releng-T-web\n") && is(cap_text(&sys), ""));
 	onto_v2("house app active 15.1-releng-T-app\n"
 	    "house web active 15.1-releng-U-web\n");
+}
+
+/*
+ * Family NS, Q-N2 (c1): web made and rolled onto V2, then app made on V2
+ * beside it, with a package, placing its app in web's www, which web's
+ * views then take; web saved on V2, so that a revert of web to T goes
+ * back to the roll's final save, from before app's directory. No flag.
+ */
+static void
+stranded(void)
+{
+	made();
+	onto_v2("house web active 15.1-releng-U-web\n");
+	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n"
+	    "requires { web = [ \"www\" ]; }\n"
+	    "data { app { in = \"web:www\"; } }\n");
+	beside("app", V2);
+	sh_house_next(&hs, &nh, house("web"), config);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web active 15.1-releng-U-web\n") && is(cap_text(&sys), ""));
+	cap_reset(&c);
+	CHECK(sh_house_save(house("web"), &c.c_err) == 0);
+	/* the revert's final save named by the second, after this one */
+	(void) sleep(1);
+	(void) unlink(scratch_path("fake.log"));
+	cap_reset(&sys);
+	stop = 0;
 }
 
 /* The four jail lines of a revert of web holding app, in their order. */
@@ -969,11 +1007,26 @@ held_order(void)
 	return (in_order(slurp("fake.log"), v));
 }
 
-/* Family NS: a revert of web holds app; one of app holds no one. */
+/* Whether DIR, below the scratch directory, is a directory. */
+static int
+isdir(const char *dir)
+{
+	struct stat st;
+
+	return (stat(scratch_path(dir), &st) == 0 && S_ISDIR(st.st_mode));
+}
+
+/*
+ * Family NS: a revert of web that would strand app's view, refused, or
+ * holding app with --stop-nested (Q-N2 (c1)); one that strands none
+ * holding no one.
+ */
 static void
 test_hold(void)
 {
 	static const struct sh_zprop app = { "shtetl:house", "app" };
+	static const char lost[] = "house web: nested: app sees www/app, "
+	    "which the version predates: restore with --stop-nested\n";
 	char want[2048], l[4][1024];
 	const char *v[6], *text;
 
@@ -1010,84 +1063,184 @@ test_hold(void)
 	CHECK(in_order(slurp("fake.log"), v));
 
 	/*
-	 * NS12: app busy, its upgrade of x, gained by the roll, under way:
-	 * refused, the beam not asked
+	 * NS32: a chain: php's dataset placed in app's, app's in web's www;
+	 * app saved on V2, then reverted to T, from before php's directory:
+	 * php and web, whose views hold php's dataset, refused by name
 	 */
-	cap_reset(&c);
-	CHECK(sh_house_pkg(house("app"), &c.c_err) == 0);
-	CHECK(restore("15.1-releng-T-web") == -1 &&
-	    is(cap_text(&c), "web: app is upgrading\n") && is(rest.top, "") &&
-	    marker(NEW) == NULL);
+	relay("config/containers/php.conf", "requires { app = [ \"app\" ]; }\n"
+	    "data { php { in = \"app:app\"; } }\n");
+	beside("php", V2);
+	sh_house_next(&hs, &nh, house("app"), config);
+	sh_house_next(&hs, &nh, house("web"), config);
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
-	    "house web active 15.1-releng-U-web\n"));
-	/* the revert's final save named by the second, after the upgrade's */
+	    "house php active 15.1-releng-U-php\n"
+	    "house web active 15.1-releng-U-web\n") && is(cap_text(&sys), ""));
+	/* named by the second, after the views job's */
 	(void) sleep(1);
+	cap_reset(&c);
+	CHECK(sh_house_save(house("app"), &c.c_err) == 0);
+	(void) sleep(1);
+	CHECK(sh_zfs_create(z, LC "/15.1-releng-T-app", &app, 1,
+	    &c.c_err) == 0);
+	CHECK(sh_house_restore(&hs, &nh, house("app"), LC "/15.1-releng-T-app",
+	    0, &c.c_err) == 0);
+	rest.done(rest.arg, RC "/15.1-releng-T-app", NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house php active 15.1-releng-U-php\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house app: nested: php sees www/app/php, web "
+	    "sees www/app/php, which the version predates: restore with "
+	    "--stop-nested\n"));
 
 	/*
-	 * NS11: web reverted: app held from the ask, its acts refused, the
-	 * queue taking nothing for it; NS16: a create that requires web's
+	 * NS27: web reverted, nothing of its data past the line: the check
+	 * finds nothing, no one held; NS16: a create that requires web's
 	 * data refused meanwhile
 	 */
 	(void) unlink(scratch_path("fake.log"));
+	cap_reset(&sys);
 	CHECK(restore("15.1-releng-T-web") == 0 &&
-	    is(status(), "house app held web\nhouse web restoring beam\n"));
+	    is(status(), "house app active 15.1-releng-U-app\n"
+	    "house php active 15.1-releng-U-php\n"
+	    "house web restoring beam\n"));
+	relay("config/containers/late.conf",
+	    "requires { web = [ \"www\" ]; }\n");
+	cap_reset(&c);
+	CHECK(sh_house_create(&hs, &nh, "late", LF "/g", V, &env, config,
+	    &c.c_err) == -1 &&
+	    is(cap_text(&c), "requires.web: web is restoring\n") && nh == 3);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house php active 15.1-releng-U-php\n"
+	    "house web stalled frozen\n") && is(cap_text(&sys), ""));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -r app\n") == NULL &&
+	    strstr(text, " -r php\n") == NULL &&
+	    times(slurp("logs/app.log"), "# restart\n") == 0);
+
+	/*
+	 * NS27: web saved on V2 and reverted: its trim goes back to the
+	 * roll's final save, which holds app's directory: no one held
+	 */
+	nested();
+	CHECK(sh_house_save(house("web"), &c.c_err) == 0);
+	(void) sleep(1);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	    "house web stalled frozen\n") && is(cap_text(&sys), ""));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -r app\n") == NULL);
+
+	/*
+	 * NS28: the trim's snapshot from before app's directory, no flag:
+	 * refused at the check, before any jail is stopped, undone
+	 */
+	stranded();
+	CHECK(restore("15.1-releng-T-web") == 0 &&
+	    is(status(), "house app active 15.1-releng-U-app\n"
+	    "house web restoring beam\n"));
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), lost));
+	CHECK((text = slurp("fake.log")) != NULL &&
+	    strstr(text, " -r app\n") == NULL &&
+	    strstr(text, " -r web\n") == NULL && marker(NEW) == NULL);
+
+	/*
+	 * NS29: the same with --stop-nested: app, and php, which requires
+	 * www, held from the check, their acts refused; lone, which sees
+	 * nothing, not; their jails stopped before web's, started again
+	 * after its start, each by a job of its own; the directory back
+	 */
+	stranded();
+	relay("config/containers/php.conf",
+	    "requires { web = [ \"www\" ]; }\n");
+	relay("config/containers/lone.conf", "\n");
+	beside("php", V2);
+	beside("lone", V2);
+	(void) unlink(scratch_path("fake.log"));
+	stop = 1;
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(status(), "house app held web\n"
+	    "house lone active 15.1-releng-U-lone\n"
+	    "house php held web\nhouse web restoring jail\n"));
 	cap_reset(&c);
 	CHECK(sh_house_save(house("app"), &c.c_err) == -1 &&
 	    is(cap_text(&c), "app: held\n"));
-	sh_house_next(&hs, &nh, house("app"), config);
-	CHECK(is(status(), "house app held web\nhouse web restoring beam\n"));
-	relay("config/containers/php.conf",
-	    "requires { web = [ \"www\" ]; }\n");
-	cap_reset(&c);
-	CHECK(sh_house_create(&hs, &nh, "php", LF "/g", V, &env, config,
-	    &c.c_err) == -1 &&
-	    is(cap_text(&c), "requires.web: web is restoring\n") && nh == 2);
-	/*
-	 * app's jail stopped before web's, web started first, then app by
-	 * a job of its own, its views as they were
-	 */
-	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house lone active 15.1-releng-U-lone\n"
+	    "house php active 15.1-releng-U-php\n"
 	    "house web stalled frozen\n") && is(cap_text(&sys), ""));
-	CHECK(held_order());
-	CHECK(times(slurp("logs/app.log"), "# restart\n") == 1);
+	CHECK(held_order() &&
+	    times(slurp("logs/app.log"), "# restart\n") == 1 &&
+	    times(slurp("logs/php.log"), "# restart\n") == 1 &&
+	    times(slurp("logs/lone.log"), "# restart\n") == 0 &&
+	    strstr(slurp("fake.log"), " -r lone\n") == NULL);
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/web/www "
 	    "%s/app/www nullfs ro 0 0\";\n\tmount += \"%s/app/app "
 	    "%s/app/www/app nullfs rw 0 0\";\n}\n", owns, conts, owns, conts);
-	CHECK(ends(slurp("jails/app.conf"), want));
-	(void) snprintf(want, sizeof (want), "\tmount += \"%s/app/app "
-	    "%s/web/www/app nullfs ro 0 0\";\n}\n", owns, conts);
-	CHECK(ends(slurp("jails/web.conf"), want));
+	CHECK(ends(slurp("jails/app.conf"), want) && isdir("data/web/www/app"));
 
-	/* NS13: the beam refusing: app let go and started again all the same */
-	nested();
+	/* NS30: app busy at the check: refused, with the flag */
+	stranded();
+	stop = 1;
+	CHECK(sh_house_pkg(house("app"), &c.c_err) == 0);
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web active 15.1-releng-U-web\n") &&
+	    is(cap_text(&sys), "house web: nested: app is upgrading\n"));
+
+	/* NS31: the beam refusing: no check, no one held or restarted */
+	stranded();
+	stop = 1;
 	CHECK(restore("15.1-releng-T-web") == 0);
 	rest.done(rest.arg, NULL, "refused");
-	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
 	    "house web active 15.1-releng-U-web\n") &&
 	    is(cap_text(&sys), "house web: restore: refused\n") &&
-	    times(slurp("logs/app.log"), "# restart\n") == 1);
-	/* NS13: the final save refused, app's jail stopped already */
-	nested();
+	    times(slurp("logs/app.log"), "# restart\n") == 0);
+	/* NS31: the final save refused, app's jail stopped already */
+	stranded();
+	stop = 1;
 	CHECK(restore("15.1-releng-T-web") == 0);
 	zfake_fail("snapshot");
 	rest.done(rest.arg, OLD, NULL);
-	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
 	    "house web active 15.1-releng-U-web\n") &&
 	    strstr(cap_text(&sys), "house web: save: ") != NULL);
 	CHECK(held_order() && times(slurp("logs/app.log"), "# restart\n") == 1);
-	/* NS13: the trim refused, after the update snapshot */
-	nested();
+	/* NS31: the trim refused, after the update snapshot */
+	stranded();
+	stop = 1;
 	CHECK(restore("15.1-releng-T-web") == 0);
 	zfake_fail("rollback");
 	rest.done(rest.arg, OLD, NULL);
-	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
 	    "house web stalled frozen\n") &&
 	    is(cap_text(&sys), "house web: trim: zfake: rollback failed as "
 	    "asked\n"));
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, " -r app\n") != NULL && ends(text, "-cm app\n") &&
 	    times(slurp("logs/app.log"), "# restart\n") == 1);
+
+	/*
+	 * NS35: app failed, no jail: not counted, the revert done without
+	 * the flag; app's next start makes its directory again
+	 */
+	stranded();
+	house("app")->h_state = SH_H_FAILED;
+	CHECK(restore("15.1-releng-T-web") == 0);
+	rest.done(rest.arg, OLD, NULL);
+	CHECK(is(settle(), "house app failed\nhouse web stalled frozen\n") &&
+	    is(cap_text(&sys), ""));
+	restart();
+	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
+	    "house web stalled frozen\n") && isdir("data/web/www/app"));
 
 	/*
 	 * NS14: app reverted: no one held, web's view of app's dataset
@@ -1098,7 +1251,7 @@ test_hold(void)
 	    &c.c_err) == 0);
 	cap_reset(&c);
 	CHECK(sh_house_restore(&hs, &nh, house("app"), LC "/15.1-releng-S-app",
-	    &c.c_err) == 0 && is(status(), "house app restoring beam\n"
+	    0, &c.c_err) == 0 && is(status(), "house app restoring beam\n"
 	    "house web active 15.1-releng-U-web\n"));
 	rest.done(rest.arg, NULL, "refused");
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
@@ -2141,7 +2294,7 @@ main(void)
 	 * left waiting by an ask; web's end asks every house, and app rolls
 	 */
 	made();
-	app_made();
+	beside("app", V);
 	next();
 	lay("15.1-releng-U-app", "releng/16.0");
 	snap_at(OLD, 0, cr, sizeof (cr));

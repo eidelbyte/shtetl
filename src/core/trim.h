@@ -76,4 +76,12 @@ typedef int sh_trim_later(struct sh_zfs *z, void *arg, const char *snap,
 int sh_trim(struct sh_zfs *z, const char *ds, sh_trim_later *later,
     void *arg, struct sh_err *e);
 
+/*
+ * The snapshot of DS that sh_trim, with LATER and ARG, would go to, the
+ * name after its @, into TO, LEN bytes, nothing done: 1; 0 where the
+ * trim would do nothing; -1 said to E (m5-nest, Q-N2 (c1)).
+ */
+int sh_trim_to(struct sh_zfs *z, const char *ds, sh_trim_later *later,
+    void *arg, char *to, size_t len, struct sh_err *e);
+
 #endif	/* SH_TRIM_H */

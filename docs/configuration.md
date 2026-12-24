@@ -647,10 +647,15 @@ Once a nested container is made, every other container whose jail
 sees its data is given the new views when it is next idle, without a
 restart: each view is mounted into its running jail, read-only, and
 its block is written again with it, so that the jail's stop takes it
-away. A revert of a container first stops the jail of
-every container that requires its data, which shows `held` in
-`shtetl status` meanwhile, and starts each one again after its own
-start. Only the container that owns a dataset writes to it, and every
+away. A revert of a container to a version whose data lacks the
+directory of a view nested in it, such as nginx going back to before
+apache was made, is refused while the jails that see that view run:
+`shtetl restore nginx VERSION` fails with `nested: apache sees
+www/apache, which the version predates: restore with --stop-nested`.
+With `--stop-nested`, those jails are stopped before nginx's and
+started again after its start, and they show `held` in `shtetl
+status` meanwhile. Every other revert stops only its own container's
+jail. Only the container that owns a dataset writes to it, and every
 other container that sees it reads it; a change to nginx's `www` is
 made by nginx's recipe, in its commands. Inside a dataset, the files'
 owners and modes decide, and the create's commands set them; nginx

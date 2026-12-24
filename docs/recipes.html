@@ -297,11 +297,9 @@ shtetl: containers/stray.conf: data."www/stray": below a required dataset</pre><
 <ul>
 <li>When apache is made, shtetl first checks that nginx has every dataset apache requires on the run, and refuses apache before it makes any dataset of apache's own if one is missing. It also refuses two datasets that would be seen at the same path.</li>
 <li>Once apache is made, nginx's jail gets the new view the next time nginx is idle, without a restart. shtetl mounts apache's dataset into the running jail, read-only, and writes nginx's block again, so that stopping the jail unmounts it with the rest.</li>
-<li>When nginx is reverted with <code>shtetl restore</code>, apache's jail is stopped first and started again afterwards. <code>shtetl status</code> shows apache as <code>held</code> meanwhile. This keeps apache safe even when nginx goes back to a snapshot taken before the <code>apache</code> directory existed.</li>
+<li>When nginx is reverted with <code>shtetl restore</code> to a version from before apache was made, its <code>www</code> goes back to a snapshot without the <code>apache</code> directory, and the views of apache's dataset would be left with nothing to sit on. shtetl refuses such a revert while those jails run: <code>nested: apache sees www/apache, which the version predates: restore with --stop-nested</code>. With <code>--stop-nested</code>, apache's jail, and that of every other container that sees the view, is stopped first and started again afterwards, and <code>shtetl status</code> shows them as <code>held</code> meanwhile. Any other revert stops only nginx's own jail.</li>
 <li>Only the container that owns a dataset can write to it. Every other container that sees it can only read it. A change to nginx's <code>www</code> is made by nginx's own recipe, in its commands. Inside a dataset, the files' owners and modes decide as they do anywhere, and the create's commands can set them. nginx and apache both run as the user <code>www</code>, which is uid 80 in the base system.</li>
 </ul>
-<div class="note warn"><p>One question about shared data has been ruled but is not built yet (Q-N2, the revert), and the revert above is what is built until it is.</p>
-</div>
 </section>
 <section class="field" id="c-commands">
 <div class="fhead"><h3><code>commands</code></h3><span class="tag">every kind</span></div>

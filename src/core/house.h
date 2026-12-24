@@ -257,12 +257,17 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
 /*
  * H made to run again on a version the lake keeps, TOP, the lake's copy
  * of it (m5-restore, plan 8.1, tests/MATRIX.md family O), as shtetl
- * restore H VERSION asks: the run's root of it named on the active
- * version's root, shtetl:making (m5-owned); every other house of *HP
- * whose recipe requires one of H's datasets held (m5-nest, Q-N2),
- * "house K held H", refusing what a busy house refuses; and the beam
- * asked to bring it back to the run, "house H restoring beam"
- * meanwhile; then a job of the steps: its placeholders made
+ * restore H VERSION [--stop-nested] asks, STOP the flag: the run's root
+ * of it named on the active version's root, shtetl:making (m5-owned);
+ * and the beam asked to bring it back to the run, "house H restoring
+ * beam" meanwhile; then a job of the steps: the check (m5-nest, Q-N2
+ * (c1)), which finds every other house of *HP whose jail sees a
+ * dataset nested in H's own data whose directory the snapshot that the
+ * trim of H's data would go to lacks, and refuses the revert, "nested:
+ * K sees P, which the version predates: restore with --stop-nested",
+ * or, given STOP, holds each, "house K held H", refusing what a busy
+ * house refuses, "nested: K is rolling" where one is busy; its
+ * placeholders made
  * canmount=off, as the active version's datasets of the same place
  * are, since a copy is noauto; the version mounted at its own path, as
  * a roll's new one is while it is made; each held house's jail
@@ -280,13 +285,12 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
  * ENV's sink, "house H: STEP: why"; after it, the next start finishes
  * the swap. At the end, whatever it is, each held house is let go and
  * started again by a job of its own, its jail stopped first where it
- * runs. Refused, said to E: as a save is; "H: K is rolling", a house
- * it would hold busy; "VERSION: not H's", the lake's copy no version of
- * H; "VERSION: active", H's active version; what ZFS says of TOP, of
- * the marker, or of a house.conf it reads to find whom to hold.
+ * runs. Refused, said to E: as a save is; "VERSION: not H's", the
+ * lake's copy no version of H; "VERSION: active", H's active version;
+ * what ZFS says of TOP or of the marker. *HP and *NP outlive the job.
  */
 int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
-    const char *top, struct sh_err *e);
+    const char *top, int stop, struct sh_err *e);
 
 /* H's line of shtetl status. */
 void sh_house_status(const struct sh_house *h, FILE *out);

@@ -121,9 +121,14 @@ marker(void *arg, const char *prop, const char *value)
 	return (0);
 }
 
-int
-sh_trim(struct sh_zfs *z, const char *ds, sh_trim_later *later, void *arg,
-    struct sh_err *e)
+/*
+ * DS trimmed as sh_trim says; or, where TO is not NULL, nothing done,
+ * the snapshot the trim would go to named in TO, LEN bytes, as
+ * sh_trim_to says.
+ */
+static int
+trim(struct sh_zfs *z, const char *ds, sh_trim_later *later, void *arg,
+    char *to_name, size_t len, struct sh_err *e)
 {
 	struct names s = { NULL, 0 };
 	char *mk = NULL, *snap, v[32];
@@ -155,6 +160,13 @@ sh_trim(struct sh_zfs *z, const char *ds, sh_trim_later *later, void *arg,
 	past = r == 1 && k > 1;
 	if (r == 1)
 		r = 0;
+	if (to_name != NULL) {
+		if (r == 0 && (got || past))
+			(void) snprintf(to_name, len, "%s", s.n_v[to]);
+		free(mk);
+		names_free(&s);
+		return (r == 0 ? got || past : -1);
+	}
 	if (past) {
 		snap = join(ds, "@", s.n_v[to]);
 		if ((r = sh_zfs_snapinfo(z, snap, &g, &txg, e)) == 0) {
@@ -178,4 +190,18 @@ sh_trim(struct sh_zfs *z, const char *ds, sh_trim_later *later, void *arg,
 	free(mk);
 	names_free(&s);
 	return (r);
+}
+
+int
+sh_trim(struct sh_zfs *z, const char *ds, sh_trim_later *later, void *arg,
+    struct sh_err *e)
+{
+	return (trim(z, ds, later, arg, NULL, 0, e));
+}
+
+int
+sh_trim_to(struct sh_zfs *z, const char *ds, sh_trim_later *later,
+    void *arg, char *to, size_t len, struct sh_err *e)
+{
+	return (trim(z, ds, later, arg, to, len, e));
 }

@@ -60,7 +60,8 @@ tested. It was built on the mac, and the box passed NS15 on
    "# restart" in its log (NS10, NS5). A house that sees none of the
    new datasets is not restarted (NS6). A house being made is skipped,
    since its own start computes its views.
-6. The holds (Q-N2, house.c holds, restored, let_go). A revert's ask
+6. The holds (Q-N2, house.c holds, restored, let_go), replaced on
+   2026-12-23 by the check of Q-N2 (c1), below. A revert's ask
    now takes the list of houses. Every other house whose recipe asks
    for one of the reverted house's datasets is held. A house being
    made counts by the recipe its ask resolved, which sh_house_create
@@ -115,6 +116,46 @@ was retired.
   do. check_house's nginx now has a package, so that its upgrade
   keeps it busy while the test asks it to take its views (NS23).
 
+## Q-N2 (c1), built 2026-12-23
+
+The author ruled Q-N2 (c1) on 2026-12-23 (plan 18): a revert that
+would strand a nested view is refused while the jails with that view
+run, unless the restore is asked to stop them. The cells NS27 to NS35
+were written first (d784590), and NS11, NS12, NS13 and NS15 were
+retired.
+
+- The ask holds no one any more, and holds() is gone. A restore
+  keeps the house list (rs_list, rs_n) and its flag (rs_stop) for its
+  job. sh_house_restore takes the flag, and the daemon's
+  act_restore takes `restore CONTAINER VERSION [--stop-nested]`,
+  refusing any other third word with the usage (NS33).
+- restored() now adds a single step, the call "nested"
+  (restore_nested), which adds the rest of the revert's steps
+  (restore_steps) once it knows whom to hold, since the steps that a
+  call adds go at the end of the job and the held houses' stops must
+  come before the house's own.
+- The check reads the restored version's line, and for each dataset
+  of the house's own data it asks the trim where it would go
+  (sh_trim_to, factored out of sh_trim in trim.c, so that both use
+  one rule). For each dataset of another house whose nearest
+  enclosing dataset (enclosing) is that one, strands() looks for its
+  directory in the snapshot, under the mounted dataset's
+  .zfs/snapshot, with lstat. A missing directory marks it stranded,
+  and any other lstat error fails the check.
+- seen() was split out of house_views, so that the check can ask what
+  each house's jail sees without mounting anything. A house being
+  made is asked by the recipe its ask resolved, any other by its
+  active house.conf, and a failed house is not asked (NS35).
+- A counted house that is not active fails the check, "nested: K is
+  rolling" (NS30). Without the flag, the counted houses and the
+  stranded path each sees are named in one line, "nested: app sees
+  www/app, which the version predates: restore with --stop-nested"
+  (NS28, NS32), and the revert is undone as any failure before the
+  update snapshot is. With the flag they are held from the check
+  (NS29), and they are let go and restarted however the revert ends
+  (NS31). When the beam refuses, the check never runs, so no one is
+  held or restarted.
+
 ## Changes from the plan
 
 - The plan said the cascade would refuse a required dataset that the
@@ -139,12 +180,13 @@ was retired.
 
 ## Findings, not built
 
-1. A house that is rolling when another is reverted is held only if
-   its active house.conf asks for the reverted house's data. If the
-   roll's new recipe adds the requirement, the house is not held, and
-   its start could compute its views while the revert's trim runs.
-   This is a narrow window. A fix would check the roll's recipe as
-   well, and I have not added that branch without asking.
+1. A house that is rolling when another is reverted is counted only
+   if its active house.conf sees a stranded dataset, and then the
+   check refuses the revert. If only the roll's new recipe would see
+   it, the house is not counted, and its start could compute its
+   views while the revert's trim runs. This is a narrow window. A fix
+   would check the roll's recipe as well, and I have not added that
+   branch without asking.
 2. A crash during a revert leaves the trim to the daemon's next
    start, which starts every house at once. A house that nests in
    the reverted one may then start before the trim and be stranded
@@ -158,9 +200,15 @@ was retired.
    and canmount are (sh_syn_prop, CK13). The docs' and the tests'
    sample property is now `exec = false`.
 4. A held house is restarted even when its jail was never stopped,
-   for example after the beam refused the revert. That costs a few
-   seconds of downtime. I kept one rule rather than a branch on
-   whether the stop step ran.
+   for example after a failure between the check and its stop step.
+   That costs a few seconds of downtime. I kept one rule rather than
+   a branch on whether the stop step ran. Since Q-N2 (c1), a beam that
+   refuses the revert holds no one, because the check runs after it.
+8. A counted house is one that is active, whether or not its jail is
+   running. One whose jail was stopped by hand is counted, and the
+   flag is needed for it too. Telling them apart would need jls in the
+   check, and the ruling speaks of the jails that run, so this is
+   conservative.
 5. A house owed views whose own act writes its block anyway, such as
    a roll's start, still runs the views job once more when it is next
    idle. The job finds the views in the mount table, mounts nothing,
@@ -183,7 +231,16 @@ was retired.
   NS22 to NS25 replace NS10.
 - check_hroll test_hold: NS9 (a roll of the nested house), NS11,
   NS12, NS13 (the beam's refusal, a failed final save, a failed trim
-  after the update snapshot), NS14 and NS16.
+  after the update snapshot), NS14 and NS16. Since Q-N2 (c1), NS27
+  (nothing past the line, and a trim back to a snapshot with the
+  directory), NS28, NS29 (php held too, lone not), NS30, NS31 (the
+  beam's refusal, a failed final save, a failed trim), NS32 (a chain
+  of three), NS35, NS14 and NS16, on a new fixture, stranded(), in
+  which web is saved on V2 after app's directory exists. beside()
+  makes any house on V or V2, since g's opt has no snapshot at V.
+- check_daemon: NS33.
+- A check that never marks a dataset stranded fails NS32, and one
+  that counts failed houses fails NS35.
 - I checked that the tests can fail by breaking the code four times.
   Nested views made read-write fail NS5, a dataset made without
   shtetl:in fails NS2, a revert that holds no one fails NS11, and

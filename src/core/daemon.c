@@ -84,7 +84,7 @@ static const char usage[] =
 	"       shtetl create CONTAINER --on FOUNDATION\n"
 	"       shtetl freeze CONTAINER\n"
 	"       shtetl pkg CONTAINER|FOUNDATION\n"
-	"       shtetl restore CONTAINER VERSION\n"
+	"       shtetl restore CONTAINER VERSION [--stop-nested]\n"
 	"       shtetl roll CONTAINER|FOUNDATION\n"
 	"       shtetl save CONTAINER\n"
 	"       shtetl show [RECIPE]\n"
@@ -350,10 +350,12 @@ act_freeze(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl restore CONTAINER VERSION: a version of the house the lake
- * keeps, <lake>/containers/VERSION, as status and beam.log name it,
- * brought back to the run and made active (m5-restore); the reply at
- * once, and status shows it. VERSION is one dataset's name, of the
+ * shtetl restore CONTAINER VERSION [--stop-nested]: a version of the
+ * house the lake keeps, <lake>/containers/VERSION, as status and
+ * beam.log name it, brought back to the run and made active
+ * (m5-restore); with --stop-nested, the jails it would strand a nested
+ * view of stopped around it (m5-nest, Q-N2 (c1)); the reply at once,
+ * and status shows it. VERSION is one dataset's name, of the
  * characters ZFS takes: a child's would read its parent's shtetl:house,
  * inherited, as its own.
  */
@@ -366,7 +368,8 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 	const char *why;
 
 	(void) out;
-	if (argc != 3) {
+	if (argc != 3 && (argc != 4 || strcmp(argv[3], "--stop-nested") !=
+	    0)) {
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
@@ -386,7 +389,7 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 	(void) snprintf(top, sizeof (top), "%s/containers/%s",
 	    d->d_benv.be_lake, argv[2]);
 	return (sh_house_restore(&d->d_houses, &d->d_nhouses, h, top,
-	    e) != 0);
+	    argc == 4, e) != 0);
 }
 
 /* shtetl save CONTAINER: the house's active version saved */
