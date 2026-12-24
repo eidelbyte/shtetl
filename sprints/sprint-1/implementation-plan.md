@@ -2051,3 +2051,47 @@ that zfs doesn't muck with our data". The host mounts stay apart. The
 author's further point, that apache's dataset needs no www layer in
 its ZFS name, is taken up in the recipe syntax proposal (Q-S1,
 recipe-syntax-proposal.md).
+
+### 2026-12-23 (Q-N3 (b); Q-S1 adopted, with requires for sees)
+
+Asked whether a new nested house should be mounted into the running
+jails that see the outer dataset (Q-N3 (b)), and whether to adopt
+the recipe syntax of recipe-syntax-proposal.md and build it with
+Q-N2's (c1) and Q-N3 before M5 closes (Q-S1 (a)), the author
+answered:
+
+    I like your new recipe syntax, but sees should be requires. N3,
+    yes, option b. and yes, build this neew recipe syntax and
+    everything all togheter
+
+So Q-N3 is ruled (b) (7.5). When a house is made whose data is
+nested in what other houses see, each of their running jails gets
+the new views mounted into it, and its block is written again with
+them; no jail is restarted for it. Q-S1 is ruled (a), with the
+proposal's sees named requires: a container gives its foundation's
+datasets' properties in root, its own data in data, and the data it
+borrows in requires, `requires { nginx = [ "www" ]; }`, with
+`requires = [ "db" ]` still a container required for none of its
+data. Own data nested in a borrowed dataset is placed with `in =
+"nginx:www"`. All of it is built together with Q-N2's (c1), in one
+pass and one box run, before M5 closes.
+
+Three things in the proposal were found wrong as it was built, and
+are settled here:
+
+1. Blocks of one kind in shared files are built already. A file of
+   the default may hold a foundation, container and system block
+   (docs/configuration.md 6), so the proposal's sections need
+   nothing new. On the same day a commit had taken one such block
+   out of commands-external's example as if it were refused (2eab64e);
+   it is put back.
+2. `shtetl show RECIPE --on F` is left to future work. It needs the
+   foundation's version mounted where the daemon can read it, and
+   neither the run's copy nor the lake keeps one mounted.
+3. A container's properties on its foundation's datasets were
+   documented (docs/configuration.md 4) but never built in this
+   history: a house's clones took none of them, nor the foundation's
+   own. Each version a house makes now takes the merged recipe's root
+   properties, the foundation's and the house's, as the root key
+   says.
+

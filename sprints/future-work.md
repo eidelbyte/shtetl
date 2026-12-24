@@ -199,3 +199,19 @@ on the lake. To flesh out:
   version's last state is the newest snapshot that carries its
   foundation version in `shtetl:on`, so a keep must not take that
   snapshot while the version is kept.
+
+## A recipe shown on a foundation (2026-12-23, Q-S1)
+
+The recipe syntax proposal (plan 18, Q-S1) had `shtetl show
+containers/apache --on generic` show a container's recipe stacked on
+a foundation's newest version, the foundation named first among the
+layers, so that a person sees what a container inherits before the
+house is made. It is left for later: the foundation's shaken recipe
+is read from its version, and neither the run's copy nor the lake
+keeps the version mounted where the daemon could read it. To flesh
+out:
+
+- Where show reads foundation.conf from, without a mount made for it
+  and left behind.
+- Whether a house that exists is shown the same way, from its own
+  house.conf.

@@ -1,4 +1,13 @@
-# A simpler recipe syntax (PROPOSAL, 2026-12-23)
+# A simpler recipe syntax (RULED 2026-12-23)
+
+Ruled the same day it was asked (plan 18, Q-S1): adopted, with sees
+named requires, `requires { nginx = [ "www" ]; }`, and built with
+Q-N2's (c1) and Q-N3's (b). Three of its points were found wrong as
+it was built, and plan 18 settles them: the sections by kind it
+proposes exist already as the default's blocks of one kind, `shtetl
+show --on` is left to future work, and a container's root properties
+had never been built. docs/configuration.md says the syntax as built.
+The text below is the proposal as it was asked.
 
 The author asked, once Q-N2 was ruled: "now that we have the most
 tangled setup actually conceived properly, how would you rewrite the
