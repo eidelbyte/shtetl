@@ -1095,7 +1095,7 @@
     "note": "2026-12-23: ruled (plan 18): the beam's lag is the number of versions it has left to copy while it converges, and after a failed convergence when it tries again. Syslog stays as the 2026-10-20 rulings have it, errors only, one line each, which is built; the description's every message logged to syslog is superseded by them. 2026-12-23: built on the mac (issue-docs/m7-status.md): status NAME; a house's queue, house H queued V1 V2, after the version a roll is on or the active version's origin, one walk with the queue's (waiting()); the beam's lag, beam converging STEP, N versions left, and beam retrying at HH:MM after a failure; syslog unchanged, errors alone, as ruled 2026-10-20. ST1 - ST13 pass in check_daemon, check_hroll and check_beam; make check, gate and xcheck pass; the box's status reads skip the queue line, a box run owed. 2026-12-23: tested. On shtetl-dev at 49260a4, build.sh 167 ok (ST6 on the box added: s2app frozen at Q11, status s2app shows box's new version queued, exit 0) and run.sh 146 ok, none failed."
   },
   "m7-notifier": {
-    "description": "The notifier (plan 7.4, ruled \"a pluggable interface\", worked out at the very end): an actor told of every stall, handing it to whatever the site plugs in. What a plug-in is (a program run with the stall on its standard input is the recommendation) is asked of the author when this issue starts. Verify: make check.",
+    "description": "The notifier (plan 7.4; ruled 2026-12-23, 18): at each stall a failure makes, a house's roll, the queue's ask of a house or a foundation's roll, the program shtetl.conf's notify.program names, an absolute path or a path in zconfig, run with the stalled object's status line on its standard input, its output in notify.log; a freeze and a restore's freeze not told. Verify: make check.",
     "requires": [
       "m7-status"
     ],
@@ -1104,11 +1104,19 @@
     "expected_changed_files": [
       "src/core/notify.h",
       "src/core/notify.c",
+      "src/core/site.h",
+      "src/core/site.c",
+      "src/core/house.c",
+      "src/core/roll.c",
       "tests/check_notify.c",
+      "tests/check_site.c",
+      "tests/check_hroll.c",
+      "tests/check_roll.c",
       "tests/MATRIX.md",
+      "docs/configuration.md",
       "Makefile"
     ],
-    "provides": "The notifier actor and its pluggable interface; its channels left to the author.",
+    "provides": "The notifier: a stall's line handed to the site's program.",
     "estimated_size": "small",
     "completed": "not-started",
     "note": "2026-12-23: the plug-in ruled (plan 18, Q-Y1 to Q-Y3's ruling): shtetl.conf's notify key names a program, which may live in zconfig itself, run at each stall with one line on its standard input."

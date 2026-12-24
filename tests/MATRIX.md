@@ -1590,6 +1590,33 @@ place, a word more).
 | SC7 | docs/configuration.md | the crontab line shown with the foundation's recipe | by reading |
 
 
+## Family NO: the notifier (m7-notifier)
+
+Plan 7.4, as ruled on 2026-12-23 (plan 18): at each stall, shtetl runs
+the program shtetl.conf names, with one line on its standard input.
+The setting is a section of its own, `notify { program = "..."; }`,
+since every other key at shtetl.conf's top is the default recipe's
+(PROPOSAL). The line is the stalled object's status line, "house H
+stalled WHY" or "foundation F stalled WHY", as `shtetl status` shows
+it. Dimensions: the setting (none, a path in zconfig, an absolute
+path, refused); what stalls (a house's roll, the queue's ask, a
+foundation's roll) and what does not (a freeze, a restore's freeze, a
+foundation's first roll); the program (it ends well, it exits non-zero,
+it cannot be run).
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| NO1 | shtetl.conf's notify | an object whose one key is program, a string: an absolute path, or a path in zconfig as import takes one; a number, an empty string, a path with an empty, `.` or `..` component, or another key refused | tests/check_site.c |
+| NO2 | a stall, notify not given | nothing run, nothing said | tests/check_notify.c |
+| NO3 | a house's roll stalls, notify.program a path in zconfig | that program of zconfig run once with no arguments, its standard input the line "house H stalled WHY" and then the end of the file; what it writes in notify.log of the log directory, after "# notify"; the stall and its other lines as without a notifier | tests/check_notify.c (the run), tests/check_hroll.c (the line) |
+| NO4 | the queue's ask of a house refused, which stalls it | the program run with "house H stalled next: why" | tests/check_hroll.c |
+| NO5 | a foundation's roll stalls | the program run with "foundation F stalled WHY" | tests/check_roll.c |
+| NO6 | shtetl freeze H; a restore, which freezes H; a foundation's first roll failing, which stalls nothing | nothing run | tests/check_hroll.c, tests/check_roll.c |
+| NO7 | notify.program an absolute path | that program run | tests/check_notify.c |
+| NO8 | the program exits non-zero, or cannot be run | "notify: exited N" said once to the error sink, syslog in the daemon; one that cannot be run exits 127, as sh(1)'s does, its reason in notify.log; the stall stands as it was | tests/check_notify.c |
+| NO9 | shtetl.conf refused when the stall comes, edited since the roll began | its reasons said to the error sink, after "notify: "; nothing run | tests/check_notify.c |
+| NO10 | docs/configuration.md | the section, its form, and the line the program reads | by reading |
+
 ## Family SY: systems as houses (m6-boot-envs)
 
 Plan 4, 7.1 and 7.3, as ruled on 2026-12-23 (plan 18, Q-Y1 to Q-Y3):
