@@ -1589,3 +1589,41 @@ place, a word more).
 | SC6 | another word in the flag's place; a word more | the usage, 2 | tests/check_daemon.c |
 | SC7 | docs/configuration.md | the crontab line shown with the foundation's recipe | by reading |
 
+
+## Family SY: systems as houses (m6-boot-envs)
+
+Plan 4, 7.1 and 7.3, as ruled on 2026-12-23 (plan 18, Q-Y1 to Q-Y3):
+a system is made and rolled as a container is, and what differs is
+whether the host runs it. Its versions are below run/systems, each
+root's mountpoint its own name by inheritance (PROPOSAL), and its
+active version is the newest complete one. A system the host does not
+run has no stop, swap or start. The system the host runs is the one
+whose active version is mounted at `/`; shtetl never mounts or
+unmounts it, and its roll and restore are m6-outer-space's.
+Dimensions: the recipe (a system's, a container's, both, neither); the
+host (running none of the system's versions, its active version, an
+older one booted by hand); the act (create, the start, save, roll,
+restore, the queue, pkg); a crash part way, as families H and W cut
+one. A system's own data waits (plan 7.1): the schema gives `data` and
+`requires` to containers alone.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| SY1 | the skeleton made | run/systems canmount=off, its mountpoint `/` and its own dataset name, so that each version below it has its own name for a mountpoint, which rc.d/zfsbe boots | tests/check_spaces.c; booted, m6-vm |
+| SY2 | shtetl create S --on F, systems/S.conf the recipe | the pull; the copy's tree cloned below run/systems as `<fver>-S`, the root shtetl:house S, each clone canmount noauto, off where the lake's owner is a placeholder, its mountpoint inherited; mounted at its own path; the recipe's packages and pieces in a chroot of it, SHTETL_KIND system; house.conf; the create snapshot; the version unmounted; no block and no jail; "house S active V"; the beam told | tests/check_house.c |
+| SY3 | a name with containers/N.conf and systems/N.conf both | "N: a container and a system", nothing pulled or made | tests/check_house.c |
+| SY4 | a system recipe giving data or requires | refused as a container's key | maps to CK4 and CK27 (tests/check_schema.c) |
+| SY5 | the start, a system none of whose versions the host runs | its versions found below run/systems, the newest complete one active, every version unmounted, one a crash left mounted at its own path among them; its own data's line trimmed, as a container's is; no block, no jail; "house S active V" | tests/check_house.c |
+| SY6 | the start, the host running S's active version, its root mounted at `/` and its children at their paths | nothing of it unmounted, nothing mounted; active | tests/check_house.c |
+| SY7 | the start, a system's version a create cut short | destroyed at once, as H13 says of a container's | tests/check_house.c |
+| SY8 | shtetl save S | its active version's every dataset snapshotted, kind save, as V1 says, mounted or not; the beam told | tests/check_house.c |
+| SY9 | shtetl roll S, the host not running it, a newer version waiting | no jail stopped; the active version mounted at its own path, which zfs_rebase reads; the final save; the replay into the new version below run/systems, at its own path; what the recipe gained, in a chroot of it; house.conf; the update snapshot; the swap: the old version unmounted and its marker let go, the new one unmounted; no jail started; the copy unmounted; active on the new version; the beam told | tests/check_hroll.c |
+| SY10 | S's roll failing before its update snapshot | the new version destroyed; S stalled on its old version, which is unmounted; no jail | tests/check_hroll.c |
+| SY11 | shtetl roll S or shtetl restore S V, the host running S's active version | "S: booted", 1; nothing done (m6-outer-space builds them) | tests/check_hroll.c |
+| SY12 | a newer version of S's foundation arrives, S idle and not stalled | not taken (Q-Y1); status shows "house S queued V" after S's line | tests/check_hroll.c |
+| SY13 | shtetl restore S V, the host not running S | as a container's restore, with no jail stopped or started; S's versions unmounted at its end; its own data's line trimmed back to V's (Y17); the lake's copy read at lake/systems/V | tests/check_hroll.c; the lake's path, tests/check_daemon.c |
+| SY14 | a container's create, its owed views, and its restore's nested check, a system among the houses | the system's house.conf not read: it sees no house's data; nothing said of it | tests/check_house.c, tests/check_hroll.c |
+| SY15 | shtetl pkg S | no package upgraded and nothing snapshotted: its step refused, "house S: packages: ...", said once; a system's packages wait (sprints/future-work.md) | tests/check_house.c |
+| SY16 | an older version of S booted by hand from the loader's menu, its active one not | the start leaves the booted one as it is; S's acts take its active version, as of a system the host does not run | finding (issue-docs/m6-boot-envs.md) |
+| SY17 | the usage | create, freeze, pkg, restore, roll and save name a HOUSE | tests/check_daemon.c (D-cells' usage) |
+| SY18 | the daemon's start, a system first by name among the houses | its start, which runs no program, ends at once and asks the houses idle; a house not yet given its version is starting from the moment it is found, so none is asked to roll | tests/check_daemon.c |
