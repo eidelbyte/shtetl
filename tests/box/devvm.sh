@@ -56,7 +56,10 @@ VPOOL=s2${NAME#shtetl-}
 VALT=$VMDIR/root	# where this host mounts it
 CONS=/dev/nmdm-$NAME.1	# its console: bhyve on A, cu on B
 LOOP=$VMDIR/boot.pid	# the boot loop's
-NET=$VMDIR/net		# the tap and bridge run made, for the loop's end
+NET=$VMDIR/net		# the tap run made, for the loop's end
+# the bridge to NIC that every VM here shares, since an interface is a
+# member of one bridge at most: made by the first VM run, and left made
+BR=shtetl0
 # bhyve's prefix: one lease, boot after boot
 MAC=${DEV_MAC:-58:9c:fc:00:5e:5e}
 MD=
@@ -164,10 +167,10 @@ vm_make() {	# KEY
 }
 
 # The boot loop, which run starts under daemon(8): bhyve, and bhyve
-# again after each reboot, until the VM powers off; then the tap and
-# the bridge run made, gone.
+# again after each reboot, until the VM powers off; then the tap run
+# made, gone.
 vm_boot() {
-	read -r _tap _br <"$NET"
+	read -r _tap <"$NET"
 	while :; do
 		# -u: its RTC in UTC, as FreeBSD reads it, not local time
 		bhyve -c "$CPUS" -m "$MEM" -u -H -A -P -s 0,hostbridge \
@@ -180,14 +183,13 @@ vm_boot() {
 		say "$(date): rebooted: booting it again"
 	done
 	ifconfig "$_tap" destroy
-	ifconfig "$_br" destroy
 	rm -f "$NET"
 	say "$(date): the VM ended, bhyve's status $_rc"
 }
 
 # The boot loop begun under daemon(8), in the background: run's and
 # up's. What a restart of this host left of the last loop, its pid file
-# and the names of a tap and a bridge that are gone, cleared first.
+# and the name of a tap that is gone, cleared first.
 vm_start() {
 	running && fail "$NAME is running already: sudo sh $0 console"
 	[ -e "$DISK" ] || fail "no VM: sudo sh $0 make KEY"
@@ -206,17 +208,23 @@ vm_start() {
 		kldstat -q -m "$_m" || kldload "$_m" || fail "$_m not loaded"
 	done
 	sysctl -q net.link.tap.up_on_open=1 >/dev/null
-	_tap=$(ifconfig tap create) || fail "no tap made"
-	if ! _br=$(ifconfig bridge create) ||
-	    ! ifconfig "$_br" addm "$_nic" addm "$_tap" up; then
-		ifconfig "$_tap" destroy
-		[ -n "${_br:-}" ] && ifconfig "$_br" destroy
-		fail "$_nic: not bridged (a wireless one cannot be)"
+	if ! ifconfig "$BR" >/dev/null 2>&1; then
+		ifconfig bridge create name "$BR" >/dev/null ||
+		    fail "no bridge made"
+		if ! ifconfig "$BR" addm "$_nic" up; then
+			ifconfig "$BR" destroy
+			fail "$_nic: not bridged"
+		fi
 	fi
-	echo "$_tap $_br" >"$NET"
+	_tap=$(ifconfig tap create) || fail "no tap made"
+	if ! ifconfig "$BR" addm "$_tap"; then
+		ifconfig "$_tap" destroy
+		fail "$_tap: not bridged"
+	fi
+	echo "$_tap" >"$NET"
 	daemon -o "$VMDIR/boot.log" -p "$LOOP" sh "$SELF" boot ||
 	    fail "its boot loop not begun"
-	say "booting: $_tap bridged to $_nic through $_br, $MEM, $CPUS CPUs"
+	say "booting: $_tap bridged to $_nic through $BR, $MEM, $CPUS CPUs"
 }
 
 vm_run() {
