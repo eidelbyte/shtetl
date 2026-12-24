@@ -1034,6 +1034,23 @@
     "estimated_size": "medium",
     "completed": "not-started"
   },
+  "m6-lock": {
+    "description": "The daemon's lock taken as a record lock (fcntl F_SETLK), the process's own, not an flock, which every child the daemon forks holds with it: the m6-boot-envs build run of 2026-12-24 cut a restore's stream (O19), and the beam child's send, forked from it and waited for by nobody once its parent was killed, still held the flock when the next daemon started, which said \"already running\" and left the rest of the run with no daemon. Verify: make check (D29); the box's O19 restart.",
+    "requires": [
+      "m1-daemon"
+    ],
+    "epic": "skeleton",
+    "milestone": "M6",
+    "expected_changed_files": [
+      "src/core/daemon.c",
+      "src/core/daemon.h",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A daemon that starts once the one before has exited, whatever that one's children still do.",
+    "estimated_size": "small",
+    "completed": "not-started"
+  },
   "m6-outer-space": {
     "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2): a memory disk made a pool, the current root sent into it, vfs.root.mountfrom pointed at it, reboot -r; the daemon starting there finds itself in outer space and does the act asked for that system only: a roll's or a restore's steps 2 to 8, the swap zpool set bootfs; or shtetl activate S, the final save of the system the host ran and bootfs set to S's active version. The start is a real reboot, which loads the new kernel; a failed act reboots into the bootfs it did not change. Needs P4's VM result first. Verify: make check for the decisions; m6-vm.",
     "requires": [

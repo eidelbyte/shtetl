@@ -218,6 +218,7 @@ over the fake on a socket listened on before the fork.
 | D26 | a request with descriptors (SCM_RIGHTS) | received with the request's first bytes, kept with the connection, closed with it unless an act takes them | tests/check_daemon.c |
 | D27 | a reply held back (an attended roll) | the connection kept, read for a half-close; the reply framed and written when the act's end sends it; a half-close told to the act once | tests/check_daemon.c |
 | D28 | a request from a terminal: its TERM, the terminal's type, sent before the arguments with the descriptors, or none | taken with the descriptors, an attended roll's: the picker's TERM that type; none sent, the picker has no TERM, the daemon's not handed on, and refuses; a type sent twice, hung up on, nothing sent (D9) | tests/check_daemon.c |
+| D29 | a child the daemon forked, alive after the daemon's exit (a send's, its parent killed mid-stream: O19) | holds no lock: the next daemon starts while it runs; the lock is the daemon's process's own, which a fork does not hand on (m6-lock) | tests/check_daemon.c |
 
 Also run by hand on the mac (not in make check, since leaks(1) hangs
 on a forked child that exits): a live daemon over the fake after 600
