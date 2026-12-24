@@ -549,13 +549,11 @@ container before its jail starts. The object's root, as mounted, is in
 `$SHTETL_ROOT`, its name in `$SHTETL_NAME`, its kind in
 `$SHTETL_KIND`. It stacks as `commands` does:
 
-    container {
-        commands-external {
-            resolv = <<EOD
+    commands-external {
+        resolv = <<EOD
     [ -e "$SHTETL_ROOT/etc/resolv.conf" ] ||
         cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"
     EOD
-        }
     }
 
 ### derivations
