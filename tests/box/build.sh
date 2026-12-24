@@ -1190,9 +1190,10 @@ USERS="$USERS/ $USERS"
 # create changed operator's line and which adds a user after, rolled by
 # the queue onto www's line changed: master.passwd merged by -m, its
 # derived files kept and remade. Then s2app frozen through box's next
-# version, which changes operator's line too (Q11), and rolled from a
-# terminal: the picker at the root's conflicts gate, the daemon stopped
-# there and started again (W21); the queue's roll stalls on the same
+# version, which changes operator's line too (Q11), that version shown
+# queued for it in status (ST6), and rolled from a terminal: the picker
+# at the root's conflicts gate, the daemon stopped there and started
+# again (W21); the queue's roll stalls on the same
 # conflict; rolled from the terminal again, the person answering
 # master.passwd from (E10), and what reached the terminal (W19). pw
 # logs each change to /var/log/userlog, which s2app's create and box's
@@ -1236,6 +1237,11 @@ conflicts() {
 	cell Q11 "s2app frozen through its arrival, on its version" \
 	    "$(beamed) $(house_settled $J2) $(versions $J2)" \
 	    "beam converged house $J2 stalled frozen $_old "
+	_st=$("$SH" status $J2 2>&1)
+	_rc=$?
+	cell ST6 "status s2app: its line, then box's new version queued" \
+	    "$(echo $_st) $_rc" \
+	    "house $J2 stalled frozen house $J2 queued ${_n#*@} 0"
 
 	# W21: rolled from a terminal, stopped at the root's gate
 	_lfrom=$(($(wc -l <"$_hl") + 1))

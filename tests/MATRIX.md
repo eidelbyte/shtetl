@@ -1561,7 +1561,7 @@ nothing here adds a line to it.
 | ST3 | status N, neither | "shtetl: N: no such house or foundation", 1, nothing on standard output | tests/check_daemon.c |
 | ST4 | status N, an invalid name | "shtetl: N: invalid name: WHY", 1 | tests/check_daemon.c |
 | ST5 | status with two words | the usage, 2 | tests/check_daemon.c |
-| ST6 | a house frozen, two newer versions of its foundation on the run | after its state line, "house H queued V1 V2", the foundation versions by their snapshots' names, oldest first | tests/check_hroll.c |
+| ST6 | a house frozen, two newer versions of its foundation on the run | after its state line, "house H queued V1 V2", the foundation versions by their snapshots' names, oldest first | tests/check_hroll.c; on the box, s2app frozen through box's next version, at Q11 (tests/box/build.sh) |
 | ST7 | a newer version its ver refuses; one with no shtetl:kind, not arrived | neither listed, as the queue takes neither (plan 7.2) | tests/check_hroll.c |
 | ST8 | a house rolling onto V1, V2 after it | "house H queued V2": the version the roll is on is not queued | tests/check_hroll.c |
 | ST9 | none newer; a version that is a clone of none (a hand's); a house being made, with no active version | no queued line | tests/check_hroll.c |
