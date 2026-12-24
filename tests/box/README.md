@@ -158,8 +158,11 @@ headers), the shtetl and zfs_rebase_tool checkouts pushed to it, and
 zfs_rebase built and installed with its picker; run.sh and build.sh
 then run in it with SEND=no, their logs copied back and committed from
 the driving machine, since the VM holds no key to push with. tmux is
-there for the attended roll's picker. A wireless interface cannot be
-bridged: NIC names another. `sudo sh tests/box/devvm.sh stop` powers
+there for the attended roll's picker. The VM's tap joins the bridge
+shtetl0, which the first VM booted on the box makes with the box's
+interface in it and leaves made, since an interface is a member of one
+bridge at most and shtetl-sys shares it. A wireless interface cannot
+be bridged: NIC names another. `sudo sh tests/box/devvm.sh stop` powers
 it off; `destroy`, then `make`, makes it anew.
 
 The VM does not come back by itself when the box restarts.
@@ -168,8 +171,8 @@ The VM does not come back by itself when the box restarts.
 
 boots it as run does but in the background, and returns once its sshd
 answers on DEV_ADDR (192.168.1.50 where unset), or says why not. What
-the restart left of the last boot, a stale pid file and the names of a
-tap and a bridge that are gone, is cleared first, and it refuses to
+the restart left of the last boot, a stale pid file and the name of a
+tap that is gone, is cleared first, and it refuses to
 boot while the VM's disk is open on the box (its pool imported, or the
 disk attached as a memory disk). To have it come back by itself, one
 line in /etc/crontab, devvm.sh by its whole path:
@@ -197,6 +200,7 @@ and from the driving machine, once its first boot has grown its disk:
 
     ssh -i ~/.ssh/shtetl-dev claude@192.168.1.51 sudo zpool list
 
-The rest is set up over ssh as for shtetl-dev. Both VMs take 16G of
-memory by default; VM_MEM=8G, which P4's outer space fitted in, makes
-it smaller where the box has too little to spare.
+The rest is set up over ssh as for shtetl-dev, and the run itself is
+tests/vm/run.sh (tests/vm/README.md). Both VMs take 16G of memory by
+default; VM_MEM=8G, which P4's outer space fitted in, makes it smaller
+where the box has too little to spare.
