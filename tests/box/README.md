@@ -175,3 +175,28 @@ disk attached as a memory disk). To have it come back by itself, one
 line in /etc/crontab, devvm.sh by its whole path:
 
     @reboot  root  sh /path/to/shtetl/tests/box/devvm.sh up
+
+## The systems' VM: m6-vm
+
+m6-vm reboots its machine many times, into a system's versions through
+outer space and for real, and a roll that fails must come back up on
+the old version. Its machine's zroot becomes a shtetl run, since a
+system's versions must live on the pool the loader boots. So it is a
+VM of its own, shtetl-sys, and shtetl-dev stays the box.
+tests/box/sysvm.sh makes and runs it as devvm.sh makes and runs
+shtetl-dev: the same image, firmware, memory, disk, user and packages,
+under its own name, MAC and address, 192.168.1.51/24 where DEV_ADDR
+gives none. Its console is where the loader lists the boot
+environments, to boot an older version by hand. On the box, with the
+same key as shtetl-dev's:
+
+    sudo sh tests/box/sysvm.sh make /tmp/shtetl-dev.pub
+    sudo sh tests/box/sysvm.sh run
+
+and from the driving machine, once its first boot has grown its disk:
+
+    ssh -i ~/.ssh/shtetl-dev claude@192.168.1.51 sudo zpool list
+
+The rest is set up over ssh as for shtetl-dev. Both VMs take 16G of
+memory by default; VM_MEM=8G, which P4's outer space fitted in, makes
+it smaller where the box has too little to spare.

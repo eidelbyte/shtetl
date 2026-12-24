@@ -1086,11 +1086,15 @@
     "milestone": "M6",
     "expected_changed_files": [
       "tests/vm/run.sh",
-      "tests/vm/README.md"
+      "tests/vm/README.md",
+      "tests/box/sysvm.sh",
+      "tests/box/devvm.sh",
+      "tests/box/README.md"
     ],
     "provides": "A system rolled through a reboot on a VM.",
     "estimated_size": "medium",
-    "completed": "not-started"
+    "completed": "not-started",
+    "note": "2026-12-24: its machine ruled by the author: a new VM, which the author makes on the box from a script of mine. tests/box/sysvm.sh makes shtetl-sys as devvm.sh makes shtetl-dev, under its own name, MAC and address (192.168.1.51/24), devvm.sh taking its name and MAC from DEV_NAME and DEV_MAC; checked under FreeBSD's sh on shtetl-dev (usage, console and stop of a VM not there). The VM is not made yet."
   },
   "m7-status": {
     "description": "Status and syslog (plan 7.4, ruled): `shtetl status [NAME]` shows each actor: its state and the step under way, the foundation versions a house has waiting, a stall's step and reason, the beam's lag; every message an actor tells (a version, a snapshot, a stall, an arrival) logged to syslog once. Verify: make check.",

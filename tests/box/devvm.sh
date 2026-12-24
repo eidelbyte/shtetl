@@ -22,13 +22,16 @@
 #   sudo sh tests/box/devvm.sh destroy      gone
 #
 # The console is left with ~. (~~. through ssh); root logs in there with
-# no password. Settings, from the environment, read by make:
+# no password. Settings, from the environment: DEV_NAME, its name
+# (shtetl-dev), and DEV_MAC, its MAC (58:9c:fc:00:5e:5e), which a second
+# VM on this host's network gives another of (tests/box/sysvm.sh); read
+# by make:
 #   DEV_USER  the user (claude)
 #   DEV_ADDR  its address with a prefix, 192.168.1.50/24; unset, DHCP
 #   DEV_GW    its gateway, with DEV_ADDR (this host's default router)
 # and by run and up: NIC, this host's interface it is bridged to (the
 # default route's); by up, DEV_ADDR, the address to wait on
-# (192.168.1.50 where unset). VMDIR (/var/tmp/shtetl-dev), VM_MEM (16G),
+# (192.168.1.50 where unset). VMDIR (/var/tmp/NAME), VM_MEM (16G),
 # VM_CPUS (4), VM_SIZE (160G) and VM_REL (this host's release) as
 # probes/vm.sh's.
 #
@@ -38,8 +41,8 @@
 set -u
 # daemon(8) runs the boot loop from /: this script by its whole path
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0") || exit 2
-NAME=shtetl-dev
-VMDIR=${VMDIR:-/var/tmp/shtetl-dev}
+NAME=${DEV_NAME:-shtetl-dev}
+VMDIR=${VMDIR:-/var/tmp/$NAME}
 DISK=$VMDIR/disk.raw
 MEM=${VM_MEM:-16G}
 CPUS=${VM_CPUS:-4}
@@ -48,15 +51,17 @@ REL=${VM_REL:-$(freebsd-version -u | sed 's/-p[0-9]*$//')}
 ARCH=$(uname -m)
 USR=${DEV_USER:-claude}
 FW=/usr/local/share/uefi-firmware/BHYVE_UEFI.fd
-VPOOL=s2dev		# the image's pool, zroot, as this host imports it
+# the image's pool, zroot, as this host imports it: s2dev for shtetl-dev
+VPOOL=s2${NAME#shtetl-}
 VALT=$VMDIR/root	# where this host mounts it
 CONS=/dev/nmdm-$NAME.1	# its console: bhyve on A, cu on B
 LOOP=$VMDIR/boot.pid	# the boot loop's
 NET=$VMDIR/net		# the tap and bridge run made, for the loop's end
-MAC=58:9c:fc:00:5e:5e	# bhyve's prefix: one lease, boot after boot
+# bhyve's prefix: one lease, boot after boot
+MAC=${DEV_MAC:-58:9c:fc:00:5e:5e}
 MD=
 
-say() { echo "devvm.sh: $*"; }
+say() { echo "${0##*/}: $*"; }
 fail() { say "$*"; exit 1; }
 
 # Its bhyve there, or its boot loop: the process boot.pid names, and
@@ -65,7 +70,7 @@ fail() { say "$*"; exit 1; }
 running() {
 	[ -e "/dev/vmm/$NAME" ] && return 0
 	[ -f "$LOOP" ] && pgrep -qF "$LOOP" 2>/dev/null &&
-	    ps -o args= -p "$(cat "$LOOP")" | grep -q 'devvm\.sh boot'
+	    ps -o args= -p "$(cat "$LOOP")" | grep -qF "$SELF boot"
 }
 
 # The image's pool imported by its own disk only, under a name of this
@@ -285,5 +290,5 @@ boot) vm_boot ;;
 console) vm_console ;;
 stop) vm_stop ;;
 destroy) vm_destroy ;;
-*) sed -n '10,22p' "$0" | sed 's/^# //'; exit 2 ;;
+*) sed -n '/^#   sudo/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# //'; exit 2 ;;
 esac
