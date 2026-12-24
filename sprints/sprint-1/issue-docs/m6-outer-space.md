@@ -137,6 +137,18 @@ The cells of family OS, and Z25 to Z27, were written before the code.
 ## Verification
 
 On the mac, make check passed all 23 programs and doccheck, make gate
-was clean, and tools/xcheck-freebsd.sh passed every source. The box
-run of family Z, with Z25 to Z27 on a real memory disk, and m6-vm's
-cells (OS1, OS4, OS8, OS11 to OS14) are owed.
+was clean, and tools/xcheck-freebsd.sh passed every source.
+
+On shtetl-dev, at 3a2e39e, run.sh gave 156 ok and none failed
+(tests/box/results/20261224T212617Z.log). Its make check passed
+check_outer, check_hroll and check_daemon on FreeBSD, and Z25 to Z27
+passed over libzfs on a memory disk of their own. m6-vm's cells
+(OS1, OS4, OS8, OS11 to OS14) are owed, so the issue stays in testing.
+
+## Commits
+
+- f56a5f4 sprints: outer space as ruled, Q-O1 to Q-O4
+- 2103774 matrix: family OS, outer space
+- 46d685b sprints, matrix: outer space's snapshot (Q-O5), and its pool
+  cells
+- 3a2e39e m6-outer-space: the system the host runs, through outer space

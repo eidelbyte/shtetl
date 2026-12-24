@@ -1054,7 +1054,7 @@
     "note": "2026-12-24: built (issue-docs/m6-lock.md): sh_daemon_listen takes a record lock, fcntl F_SETLK, the process's own, for the flock every forked child held; check_daemon's up has the daemon's own process take it. D29 passes, and fails with the flock put back; make check, gate and xcheck pass. 2026-12-24: tested. On shtetl-dev at c587109, build.sh 167 ok with O19's restart, and run.sh 147 ok, none failed."
   },
   "m6-outer-space": {
-    "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2; 2026-12-24, Q-Y4 and Q-O1 to Q-O4): shtetl roll S, shtetl restore S V of the booted system, and shtetl activate S, enter outer space: the tree at / copied into a pool on a swap-backed memory disk, the act recorded on the copy's root, vfs.root.mountfrom pointed at it, init rerooting. The daemon starting there finds the record, starts no container, asks the act of the system, which is not booted there (a roll or a restore as m6-boot-envs runs them; for activate a save of the system the host ran), then sets bootfs to the system's active version and has init reboot. Where it cannot start there, it waits shtetl.conf's outer.wait and reboots. Verify: make check (family OS); m6-vm.",
+    "description": "Stop, swap and start for the system the host runs (plan 7.3, ruled 2026-10-15, probe P4; ruled 2026-12-23, Q-Y2; 2026-12-24, Q-Y4 and Q-O1 to Q-O5): shtetl roll S, shtetl restore S V of the booted system, and shtetl activate S, enter outer space: the tree at / copied into a pool on a swap-backed memory disk, the act recorded on the copy's root, vfs.root.mountfrom pointed at it, init rerooting. The daemon starting there finds the record, starts no container, asks the act of the system, which is not booted there (a roll or a restore as m6-boot-envs runs them; for activate a save of the system the host ran), then sets bootfs to the system's active version and has init reboot. Where it cannot start there, it waits shtetl.conf's outer.wait and reboots. The copy is made of a snapshot of kind outerspace, which the replay leaves out and the prune takes in both spaces once the snapshot after it has arrived on the lake. Verify: make check (family OS); m6-vm.",
     "requires": [
       "m6-boot-envs",
       "probe-outer-space"
@@ -1066,18 +1066,29 @@
       "src/fbsd/zfs.c",
       "tests/zfake.c",
       "tests/zfake.h",
+      "tests/zcells.c",
+      "tests/zcells.h",
+      "tests/check_zfs.c",
+      "tests/box/zcheck.c",
+      "tests/box/run.sh",
+      "probes/lib.sh",
       "src/core/host.h",
       "src/fbsd/host.c",
       "tests/hostfake.c",
-      "tests/hostfake.h",
       "src/core/outer.h",
       "src/core/outer.c",
       "src/core/house.h",
       "src/core/house.c",
+      "src/core/prune.h",
+      "src/core/prune.c",
+      "src/core/daemon.h",
       "src/core/daemon.c",
       "src/core/site.h",
       "src/core/site.c",
       "tests/check_outer.c",
+      "tests/check_hroll.c",
+      "tests/check_house.c",
+      "tests/check_prune.c",
       "tests/check_daemon.c",
       "tests/check_site.c",
       "tests/MATRIX.md",
@@ -1086,8 +1097,8 @@
     ],
     "provides": "The system the host runs rolled, restored and switched through outer space, coming up on its new version, or on the old one where the act failed.",
     "estimated_size": "large",
-    "completed": "not-started",
-    "note": "2026-12-24: ruled Q-Y4 (plan 18): a system is its recipe's alone; its recipe installs shtetl and gives the machine what it needs, and nothing of the machine is copied into a system, which may also be the base of a VM or a jail (sprints/future-work.md). Outer space therefore has no carry step."
+    "completed": "testing",
+    "note": "2026-12-24: ruled Q-Y4 (plan 18): a system is its recipe's alone; its recipe installs shtetl and gives the machine what it needs, and nothing of the machine is copied into a system, which may also be the base of a VM or a jail (sprints/future-work.md). Outer space therefore has no carry step. 2026-12-24: built (46d685b matrix and Q-O5, 3a2e39e code); make check (23 programs), make gate and xcheck clean on the mac; box run on shtetl-dev at 3a2e39e 156 ok, 0 failed (tests/box/results/20261224T212617Z.log), Z25 to Z27 on a real memory disk. Owed: m6-vm's cells OS1, OS4, OS8, OS11 to OS14. Worklog issue-docs/m6-outer-space.md."
   },
   "m6-vm": {
     "description": "The VM run of M6: a scratch FreeBSD 15.1 VM with root on ZFS, a system created from the M3 foundation and activated through outer space, booted on its own mountpoint layout (m6-boot-envs, PROPOSAL); the foundation rolled and beamed, the system rolled through outer space and coming up on its new version; a failing roll coming back up on the old one. Staged across reboots by state read from ZFS, as P3 and P4 are. Verify: the VM log.",
