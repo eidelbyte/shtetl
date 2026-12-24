@@ -2403,3 +2403,27 @@ save does its running jail, the author chose:
     activation's save are taken at rest in outer space, because the
     system stops using that version there anyway. shtetl save S stays
     a quick live snapshot while you keep working, with no reboot.
+
+Asked then how the copy's snapshot is kept from the beam (Q-O5),
+since the beam sends every snapshot of a house version and a
+snapshot destroyed on the run after it reached the lake would leave
+every later send of that version refused, the author chose an
+ordinary save, and then, told that the save in outer space is the
+roll's real end point and that the replay takes every snapshot of the
+active version:
+
+    could we kill the kind outer snapshot after outerspace takes a
+    successful next snapshot?
+
+    ok let's build it this way. the key should be shtetl:kind
+    outerspace
+
+So the copy is made of a snapshot of the tree at `/` alone, taken as
+every shtetl snapshot is, `<date>-outerspace`, with `shtetl:kind
+outerspace`. The replay leaves that kind out, so the rebase ends at
+the save taken at rest in outer space, and roll.depth counts saves
+only. The prune, at the end of a convergence, destroys an outerspace
+snapshot in both spaces, the lake's copy first, once the snapshot
+after it on its version has arrived on the lake: no receive of it can
+stand there then. On a root no house owns, which the beam never sees,
+the entry destroys it once the copy is made or has failed.
