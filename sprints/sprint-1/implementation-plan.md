@@ -642,10 +642,23 @@ block is written again, and its jail is started (asked as Q-N3).
 A revert of a house rolls its own data back (8.1). If the rollback
 removes the directory on which a running jail's nested view sits,
 that view can no longer be reached, jail -r cannot unmount it, and the
-jail cannot start again (P7.7). So a revert first stops the jails of
-every house that requires one of the reverted house's datasets, and
-starts them again after its own start (asked as Q-N2). As built, the
-revert's own job stops those jails, as steps just before it stops its
+jail cannot start again (P7.7). Ruled 2026-12-23 (18, Q-N2, (c1)):
+such a revert is refused while any jail that has a view on that
+directory runs, unless the person asks for those jails to be stopped.
+It is a revert to a snapshot older than a dataset nested in the
+reverted house's data, which shtetl tells from ZFS alone: the
+snapshot's createtxg is below that of the nested dataset's first
+snapshot, which the create takes after the directory is made. The
+refusal names every house whose running jail has such a view: the
+nested dataset's own house, and every other house that requires the
+outer dataset and so sees the nested one. Given a flag of the
+restore's (its name chosen when it is built; --stop-nested is
+proposed), the revert stops those jails first and starts them again
+after its own start. Every other revert stops no jail but its own
+house's. This is to be built in m5-nest. As built until then, a
+revert first stops the jails of every house that requires one of the
+reverted house's datasets, and starts them again after its own
+start: the revert's own job stops those jails, as steps just before it stops its
 own, so that no job waits on another. When the revert ends, whether
 it succeeded or failed, each held house starts again in a job of its
 own. While a house is held so, it takes no roll and refuses what a
@@ -1996,3 +2009,45 @@ So it is left as it is, written down in m5-box's worklog only.
 The answers to Q-N2 and Q-N3, and to m5-nest's first finding, asked
 for more before a ruling. open-questions.md puts each of them again,
 with what the author asked and the choices as they now stand.
+
+### 2026-12-23 (Q-N2: a revert to before a nested house, refused unless asked)
+
+Asked again with three choices, (a) to stop every house that requires
+the reverted house's data on every revert, as built, (b) to stop them
+only when the revert goes back to a snapshot older than a dataset
+nested in that data, and (c) to refuse such a revert, the author
+answered:
+
+    honestly C might be right on Q-N2. Just refuse to roll back nginx
+    to before apache exists without first doing something manual to
+    apache...
+
+shtetl has no command that stops one house, since freeze only holds a
+house from rolling. So the manual step was put as (c1), a flag on the
+restore that asks for the stop, or (c2), commands to stop and start a
+house. The author answered:
+
+    yeah c1 works for N2.
+
+So (c1) is ruled (7.5). A revert to a snapshot older than a dataset
+nested in the reverted house's data is refused while a jail with a
+view on its directory runs, and the refusal names those houses; with
+the restore's flag, the revert stops them and starts them after its
+own start. Every other revert stops no jail but its own house's. It
+is to be built in m5-nest; until then (a) stands as built.
+
+Asked on the way whether apache's dataset could be mounted on the
+host inside nginx's, at /data/nginx/www/apache, a test on the dev VM
+on 2026-12-23 showed why not. On a scratch pool, zn/nginx was made
+and snapshotted, then zn/apache, a dataset beside it whose mountpoint
+lay inside nginx's mount, for which ZFS made the directory. zfs
+rollback -r zn/nginx to the snapshot from before succeeded and
+removed the directory, and zn/apache stayed mounted where no path
+reached it, as P7.7's view was; zfs unmount zn/apache could still
+take it down. Such a mount sits on the directory even while apache's
+jail is down, so stopping apache would no longer be enough. The
+author agreed: "oh right we want non-nested mounts specifically so
+that zfs doesn't muck with our data". The host mounts stay apart. The
+author's further point, that apache's dataset needs no www layer in
+its ZFS name, is taken up in the recipe syntax proposal (Q-S1,
+recipe-syntax-proposal.md).

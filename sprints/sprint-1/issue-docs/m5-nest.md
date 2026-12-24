@@ -162,7 +162,11 @@ NS15: s2app's revert to a snapshot without the php directory held
 s2php, and s2php's restart by its own job brought the directory and
 both views back. On 2026-12-23 Q-N1 was ruled (a), as built (plan
 18), and Q-N2 and Q-N3 were put to the author again, with new
-recommendations (open-questions.md).
+recommendations (open-questions.md). Later that day Q-N2 was ruled
+(c1) (plan 7.5, 18): a revert that would strand a nested view is
+refused while the jails with that view run, unless the restore is
+given a flag that stops them. It is not built yet, and neither is
+Q-N3's answer, which is still open, as is the recipe syntax of Q-S1.
 
 ## Commits
 
