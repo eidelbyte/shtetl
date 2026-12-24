@@ -62,10 +62,14 @@ tests/MATRIX.md were written before the code (e0c0fd2).
 ## Verification
 
 On the mac, make check passed all 21 programs, make gate was clean,
-and tools/xcheck-freebsd.sh passed every source.
+and tools/xcheck-freebsd.sh passed every source. On shtetl-dev, at
+49260a4, build.sh gave 167 ok and run.sh 146 ok, none failed. The
+box has no cell of this issue's own, since the flag is one check in
+the command, and check_daemon runs the command itself.
 
 ## Commits
 
 - 47e7c9e sprints: no clock actor; the beam's lag in versions left
 - e0c0fd2 matrix: families ST and SC, status and the scheduled roll
-- this worklog's commit, m7-clock: shtetl roll F --scheduled
+- 1ba3a37 m7-clock: shtetl roll F --scheduled, for the person's
+  crontab

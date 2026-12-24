@@ -101,10 +101,10 @@
 <nav class="sub"><a href="#glance">At a glance</a> &middot; <a href="#works">What works today</a> &middot; <a href="#m5">How M5 closed</a> &middot; <a href="#left">What is left</a> &middot; <a href="#future">After this sprint</a> &middot; <a href="#watch">Things to watch</a></nav>
 <h2 id="glance">At a glance</h2>
 <div class="tiles">
-<div class="tile"><div class="big">44 of 50</div><div>issues are tested and closed.</div></div>
+<div class="tile"><div class="big">46 of 50</div><div>issues are tested and closed.</div></div>
 <div class="tile"><div class="big">M0 to M4</div><div>are finished. They are the probes, the skeleton, the recipe language, foundations, and the beam and prune.</div></div>
 <div class="tile"><div class="big">M5</div><div>closed on 2026-12-23, when the new recipe syntax and the two rulings on nested data passed on the box.</div></div>
-<div class="tile"><div class="big">M6 and M7</div><div>have not started. They hold 6 issues.</div></div>
+<div class="tile"><div class="big">M7</div><div>has two of its three issues tested, status and the scheduled roll, on 2026-12-23. M6 and m7-notifier, 4 issues, have not started.</div></div>
 </div>
 <figure class="chart" aria-label="Issues by milestone and status">
 <div class="legend"><span><i class="s3"></i>Tested</span><span><i class="s2"></i>In testing</span><span><i class="s1"></i>Not started</span></div>
@@ -115,7 +115,7 @@
 <div class="row"><div class="rl"><strong>M4</strong> Beam and prune</div><div class="track"><div class="bar" style="width:25.000%"><span class="seg s3" style="flex:4" data-tip="M4, Beam and prune: 4 of 4 issues are tested" tabindex="0"><b>4</b></span></div></div><div class="rn">4</div></div>
 <div class="row"><div class="rl"><strong>M5</strong> Containers</div><div class="track"><div class="bar" style="width:93.750%"><span class="seg s3" style="flex:15" data-tip="M5, Containers: 15 of 15 issues are tested" tabindex="0"><b>15</b></span></div></div><div class="rn">15</div></div>
 <div class="row"><div class="rl"><strong>M6</strong> Systems</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s1" style="flex:3" data-tip="M6, Systems: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
-<div class="row"><div class="rl"><strong>M7</strong> Status, notifier and clock</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s1" style="flex:3" data-tip="M7, Status, notifier and clock: 3 of 3 issues have not started" tabindex="0"><b>3</b></span></div></div><div class="rn">3</div></div>
+<div class="row"><div class="rl"><strong>M7</strong> Status, notifier, scheduled roll</div><div class="track"><div class="bar" style="width:18.750%"><span class="seg s3" style="flex:2" data-tip="M7, Status, notifier, scheduled roll: 2 of 3 issues are tested" tabindex="0"><b>2</b></span><span class="seg s1" style="flex:1" data-tip="M7, Status, notifier, scheduled roll: 1 of 3 issues have not started" tabindex="0"><b>1</b></span></div></div><div class="rn">3</div></div>
 <div class="row axis"><div class="rl"></div><div class="track ticks"><span style="left:0.000%">0</span><span style="left:12.500%">2</span><span style="left:25.000%">4</span><span style="left:37.500%">6</span><span style="left:50.000%">8</span><span style="left:62.500%">10</span><span style="left:75.000%">12</span><span style="left:87.500%">14</span><span style="left:100.000%">16</span></div><div class="rn"></div></div>
 <figcaption>Each bar shows one milestone's issues, and the number at its end is the milestone's total. Hover over a segment to read it. The table below gives the same numbers.</figcaption>
 <div id="tip" role="tooltip" hidden></div>
@@ -129,9 +129,9 @@
 <tr><td><strong>M4</strong> Beam and prune</td><td>It beams versions between the lake and the run in both directions, resumes a cut stream, and prunes old versions once the beam has them.</td><td>4</td><td>0</td><td>0</td><td>2026-11-03</td></tr>
 <tr><td><strong>M5</strong> Containers</td><td>It makes, saves, rolls, freezes, restores and reverts containers, and rolls a real jail across foundation versions on the box.</td><td>15</td><td>0</td><td>0</td><td>2026-12-23</td></tr>
 <tr><td><strong>M6</strong> Systems</td><td>It will make systems as boot environments and roll them through a reboot, tested on a VM.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
-<tr><td><strong>M7</strong> Status, notifier and clock</td><td>It will complete status and syslog, add a pluggable notifier, and add the clock that schedules builds.</td><td>0</td><td>0</td><td>3</td><td>-</td></tr>
+<tr><td><strong>M7</strong> Status, notifier, scheduled roll</td><td>It completes status, gives the person's crontab a scheduled roll, and will add a pluggable notifier.</td><td>2</td><td>0</td><td>1</td><td>-</td></tr>
 </tbody></table>
-<p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 6 issues left, one is large (m6-outer-space), three are medium and two are small.</p>
+<p>A milestone's date is the day its last issue was tested. Issues are not equal in size, so the counts are only a rough measure. Of the 4 issues not started, one is large (m6-outer-space), two are medium and one is small.</p>
 <h2 id="works">What works today</h2>
 <p>Everything below runs on FreeBSD 15.1. <code>make check</code> runs 21 test programs against a fake ZFS layer, and <code>make gate</code> checks the style. The box tests run on the dev VM, shtetl-dev, against real ZFS: <code>tests/box/run.sh</code> passes 146 cells, and <code>tests/box/build.sh</code> passes 166 cells, which includes building FreeBSD itself.</p>
 <div class="grid">
@@ -176,7 +176,7 @@
 <li>pw(8) writes <code>/var/log/userlog</code>, so a foundation and a container that both run pw conflict on that file at every roll. You ruled that this can be thought about later.</li>
 </ul>
 <h2 id="left">What is left in this sprint</h2>
-<p>Six issues have not started. They fall into two independent groups. M6 needs a scratch FreeBSD VM with its root on ZFS, as probes P3 and P4 used. M7 needs nothing new and could start now.</p>
+<p>Four issues have not started. M6 needs a scratch FreeBSD VM with its root on ZFS, as probes P3 and P4 used. M7 needs nothing new, and two of its three issues were tested on 2026-12-23.</p>
 <div class="grid">
 <div class="card wide"><h3>M6: systems</h3>
 <p>A <strong>system</strong> is a whole machine whose root is a version of a foundation, kept as a ZFS boot environment. The recipes are already read and checked. What is missing is making, rolling and booting systems.</p>
@@ -187,18 +187,17 @@
 <tr><td>m6-vm</td><td>medium</td><td>It tests the two on a VM. A system is made, booted and rolled through a reboot, and a roll that fails comes back up on the old version.</td></tr>
 </tbody></table>
 </div>
-<div class="card wide"><h3>M7: status, notifier and clock</h3>
+<div class="card wide"><h3>M7: status, notifier and the scheduled roll</h3>
 <table class="small"><thead><tr><th>issue</th><th>size</th><th>what it builds</th></tr></thead>
 <tbody>
-<tr><td>m7-status</td><td>medium</td><td><code>shtetl status</code> already shows each foundation and house and what it is doing. This issue completes it with the foundation versions a house has waiting, a stall's step and reason, and the beam's lag, and it logs every event to syslog exactly once.</td></tr>
-<tr><td>m7-clock</td><td>small</td><td>It adds a schedule key to a foundation's recipe, so that the clock starts a build at the times it gives. This is the only schedule shtetl will have. Its form is to be proposed with the issue.</td></tr>
+<tr><td>m7-status</td><td>medium</td><td>Tested. <code>shtetl status NAME</code> shows one foundation or house. Each house's line is followed by the foundation versions waiting for it, as <code>house web queued V1 V2</code>. While the beam copies, it says how many versions it has left, and after a failure it says the time it will try again. Syslog keeps errors alone, as you ruled on 2026-10-20.</td></tr>
+<tr><td>m7-clock</td><td>small</td><td>Tested. You ruled that shtetl keeps no clock. A schedule is a line in the host's crontab, <code>shtetl roll F --scheduled</code>, which a stalled foundation refuses so that the stall waits for you.</td></tr>
 <tr><td>m7-notifier</td><td>small</td><td>It adds a pluggable notifier that hears of every stall and hands it to whatever the site plugs in. What a plug-in is, for example a program that reads the stall on its standard input, is a question for you when the issue starts.</td></tr>
 </tbody></table>
 </div>
 </div>
 <h3 class="sub3">A suggested order</h3>
 <ol class="steps">
-<li>Build m7-status and m7-clock. They need no VM, they depend only on finished work, and status is what a person reads every day.</li>
 <li>Bring up the scratch VM and build M6 in its own order: m6-boot-envs, then m6-outer-space, then the m6-vm run. This is the largest remaining piece, and the one with the most risk, since a mistake there leaves a machine that does not boot.</li>
 <li>Build m7-notifier last, once you have said what a plug-in should be.</li>
 </ol>

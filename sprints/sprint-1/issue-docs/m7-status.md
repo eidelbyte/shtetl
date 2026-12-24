@@ -100,15 +100,28 @@ tests/MATRIX.md were written before the code (e0c0fd2).
   instead of versions fails ST11, and listing the origin itself fails
   the queue's own tests, since the queue and status share the walk.
 
+- The box (tests/box/build.sh): ST6 at Q11, where s2app is frozen
+  and box's next version has arrived on the run. `shtetl status
+  s2app` shows its state line, then that version queued, and exits 0.
+  The streaming cell reads the beam's new line, "beam converging send
+  ...", while s2app's restore is beamed.
+
 ## Verification
 
 On the mac, make check passed all 21 programs, with doccheck at "40
 commands, 17 examples", make gate was clean, and
 tools/xcheck-freebsd.sh passed every source.
 
+On shtetl-dev, at 4b69f38, build.sh gave 166 ok and run.sh 146 ok,
+none failed. The queue line was not yet checked there, so I added ST6
+to build.sh (49260a4). At 49260a4, build.sh gave 167 ok and run.sh
+146 ok, none failed (tests/box/results/build-20261224T044326Z.log and
+20261224T050330Z.log).
+
 ## Commits
 
 - 47e7c9e sprints: no clock actor; the beam's lag in versions left
 - e0c0fd2 matrix: families ST and SC, status and the scheduled roll
-- this worklog's commit, m7-status: status NAME, the queues, the
-  beam's lag
+- 4b69f38 m7-status: status NAME, the houses' queues, the beam's lag
+- 49260a4 m7-box: ST6 on the box, a frozen house's queue
+- the box's logs, box: 146 ok and build: 167 ok, 0 failed
