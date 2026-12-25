@@ -490,8 +490,10 @@ stage4() {
 	    "$(grep -c "^house $S stalled " $NOTLOG 2>/dev/null)" 1
 	since
 	echo "back to the image's root, as a person would"
+	# shutdown's own words left out: its wall message rings the bell
 	x zfs set s2vm:stage=5 $T &&
-	    x zpool set bootfs=$IMAGE $P && x shutdown -r now
+	    x zpool set bootfs=$IMAGE $P && echo "# shutdown -r now" &&
+	    shutdown -r now >/dev/null 2>&1
 	sleep 300
 	echo "FAIL setup: no reboot"
 	return 1
