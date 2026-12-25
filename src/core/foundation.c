@@ -208,26 +208,28 @@ sh_foundation_find(struct sh_foundation ***fp, size_t *np,
 	return (f);
 }
 
+const char *const sh_fstates[] = {
+	[SH_F_IDLE] = "idle",
+	[SH_F_WAITING] = "waiting",
+	[SH_F_ROLLING] = "rolling",
+	[SH_F_STALLED] = "stalled"
+};
+
 void
 sh_foundation_status(const struct sh_foundation *f, FILE *out)
 {
-	switch (f->f_state) {
-	case SH_F_IDLE:
-		/* a first roll that failed leaves no version, and no line */
-		if (f->f_newest != NULL)
-			(void) fprintf(out, "foundation %s idle %s\n",
-			    f->f_name, f->f_newest);
-		break;
-	case SH_F_WAITING:
-		(void) fprintf(out, "foundation %s waiting\n", f->f_name);
-		break;
-	case SH_F_ROLLING:
-		(void) fprintf(out, "foundation %s rolling %s\n", f->f_name,
-		    sh_roll_step(f->f_roll));
-		break;
-	case SH_F_STALLED:
-		(void) fprintf(out, "foundation %s stalled %s\n", f->f_name,
-		    f->f_stall);
-		break;
-	}
+	const char *arg = NULL;
+
+	if (f->f_state == SH_F_IDLE)
+		arg = f->f_newest;
+	else if (f->f_state == SH_F_ROLLING)
+		arg = sh_roll_step(f->f_roll);
+	else if (f->f_state == SH_F_STALLED)
+		arg = f->f_stall;
+	/* a first roll that failed leaves no version, and no line */
+	if (f->f_state == SH_F_IDLE && arg == NULL)
+		return;
+	(void) fprintf(out, "foundation %s %s%s%s\n", f->f_name,
+	    sh_fstates[f->f_state], arg != NULL ? " " : "",
+	    arg != NULL ? arg : "");
 }

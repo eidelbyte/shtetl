@@ -15,6 +15,7 @@
 #include <time.h>
 
 #include "check.h"
+#include "factread.h"
 #include "core/beam.h"
 #include "core/job.h"
 #include "core/prune.h"
@@ -132,6 +133,8 @@ status(void)
 	CHECK((f = open_memstream(&buf, &len)) != NULL);
 	sh_beam_status(b, f);
 	(void) fclose(f);
+	/* FA9: the beam's facts say the same */
+	CHECK(is(fact_lines(facts_of(NULL, 0, NULL, 0, b)), buf));
 	return (buf);
 }
 

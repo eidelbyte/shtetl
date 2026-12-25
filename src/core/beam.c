@@ -1249,38 +1249,56 @@ version(const struct bstream *t)
 }
 
 void
-sh_beam_status(const struct sh_beam *b, FILE *out)
+sh_beam_state(const struct sh_beam *b, struct sh_bstate *s)
 {
 	const struct bstream *t;
-	struct tm tm;
-	char at[8], **v = NULL, *s;
-	size_t i, n = 0;
+	char **v = NULL, *n;
+	size_t i;
 
-	if (b->b_busy) {
+	(void) memset(s, 0, sizeof (*s));
+	if ((s->bs_busy = b->b_busy)) {
+		s->bs_step = sh_job_step(&b->b_job);
 		/* the stream under way's version and those after it */
 		for (t = b->b_cur; t != NULL; t = t->bt_next) {
-			s = version(t);
-			if (listed(v, n, s)) {
-				free(s);
+			n = version(t);
+			if (listed(v, s->bs_left, n)) {
+				free(n);
 				continue;
 			}
-			v = sh_realloc(v, (n + 1) * sizeof (*v));
-			v[n++] = s;
+			v = sh_realloc(v, (s->bs_left + 1) * sizeof (*v));
+			v[s->bs_left++] = n;
 		}
-		(void) fprintf(out, "beam converging %s, %zu version%s left\n",
-		    sh_job_step(&b->b_job), n, n == 1 ? "" : "s");
-		for (i = 0; i < n; i++)
+		for (i = 0; i < s->bs_left; i++)
 			free(v[i]);
 		free(v);
 		return;
 	}
-	for (i = 0; i < b->b_last.bl_n; i++)
-		(void) fprintf(out, "beam failing %s\n", b->b_last.bl_why[i]);
-	if (b->b_last.bl_n == 0) {
+	s->bs_why = b->b_last.bl_why;
+	s->bs_nwhy = b->b_last.bl_n;
+	s->bs_due = b->b_due;
+}
+
+void
+sh_beam_status(const struct sh_beam *b, FILE *out)
+{
+	struct sh_bstate s;
+	struct tm tm;
+	char at[8];
+	size_t i;
+
+	sh_beam_state(b, &s);
+	if (s.bs_busy) {
+		(void) fprintf(out, "beam converging %s, %zu version%s left\n",
+		    s.bs_step, s.bs_left, s.bs_left == 1 ? "" : "s");
+		return;
+	}
+	for (i = 0; i < s.bs_nwhy; i++)
+		(void) fprintf(out, "beam failing %s\n", s.bs_why[i]);
+	if (s.bs_nwhy == 0) {
 		(void) fprintf(out, "beam converged\n");
 		return;
 	}
-	(void) strftime(at, sizeof (at), "%H:%M", localtime_r(&b->b_due,
+	(void) strftime(at, sizeof (at), "%H:%M", localtime_r(&s.bs_due,
 	    &tm));
 	(void) fprintf(out, "beam retrying at %s\n", at);
 }

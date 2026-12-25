@@ -35,7 +35,7 @@ for f in src/main.c src/core/*.c src/fbsd/*.c tests/zcells.c \
 	extra=""
 	case "$f" in
 	src/fbsd/*) extra="$ZFS" ;;
-	src/core/parse.c) extra="$UCL" ;;
+	src/core/parse.c|src/core/facts.c) extra="$UCL" ;;
 	esac
 	if cc -fsyntax-only -target x86_64-unknown-freebsd15.0 -nostdinc \
 	    -std=c99 -Wall -Wextra -Wcast-qual -Werror -Isrc -Itests \

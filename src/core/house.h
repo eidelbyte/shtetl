@@ -335,17 +335,37 @@ int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
  */
 int sh_house_activate(struct sh_house *h, struct sh_err *e);
 
-/* H's line of shtetl status. */
+/*
+ * H's state, the word status gives it: "stalled", active with a
+ * shtetl:stall; "active"; "failed"; "held"; or its act's, "creating",
+ * "starting", "upgrading", "rolling" or "restoring", and then into
+ * *STEP the act's step, its job's, or pull while a create pulls and
+ * beam while a restore beams, NULL between two; else *STEP NULL.
+ */
+const char *sh_house_state(const struct sh_house *h, const char **step);
+
+/*
+ * H's line of shtetl status: its state, then its active version's
+ * name, why it is stalled, the house it is held by or its step.
+ */
 void sh_house_status(const struct sh_house *h, FILE *out);
 
 /*
- * H's queue in shtetl status (m7-status), its recipe read from CONFIG,
- * zconfig where it is mounted: "house H queued V1 V2", the foundation
- * versions the queue would take for H (plan 7.2) after the one a roll
- * of it is on, or else after its active version's origin, by their
- * snapshots' names, oldest first; no line where none waits, H has no
- * version yet, or its version is a clone of none. 0, or -1 said to E
- * as "house H: queued: why".
+ * H's queue (m7-status), its recipe read from CONFIG, zconfig where it
+ * is mounted: the foundation versions the queue would take for H (plan
+ * 7.2) after the one a roll of it is on, or else after its active
+ * version's origin, by their snapshots' names, oldest first, into *VP
+ * and *NP, allocated, each and the array the caller's; none where none
+ * waits, H has no version yet, or its version is a clone of none. 0,
+ * or -1 said to E as "house H: queued: why", what was found before it
+ * given all the same.
+ */
+int sh_house_queue(const struct sh_house *h, const char *config,
+    char ***vp, size_t *np, struct sh_err *e);
+
+/*
+ * H's queue in shtetl status: "house H queued V1 V2", or no line where
+ * none waits; as sh_house_queue.
  */
 int sh_house_queued(const struct sh_house *h, const char *config,
     FILE *out, struct sh_err *e);

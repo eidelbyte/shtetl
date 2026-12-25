@@ -17,6 +17,7 @@
 #include <time.h>
 
 #include "check.h"
+#include "factread.h"
 #include "core/daemon.h"
 #include "core/mem.h"
 #include "core/spaces.h"
@@ -29,6 +30,7 @@ static const char usage[] =
 	"usage: shtetl daemon\n"
 	"       shtetl activate SYSTEM\n"
 	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE|FOUNDATION\n"
 	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
@@ -493,6 +495,8 @@ main(void)
 	char *frob[] = { "frob" };
 	char *extra[] = { "status", "web", "x" };
 	char *statweb[] = { "status", "web" };
+	char *facts[] = { "facts" };
+	char *factsx[] = { "facts", "x" };
 	char *statgen[] = { "status", "generic" };
 	char *statnope[] = { "status", "nope" };
 	char *statbad[] = { "status", "bad/name" };
@@ -657,6 +661,22 @@ main(void)
 	/* D1, D25: status, the beam's line last, nothing on standard error */
 	CHECK(settled() == 0);
 	CHECK(strcmp(obuf, want) == 0 && strcmp(ebuf, "") == 0);
+	/*
+	 * FA2 - FA4: the facts of the same: each space by name, and the
+	 * foundations, the houses and the beam saying what status says, box
+	 * a system and the others containers; with a word, the usage
+	 */
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "spaces.lake"), "tank/lake") &&
+	    is(fact(obuf, "spaces.config"), "tank/config") &&
+	    is(fact(obuf, "spaces.run"), "fast/run") &&
+	    fact(obuf, "spaces.build") == NULL &&
+	    is(fact_lines(obuf), strstr(want, "foundation ")) &&
+	    is(fact(obuf, "houses.0.kind"), "system") &&
+	    is(fact(obuf, "houses.1.kind"), "container") &&
+	    fact(obuf, "houses.1.queued") == NULL);
+	CHECK(sht(2, factsx) == 2 && strcmp(obuf, "") == 0 &&
+	    strcmp(ebuf, usage) == 0);
 	/*
 	 * N15, N7: both jails started, their blocks in the daemon's place;
 	 * the two children run at once, so in either order
@@ -972,6 +992,11 @@ main(void)
 	    strcmp(ebuf, "shtetl: no config space\n") == 0);
 	/* D25: no run: no beam, and no line of it */
 	CHECK(status() == 0 && strcmp(obuf, "space lake tank/lake\n") == 0);
+	/* FA1: its facts whole, as libucl writes JSON: no beam */
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    strcmp(obuf, "{\n    \"spaces\": {\n        \"lake\": "
+	    "\"tank/lake\"\n    },\n    \"foundations\": [\n\n    ],\n"
+	    "    \"houses\": [\n\n    ]\n}\n") == 0);
 	CHECK(down() == 0);
 
 	/*
@@ -1048,6 +1073,14 @@ main(void)
 		CHECK(sht(2, statapp) == 0 && strcmp(obuf, "house app stalled "
 		    "frozen\nhouse app queued s2\n") == 0 &&
 		    strcmp(ebuf, "") == 0);
+		/* FA5: its facts: frozen on v1-app, s2 queued */
+		CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+		    is(fact(obuf, "houses.0.name"), "app") &&
+		    is(fact(obuf, "houses.0.state"), "stalled") &&
+		    is(fact(obuf, "houses.0.stall"), "frozen") &&
+		    is(fact(obuf, "houses.0.version"), "v1-app") &&
+		    is(fact(obuf, "houses.0.queued"), "[1]") &&
+		    is(fact(obuf, "houses.0.queued.0"), "s2"));
 		/* ST10: its recipe refused now: said, its state shown, 1 */
 		(void) scratch_write("zconfig/containers/app.conf",
 		    "pkgs = 1;\n");
@@ -1055,6 +1088,12 @@ main(void)
 		    "frozen\nbeam ") != NULL && strcmp(ebuf, "shtetl: house "
 		    "app: queued: containers/app.conf: pkgs: invalid key\n") ==
 		    0);
+		/* FA6: the facts of the same: said, the rest written, 1 */
+		CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: house "
+		    "app: queued: containers/app.conf: pkgs: invalid key\n") ==
+		    0 && is(fact(obuf, "houses.0.state"), "stalled") &&
+		    fact(obuf, "houses.0.queued") == NULL &&
+		    fact(obuf, "beam.state") != NULL);
 		(void) scratch_write("zconfig/containers/app.conf",
 		    "pkg = [ \"x\" ];\n");
 

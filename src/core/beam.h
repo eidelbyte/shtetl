@@ -56,6 +56,7 @@
 #define	SH_BEAM_H
 
 #include <stdio.h>
+#include <time.h>
 
 #include "core/zfs.h"
 
@@ -122,6 +123,22 @@ void sh_beam_restore(struct sh_beam *b, const char *top, const char *house,
 
 /* B's timer, the event of the kqueue whose udata is B: B converges. */
 void sh_beam_timer(struct sh_beam *b);
+
+/*
+ * B's state, as status says it: converging, its stream's step, NULL
+ * between two, and the versions left, as below; else the failures of
+ * its last convergence, none once it converged, and the time its timer
+ * is set for. BS_WHY is B's, valid until B next changes.
+ */
+struct sh_bstate {
+	int		bs_busy;	/* converging */
+	const char	*bs_step;
+	size_t		bs_left;
+	char *const	*bs_why;
+	size_t		bs_nwhy;
+	time_t		bs_due;
+};
+void sh_beam_state(const struct sh_beam *b, struct sh_bstate *s);
 
 /*
  * B's status: "beam converging STEP, N versions left", N the versions

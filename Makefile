@@ -71,7 +71,7 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/install.o $(BUILD)/commands.o $(BUILD)/beam.o \
 	$(BUILD)/prune.o $(BUILD)/house.o $(BUILD)/jail.o \
 	$(BUILD)/resolution.o $(BUILD)/trim.o $(BUILD)/notify.o \
-	$(BUILD)/outer.o
+	$(BUILD)/outer.o $(BUILD)/facts.o
 # src/core/zfs.h has two implementations, picked at the link: the
 # FreeBSD layer over libzfs, and tests/zfake.c for the tests. The mac
 # has no ZFS to link a program against, so the portable flavor
@@ -80,7 +80,7 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 # src/core/host.h: the host, and tests/hostfake.c.
 ZFS_OBJS = $(BUILD)/fbsd_zfs.o $(BUILD)/fbsd_rebase.o $(BUILD)/fbsd_host.o
 TEST_OBJS = $(BUILD)/zfake.o $(BUILD)/zcells.o $(BUILD)/rbfake.o \
-	$(BUILD)/hostfake.o
+	$(BUILD)/hostfake.o $(BUILD)/factread.o
 SHTETL_OBJS = $(BUILD)/main.o $(CORE_OBJS)
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
 	check_parse check_schema check_site check_cascade check_show \
@@ -130,12 +130,19 @@ $(BUILD)/wire.o: src/core/wire.c src/core/wire.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/wire.c
 $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 	src/core/builder.h \
-	src/core/err.h src/core/foundation.h src/core/house.h src/core/job.h \
-	src/core/mem.h \
+	src/core/err.h src/core/facts.h src/core/foundation.h \
+	src/core/house.h src/core/job.h src/core/mem.h \
 	src/core/prune.h src/core/roll.h src/core/schema.h src/core/show.h \
 	src/core/site.h src/core/spaces.h src/core/syntax.h \
 	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/daemon.c
+# The facts (sprint 2, t-facts) are the second module that knows UCL:
+# they write it, as the parse reads it.
+$(BUILD)/facts.o: src/core/facts.c src/core/facts.h src/core/beam.h \
+	src/core/err.h src/core/foundation.h src/core/house.h src/core/job.h \
+	src/core/roll.h src/core/schema.h src/core/spaces.h src/core/wire.h \
+	src/core/zfs.h
+	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/facts.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/cascade.h src/core/commands.h src/core/err.h \
 	src/core/foundation.h src/core/install.h src/core/job.h \
@@ -214,6 +221,10 @@ $(BUILD)/fbsd_host.o: src/fbsd/host.c src/core/host.h src/core/err.h
 	$(CC) $(CFLAGS) -c -o $@ src/fbsd/host.c
 $(BUILD)/hostfake.o: tests/hostfake.c src/core/host.h src/core/err.h
 	$(CC) $(CFLAGS) -c -o $@ tests/hostfake.c
+$(BUILD)/factread.o: tests/factread.c tests/factread.h \
+	src/core/facts.h src/core/beam.h src/core/foundation.h \
+	src/core/house.h
+	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ tests/factread.c
 $(BUILD)/rbfake.o: tests/rbfake.c tests/rbfake.h src/core/rebase.h \
 	src/core/err.h src/core/job.h src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) -Itests -c -o $@ tests/rbfake.c

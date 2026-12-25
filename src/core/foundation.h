@@ -59,7 +59,14 @@ struct sh_foundation *sh_foundation_find(struct sh_foundation ***fp,
  */
 int sh_foundation_idle(struct sh_zfs *z, const char *ds, struct sh_err *e);
 
-/* F's line of shtetl status. */
+/* Each state's word, as status and the facts say it. */
+extern const char *const sh_fstates[];
+
+/*
+ * F's line of shtetl status: its state, then its newest version, its
+ * step or why it is stalled; none for an idle foundation with no
+ * version, which a first roll that failed leaves.
+ */
 void sh_foundation_status(const struct sh_foundation *f, FILE *out);
 
 #endif	/* SH_FOUNDATION_H */

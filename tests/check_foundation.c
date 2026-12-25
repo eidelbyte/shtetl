@@ -5,6 +5,7 @@
  */
 
 #include "check.h"
+#include "factread.h"
 #include "core/foundation.h"
 #include "core/zfs.h"
 #include "zfake.h"
@@ -106,6 +107,8 @@ line(size_t i)
 	CHECK((o = fmemopen(buf, sizeof (buf), "w")) != NULL);
 	sh_foundation_status(f[i], o);
 	(void) fclose(o);
+	/* FA7: F[I]'s facts say the same */
+	CHECK(strcmp(fact_lines(facts_of(&f[i], 1, NULL, 0, NULL)), buf) == 0);
 	return (buf);
 }
 

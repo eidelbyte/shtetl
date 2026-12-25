@@ -25,6 +25,7 @@
 #include "core/builder.h"
 #include "core/daemon.h"
 #include "core/err.h"
+#include "core/facts.h"
 #include "core/foundation.h"
 #include "core/host.h"
 #include "core/house.h"
@@ -93,6 +94,7 @@ static const char usage[] =
 	"usage: shtetl daemon\n"
 	"       shtetl activate SYSTEM\n"
 	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE|FOUNDATION\n"
 	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
@@ -201,6 +203,31 @@ act_status(struct daemon *d, int argc, char **argv, FILE *out,
 		r = 1;
 	}
 	return (r);
+}
+
+/*
+ * shtetl facts: what status says, as one JSON document (sprint 2,
+ * t-facts); a queue that cannot be read is said, and the rest written:
+ * 1.
+ */
+static int
+act_facts(struct daemon *d, int argc, char **argv, FILE *out,
+    struct sh_err *e)
+{
+	char config[1024];
+	int ok;
+
+	(void) argv;
+	if (argc != 1) {
+		(void) fputs(usage, e->se_out);
+		return (2);
+	}
+	/* the queues read from zconfig, as status reads them */
+	ok = d->d_nhouses == 0 ||
+	    mounted(d, SH_SP_CONFIG, config, sizeof (config), e) == 0;
+	return (sh_facts(&d->d_sp, d->d_found, d->d_nfound, d->d_houses,
+	    d->d_nhouses, d->d_beam, ok && d->d_nhouses > 0 ? config : NULL,
+	    out, e) != 0 || !ok);
 }
 
 static void watch(struct daemon *, struct conn *, int, int);
@@ -511,6 +538,7 @@ static const struct {
 } acts[] = {
 	{ "activate", act_activate },
 	{ "create", act_create },
+	{ "facts", act_facts },
 	{ "freeze", act_freeze },
 	{ "pkg", act_pkg },
 	{ "restore", act_restore },

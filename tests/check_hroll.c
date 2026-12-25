@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "check.h"
+#include "factread.h"
 #include "core/house.h"
 #include "core/job.h"
 #include "core/prune.h"
@@ -358,6 +359,9 @@ status(void)
 	for (i = 0; i < nh; i++)
 		sh_house_status(hs[i], f);
 	(void) fclose(f);
+	/* FA8: the facts of the same houses say the same */
+	CHECK(is(fact_lines(facts_of(NULL, 0, hs, nh, NULL)),
+	    buf != NULL ? buf : ""));
 	return (buf != NULL ? buf : "");
 }
 

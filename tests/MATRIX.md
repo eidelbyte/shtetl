@@ -1714,3 +1714,27 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS19 | the prune at a convergence's end, a house version on the run holding an outerspace snapshot | once the snapshot after it on the version has arrived on the lake: destroyed on every dataset of the lake's copy where it is there, then of the run's version, each said in beam.log; while it is the newest, or the one after it has not arrived, kept; a refusal on the lake keeps the run's | tests/check_prune.c; m6-vm |
 | OS20 | the entry from a root no house owns (no shtetl:house), as at the first activation | its outerspace snapshot destroyed once the copy is made, and when a step fails | tests/check_outer.c; m6-vm |
 | OS21 | the daemon refused before its start in outer space, its lock its own: the lock's or the socket's path refused | as OS9: outer.wait waited, then init asked to reboot, bootfs untouched; not in outer space, nothing; "already running" waits for nothing (D5); ZFS not opened, nothing, since nothing says where it is (ruled 2026-12-25) | tests/check_daemon.c |
+
+## Family FA: shtetl facts (sprint 2, t-facts)
+
+Sprint 2's plan 3 (Q-T1, ruled 2026-12-25): `shtetl facts` returns
+what status says as one JSON document that libucl writes, for the TUI
+to read with libucl. Dimensions: the words (none, one); the spaces
+(all three, the lake alone); each foundation's state; each house's
+state and kind; a house's queue (waiting, none, unreadable); the
+beam's state, and no beam. Facts and status must never disagree, so
+every test program that reads status also reads the facts of the same
+objects and words them again (tests/factread.c, fact_lines): each
+state a status cell reaches is a facts cell too.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| FA1 | shtetl facts, a lake alone: no foundation, house or beam | the document whole, as libucl writes JSON: spaces.lake, foundations and houses empty, no beam key; 0 | tests/check_daemon.c |
+| FA2 | a full daemon: three spaces, a foundation, a system and two containers, the beam converged | each space by its name, none for a space not found; what status says of each foundation, house and the beam, in its order | tests/check_daemon.c |
+| FA3 | a house's kind | system for a system, container for a container | tests/check_daemon.c |
+| FA4 | shtetl facts with a word | the usage, 2, nothing on standard output | tests/check_daemon.c |
+| FA5 | a house frozen, a version waiting | state stalled, stall frozen, version its active one's name, queued the waiting versions oldest first; no queued key where none waits | tests/check_daemon.c |
+| FA6 | a house's recipe refused now | the queue's refusal said as status says it, every other fact written, no queued key for that house; 1 | tests/check_daemon.c |
+| FA7 | every foundation state the suites reach: idle, waiting, rolling at a step, stalled; idle with no version | the words status gives, version its newest, step, stall; the idle one with no version left out, as status leaves out its line | tests/check_foundation.c, tests/check_roll.c, at each status read |
+| FA8 | every house state the suites reach: active, stalled, frozen, failed, held by a house, each act at each step, pull and beam among them | the words status gives, and version, step, stall and by | tests/check_house.c, tests/check_hroll.c, at each status read |
+| FA9 | every beam state the suites reach: converging with versions left, converged, retrying after failures | converging with step and left as status counts them; converged; retrying with each failure as status words it, and at, the time it tries again in seconds | tests/check_beam.c, at each status read |

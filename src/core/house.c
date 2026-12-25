@@ -3901,40 +3901,45 @@ sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	free(buf);
 }
 
+const char *
+sh_house_state(const struct sh_house *h, const char **step)
+{
+	*step = NULL;
+	if (h->h_state == SH_H_ACTIVE && h->h_stall != NULL)
+		return ("stalled");
+	if (h->h_state == SH_H_ACTIVE || h->h_state == SH_H_FAILED ||
+	    h->h_state == SH_H_HELD)
+		return (states[h->h_state]);
+	if (h->h_make != NULL && h->h_make->hm_pulling)
+		*step = "pull";
+	else if (h->h_restore != NULL && h->h_restore->rs_beaming)
+		*step = "beam";
+	else
+		*step = sh_job_step(&h->h_job);
+	return (states[h->h_state]);
+}
+
 void
 sh_house_status(const struct sh_house *h, FILE *out)
 {
-	const char *step;
+	const char *step, *word = sh_house_state(h, &step), *arg = step;
 
-	if (h->h_state == SH_H_ACTIVE && h->h_stall != NULL) {
-		(void) fprintf(out, "house %s stalled %s\n", h->h_name,
-		    h->h_stall);
-		return;
-	}
-	if (h->h_state == SH_H_ACTIVE) {
-		(void) fprintf(out, "house %s active %s\n", h->h_name,
-		    strrchr(h->h_active, '/') + 1);
-		return;
-	}
-	if (h->h_state == SH_H_FAILED) {
-		(void) fprintf(out, "house %s failed\n", h->h_name);
-		return;
-	}
 	if (h->h_state == SH_H_HELD)
-		step = h->h_hold->h_name;
-	else if (h->h_make != NULL && h->h_make->hm_pulling)
-		step = "pull";
-	else if (h->h_restore != NULL && h->h_restore->rs_beaming)
-		step = "beam";
+		arg = h->h_hold->h_name;
+	else if (h->h_state == SH_H_ACTIVE && h->h_stall != NULL)
+		arg = h->h_stall;
+	else if (h->h_state == SH_H_ACTIVE)
+		arg = strrchr(h->h_active, '/') + 1;
+	if (h->h_state == SH_H_FAILED)
+		(void) fprintf(out, "house %s failed\n", h->h_name);
 	else
-		step = sh_job_step(&h->h_job);
-	(void) fprintf(out, "house %s %s %s\n", h->h_name,
-	    states[h->h_state], step != NULL ? step : "");
+		(void) fprintf(out, "house %s %s %s\n", h->h_name, word,
+		    arg != NULL ? arg : "");
 }
 
 int
-sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
-    struct sh_err *e)
+sh_house_queue(const struct sh_house *h, const char *config, char ***vp,
+    size_t *np, struct sh_err *e)
 {
 	const struct sh_hroll *r = h->h_roll;
 	struct sh_zfs *z = h->h_env->he_z;
@@ -3944,7 +3949,6 @@ sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
 	char o[1024], pfx[300], *snap;
 	struct sh_err q;
 	uint64_t g, at;
-	size_t i;
 	int rc = 0;
 
 	(void) snprintf(pfx, sizeof (pfx), "%shouse %s: queued: ",
@@ -3955,7 +3959,7 @@ sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
 		snap = join(r->hr_copy, "@", r->hr_next);
 	else if (h->h_active == NULL || (rc = sh_zfs_origin(z, h->h_active,
 	    o, sizeof (o), &q)) != 1)
-		return (rc);	/* none made, or a hand's: none queued */
+		goto out;	/* none made, or a hand's: none queued */
 	else
 		snap = sh_strdup(o);
 	if ((rc = sh_zfs_snapinfo(z, snap, &g, &at, &q)) == 0 &&
@@ -3966,14 +3970,30 @@ sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
 		free(repos);
 		sh_site_free(&site);
 	}
-	if (w.n_n > 0) {
+	free(snap);
+out:
+	*vp = w.n_v;
+	*np = w.n_n;
+	return (rc);
+}
+
+int
+sh_house_queued(const struct sh_house *h, const char *config, FILE *out,
+    struct sh_err *e)
+{
+	char **v;
+	size_t i, n;
+	int rc = sh_house_queue(h, config, &v, &n, e);
+
+	if (n > 0) {
 		(void) fprintf(out, "house %s queued", h->h_name);
-		for (i = 0; i < w.n_n; i++)
-			(void) fprintf(out, " %s", w.n_v[i]);
+		for (i = 0; i < n; i++)
+			(void) fprintf(out, " %s", v[i]);
 		(void) fputc('\n', out);
 	}
-	names_free(&w);
-	free(snap);
+	for (i = 0; i < n; i++)
+		free(v[i]);
+	free(v);
 	return (rc);
 }
 

@@ -13,6 +13,7 @@
 #include <time.h>
 
 #include "check.h"
+#include "factread.h"
 #include "core/builder.h"
 #include "core/foundation.h"
 #include "core/job.h"
@@ -123,6 +124,9 @@ status(void)
 	for (i = 0; i < nfs; i++)
 		sh_foundation_status(fs[i], f);
 	(void) fclose(f);
+	/* FA7: the foundations' facts say the same */
+	CHECK(strcmp(fact_lines(facts_of(fs, nfs, NULL, 0, NULL)),
+	    statusbuf) == 0);
 	return (statusbuf);
 }
 
