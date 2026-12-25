@@ -188,6 +188,18 @@ fields are written (Q-T4); the TUI adds a repository through a new
 verb that writes the setting and clones it at once (Q-T5); and a
 house's beam bar counts every snapshot the lake lacks (Q-T6).
 
+### 2026-12-25 (Q-T8)
+
+Asked what `shtetl facts` says of a house's versions when the daemon
+finds a run and no lake, as when the lake's pool was not imported,
+with (a) recommended, the author answered:
+
+    ok Q-T8 is fine
+
+taken as the recommendation: with no lake, a house's versions are
+the run's alone, and the count of what the lake lacks is left out, as
+the beam is (t-facts-houses, FA29).
+
 Of the original request, the same day:
 
     I'm thinking the aesthetic is like inverted color badges eg like
