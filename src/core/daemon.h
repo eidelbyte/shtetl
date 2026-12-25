@@ -26,11 +26,18 @@
  * child it forked and that outlives it keeps no next daemon out; then
  * SOCK, a socket left there by a daemon that died replaced, mode 0600,
  * so only root reaches it, listening. Their descriptors into *LK and
- * *SK, closed on exec. Refused: "already running", or what the system
- * said of a path.
+ * *SK, closed on exec: 0. Refused: "already running", 1, the lock
+ * another daemon's; or what the system said of a path, -1.
  */
 int sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
     struct sh_err *e);
+
+/*
+ * The daemon refused before it starts, its lock its own: in outer
+ * space, outer.wait waited and init asked to reboot, as for a start
+ * refused there (sh_daemon_run); elsewhere, nothing (m6-outer-wait).
+ */
+void sh_daemon_refused(struct sh_zfs *z, struct sh_err *e);
 
 /*
  * The daemon, on SK, listening at SOCK: the spaces found and their

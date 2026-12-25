@@ -957,7 +957,7 @@ sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
 	struct flock fl;
 	char pid[32];
 	mode_t um;
-	int r;
+	int r, rc = -1;
 
 	*sk = -1;
 	if ((*lk = open(lock, O_RDWR | O_CREAT, 0644)) < 0) {
@@ -970,10 +970,12 @@ sh_daemon_listen(const char *lock, const char *sock, int *lk, int *sk,
 	fl.l_type = F_WRLCK;
 	fl.l_whence = SEEK_SET;
 	if (fcntl(*lk, F_SETLK, &fl) != 0) {
-		if (errno == EAGAIN)
+		if (errno == EAGAIN) {
 			sh_errf(e, "already running");
-		else
+			rc = 1;
+		} else {
 			sh_errf(e, "%s: %s", lock, strerror(errno));
+		}
 		goto fail;
 	}
 	(void) snprintf(pid, sizeof (pid), "%ld\n", (long)getpid());
@@ -1010,7 +1012,39 @@ fail:
 		(void) close(*sk);
 	(void) close(*lk);
 	*sk = *lk = -1;
-	return (-1);
+	return (rc);
+}
+
+/*
+ * refused in outer space: the machine a person's to look into, for
+ * WAIT seconds, then up on the version it booted (Q-O1); a stop
+ * meanwhile ends the daemon, and the machine stays
+ */
+static void
+outer_sleep(int64_t wait, struct sh_err *e)
+{
+	if (wait < 0)
+		return;
+	(void) signal(SIGTERM, SIG_DFL);
+	(void) signal(SIGINT, SIG_DFL);
+	(void) sleep((unsigned)wait);
+	(void) sh_host_reboot(e);
+}
+
+void
+sh_daemon_refused(struct sh_zfs *z, struct sh_err *e)
+{
+	struct daemon d;
+
+	(void) memset(&d, 0, sizeof (d));
+	d.d_zfs = z;
+	d.d_err = e;
+	if (sh_outer_find(z, &d.d_rec, e) == 0) {
+		(void) sh_spaces_find(z, &d.d_sp, e);
+		outer_sleep(outer_wait(&d), e);
+	}
+	sh_spaces_free(&d.d_sp);
+	sh_outer_free(&d.d_rec);
 }
 
 int
@@ -1176,16 +1210,6 @@ out:
 	free(d.d_oroot);
 	sh_spaces_free(&d.d_sp);
 	sh_outer_free(&d.d_rec);
-	/*
-	 * refused in outer space: the machine a person's to look into,
-	 * for outer.wait, then up on the version it booted (Q-O1); a stop
-	 * meanwhile ends the daemon, and the machine stays
-	 */
-	if (wait >= 0) {
-		(void) signal(SIGTERM, SIG_DFL);
-		(void) signal(SIGINT, SIG_DFL);
-		(void) sleep((unsigned)wait);
-		(void) sh_host_reboot(e);
-	}
+	outer_sleep(wait, e);
 	return (r);
 }

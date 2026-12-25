@@ -35,7 +35,7 @@ main(int argc, char **argv)
 	struct sh_zfs *z;
 	struct sh_err e;
 	FILE *log;
-	int lk, sk;
+	int lk, sk, r;
 
 	(void) signal(SIGPIPE, SIG_IGN);
 	/* a terminal's descriptors go with the request (m5-queue) */
@@ -49,8 +49,12 @@ main(int argc, char **argv)
 	}
 	(void) setvbuf(log, NULL, _IOLBF, 0);
 	sh_err_init(&e, log, "");
-	if (sh_daemon_listen(SH_PIDFILE, SH_SOCKET, &lk, &sk, &e) != 0 ||
-	    sh_zfs_open(&z, &e) != 0 ||
+	/* ZFS first: whether this is outer space is read there */
+	if (sh_zfs_open(&z, &e) != 0)
+		return (1);
+	if ((r = sh_daemon_listen(SH_PIDFILE, SH_SOCKET, &lk, &sk, &e)) < 0)
+		sh_daemon_refused(z, &e);
+	if (r != 0 ||
 	    sh_daemon_run(sk, SH_SOCKET, z, SH_LOGDIR, SH_JAILDIR, &e) != 0)
 		return (1);
 	return (0);

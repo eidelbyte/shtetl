@@ -639,7 +639,10 @@ version was copied. When the act is over, whether it was done,
 stalled or refused, the daemon sets bootfs to S's active version and
 signals init to reboot. Where the daemon cannot start in outer space,
 it waits shtetl.conf's `outer.wait` seconds (3600 built in, 0 at
-once, -1 never) and then reboots with bootfs untouched. The replay
+once, -1 never) and then reboots with bootfs untouched, and so it
+does where its lock or socket is refused before it starts, the lock
+its own, since it opens ZFS first and reads the record there
+(m6-outer-wait, ruled 2026-12-25). The replay
 leaves the outerspace snapshot out, and the prune destroys it, the
 lake's copy first, once the snapshot after it has arrived on the
 lake. On a root no house owns, the entry destroys it itself.

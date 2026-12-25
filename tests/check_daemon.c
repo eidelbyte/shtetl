@@ -445,6 +445,21 @@ test_outer(void)
 	(void) usleep(500000);
 	CHECK(down() == -1 && slurp(fake) == NULL);
 
+	/*
+	 * OS21: the daemon refused before its start, its lock its own: in
+	 * outer space, outer.wait waited, then the reboot asked, bootfs as
+	 * it was; elsewhere, nothing
+	 */
+	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 0; }\n");
+	(void) unlink(fake);
+	sh_daemon_refused(z, &c.c_err);
+	CHECK((p = slurp(fake)) != NULL && strcmp(p, "host reboot\n") == 0 &&
+	    is(zfake_bootfs(), BOX));
+	CHECK(unsetenv("FAKE_ROOT") == 0);
+	(void) unlink(fake);
+	sh_daemon_refused(z, &c.c_err);
+	CHECK(slurp(fake) == NULL);
+
 	(void) snprintf(logp, sizeof (logp), "%s", logs);
 	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
 	errto = NULL;
@@ -718,7 +733,7 @@ main(void)
 	/* D5: a second daemon while this one runs */
 	cap_reset(&c);
 	CHECK(sh_daemon_listen(lockp, scratch_path("sock2"), &lk, &sk,
-	    &c.c_err) == -1);
+	    &c.c_err) == 1);
 	CHECK(cap_has(&c, "already running"));
 
 	/* D6: a request in two writes, the header cut: answered whole */

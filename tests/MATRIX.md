@@ -199,7 +199,7 @@ over the fake on a socket listened on before the fork.
 | D2 | no verb | the usage on standard error, 2 | tests/check_daemon.c |
 | D3 | an unknown verb | "shtetl: V: unknown command" and the usage, 2 | tests/check_daemon.c |
 | D4 | retired 2026-12-23 (status takes a NAME, m7-status; ST3 to ST5) | | retired |
-| D5 | a second daemon while one runs | "already running" | tests/check_daemon.c |
+| D5 | a second daemon while one runs | "already running", 1, apart from a path's refusal, -1, so that it waits for nothing in outer space (OS21) | tests/check_daemon.c |
 | D6 | a request in two writes, the header cut | answered whole: out, err, exit, nothing after | tests/check_daemon.c |
 | D7 | a client that asks and leaves | the next answered | tests/check_daemon.c |
 | D8 | a client that says nothing and leaves | the next answered | tests/check_daemon.c |
@@ -1713,3 +1713,4 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS18 | a roll's replay, the active version holding an outerspace snapshot | that snapshot left out: neither replayed nor counted by roll.depth, the rebase ending at the save after it (Q-O5) | tests/check_hroll.c |
 | OS19 | the prune at a convergence's end, a house version on the run holding an outerspace snapshot | once the snapshot after it on the version has arrived on the lake: destroyed on every dataset of the lake's copy where it is there, then of the run's version, each said in beam.log; while it is the newest, or the one after it has not arrived, kept; a refusal on the lake keeps the run's | tests/check_prune.c; m6-vm |
 | OS20 | the entry from a root no house owns (no shtetl:house), as at the first activation | its outerspace snapshot destroyed once the copy is made, and when a step fails | tests/check_outer.c; m6-vm |
+| OS21 | the daemon refused before its start in outer space, its lock its own: the lock's or the socket's path refused | as OS9: outer.wait waited, then init asked to reboot, bootfs untouched; not in outer space, nothing; "already running" waits for nothing (D5); ZFS not opened, nothing, since nothing says where it is (ruled 2026-12-25) | tests/check_daemon.c |
