@@ -1738,3 +1738,49 @@ state a status cell reaches is a facts cell too.
 | FA7 | every foundation state the suites reach: idle, waiting, rolling at a step, stalled; idle with no version | the words status gives, version its newest, step, stall; the idle one with no version left out, as status leaves out its line | tests/check_foundation.c, tests/check_roll.c, at each status read |
 | FA8 | every house state the suites reach: active, stalled, frozen, failed, held by a house, each act at each step, pull and beam among them | the words status gives, and version, step, stall and by | tests/check_house.c, tests/check_hroll.c, at each status read |
 | FA9 | every beam state the suites reach: converging with versions left, converged, retrying after failures | converging with step and left as status counts them; converged; retrying with each failure as status words it, and at, the time it tries again in seconds | tests/check_beam.c, at each status read |
+
+## Family TV: shtetl-tui's views (sprint 2, t-frame)
+
+Sprint 2's plan 2 and 6: shtetl-tui asks the daemon for its facts
+every two seconds and draws them, a page being a function from the
+facts to a grid of cells that the curses layer copies to the screen.
+Dimensions: the reply (none yet, a document, a document and an error,
+no reply, a reply unreadable, a document of another version); each
+foundation and house state, and a queue beside it; the beam's state,
+and none; the page; the band's place against the rows and the window;
+the window's size (the floor, wider, below); the key; and, on the
+box, the terminal (its kind, its colors, a resize, a signal, a hang
+up, the end). The mac tests the pages through their grids,
+tests/check_tui.c; the terminal is the box's, under tmux, keys sent
+and panes read. A freeze is a stall whose reason is the word frozen,
+and nothing reads a stall's text: FROZEN waits for a fact that says
+it (t-facts-houses), and until then a frozen house is STALLED.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| TV1 | the window drawn before the daemon first answers | daemon down, no beam, no counts but 0, the column heads and no row | tests/check_tui.c |
+| TV2 | shtetl facts' JSON, as FA1 gives it | read: no foundation, house or beam | tests/check_tui.c |
+| TV3 | a reply that is no document, or a document that is no object | refused, why said after "facts: " | tests/check_tui.c |
+| TV4 | a document of another version: a key missing, an array that is not one, an element that is no object | a blank for each, no rows for the array, a row of blanks for the element; nothing refused | tests/check_tui.c |
+| TV5 | page 1 at 80 by 24, every foundation state and every house state, act and queue | the ruled header, its tabs, the machine's line; NAME, KIND, STATE; foundations, then houses, in the facts' order; CURRENT, BUILDING step, WAITING, STALLED; UPDATE n, STALLED and UPDATE n, CURRENT, HELD by, STALLED, ROLLING step and UPDATE n, SAVING, ROLLING, FAILED; the key bar | tests/check_tui.c |
+| TV6 | each badge's cells | black on its color, the blanks either side too, the gap between two not; the key bar reversed across the row | tests/check_tui.c |
+| TV7 | the band, and down and up | on the first row at the start, the row on bright black, a badge its own color; moved by one, stopped at either end | tests/check_tui.c |
+| TV8 | more rows than the window holds | the band past the last row shown scrolls them by one, its row kept in sight, both ways | tests/check_tui.c |
+| TV9 | facts that shrink under the band | the band on the last row there is | tests/check_tui.c |
+| TV10 | 2, 3, 1 | the page's tab bracketed, pages 2 and 3 empty until their issues, the band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
+| TV11 | a key with no use | nothing | tests/check_tui.c |
+| TV12 | a document and an error, as FA6 gives | the facts taken, the error's first line in the key bar until the next key | tests/check_tui.c |
+| TV13 | no reply: the daemon down | daemon down, why in the key bar, the last facts kept | tests/check_tui.c |
+| TV14 | a reply unreadable | why in the key bar, the daemon up, the last facts kept | tests/check_tui.c |
+| TV15 | the beam converged, retrying; one foundation and one house | beam and its state in the header; the counts in the singular | tests/check_tui.c |
+| TV16 | a window wider than the floor; a host name longer than the box | the header and the key bar across the width; the line cut at the box's edge, the edge kept | tests/check_tui.c |
+| TV17 | q on any page | the TUI ends | tests/check_tui.c |
+| TV18 | the floor | 80 by 24 and more drawn; 79 or 23 refused, said | tests/check_tui.c |
+| TV19 | started in a terminal, and q | the alternate screen, page 1 of the daemon's facts; after q the shell's screen as it was, its modes as stty -g gave them, 0 | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV20 | started where it cannot be: standard input not a terminal, no TERM, a TERM terminfo does not know, a window of 79 by 24 | the reason on standard error, 1, the terminal never written | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV21 | the window resized while up: wider, then below the floor | drawn again at the new size; below the floor ended, the floor's line, 1, the terminal as it was | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV22 | a fatal signal while up: SIGTERM, and C-c | the terminal as it was, and the TUI dead of the signal | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV23 | the daemon stopped, then started again, while up | daemon down within two seconds, the last facts kept; up again within two seconds of its start | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV24 | the terminal hung up while up | the TUI ends, and does not spin | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV25 | a terminal with eight colors, and one with none | the band reversed where there is no color 8; each badge reversed and bold where there are no colors | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
+| TV26 | a byte that is not printable ASCII, a control among them, in a message or a name | drawn as ?, none reaching the terminal | tests/check_tui.c |

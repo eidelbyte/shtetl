@@ -82,14 +82,24 @@ ZFS_OBJS = $(BUILD)/fbsd_zfs.o $(BUILD)/fbsd_rebase.o $(BUILD)/fbsd_host.o
 TEST_OBJS = $(BUILD)/zfake.o $(BUILD)/zcells.o $(BUILD)/rbfake.o \
 	$(BUILD)/hostfake.o $(BUILD)/factread.o
 SHTETL_OBJS = $(BUILD)/main.o $(CORE_OBJS)
+# shtetl-tui (sprint 2): its pages, which the tests link too, and the
+# program, which needs no ZFS and is linked in both flavors. FreeBSD
+# names its wide-character curses ncursesw; the mac's ncurses is one.
+TV_OBJS = $(BUILD)/tui_read.o $(BUILD)/tui_grid.o $(BUILD)/tui_page.o
+TUI_OBJS = $(BUILD)/tui_main.o $(BUILD)/tui_screen.o $(TV_OBJS) \
+	$(BUILD)/command.o $(BUILD)/wire.o $(BUILD)/err.o $(BUILD)/mem.o \
+	$(BUILD)/tree.o
+CURSES_LIBS_portable = -lncurses
+CURSES_LIBS_freebsd = -lncursesw
+CURSES_LIBS = $(CURSES_LIBS_$(FLAVOR))
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
 	check_parse check_schema check_site check_cascade check_show \
 	check_shake check_job check_src check_roll check_install check_beam \
 	check_prune check_house check_jail check_hroll check_resolution \
-	check_notify check_outer
+	check_notify check_outer check_tui
 
-ALL_portable = $(SHTETL_OBJS)
-ALL_freebsd = shtetl $(BUILD)/box_zcheck $(BUILD)/box_shake
+ALL_portable = $(SHTETL_OBJS) shtetl-tui
+ALL_freebsd = shtetl shtetl-tui $(BUILD)/box_zcheck $(BUILD)/box_shake
 
 all: flavor $(ALL_$(FLAVOR))
 
@@ -104,6 +114,24 @@ flavor:
 shtetl: $(SHTETL_OBJS) $(ZFS_OBJS) $(UCL_OBJS)
 	$(CC) $(CFLAGS) -o $@ $(SHTETL_OBJS) $(ZFS_OBJS) $(UCL_OBJS) \
 	    $(LDFLAGS) $(ZFS_LIBS) $(UCL_LIBS)
+
+shtetl-tui: $(TUI_OBJS) $(UCL_OBJS)
+	$(CC) $(CFLAGS) -o $@ $(TUI_OBJS) $(UCL_OBJS) $(LDFLAGS) \
+	    $(UCL_LIBS) $(CURSES_LIBS)
+
+# The TUI's objects: read.o the one that knows UCL, screen.o the one
+# that knows a terminal.
+$(BUILD)/tui_main.o: src/tui/main.c src/tui/screen.h src/tui/tui.h \
+	src/core/daemon.h src/core/err.h src/core/mem.h src/core/zfs.h
+	$(CC) $(CFLAGS) -c -o $@ src/tui/main.c
+$(BUILD)/tui_screen.o: src/tui/screen.c src/tui/screen.h src/tui/tui.h
+	$(CC) $(CFLAGS) -c -o $@ src/tui/screen.c
+$(BUILD)/tui_read.o: src/tui/read.c src/tui/tui.h src/core/mem.h
+	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/tui/read.c
+$(BUILD)/tui_grid.o: src/tui/grid.c src/tui/tui.h src/core/mem.h
+	$(CC) $(CFLAGS) -c -o $@ src/tui/grid.c
+$(BUILD)/tui_page.o: src/tui/page.c src/tui/tui.h
+	$(CC) $(CFLAGS) -c -o $@ src/tui/page.c
 
 # tests/box/run.sh's program: family Z against libzfs.
 $(BUILD)/box_zcheck: tests/box/zcheck.c $(BUILD)/zcells.o $(CORE_OBJS) \
@@ -299,10 +327,10 @@ $(BUILD)/ucl/ucl_util.o:
 # (tools/doccheck.py; skipped, and said so, where there is no python3).
 check: unit doc
 
-unit: flavor $(CORE_OBJS) $(TEST_OBJS) $(UCL_OBJS)
+unit: flavor $(CORE_OBJS) $(TEST_OBJS) $(TV_OBJS) $(UCL_OBJS)
 	@for t in $(TESTS); do \
 	    $(CC) $(CFLAGS) -Itests -o $(BUILD)/$$t tests/$$t.c \
-		$(CORE_OBJS) $(TEST_OBJS) $(UCL_OBJS) $(LDFLAGS) \
+		$(CORE_OBJS) $(TEST_OBJS) $(TV_OBJS) $(UCL_OBJS) $(LDFLAGS) \
 		$(UCL_LIBS) || exit 1; \
 	    ./$(BUILD)/$$t || { echo "FAIL $$t"; exit 1; }; \
 	    echo "ok   $$t"; \
@@ -326,6 +354,7 @@ PREFIX ?= /usr/local
 install:
 	install -d $(DESTDIR)$(PREFIX)/sbin $(DESTDIR)$(PREFIX)/etc/rc.d
 	install -m 0555 shtetl $(DESTDIR)$(PREFIX)/sbin/shtetl
+	install -m 0555 shtetl-tui $(DESTDIR)$(PREFIX)/sbin/shtetl-tui
 	install -m 0555 etc/rc.d/shtetl $(DESTDIR)$(PREFIX)/etc/rc.d/shtetl
 
 gate:
@@ -337,7 +366,7 @@ xcheck:
 	sh tools/xcheck-freebsd.sh
 
 clean:
-	rm -rf $(BUILD) shtetl
+	rm -rf $(BUILD) shtetl shtetl-tui
 
 .PHONY: all flavor freebsd check-freebsd check unit doc install gate xcheck \
 	clean

@@ -1,3 +1,4 @@
 build/
 /shtetl
 .DS_Store
+/shtetl-tui
