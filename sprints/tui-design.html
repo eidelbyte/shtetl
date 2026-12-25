@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shtetl-tui: a design</title>
+<style>
+  :root { --ink: #0f172a; --muted: #475569; --line: #e2e8f0;
+    --accent: #2563eb; --soft: #f1f5f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8fafc; color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 32px; margin: 0 0 6px; }
+  h2 { font-size: 23px; margin: 46px 0 10px; padding-top: 10px;
+    border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0; }
+  nav { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px;
+    font-size: 15px; }
+  nav a { color: var(--accent); text-decoration: none; }
+  code, kbd { font: 14px ui-monospace, Menlo, Consolas, monospace; }
+  code { background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+  kbd { border: 1px solid #cbd5e1; border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 5px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px;
+    font-size: 15px; background: #fff; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px;
+    border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  table.badges td:first-child, table.marks td:first-child {
+    white-space: nowrap; background: #0b1220; color: #d7dde8;
+    font: 14px ui-monospace, Menlo, Consolas, monospace; }
+  figure { margin: 14px 0 26px; }
+  figcaption, .cap { color: var(--muted); font-size: 15px;
+    margin-top: 6px; }
+  .term { background: #0b1220; color: #d7dde8; margin: 0;
+    font: 14px/1.32 ui-monospace, Menlo, Consolas, monospace;
+    padding: 12px 14px; border-radius: 8px; overflow-x: auto;
+    white-space: pre; }
+  .term .band, .bandrow { background: #3a4252; }
+  .term .kb { background: #d7dde8; color: #0b1220; }
+  .bd { color: #000; font-weight: 600; }
+  .b-cur { background: #4ade80; } .b-upd { background: #60a5fa; }
+  .b-bld { background: #22d3ee; } .b-sav { background: #facc15; }
+  .b-wai { background: #64748b; color: #f8fafc; }
+  .b-frz { background: #e5e7eb; } .b-stl { background: #f87171; }
+  .b-boo { background: #e879f9; } .b-avl { background: #334155;
+    color: #e2e8f0; }
+  .beam { color: #60a5fa; } .rest { color: #475569; }
+  .beamfail { color: #f87171; } .capbar { color: #d7dde8; }
+  .capwarn { color: #facc15; }
+  .dim { color: #8391a7; } .green { color: #4ade80; }
+  .red { color: #f87171; } .yellow { color: #facc15; }
+  .cyan { color: #22d3ee; } .mag { color: #e879f9; }
+  .tabon { color: #0b1220; background: #d7dde8; }
+  .field { background: #1e293b; color: #d7dde8;
+    text-decoration: underline; }
+  .demo { background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .btns button { font: 15px -apple-system, sans-serif; background: #fff;
+    border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 10px;
+    cursor: pointer; }
+  .btns button:hover { border-color: var(--accent); }
+  #frame:focus { outline: 2px solid var(--accent); border-radius: 8px; }
+  .q { background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 18px; margin: 12px 0; }
+  .q ul { margin: 6px 0 0; padding-left: 20px; }
+  .q li { margin: 4px 0; }
+</style></head>
+<body><main>
+<header><h1>shtetl-tui: a design to go through first</h1>
+<p class="sub">A draft for you to mark up before any code is written, 2026-12-25. Every screen below is drawn at 100 columns from sample data, in the colors of a dark terminal.</p></header>
+<nav><a href="#try">Try it</a> <a href="#look">The look</a> <a href="#p1">Page 1</a> <a href="#update">Updating</a> <a href="#p2">Page 2</a> <a href="#p3">Page 3</a> <a href="#graph">The graph toggle</a> <a href="#facts">Where the facts come from</a> <a href="#build">How it would be built</a> <a href="#qs">Questions</a> <a href="#issues">Issues</a></nav>
+<h2 id="try">Try it</h2>
+<p>The frame below answers the keys the TUI would: <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> switch pages, <kbd>g</kbd> toggles the graph, <kbd>Enter</kbd> opens the details of the selected house, and <kbd>u</kbd> walks through an update one step at a time. Click the frame first, or use the buttons.</p>
+
+<div class="demo"><div class="btns"><button data-k="1"><kbd>1</kbd> houses</button><button data-k="2"><kbd>2</kbd> recipes</button><button data-k="3"><kbd>3</kbd> resources</button><button data-k="g"><kbd>g</kbd> graph</button><button data-k="enter"><kbd>enter</kbd> details</button><button data-k="u"><kbd>u</kbd> update</button></div><div id="frame" tabindex="0"></div><p id="framecap" class="cap"></p></div>
+<h2 id="look">The look</h2>
+<p>The TUI should feel like the same tool as zfs_rebase's picker, since an update passes from one to the other. So it takes the picker's ways. It draws in the terminal's own colors and on its own background. It frames the top in a ruled box, puts the keys in a reversed bar on the last line, and asks yes-or-no questions in that bar. The selected row is a band of bright black. It uses the alternate screen, puts the terminal back on every way out, and refuses a window smaller than 80 by 24.</p>
+
+<p>Each house and foundation carries badges at the right end of its row. A badge is black text on a colored block, so it reads at a glance. It always holds a word, so the color is never the only sign, which keeps it readable on a terminal without color and for people who see colors differently.</p>
+
+<table class="badges"><thead><tr><th>badge</th><th>when</th><th>shtetl's fact</th></tr></thead>
+<tbody>
+<tr><td><span class="bd b-cur"> CURRENT </span></td><td>The house is on its foundation's newest version and nothing is queued for it. For a foundation, it is idle with a version made.</td><td><code>house H active V</code> and no <code>queued</code> line; <code>foundation F idle V</code></td></tr>
+<tr><td><span class="bd b-upd"> UPDATE 2 </span></td><td>Newer foundation versions are waiting for the house, two of them here. <code>u</code> rolls it onto the newest.</td><td><code>house H queued V1 V2</code></td></tr>
+<tr><td><span class="bd b-bld"> BUILDING build </span></td><td>A foundation is being built. The word after it is the step, as shtetl names it.</td><td><code>foundation F rolling STEP</code></td></tr>
+<tr><td><span class="bd b-bld"> ROLLING replay </span></td><td>A house is rolling, upgrading its packages, being made or started, or being restored, with its step.</td><td><code>house H rolling STEP</code>, and the same for upgrading, creating, starting and restoring</td></tr>
+<tr><td><span class="bd b-sav"> SAVING </span></td><td>A house's job is at a save, whether it is a save you asked for or the final save of a roll.</td><td>the job's step is <code>save</code></td></tr>
+<tr><td><span class="bd b-wai"> WAITING </span></td><td>A foundation is waiting its turn to build, or a house is held while another house's act needs it, as <code>HELD nginx</code>.</td><td><code>foundation F waiting</code>, <code>house H held O</code></td></tr>
+<tr><td><span class="bd b-frz"> FROZEN </span></td><td>You froze the house, or a restore did. The queue leaves it alone. It is white, not red, since it is your choice and not a failure.</td><td><code>house H stalled frozen</code></td></tr>
+<tr><td><span class="bd b-stl"> STALLED </span></td><td>A roll failed and the house or foundation waits for you. The reason is printed on the line under it.</td><td><code>stalled WHY</code>, any WHY but frozen</td></tr>
+<tr><td><span class="bd b-stl"> FAILED </span></td><td>A house could not start at all.</td><td><code>house H failed</code></td></tr>
+<tr><td><span class="bd b-boo"> BOOTED </span></td><td>This is the system the host runs. Its roll goes through outer space.</td><td>missing today: the daemon knows it, but status does not say it</td></tr>
+<tr><td><span class="bd b-boo"> OUTER SPACE </span></td><td>Shown in the header while the machine runs from its copy in memory.</td><td>the record on <code>/</code></td></tr>
+<tr><td><span class="bd b-avl"> AVAILABLE </span></td><td>On page 2, a recipe that no house or foundation is made from yet. <code>c</code> creates one.</td><td>missing today: no listing of the recipes</td></tr>
+</tbody></table>
+
+<p>Other marks:</p>
+
+<table class="marks"><thead><tr><th>mark</th><th>meaning</th></tr></thead>
+<tbody>
+<tr><td><span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step</td><td>The beam bar. It fills in blue as the lake catches up with the run for this house. Full means the lake holds every version and save the run has.</td></tr>
+<tr><td><span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;&#x2591;</span> 3 left</td><td>The lake lacks three of the house's snapshots. The bar moves in eighths of a cell, so even a large backlog moves visibly.</td></tr>
+<tr><td><span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="beamfail">&#x2591;&#x2591;</span> failing</td><td>The beam failed for this house. The shaded part turns red, and the details say why.</td></tr>
+<tr><td><span class="green">&#x25c6;</span></td><td>A container whose jail is running.</td></tr>
+<tr><td><span class="mag">&#x25c6;</span></td><td>The system the host runs.</td></tr>
+<tr><td><span class="capbar">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258d;</span><span class="rest">&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;</span>  46%</td><td>A pool's or dataset's use, in the terminal's own text color. Above 80 percent it turns yellow and gains a FULL badge, since ZFS slows down when a pool is nearly full.</td></tr>
+</tbody></table>
+
+<p>The bars use the block characters of a UTF-8 terminal. On a terminal without UTF-8 they fall back to <code>#</code> and <code>.</code>, and the lines of the trees to the line characters every terminal has.</p>
+
+<h2 id="p1">Page 1: houses</h2>
+<p>Each foundation is a row, with the containers and systems built on it below it. The columns say when the active version was made (MADE), how it gets updated (SCHEDULE), how far the lake is behind (BEAM), and its state (STATE). A container follows its foundation's schedule, since the queue rolls it when a new foundation version arrives. A system is rolled only by hand, and a frozen house not at all.</p>
+
+<figure id="s-houses"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  NAME          KIND       MADE     SCHEDULE         BEAM              STATE                        </span>
+  box           foundation 9h ago   cron 0 3 * * *   <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="green">&#x25c6;</span> &#x251c; nginx       container  9h ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="band"><span class="green">&#x25c6;</span> &#x251c; apache      container  3d ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;</span> 1 left   <span class="bd b-upd"> UPDATE 1 </span>                   </span>
+<span class="green">&#x25c6;</span> &#x251c; db          container  3d ago   frozen           <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-frz"> FROZEN </span>                     
+<span class="mag">&#x25c6;</span> &#x2514; s2sys       system     1h ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-boo"> BOOTED </span> <span class="bd b-upd"> UPDATE 1 </span>          
+  lean          foundation 6d ago   cron 30 4 * * 0  <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-bld"> BUILDING build </span>             
+  &#x2514; router      system     6d ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest">&#x2591;&#x2591;&#x2591;</span> 3 left   <span class="bd b-stl"> STALLED </span>                    
+<span class="red">                  stalled: commands: router-net: exited 1</span>                                           
+  edge          foundation -        by hand          <span class="dim">no version yet</span>    <span class="bd b-wai"> WAITING </span>                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> u update  s save  f freeze  r restore  a activate  enter details  g graph  1-3 pages  q quit       </span></pre>
+<figcaption>Page 1. The band is on apache, which has one newer version of box waiting for it. router is stalled, and the reason is on the line below it.</figcaption></figure>
+
+<p>MADE is an age read from ZFS, and the full version name is in the details. The TUI never cuts a name apart to find a date, since CLAUDE.md rules that nothing parses a name.</p>
+
+<figure id="s-details"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  NAME          KIND       MADE     SCHEDULE         BEAM              STATE                        </span>
+  box           foundation 9h ago   cron 0 3 * * *   <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="green">&#x25c6;</span> &#x251c; nginx       container  9h ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="band"><span class="green">&#x25c6;</span> &#x251c; apache      container  3d ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;</span> 1 left   <span class="bd b-upd"> UPDATE 1 </span>                   </span>
+<span class="green">&#x25c6;</span> &#x251c; db          container  3d ago   frozen           <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-frz"> FROZEN </span>                     
+<span class="mag">&#x25c6;</span> &#x2514; s2sys       system     1h ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-boo"> BOOTED </span> <span class="bd b-upd"> UPDATE 1 </span>          
+                                                                                                    
++-- apache, a container on box --------------------------------------------------------------------+
+| active    15.1-releng-2026-12-22T03_00_41Z-apache   made 3d ago, its jail up since then          |
+| queued    15.1-releng-2026-12-25T03_00_12Z-pkg      box's, made 9h ago                           |
+| kept      run 2 of 2, lake 4 of 5    saves 14, 1 of them not on the lake yet                     |
+| requires  nginx:www at /usr/local/www and db:pgdata at /var/db/pg, both read-only                |
+| own data  apache, read-write, placed in nginx's www at www/apache                                |
+| recipe    containers/apache from web: shtetl.conf, web/common/tls.conf, apache.conf              |
++--------------------------------------------------------------------------------------------------+
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> u update  s save  f freeze  r restore  v versions  enter show recipe  esc back  q quit             </span></pre>
+<figcaption><kbd>Enter</kbd> opens the details of the selected house: its versions, what is queued, what the lake has, what it requires, and the layers of its recipe.</figcaption></figure>
+
+<h2 id="update">Updating, and the hand-off to zfs_rebase</h2>
+<p><kbd>u</kbd> on a house with an UPDATE badge rolls it onto the newest version waiting. The roll is attended, as <code>shtetl roll H</code> typed at a terminal is. When the replay meets a conflict that needs you, the picker opens on the TUI's own terminal. When you leave the picker, the roll goes on and the TUI comes back. These four screens follow one update.</p>
+
+<figure id="s-u1"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  NAME          KIND       MADE     SCHEDULE         BEAM              STATE                        </span>
+  box           foundation 9h ago   cron 0 3 * * *   <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="green">&#x25c6;</span> &#x251c; nginx       container  9h ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="band"><span class="green">&#x25c6;</span> &#x251c; apache      container  3d ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;</span> 1 left   <span class="bd b-upd"> UPDATE 1 </span>                   </span>
+<span class="green">&#x25c6;</span> &#x251c; db          container  3d ago   frozen           <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-frz"> FROZEN </span>                     
+<span class="mag">&#x25c6;</span> &#x2514; s2sys       system     1h ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-boo"> BOOTED </span> <span class="bd b-upd"> UPDATE 1 </span>          
+  lean          foundation 6d ago   cron 30 4 * * 0  <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-bld"> BUILDING build </span>             
+  &#x2514; router      system     6d ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest">&#x2591;&#x2591;&#x2591;</span> 3 left   <span class="bd b-stl"> STALLED </span>                    
+<span class="red">                  stalled: commands: router-net: exited 1</span>                                           
+  edge          foundation -        by hand          <span class="dim">no version yet</span>    <span class="bd b-wai"> WAITING </span>                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb">roll apache onto box's 15.1-releng-2026-12-25T03_00_12Z-pkg? its jail stops for the roll  y/n       </span></pre>
+<figcaption>Step 1. The key bar asks first.</figcaption></figure>
+
+<figure id="s-u2"><pre class="term">+-- rolling apache ------------------------------------------ <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| onto box's 15.1-releng-2026-12-25T03_00_12Z-pkg    attended: the picker opens here if needed     |
++--------------------------------------------------------------------------------------------------+
+                                                                                                    
+    <span class="green">&#x2713;</span>  save          apache@2026-12-25T12_04_10, the final save                                     
+    <span class="green">&#x2713;</span>  mount         the active version at its own path                                             
+    <span class="green">&#x2713;</span>  stop          apache's jail down since 12:04:12                                              
+    <span class="cyan">&#x2192;</span>  replay        zfs_rebase -m: 14 saves, 2 conflicts need you                                  
+    <span class="dim">&#xb7;</span>  <span class="dim">recipe</span>        <span class="dim">what the recipe gained, in a chroot</span>                                            
+    <span class="dim">&#xb7;</span>  <span class="dim">swap</span>          <span class="dim">the new version placed, the jail started on it</span>                                 
+                                                                                                    
+    <span class="yellow">The picker takes the terminal now. This view comes back when you leave it.</span>                      
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> q leave this view (the roll goes on)    the picker opens in a moment                               </span></pre>
+<figcaption>Step 2. The roll's steps, live. The replay has found two conflicts, so the picker is about to take the terminal (Q-T3). The step names here are only examples; the TUI shows the roll's own.</figcaption></figure>
+
+<figure id="s-u3"><pre class="term">+-- zfs_rebase: conflicts -------------------------------------------------------------------------+
+| from <span class="mag">run/containers/apache/...-apache@2026-12-25T12_04_10</span>   onto <span class="yellow">...-12-25T03_00_12Z-pkg</span>         |
+| 2 conflicts in 2 groups, 2 unanswered                                                            |
++--------------------------------------------------------------------------------------------------+
+| <span class="dim">TY  F/O  GRP NAME                                                               CHOICE</span>          | 
+|                                                                                                  |
+<span class="band">| T   E/E   1   /usr/local/etc/apache24/httpd.conf                                -               | </span>
+| B   E/E   2   /var/db/pkg/local.sqlite                                          -               | 
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb">up/dn move  f/o/k choose  - clear  enter open (text)  g group  r refresh  s save  w write  q quit   </span></pre>
+<figcaption>Step 3. zfs_rebase's picker, as it is today, on the same terminal.</figcaption></figure>
+
+<figure id="s-u4"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  NAME          KIND       MADE     SCHEDULE         BEAM              STATE                        </span>
+  box           foundation 9h ago   cron 0 3 * * *   <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="green">&#x25c6;</span> &#x251c; nginx       container  9h ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="band"><span class="green">&#x25c6;</span> &#x251c; apache      container  now      with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest">&#x2591;</span> 1 left   <span class="bd b-cur"> CURRENT </span>                    </span>
+<span class="green">&#x25c6;</span> &#x251c; db          container  3d ago   frozen           <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-frz"> FROZEN </span>                     
+<span class="mag">&#x25c6;</span> &#x2514; s2sys       system     1h ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-boo"> BOOTED </span> <span class="bd b-upd"> UPDATE 1 </span>          
+  lean          foundation 6d ago   cron 30 4 * * 0  <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-bld"> BUILDING build </span>             
+  &#x2514; router      system     6d ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest">&#x2591;&#x2591;&#x2591;</span> 3 left   <span class="bd b-stl"> STALLED </span>                    
+<span class="red">                  stalled: commands: router-net: exited 1</span>                                           
+  edge          foundation -        by hand          <span class="dim">no version yet</span>    <span class="bd b-wai"> WAITING </span>                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb">apache rolled onto 15.1-releng-2026-12-25T03_00_12Z-pkg: 2 conflicts answered, its jail down 41 s   </span></pre>
+<figcaption>Step 4. Back on page 1. apache is current, and the key bar says what happened.</figcaption></figure>
+
+<p>A roll of the system the host runs is different, since it goes through outer space and the machine reboots twice. The TUI warns first. Your session ends at the reroot, and nobody is there to answer a conflict, so a conflict stalls that roll. If the host runs an older version of the system, booted by hand, the roll is refused, as you ruled for SY16 today.</p>
+
+<figure id="s-warn"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  NAME          KIND       MADE     SCHEDULE         BEAM              STATE                        </span>
+  box           foundation 9h ago   cron 0 3 * * *   <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="green">&#x25c6;</span> &#x251c; nginx       container  9h ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-cur"> CURRENT </span>                    
+<span class="band"><span class="green">&#x25c6;</span> &#x251c; apache      container  3d ago   with box         <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;</span> 1 left   <span class="bd b-upd"> UPDATE 1 </span>                   </span>
+<span class="green">&#x25c6;</span> &#x251c; db          container  3d ago   frozen           <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-frz"> FROZEN </span>                     
+<span class="mag">&#x25c6;</span> &#x2514; s2sys       system     1h ago   by hand          <span class="beam">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;</span><span class="rest"></span> in step  <span class="bd b-boo"> BOOTED </span> <span class="bd b-upd"> UPDATE 1 </span>          
+                                                                                                    
+          +-- roll s2sys, the system this host runs ----------------------------------+             
+          | The roll goes through outer space. The machine reroots into a copy           |          
+          | of its root in memory, rolls s2sys there, and reboots onto the new           |          
+          | version. This session ends at the reroot. A conflict there stalls            |          
+          | the roll, since nobody is there to answer it.                                |          
+          +------------------------------------------------------------------------------+          
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb">roll s2sys through outer space? this session ends  y/n                                              </span></pre>
+<figcaption>Before a roll through outer space.</figcaption></figure>
+
+<h2 id="p2">Page 2: recipes</h2>
+<p>The top lists the recipe repositories: the site's own recipes in zconfig, and each repository in <code>remotes.recipes</code>, with whether it is cloned yet. The last row is the field for pasting a new one. Below are all the recipes, with what is made from each and its state. A recipe that nothing is made from is AVAILABLE, and <kbd>c</kbd> creates a house from it. <kbd>Enter</kbd> shows the merged recipe, as <code>shtetl show</code> prints it.</p>
+
+<figure id="s-recipes"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  <span class="tabon">[2 recipes]</span>  3 resources --+
+| zconfig zroot/shtetl/config    3 repositories    12 recipes, 8 of them made                      |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  REPOSITORIES</span>                                                                                      
+  (top)     the site's own                        zconfig/                          5 recipes       
+  web       github.com/example/shtetl-web         zconfig/web/    cloned 3d ago     6 recipes       
+  kiosk     https://git.example.org/kiosk.git     zconfig/kiosk/  <span class="yellow">not cloned yet</span>    <span class="dim">-</span>               
+  <span class="cyan">+ add</span>     <span class="field">github.com/owner/repo           </span>      name <span class="field">          </span>                                   
+                                                                                                    
+<span class="dim">  RECIPE                    FROM    MADE AS                       STATE                             </span>
+  foundations/box           top     box                           <span class="bd b-cur"> CURRENT </span>                         
+  foundations/lean          top     lean                          <span class="bd b-bld"> BUILDING build </span>                  
+  foundations/edge          top     edge                          <span class="bd b-wai"> WAITING </span>                         
+  containers/nginx          web     nginx                         <span class="bd b-cur"> CURRENT </span>                         
+<span class="band">  containers/apache         web     apache                        <span class="bd b-upd"> UPDATE 1 </span>                        </span>
+  containers/db             web     db                            <span class="bd b-frz"> FROZEN </span>                          
+  containers/redis          web     <span class="dim">-</span>                             <span class="bd b-avl"> AVAILABLE </span>                       
+  systems/s2sys             top     s2sys                         <span class="bd b-boo"> BOOTED </span>                          
+  systems/router            top     router                        <span class="bd b-stl"> STALLED </span>                         
+  common/tls                web     <span class="dim">imported by 2</span>                                                   
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> enter show  c create  a add repository  b builder  g graph  1-3 pages  q quit                      </span></pre>
+<figcaption>Page 2. The band is on containers/apache. The kiosk repository is named but not cloned yet.</figcaption></figure>
+
+<figure id="s-add"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  <span class="tabon">[2 recipes]</span>  3 resources --+
+| zconfig zroot/shtetl/config    3 repositories    12 recipes, 8 of them made                      |
++--------------------------------------------------------------------------------------------------+
+                                                                                                    
+          +-- add a recipe repository ---------------------------------------------------+          
+          | remote  <span class="field">github.com/example/shtetl-mail                      </span>                 |          
+          | name    <span class="field">mail                </span>                                                 |          
+          |                                                                              |          
+          | <span class="dim">shtetl writes it to remotes.recipes and clones it into zconfig/mail/.</span>        |          
+          | <span class="dim">Its recipes show here once it is cloned.</span>                                     |          
+          +------------------------------------------------------------------------------+          
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> enter add  tab next field  esc cancel                                                              </span></pre>
+<figcaption><kbd>a</kbd> adds a repository (Q-T5).</figcaption></figure>
+
+<figure id="s-builder"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  <span class="tabon">[2 recipes]</span>  3 resources --+
+| zconfig zroot/shtetl/config    3 repositories    12 recipes, 8 of them made                      |
++--------------------------------------------------------------------------------------------------+
+                                                                                                    
+          +-- recipe builder ------------------------------------------------------------+          
+          | Not plumbed yet. This is where a recipe will be put together                 |          
+          | by asking: its kind, its foundation, its packages, its data,                 |          
+          | and what it requires. How that works is still to be decided.                 |          
+          +------------------------------------------------------------------------------+          
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> esc back                                                                                           </span></pre>
+<figcaption><kbd>b</kbd> opens the recipe builder, which is not plumbed yet.</figcaption></figure>
+
+<h2 id="p3">Page 3: resources</h2>
+<p>The pools come first, with their health, how full they are, and their disks. Then come the four spaces and the pool each lives on, and then the datasets, with their sizes, their owner, and the houses that see them.</p>
+
+<figure id="s-resources"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  2 recipes  <span class="tabon">[3 resources]</span> --+
+| 2 pools    4 spaces    61G used of 220G                                                          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  POOL     HEALTH  USED                                DISKS                                        </span>
+  zroot    <span class="green">ONLINE</span>  <span class="capbar">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258d;</span><span class="rest">&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;&#x2591;</span>  46%  55G of 120G  mirror: ada0p3 gpt/zroot0, ada1p3 gpt/zroot1 
+  tank     <span class="green">ONLINE</span>  <span class="capwarn">&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x2588;&#x258c;</span><span class="rest">&#x2591;&#x2591;</span>  84%  84G of 100G  da0p1 gpt/tank0    <span class="bd b-sav"> 84% FULL </span>                
+                                                                                                    
+<span class="dim">  SPACE    ROOT                                                                                   </span>  
+  run      zroot/shtetl/run              on the boot pool, so systems can boot from it              
+  build    zroot/shtetl/build                                                                       
+  config   zroot/shtetl/config                                                                      
+  lake     tank/shtetl/lake              on another pool than the run                               
+                                                                                                    
+<span class="dim">  DATASET                               USED   REFER  AVAIL  OWNER    SEEN BY                     </span>  
+  run/containers/nginx/...-nginx        1.2G   880M   65G    nginx                                  
+<span class="band">  run/data/nginx/www                    3.1G   3.1G   65G    nginx    apache, read-only             </span>
+  run/data/apache/apache                420M   420M   65G    apache   nginx, in its www             
+  run/systems/...-s2sys                 2.4G   1.9G   65G    s2sys    booted at /                   
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> enter details  g graph  s sort  1-3 pages  q quit                                                  </span></pre>
+<figcaption>Page 3. tank is above 80 percent full, so its bar is yellow and it carries a FULL badge.</figcaption></figure>
+
+<h2 id="graph">The graph toggle</h2>
+<p><kbd>g</kbd> turns every page into a graph of how its things depend on each other, and <kbd>g</kbd> again turns it back. The toggle holds across pages, so you can move between the three graphs with <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd>.</p>
+
+<figure id="s-g1"><pre class="term">+-- shtetl -------------------------------------------------- <span class="tabon">[1 houses]</span>  2 recipes  3 resources --+
+| host shtetl-sys    runs s2sys    daemon up    beam converged    3 foundations, 6 houses          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  BUILT ON                        OWNS AND REQUIRES</span>                                                 
+                                                                                                    
+  box                                                                                               
+  &#x251c;&#x2500; <span class="green">&#x25c6;</span> nginx &#x2500;&#x2500;&#x2500; owns &#x2500;&#x2500;&#x2500;&#x2192; nginx:www &#x2500;&#x2500;&#x2500; read-only at /usr/local/www &#x2500;&#x2500;&#x2500;&#x2192; apache                    
+  &#x251c;&#x2500; <span class="green">&#x25c6;</span> apache                      &#x2514;&#x2500;&#x2500; holds apache's own data at www/apache                        
+  &#x251c;&#x2500; <span class="green">&#x25c6;</span> db &#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500; owns &#x2500;&#x2500;&#x2500;&#x2192; db:pgdata  &#x2500;&#x2500;&#x2500; read-only at /var/db/pg &#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2192; apache                   
+  &#x2514;&#x2500; <span class="mag">&#x25c6;</span> s2sys   <span class="bd b-boo"> BOOTED </span>                                                                             
+  lean                                                                                              
+  &#x2514;&#x2500; router  <span class="bd b-stl"> STALLED </span>                                                                              
+  edge                                                                                              
+                                                                                                    
+  <span class="dim">A dataset another house requires cannot be rolled back past the point it was made at,</span>             
+  <span class="dim">unless its borrowers are stopped first (Q-N2, c1).</span>                                                
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> g list  enter follow an edge  1-3 pages  q quit                                                    </span></pre>
+<figcaption>Page 1 as a graph. Each house hangs from its foundation, and an arrow runs from an owner through its dataset to each house that requires it.</figcaption></figure>
+
+<figure id="s-g2"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  <span class="tabon">[2 recipes]</span>  3 resources --+
+| zconfig zroot/shtetl/config    3 repositories    12 recipes, 8 of them made                      |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  LAYERS, NEAREST LAST                                 MADE AS</span>                                      
+                                                                                                    
+  shtetl.conf                                                                                       
+  &#x251c;&#x2500; foundations/box                                       box                                      
+  &#x251c;&#x2500; foundations/lean                                      lean                                     
+  &#x251c;&#x2500; systems/s2sys                                         s2sys                                    
+  &#x2514;&#x2500; <span class="cyan">web</span> web/common/tls.conf                                                                        
+     &#x251c;&#x2500; <span class="cyan">web</span> containers/nginx                        nginx                                           
+     &#x2514;&#x2500; <span class="cyan">web</span> containers/apache                       apache   requires nginx:www, db:pgdata          
+                                                                                                    
+  <span class="dim">A layer imported by several recipes changes all of them at their next roll.</span>                       
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> g list  enter show  1-3 pages  q quit                                                              </span></pre>
+<figcaption>Page 2 as a graph: each recipe's layers, nearest last.</figcaption></figure>
+
+<figure id="s-g3"><pre class="term">+-- shtetl -------------------------------------------------- 1 houses  2 recipes  <span class="tabon">[3 resources]</span> --+
+| 2 pools    4 spaces    61G used of 220G                                                          |
++--------------------------------------------------------------------------------------------------+
+<span class="dim">  POOL      SPACE, DATASET           OWNER     MOUNTED                                              </span>
+                                                                                                    
+  tank  &#x2500;&#x2500;&#x2500; lake                                                                                    
+  zroot &#x2500;&#x2500;&#x2500; run                                                                                     
+            &#x251c;&#x2500; data/nginx/www        nginx     read-write in nginx, read-only in apache             
+            &#x251c;&#x2500; data/apache/apache    apache    read-write in apache, inside nginx's www             
+            &#x251c;&#x2500; data/db/pgdata        db        read-write in db, read-only in apache                
+            &#x2514;&#x2500; systems/...-s2sys     s2sys     at /, booted                                         
+  zroot &#x2500;&#x2500;&#x2500; build, config                                                                           
+                                                                                                    
+  <span class="dim">apache's own data lives beside nginx's in the run, and is seen inside nginx's www.</span>                
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+<span class="kb"> g list  enter details  1-3 pages  q quit                                                           </span></pre>
+<figcaption>Page 3 as a graph: pools, spaces and datasets, and who mounts each.</figcaption></figure>
+
+<h2 id="facts">Where the facts come from</h2>
+<p>Most of what the pages show is known to shtetl already. Some of it is only printed for people, and some is not reported at all.</p>
+
+<table class=""><thead><tr><th>what a page shows</th><th>where it comes from today</th><th>what is missing</th></tr></thead>
+<tbody>
+<tr><td>foundations, houses, states, steps, stall reasons</td><td>the daemon (<code>shtetl status</code>)</td><td>only a structured form of it</td></tr>
+<tr><td>which foundation versions are queued for a house</td><td>the daemon</td><td>only a structured form of it</td></tr>
+<tr><td>which house is built on which foundation</td><td>ZFS: the active version's origin</td><td>a field in the reply</td></tr>
+<tr><td>the system the host runs</td><td>the daemon's start knows it</td><td>a field in the reply</td></tr>
+<tr><td>whether a container's jail runs</td><td>the daemon, which started it</td><td>a field in the reply</td></tr>
+<tr><td>when a version or save was made</td><td>ZFS: the creation property</td><td>a field in the reply</td></tr>
+<tr><td>the beam bar for each house</td><td>the beam compares both spaces at each look</td><td>a count for each house, where today there is one count for the whole beam</td></tr>
+<tr><td>a foundation's schedule</td><td>root's crontab, the line <code>shtetl roll F --scheduled</code></td><td>the daemon reading that line</td></tr>
+<tr><td>the recipe repositories and whether each is cloned</td><td><code>remotes.recipes</code> in shtetl.conf, and zconfig</td><td>a listing</td></tr>
+<tr><td>every recipe, and what is made from it</td><td>the files in zconfig</td><td>a listing</td></tr>
+<tr><td>a merged recipe</td><td><code>shtetl show RECIPE</code></td><td>nothing: it is text for a person, and the TUI shows it as it is</td></tr>
+<tr><td>pools, their health, disks and sizes</td><td>ZFS</td><td>a section of the reply</td></tr>
+<tr><td>datasets, their sizes, owners and borrowers</td><td>ZFS, and each version's recipe (<code>requires</code>, <code>in</code>)</td><td>a section of the reply</td></tr>
+</tbody></table>
+
+<h2 id="build">How it would be built</h2>
+<p>This is the shape I propose, pending the questions below. <code>shtetl-tui</code> is a C program like the rest of shtetl, written against the ncurses of FreeBSD's base system. It asks the daemon over the same socket the shtetl command uses. Every two seconds, and right after each act, it asks for the facts and redraws. Its acts are the requests the shtetl command already sends, so the TUI decides nothing that the command would not. For an update it sends its own terminal with the request, as the command does from a terminal, so the daemon can hand that terminal to the picker.</p>
+
+<h2 id="qs">Questions for you</h2>
+<p>Each has my recommendation first, in bold.</p>
+
+<div class="q"><h3>Q-T1: Where does the TUI get its facts?</h3>
+<p>CLAUDE.md rules that nothing parses printed text, so the TUI may not read <code>shtetl status</code>'s lines.</p>
+<ul><li><b>(a) A new reply from the daemon (recommended).</b> One request returns everything the three pages show as a structured document, which libucl writes and the TUI reads with libucl. The daemon already holds most of these facts, and shtetl already links libucl.</li><li>(b) The TUI reads ZFS itself with libzfs, and asks the daemon only for what lives in its memory, such as the jobs and their steps. This puts a second reader of ZFS beside the daemon.</li></ul></div>
+<div class="q"><h3>Q-T2: Is the TUI a program of its own?</h3>
+<p>The shtetl command decides nothing and passes its words to the daemon, so a TUI does not fit inside it as one more word.</p>
+<ul><li><b>(a) A program of its own, <code>shtetl-tui</code> (recommended).</b> It is installed beside shtetl, the way zfs_rebase-picker sits beside zfs_rebase.</li><li>(b) A word of the same binary, <code>shtetl tui</code>, which runs the TUI in the command instead of asking the daemon.</li></ul></div>
+<div class="q"><h3>Q-T3: How does an update hand the terminal to the picker?</h3>
+<p>Today an attended roll sends the terminal to the daemon, which runs zfs_rebase's picker on it when a conflict needs you. The reply comes back only when the roll ends.</p>
+<ul><li>(a) The TUI steps aside for the whole roll, and the terminal shows nothing until the roll ends or the picker opens. This needs no change to the daemon.</li><li><b>(b) The daemon tells the TUI when the picker takes the terminal and when it gives it back (recommended).</b> The TUI then shows the roll's steps live, as on this page, and steps aside only while the picker is open. This takes two new records in the daemon's reply.</li></ul></div>
+<div class="q"><h3>Q-T4: How is a schedule shown?</h3>
+<p>You ruled that shtetl keeps no clock, so a foundation's schedule is a line in root's crontab.</p>
+<ul><li><b>(a) The five cron fields as written, for example <code>cron 0 3 * * *</code> (recommended).</b> Nothing is computed from them.</li><li>(b) The time of the next run, worked out by a cron library.</li></ul></div>
+<div class="q"><h3>Q-T5: May the TUI add a recipe repository?</h3>
+<p>Until now shtetl has never written into your configuration. It clones a repository that <code>remotes.recipes</code> names, and only when it builds a foundation.</p>
+<ul><li><b>(a) Yes, through a new word, such as <code>shtetl repo NAME REMOTE</code> (recommended).</b> It adds the setting to zconfig and clones the repository at once. How the setting is written next to your own text in shtetl.conf is to be worked out.</li><li>(b) No. The TUI shows the line to add to shtetl.conf, and you add it yourself. The repository is cloned at the next build.</li></ul></div>
+<div class="q"><h3>Q-T6: What does a house's beam bar count?</h3>
+<p>The beam copies versions and the saves inside them.</p>
+<ul><li><b>(a) Every snapshot of the house the lake lacks, versions and saves both (recommended).</b> A save that has not reached the lake yet shows as a gap.</li><li>(b) Only versions. A house then looks in step even while its newest saves exist only on the run.</li></ul></div>
+
+<h2 id="issues">The issues it would take</h2>
+<p>If the recommendations hold, the work splits into these issues. t-facts comes first, since every page reads it.</p>
+
+<table class=""><thead><tr><th>issue</th><th>size</th><th>what it builds</th></tr></thead>
+<tbody>
+<tr><td>t-facts</td><td>large</td><td>The daemon's structured reply: everything status says, plus the system the host runs, the jails, each house's beam count, the schedules, the repositories and recipes, the pools with their disks and sizes, and the datasets with their owners and borrowers.</td></tr>
+<tr><td>t-frame</td><td>medium</td><td><code>shtetl-tui</code> itself: curses started and torn down as the picker does it, the three pages, the key bar, the badges and bars, the 80 by 24 floor, and resizing.</td></tr>
+<tr><td>t-houses</td><td>medium</td><td>Page 1, its details pane, and the acts save, freeze, restore, activate and create.</td></tr>
+<tr><td>t-handoff</td><td>medium</td><td>Updating from the TUI: the attended roll on the TUI's terminal, the hand-off to the picker and back, and the warning before a roll through outer space.</td></tr>
+<tr><td>t-recipes</td><td>medium</td><td>Page 2: the repositories, the recipes, show, create, and adding a repository as Q-T5 rules.</td></tr>
+<tr><td>t-resources</td><td>small</td><td>Page 3: the pools, spaces and datasets.</td></tr>
+<tr><td>t-graph</td><td>medium</td><td>The graph toggle on all three pages.</td></tr>
+<tr><td>t-builder</td><td>small</td><td>The recipe builder's screen, left unplumbed.</td></tr>
+</tbody></table>
+
+</main>
+<script>
+(function () {
+  var frame = document.getElementById('frame');
+  var cap = document.getElementById('framecap');
+  var page = 1, graph = false, view = 'page', step = 0;
+  var pages = { 1: ['houses', 'g1'], 2: ['recipes', 'g2'],
+    3: ['resources', 'g3'] };
+  var ups = ['u1', 'u2', 'u3', 'u4'];
+  function show(key) {
+    var f = document.getElementById('s-' + key);
+    frame.innerHTML = f.querySelector('pre').outerHTML;
+    cap.innerHTML = f.querySelector('figcaption').innerHTML;
+  }
+  function draw() {
+    if (view === 'details') { show('details'); return; }
+    if (view === 'update') { show(ups[step]); return; }
+    show(pages[page][graph ? 1 : 0]);
+  }
+  function key(k) {
+    if (k === '1' || k === '2' || k === '3') {
+      page = +k; view = 'page';
+    } else if (k === 'g') {
+      graph = !graph; view = 'page';
+    } else if (k === 'enter') {
+      view = (page === 1 && !graph && view !== 'details') ?
+        'details' : 'page';
+    } else if (k === 'u') {
+      if (view === 'update') {
+        step = (step + 1) % ups.length;
+        if (step === 0) view = 'page';
+      } else { page = 1; graph = false; view = 'update'; step = 0; }
+    } else if (k === 'esc') {
+      view = 'page';
+    } else { return false; }
+    draw(); return true;
+  }
+  document.querySelectorAll('.btns button').forEach(function (b) {
+    b.addEventListener('click', function () { key(b.dataset.k); });
+  });
+  frame.addEventListener('keydown', function (e) {
+    var k = e.key === 'Enter' ? 'enter' : e.key === 'Escape' ? 'esc' :
+      e.key.toLowerCase();
+    if (key(k)) e.preventDefault();
+  });
+  draw();
+})();
+</script>
+</body></html>
