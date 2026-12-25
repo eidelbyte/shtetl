@@ -109,8 +109,8 @@
     ],
     "provides": "Every fact page 1 and its details pane show.",
     "estimated_size": "large",
-    "completed": "not-started",
-    "note": "2026-12-25, from t-frame: a freeze is a stall whose reason is the word frozen, and nothing may read a stall's text, so the TUI shows a frozen house as STALLED. This issue owes a fact that a house is frozen, decided in house.c where the word is written; FROZEN white and BOOTED magenta get their attributes with it."
+    "completed": "tested",
+    "note": "2026-12-25, from t-frame: a freeze is a stall whose reason is the word frozen, and nothing may read a stall's text, so the TUI shows a frozen house as STALLED. This issue owes a fact that a house is frozen, decided in house.c where the word is written; FROZEN white and BOOTED magenta get their attributes with it. 2026-12-25: built and tested on the mac (make check, 25 programs; gate; xcheck) and on shtetl-sys at e291b2a (check-freebsd, 25 programs; a live shtetl facts held to ZFS). The fact frozen is FA21; the TUI's FROZEN and BOOTED read it in t-houses. Not pushed: a run with no lake would crash shtetl facts, and each fix adds a test of the lake, so it waits on Q-T8 (sprints/sprint-2/open-questions.md). Worklog: issue-docs/t-facts-houses.md. 2026-12-25: Q-T8 ruled ('ok Q-T8 is fine', the recommendation): with no lake, the run's versions alone and no left (FA29). Tested: make check on the mac, 25 programs; make check-freebsd on shtetl-sys at 6078b49, 25 programs. Commits a9268d0, 6078b49."
   },
   "t-houses": {
     "description": "Page 1 whole (plan 1, 2): the columns MADE, SCHEDULE, BEAM and STATE, the badges, the beam bar in eighths, the jail and booted marks, the stall's line, the details pane on enter; the acts save, freeze, restore and activate, each asked in the key bar first and its reply shown there. Verify: make check (families TV and TA).",
@@ -131,7 +131,7 @@
     "provides": "Page 1 as the design draws it, and every act of a house but the update.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-25, from t-facts-houses: the facts are there (FA15 to FA28): frozen, booted, jail, made, schedule, versions, left, sees, layers, outer. FROZEN white and BOOTED magenta, the badges t-frame left STALLED and unmarked, are this issue's, read from frozen and booted."
   },
   "t-handoff": {
     "description": "The update and its hand-off (plan 5, Q-T3): the daemon sends, on an attended roll's connection, a record as each step begins and a record when the step begun runs on the person's terminal, which the shtetl command ignores; u asks first, then sends roll H with the TUI's terminal, draws the steps live, touches nothing while the picker has the terminal, and repaints whole at the next record; the warning before a roll through outer space. Verify: make check (families HO and TA); the picker on the box in t-box.",
