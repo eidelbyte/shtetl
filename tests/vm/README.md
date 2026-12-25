@@ -62,10 +62,12 @@ machine needs to boot as itself and run shtetl, as ruled on
 2026-12-24 (Q-Y4). Its commands-external pieces copy the machine's
 rc.conf, loader.conf, fstab, hostid, resolv.conf, users, ssh keys and
 sudoers from the root it runs, and install shtetl, zfs_rebase and
-s2vmouter. box's recipe is the M3 foundation's, with libucl and sudo
-among its packages, so that the system has no packages of its own,
-whose database a roll's replay would meet in conflict with box's pkg
-rolls.
+s2vmouter. box's recipe is the M3 foundation's, with pkg, libucl and
+sudo among its packages. A system needs pkg because shtetl runs it
+for a foundation's packages. On a root without it, pkg(7) installs it
+onto the running root at the first package step, and the next roll's
+replay meets that change to pkg's database as a conflict, as the run
+of 2026-12-25 found.
 
 If a version does not come up, the console is on the box, `sudo sh
 tests/box/sysvm.sh console`. Booting zroot/ROOT/default from the

@@ -331,9 +331,10 @@ EOF
 	printf '%s\n' '#!/bin/sh' '# the stalled line, into notify.log' \
 	    'exec cat' >"$_c/s2vm-notify" && chmod 0555 "$_c/s2vm-notify"
 	# the M3 foundation, with the packages every system here needs:
-	# libucl, which shtetl links, and the user's sudo; so a system has
-	# no packages of its own, whose database a roll's replay would
-	# meet in conflict with box's pkg rolls
+	# pkg, which shtetl runs for a foundation's packages, since on a
+	# root without it pkg(7) installs it there, a change to pkg's
+	# database that the next roll's replay meets (m6-vm, 2026-12-25);
+	# libucl, which shtetl links; and the user's sudo
 	cat >"$_c/foundations/$F.conf" <<EOF
 src_branch = "$BRANCH";
 buildopts = <<EOD
@@ -342,7 +343,7 @@ WITHOUT_LIB32=yes
 WITHOUT_DEBUG_FILES=yes
 EOD
 root { "usr/local" {} }
-pkg = [ "tree", "libucl", "sudo" ];
+pkg = [ "tree", "pkg", "libucl", "sudo" ];
 EOF
 	# what this machine needs of a version to boot as itself and to
 	# run shtetl, taken from the root it runs (Q-Y4)
@@ -442,9 +443,11 @@ stage2() {
 stage3() {
 	_v=$(active)
 	_from=$(rec from)
+	_on=$(made_on "$(rec onto)")
 	up_on OS14 "$_v" || return 1
-	cell OS14 "the version made on box's next version" "$_v" \
-	    "$(made_on "$(rec onto)")"
+	cell OS14 "the version made on box's next version" "$_v" "$_on"
+	# a roll that failed leaves the old version active: no new roll
+	[ "$_v" = "$_on" ] || return 1
 	cell OS14 "status: s2sys active on it" "$(settled house $S)" \
 	    "house $S active ${_v##*/}"
 	record_cells OS1 2 roll "$_from"
