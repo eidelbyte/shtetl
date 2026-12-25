@@ -616,10 +616,13 @@ step of S's job, outer space's entry. The step snapshots the tree at
 `/` as `<date>-outerspace`, of kind outerspace. It makes a swap-backed
 memory disk of twice the tree's referenced bytes, rounded up to a
 GiB, and the pool shtetl-outer on it, with no cache file and its top
-canmount=off. It sends each filesystem whole below shtetl-outer/root,
-canmount noauto, or off where the source's is off, and puts the
-record on the copy's root: shtetl:act, shtetl:act-house,
-shtetl:act-from and, for a restore, shtetl:act-version. Then it sets
+canmount=off. Each feature the kernel supports is enabled there, as
+zpool(8)'s create enables them, since libzfs's create enables none
+and such a pool refuses the root's stream (found by m6-vm). It sends
+each filesystem whole below shtetl-outer/root, canmount noauto, or
+off where the source's is off, and puts the record on the copy's
+root: shtetl:act, shtetl:act-house, shtetl:act-from and, for a
+restore, shtetl:act-version. Then it sets
 vfs.root.mountfrom and signals init to reroot. A failed step takes
 away the pool and the disk, and a roll's failure stalls S as any
 roll's failure before its update snapshot does. The daemon that

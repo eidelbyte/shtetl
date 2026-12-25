@@ -246,9 +246,11 @@ int sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
 
 /*
  * The pool POOL made on the device DEV, a disk, with no cache file, so
- * that no boot imports it again, and its root filesystem PROPS set
- * from its birth; nothing is mounted where canmount is off
- * (m6-outer-space). Refused: "exists"; the system's words.
+ * that no boot imports it again, each feature the kernel supports
+ * enabled, as zpool(8)'s create enables them, so that it takes any
+ * stream (m6-vm), and its root filesystem PROPS set from its birth;
+ * nothing is mounted where canmount is off (m6-outer-space). Refused:
+ * "exists"; the system's words.
  */
 int sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
     const struct sh_zprop *props, size_t nprops, struct sh_err *e);

@@ -27,6 +27,7 @@
 #include <libzfs_core.h>
 #include <sys/fs/zfs.h>
 #include <sys/nvpair.h>
+#include <zfeature_common.h>
 
 #include "core/err.h"
 #include "core/mem.h"
@@ -1061,14 +1062,20 @@ sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
 	return (0);
 }
 
-/* As zpool(8) describes a disk: its path, and no whole disk to label. */
+/*
+ * As zpool(8) describes a disk: its path, and no whole disk to label.
+ * As its create does, each feature the kernel supports enabled
+ * (zpool_main.c), where libzfs's enables none: a pool lacking one the
+ * sender's pool has active refuses its streams (dmu_recv.c, ENOTSUP).
+ */
 int
 sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
     const struct sh_zprop *props, size_t nprops, struct sh_err *e)
 {
 	nvlist_t *disk, *root, *pp, *fp;
+	char feat[256];
 	size_t i;
-	int r;
+	int f, r;
 
 	disk = fnvlist_alloc();
 	fnvlist_add_string(disk, ZPOOL_CONFIG_TYPE, VDEV_TYPE_DISK);
@@ -1081,6 +1088,13 @@ sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
 	pp = fnvlist_alloc();
 	fnvlist_add_string(pp, zpool_prop_to_name(ZPOOL_PROP_CACHEFILE),
 	    "none");
+	for (f = 0; f < SPA_FEATURES; f++) {
+		if (!spa_feature_table[f].fi_zfs_mod_supported)
+			continue;
+		(void) snprintf(feat, sizeof (feat), "feature@%s",
+		    spa_feature_table[f].fi_uname);
+		fnvlist_add_string(pp, feat, ZFS_FEATURE_ENABLED);
+	}
 	fp = fnvlist_alloc();
 	for (i = 0; i < nprops; i++)
 		fnvlist_add_string(fp, props[i].zp_name, props[i].zp_value);

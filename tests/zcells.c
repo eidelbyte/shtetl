@@ -783,18 +783,20 @@ refused_at(const char *id, const char *what, int rc, const char *name,
 
 /*
  * The pools (m6-outer-space): ZC_POOL made on ZC_DEV, its root
- * canmount=off, a filesystem in it made its bootfs, then destroyed;
- * and a filesystem's referenced bytes.
+ * canmount=off, a whole stream from the top's pool landing in it, a
+ * filesystem in it made its bootfs, then destroyed; and a filesystem's
+ * referenced bytes.
  */
 static void
 cells_pool(void)
 {
 	static const struct sh_zprop off = { "canmount", "off" };
-	char fs[300], buf[1024];
+	char fs[300], to[300], buf[1024];
 	const char *cm;
 	uint64_t n;
 
 	(void) snprintf(fs, sizeof (fs), "%s/b", zc_pool);
+	(void) snprintf(to, sizeof (to), "%s/o@1", zc_pool);
 	cell("Z25", "referenced: a filesystem's, more than 0",
 	    sh_zfs_referenced(z, at("t"), &n, &e) == 0 && n > 0);
 	refused("Z25", "referenced of no such filesystem: refused",
@@ -808,6 +810,10 @@ cells_pool(void)
 	refused_at("Z26", "made again: refused",
 	    sh_zpool_create(z, zc_pool, zc_dev, NULL, 0, &e), zc_pool,
 	    "exists");
+	cell("Z26", "a whole stream from the top's pool lands in it",
+	    sh_zfs_create(z, at("o"), NULL, 0, &e) == 0 &&
+	    snap("o@1", NULL, NULL) == 0 &&
+	    sh_zfs_send(z, at("o@1"), NULL, to, NULL, NULL, 0, &e) == 0);
 	cell("Z27", "bootfs: a filesystem of the pool",
 	    sh_zfs_create(z, fs, NULL, 0, &e) == 0 &&
 	    sh_zpool_bootfs(z, fs, &e) == 0);

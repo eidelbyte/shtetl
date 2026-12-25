@@ -131,6 +131,7 @@ words. The fake's data is words; the box's are files.
 | Z24 | send | whole, and a clone stream, with properties given | each set on TO's filesystem as canmount=noauto is, there before the data lands (m5-restore) |
 | Z25 | referenced | a filesystem; no such filesystem | its bytes, more than 0; "no such filesystem" (m6-outer-space) |
 | Z26 | zpool create, zpool destroy | a new pool on a device, its root given canmount=off; made again; destroyed; destroyed again | made, its root canmount off, set locally, not mounted; "exists"; nothing of it left; "no such pool" (m6-outer-space) |
+| Z26 | zpool create, send | a whole stream into the new pool from a pool whose features are active, as the box's are | it lands: each feature the kernel supports is enabled, as zpool(8)'s create enables them, where libzfs's enables none and the receive is refused (m6-vm: shtetl-sys's root refused, 2026-12-25) |
 | Z27 | bootfs | a filesystem of a pool; no such filesystem | taken; "no such filesystem" (m6-outer-space) |
 
 The streams' cells cut a stream through the driver (zc_cut): on the
