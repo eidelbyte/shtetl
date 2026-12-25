@@ -2457,3 +2457,44 @@ snapshot in both spaces, the lake's copy first, once the snapshot
 after it on its version has arrived on the lake: no receive of it can
 stand there then. On a root no house owns, which the beam never sees,
 the entry destroys it once the copy is made or has failed.
+
+### 2026-12-25 (SY16; a refusal before the start in outer space)
+
+Asked, once m6-vm had passed, about two findings M6 left. The first
+was SY16 (issue-docs/m6-boot-envs.md, finding 2): once a system is
+activated, the loader's menu lists its versions, and a person may boot
+an older one by hand; shtetl then takes S for a system the host does
+not run, and `shtetl roll S` would make a new version from the active
+one while the host runs the older one. Offered to leave it, to refuse
+S's roll and restore while the host runs another of S's versions, or
+to act from the version booted, the author chose the refusal:
+
+    Refuse a roll or restore of S while the host runs another of S's
+    versions. This is what I recommend, because it is one short
+    refusal and needs nothing new. (I agree with this)
+
+So both are refused, `S: the host runs V`, before anything is done,
+a stall or a freeze among what is left as it was (m6-booted-older).
+
+The second was m6-outer-space's finding 1: where the daemon's lock
+and socket, or ZFS, cannot be had in outer space, main returned before
+sh_daemon_run, so outer.wait was never waited and the machine stayed
+in outer space until a person rebooted it. Told that the fix is the
+daemon reading outer.wait earlier, the author answered:
+
+    I mean sure, seems like a good fix. There's still the case the
+    daemon fails to start in outer space at all, but whatever. Cest la
+    vie
+
+So the daemon opens ZFS first, where outer space's record is read,
+and a refusal of its lock or socket that leaves the lock its own
+waits outer.wait and reboots as a refused start does. "already
+running" is the lock another daemon's, and that daemon's to keep, so
+it waits for nothing (m6-outer-wait). Where ZFS cannot be opened, or
+the daemon never runs, nothing waits, as the author allowed.
+
+Asked as well whether to keep the generators of the roadmap and
+recipe pages in tools/pages, the author answered:
+
+    I don't think we need to retain these right now... We'll make a
+    more permanent recipe walkthrough later
