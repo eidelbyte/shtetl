@@ -100,7 +100,8 @@ tests/MATRIX.md were written before the code.
    does not run: a roll would make a new version from the active one
    while the host runs an older one. I left this as it is, and
    m6-outer-space should decide what `shtetl activate` and a roll mean
-   there.
+   there. The author ruled on 2026-12-25 that S's roll and restore are
+   refused then, and m6-booted-older built it (2bd27b5).
 3. Until `shtetl activate S` sets bootfs to a version under
    run/systems, the loader's menu does not show shtetl's systems at
    all. It lists the children of zfs_be_root, which

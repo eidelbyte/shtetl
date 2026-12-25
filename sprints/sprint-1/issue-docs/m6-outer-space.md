@@ -99,7 +99,10 @@ The cells of family OS, and Z25 to Z27, were written before the code.
    not reboot. The machine stays in outer space, and syslog says why.
    Moving the wait into main would cover it, at the cost of main
    reading shtetl.conf. I left it, since both failures are rare and a
-   person is needed then anyway.
+   person is needed then anyway. The author agreed to the fix on
+   2026-12-25, and m6-outer-wait built it (9c3020f): main opens ZFS
+   first, and a refusal that leaves the lock the daemon's own waits
+   outer.wait.
 2. An attended roll's reply is sent when the entry's step ends. init's
    reroot revokes the terminals before rc.shutdown stops the daemon, so
    the person's terminal may be gone before the reply is read. m6-vm
