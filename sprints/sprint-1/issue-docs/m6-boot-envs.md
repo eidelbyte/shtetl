@@ -167,6 +167,12 @@ m6-vm's third attempt booted s2sys's first version at 03:56Z on
 2026-12-25, its usr/local mounted by rc.d/zfsbe (SY1), which is the
 PROPOSAL of section 4 on a real machine.
 
+m6-vm passed on shtetl-sys at 70737c7, 50 ok and none failed
+(tests/vm/results/20261225T052154Z.log). s2sys was made on box and
+beamed (SY2), each version booted on its own mountpoint layout (SY1),
+box's next version was queued and not taken (SY12), and the versions
+were left unmounted once the host ran none (SY5). The issue is tested.
+
 ## Commits
 
 - ce60837 sprints: systems as houses, and the notifier's plug-in

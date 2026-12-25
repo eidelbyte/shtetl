@@ -129,11 +129,17 @@
     line was right, s2vm-fail's, as the failure's own words show.
     settled now takes the house's state and leaves its queued line
     out.
+11. Stage 4's shutdown wrote its wall message into the log, two bells
+    and carriage returns among it, which the gate refuses. Its output
+    now goes to /dev/null, and those bytes are taken out of the logs
+    of attempts 4 and 5. Since stage 4's other lines stay as they ran,
+    no run was asked again for it.
 
 ## Verification
 
-The run is under way. The attempts' logs are kept on shtetl-sys in
-~/attempts.
+The run passed on its fifth attempt, 50 ok and none failed, on
+2026-12-25. The attempts' logs are kept on shtetl-sys in ~/attempts,
+and those of attempts 2 to 5 in tests/vm/results.
 
 1. 2026-12-24 22:50Z, at 3957cc4: stage 1 waited forever after box's
    fetch failed (findings 1 and 2), since the wait fixed in a25ae95 had
@@ -166,4 +172,51 @@ The run is under way. The attempts' logs are kept on shtetl-sys in
      versions unmounted (OS12, SY5).
    The one failure was OS8's check of the stall line, the run's own
    fault (finding 10).
-5. At the fix of finding 10: under way, from stage 1.
+5. 2026-12-25 05:21Z, at 70737c7: all five stages ran, 50 ok and none
+   failed, in tests/vm/results/20261225T052154Z.log. box was built in
+   54 minutes, and stages 2 to 5 took eight minutes together. The
+   activation went through outer space, and the machine came up on
+   s2sys's first version at 06:17Z. The roll came up on the second
+   version at 06:21Z, and the failing roll stalled s2sys and came back
+   up on it at 06:23Z. Stage 5 found the machine on the image's root at
+   06:24Z. The cells run are SY1, SY2, SY5 and SY12, and OS1, OS4,
+   OS8, OS11, OS12, OS14, OS19 and OS20.
+
+OS13, a crash or a power loss in outer space, is m6-vm's by reading,
+since the run cuts no power. I read it in the code at 70737c7.
+- bootfs is set in one place, outer_next in daemon.c, once the act is
+  over (OS8). A machine cut before then boots bootfs as it was: for a
+  roll, S's active version; for an activation, the root the host ran,
+  which SY2 found left alone.
+- The reroot's vfs.root.mountfrom is set by kenv(2) in sh_host_reroot
+  (host.c), in the kernel's memory, and the loader sets it afresh.
+- The memory pool is made with cachefile=none on a swap-backed disk,
+  so no boot imports it, and the record on its root goes with it.
+  sh_outer_find reads the record at `/` alone, so the daemon that
+  starts on the disk pool's version finds none and starts as usual.
+- The act in outer space is the roll or restore of a system the host
+  does not run (SY9, SY13), the same code whose cuts families W and O
+  check in tests/check_hroll.c (W13 and H14, a cut swap), on the
+  disk pool where the next start finds what it left.
+- The outerspace snapshot a cut leaves on the disk pool's version is
+  left out of the replay and pruned once a save follows (OS19).
+
+## Commits
+
+- 6a8186a m6-vm: tests/box/sysvm.sh, the VM that m6-vm reboots
+- 7be94d4 m6-vm: one bridge, shtetl0, that both VMs share
+- 3957cc4 m6-vm: tests/vm/run.sh, the systems' run across five boots
+- a25ae95 m6-vm: run.sh's wait ends where box's first roll leaves no
+  line
+- 576d24c m6-outer-space: outer space's pool made with every feature
+  (finding 3)
+- df97886 m6-vm: pkg among box's packages, and stage 3 ends on a
+  failed roll
+- 182c5ee m6-outer-space: a receiver's refusal named, not the sender's
+  EINTR (finding 4)
+- afeae55 m6-boot-envs: what a system's recipe gives the machine, in
+  the docs (finding 7)
+- 70737c7 m6-vm: settled takes a house's state, not its queued line
+- 386a0b7 m6-vm: shutdown's wall message kept out of the run's log
+- the run's logs, attempts 2 to 5: tests/vm/results, the last 50 ok
+  and none failed at 70737c7

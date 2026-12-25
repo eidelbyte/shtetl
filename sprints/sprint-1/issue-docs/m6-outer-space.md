@@ -143,7 +143,14 @@ On shtetl-dev, at 3a2e39e, run.sh gave 156 ok and none failed
 (tests/box/results/20261224T212617Z.log). Its make check passed
 check_outer, check_hroll and check_daemon on FreeBSD, and Z25 to Z27
 passed over libzfs on a memory disk of their own. m6-vm's cells
-(OS1, OS4, OS8, OS11 to OS14) are owed, so the issue stays in testing.
+(OS1, OS4, OS8, OS11 to OS14) were owed.
+
+m6-vm passed on shtetl-sys at 70737c7, 50 ok and none failed
+(tests/vm/results/20261225T052154Z.log). An activation, a roll and a
+roll that fails each went through outer space and came up on the
+version they should, OS1, OS4, OS8, OS11, OS12 and OS14 among the
+cells run. OS13 was read in the code (issue-docs/m6-vm.md). The issue
+is tested.
 
 ## Found by m6-vm
 
