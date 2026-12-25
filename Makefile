@@ -140,8 +140,8 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 # they write it, as the parse reads it.
 $(BUILD)/facts.o: src/core/facts.c src/core/facts.h src/core/beam.h \
 	src/core/err.h src/core/foundation.h src/core/house.h src/core/job.h \
-	src/core/roll.h src/core/schema.h src/core/spaces.h src/core/wire.h \
-	src/core/zfs.h
+	src/core/mem.h src/core/roll.h src/core/schema.h src/core/spaces.h \
+	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/facts.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/cascade.h src/core/commands.h src/core/err.h \

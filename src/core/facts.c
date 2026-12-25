@@ -10,6 +10,7 @@
 #include <ucl.h>
 
 #include "core/facts.h"
+#include "core/mem.h"
 #include "core/roll.h"
 #include "core/schema.h"
 
@@ -133,7 +134,8 @@ sh_facts(const struct sh_spaces *sp, struct sh_foundation *const *f,
 	add(top, "houses", o);
 	if (b != NULL)
 		add(top, "beam", beam(b));
-	doc = ucl_object_emit(top, UCL_EMIT_JSON);
+	if ((doc = ucl_object_emit(top, UCL_EMIT_JSON)) == NULL)
+		sh_nomem();
 	(void) fprintf(out, "%s\n", doc);
 	free(doc);
 	ucl_object_unref(top);
