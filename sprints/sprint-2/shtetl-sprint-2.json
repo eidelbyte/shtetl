@@ -176,7 +176,7 @@
     "note": ""
   },
   "t-repo": {
-    "description": "shtetl repo NAME REMOTE (plan 4, Q-T5): the repository recorded as Q-T7 rules and cloned at once; refused as the shtetl command's acts are. Waits on Q-T7. Verify: make check (family RP).",
+    "description": "shtetl repo NAME REMOTE (plan 4, Q-T5, Q-T7): shtetl.conf read, the repository added under remotes.recipes, and the whole file written again through show's writer, in a variant that prints one file's own settings without the layers' comments, as a new file renamed over the old; then cloned at once; refused as the shtetl command's acts are. Verify: make check (family RP).",
     "requires": [
       "t-facts-recipes"
     ],

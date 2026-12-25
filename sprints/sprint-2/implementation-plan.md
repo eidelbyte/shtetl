@@ -94,8 +94,10 @@ Save, freeze, restore, activate, create, pkg and roll are the
 requests the shtetl command sends, with the same words, and their
 replies are shown in the key bar. Adding a repository is a new verb,
 `shtetl repo NAME REMOTE`, which writes the setting and clones the
-repository at once (Q-T5); how it writes next to the person's own
-text is open question Q-T7.
+repository at once (Q-T5). It reads shtetl.conf, adds the repository
+under `remotes.recipes`, and writes the whole file again through
+shtetl's own writer, as a new file renamed over the old one; the
+person's comments and layout in that file are not kept (Q-T7).
 
 ## 5. The update and the hand-off (Q-T3)
 
@@ -199,6 +201,27 @@ with (a) recommended, the author answered:
 taken as the recommendation: with no lake, a house's versions are
 the run's alone, and the count of what the lake lacks is left out, as
 the beam is (t-facts-houses, FA29).
+
+### 2026-12-25 (Q-T7)
+
+Asked how `shtetl repo` records a new repository, and told that a
+rewrite of shtetl.conf through shtetl's own reader and writer keeps
+every value but not the person's comments and layout, the author
+asked first:
+
+    So we have the ability to read and write UCL (though we don't use
+    ucl, I don't know why). If we can do this why can't we just
+    ingest and rewrite the repo list in the recipe conf?
+
+and then, told that it can:
+
+    great let's continue with this resolution for T7
+
+taken as (b) as the question then stood: `shtetl repo` reads
+shtetl.conf, adds the repository under `remotes.recipes`, and writes
+the whole file again through show's writer, in a variant that prints
+one file's own settings without the layers' comments, as a new file
+renamed over the old one (t-repo).
 
 Of the original request, the same day:
 
