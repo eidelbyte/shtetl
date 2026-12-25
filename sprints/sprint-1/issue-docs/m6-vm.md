@@ -40,9 +40,9 @@
 - The four spaces are in zroot/s2vm, on the pool the machine boots
   from, since the loader boots a system only from that pool. PROPOSAL.
 - box is built on shtetl-sys from releng/15.1 of git.freebsd.org.
-- libucl and sudo are in box's packages, so s2sys installs no package
-  of its own, and a roll cannot meet a conflict in the package
-  database when box's packages change. PROPOSAL.
+- pkg, libucl and sudo are in box's packages, so that s2sys's recipe
+  holds only what is this machine's. A system needs pkg because
+  shtetl runs it for a foundation's packages (finding 6). PROPOSAL.
 - s2sys's recipe copies the machine's settings into each version, so
   that each version boots as shtetl-sys: rc.conf, loader.conf, fstab,
   hostid, resolv.conf, the users, sshd's settings and host keys, and
@@ -92,6 +92,33 @@
    syslog and the house's log say it, and the status says the house is
    active. That is as plan 7.3 rules, where only a roll's failure
    stalls S, so I left it.
+6. The third attempt's roll of s2sys through outer space stalled at
+   its replay with one conflict, /var/db/pkg/local.sqlite. shtetl runs
+   `pkg -c HEAD` for a foundation's packages, and s2sys's first version
+   had no pkg of its own, since box's packages had been installed into
+   box from outside. So at box's pkg roll, pkg(7) bootstrapped pkg
+   onto the running root: pkg-2.9.2 appeared in its /usr/local, and its
+   pkg database changed. The pkg roll changed box's database as well,
+   and the replay met both. zfs diff of each side showed it, since the
+   abort had taken the resolution away. The run's mistake was mine:
+   box's recipe now has pkg among its packages (df97886). The comment
+   and the README had said a system's own packages would meet box's in
+   conflict, which was wrong, since a version's packages are installed
+   before its snapshot.
+7. The docs say nothing of what a system's recipe must give the
+   machine: shtetl itself (Q-Y4), and with it pkg, libucl and
+   zfs_rebase. Finding 6 is what happens without pkg. A section in
+   docs/configuration.md is owed. I left it for the author, since
+   every line is owed to an issue and none holds it yet.
+8. The failure's path through outer space was right in every part.
+   The daemon in outer space asked the roll, the replay failed, the new
+   version was taken away, s2sys was stalled with "replay: exited 1",
+   the notifier was told, bootfs was set back to the first version,
+   and the machine came up on it.
+9. Stage 3 took s2sys's active version as the one it wanted. After a
+   roll that failed, it would have passed the boot and asked the next
+   roll. It now ends where the active version is not the new one
+   (df97886).
 
 ## Verification
 
@@ -104,4 +131,12 @@ The run is under way. The attempts' logs are kept on shtetl-sys in
 2. 2026-12-25 01:14Z, at a25ae95: stage 1 gave 7 ok and 1 failed, OS4
    the reroot (finding 3), in tests/vm/results/20261225T011401Z.log.
    box was built in 53 minutes.
-3. 2026-12-25 02:59Z, at 576d24c: under way.
+3. 2026-12-25 02:59Z, at 576d24c: stages 1 and 2 gave 20 ok and none
+   failed, in tests/vm/results/20261225T025900Z.log. box was built in
+   54 minutes. The activation went through outer space, and the machine
+   came up on s2sys's first version at 03:56Z, outer space's record and
+   copy as they should be (OS4, OS8, OS11, OS12, OS14, OS20, SY1).
+   Stage 2's roll stalled in outer space (finding 6), and the machine
+   came back up on the first version. I did not run stage 3, so the
+   log has no count of its own.
+4. At df97886: under way.

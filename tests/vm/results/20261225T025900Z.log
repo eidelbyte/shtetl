@@ -1,0 +1,127 @@
+
+== stage 1 on zroot/ROOT/default, 2026-12-25T02:59:00Z
+shtetl 576d24c vm on shtetl-sys 2026-12-25T02:59:00Z
+host: 15.1-RELEASE amd64; box from releng/15.1 of https://git.freebsd.org/src.git
+
+# zfs create -o mountpoint=/s2vm -o canmount=off zroot/s2vm
+# zfs create -o shtetl:space=config zroot/s2vm/config
+# zfs create -o shtetl:space=lake zroot/s2vm/lake
+# zfs create -o shtetl:space=build zroot/s2vm/build
+# zfs create -o shtetl:space=run zroot/s2vm/run
+# zfs set s2vm:log=/home/claude/shtetl/tests/vm/results/20261225T025900Z.log s2vm:syslog=4 zroot/s2vm
+# rm -rf /s2vm/config/foundations /s2vm/config/systems /s2vm/config/shtetl.conf /s2vm/config/s2vm-notify
+# mkdir -p /s2vm/config/foundations /s2vm/config/systems
+# sysrc shtetl_enable=YES
+shtetl_enable: YES -> YES
+# make -C /home/claude/shtetl install
+install -d /usr/local/sbin /usr/local/etc/rc.d
+install -m 0555 shtetl /usr/local/sbin/shtetl
+install -m 0555 etc/rc.d/shtetl /usr/local/etc/rc.d/shtetl
+# service shtetl start
+Starting shtetl.
+ok   SY1 run/systems canmount=off, at its own name
+# /usr/local/sbin/shtetl show foundations/box
+# foundations/box.conf: a foundation's recipe, its layers merged
+# layers, nearest last: shtetl.conf, foundations/box.conf
+src_branch = "releng/15.1";  # foundations/box.conf
+buildopts {
+    "foundations/box.conf" = <<EOD
+WITHOUT_TESTS=yes
+WITHOUT_LIB32=yes
+WITHOUT_DEBUG_FILES=yes
+EOD
+}
+root {
+    "usr/local" {}  # foundations/box.conf
+}
+pkg {
+    tree = true;  # foundations/box.conf
+    libucl = true;  # foundations/box.conf
+    sudo = true;  # foundations/box.conf
+}
+# /usr/local/sbin/shtetl show systems/s2sys
+# systems/s2sys.conf: a system's recipe, its layers merged
+# layers, nearest last: shtetl.conf, systems/s2sys.conf
+commands-external {
+    machine {  # systems/s2sys.conf
+        "systems/s2sys.conf" = <<EOD
+cd / || exit 1
+for f in etc/rc.conf boot/loader.conf etc/fstab etc/hostid \
+    etc/resolv.conf etc/group etc/master.passwd etc/ssh/sshd_config \
+    etc/ssh/ssh_host_*; do
+	cp -p "/$f" "$SHTETL_ROOT/$f" || exit 1
+done
+pwd_mkdb -p -d "$SHTETL_ROOT/etc" "$SHTETL_ROOT/etc/master.passwd" &&
+    cp -Rp /usr/local/etc/sudoers.d "$SHTETL_ROOT/usr/local/etc/"
+EOD
+    }
+    shtetl {  # systems/s2sys.conf
+        "systems/s2sys.conf" = <<EOD
+make -C /home/claude/shtetl install DESTDIR="$SHTETL_ROOT" &&
+    cp -p /usr/local/sbin/zfs_rebase /usr/local/sbin/zfs_rebase-picker \
+    "$SHTETL_ROOT/usr/local/sbin/" &&
+    cp -p /usr/local/etc/rc.d/s2vmouter "$SHTETL_ROOT/usr/local/etc/rc.d/s2vmouter"
+EOD
+    }
+}
+# /usr/local/sbin/shtetl roll box
+foundation box idle 15.1-releng-2026-12-25T03_53_22Z-create
+# /usr/local/sbin/shtetl create s2sys --on box
+ok   SY2 made and active
+ok   SY2 on box's newest version
+ok   SY2 its root s2sys's, noauto, unmounted
+ok   SY2 bootfs left alone
+ok   SY2 beamed: the version on the lake
+# zfs set s2vm:from=zroot/ROOT/default zroot/s2vm
+syslog since the last stage:
+# zfs set s2vm:syslog=4 zroot/s2vm
+s2sys's log, its last steps:
+# pull zroot/s2vm/lake/foundations/box@15.1-releng-2026-12-25T03_53_22Z-create
+# external: machine
+# external: shtetl
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys
+
+# zfs set s2vm:stage=2 zroot/s2vm
+ok   OS4 shtetl activate s2sys: exit 0 at once
+the machine reroots: once it is up, run tests/vm/run.sh again
+
+== stage 2 on zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys, 2026-12-25T03:56:31Z
+syslog since the last stage:
+# zfs set s2vm:syslog=4 zroot/s2vm
+s2sys's log, its last steps:
+# pull zroot/s2vm/lake/foundations/box@15.1-releng-2026-12-25T03_53_22Z-create
+# external: machine
+# external: shtetl
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys
+# outer space
+
+ok   OS14 booted from bootfs, zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys
+ok   OS12 shtetl-outer gone with its disk
+beam converged
+ok   SY1 its usr/local mounted by rc.d/zfsbe
+ok   OS14 s2sys's version left mounted at / by the start (SY6)
+ok   OS4 outer spaces seen so far
+ok   OS4 the record: activate s2sys, from zroot/ROOT/default
+ok   OS4 vfs.root.mountfrom the copy's
+ok   OS4 the copy's root at /, /home the disk pool's
+ok   OS11 no placeholder mounted
+ok   OS20 the image's root keeps no outerspace snapshot
+ok   OS8 the activation's end: bootfs s2sys's version
+# zfs set s2vm:from=zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys zroot/s2vm
+# /usr/local/sbin/shtetl pkg box
+foundation box idle 15.1-releng-2026-12-25T03_56_34Z-pkg
+beam converged
+ok   SY12 box's next version queued for s2sys, not taken
+# zfs set s2vm:onto=zroot/s2vm/run/foundations/box@15.1-releng-2026-12-25T03_56_34Z-pkg zroot/s2vm
+syslog since the last stage:
+# zfs set s2vm:syslog=4 zroot/s2vm
+s2sys's log, its last steps:
+# pull zroot/s2vm/lake/foundations/box@15.1-releng-2026-12-25T03_53_22Z-create
+# external: machine
+# external: shtetl
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-25T03_53_22Z-s2sys
+# outer space
+
+# zfs set s2vm:stage=3 zroot/s2vm
+ok   OS1 shtetl roll s2sys: exit 0 at once
+the machine reroots: once it is up, run tests/vm/run.sh again
