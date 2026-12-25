@@ -63,8 +63,8 @@
     ],
     "provides": "One request that gives a program every fact status says, read by libucl, never parsed from text.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": ""
+    "completed": "tested",
+    "note": "2026-12-25: built and tested (issue-docs/t-facts.md, c9cf9be): facts.c writes the document; accessors sh_house_state, sh_house_queue, sh_beam_state and sh_fstates decide once what status and the facts both say; every status read in five test programs checks the facts of the same objects (FA7-FA9), and check_daemon has FA1-FA6. make check, gate and xcheck pass on the mac; make check-freebsd passes on shtetl-sys, and its daemon answered shtetl facts as its status says."
   },
   "t-frame": {
     "description": "shtetl-tui itself (plan 1, 2, 6): a program of its own; curses started and ended as zfs_rebase's picker does it, the terminal handed back as found on every way out; the ruled header, the key bar, the band; pages 1 to 3 switched by keys, page 1 drawn from t-facts as name, kind and state badge; the refusal below 80 by 24; resizing; the facts asked every two seconds. Pages are grids from facts, tested on the mac with no terminal. Verify: make check (family TV), and a look in a terminal.",
