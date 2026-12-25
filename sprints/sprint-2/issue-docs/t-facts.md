@@ -91,3 +91,8 @@ started again afterwards.
 
 - c9cf9be t-facts: shtetl facts, what status says as JSON libucl
   writes
+- 545ef61 t-facts: an emit libucl cannot allocate meets sh_nomem.
+  Found while t-frame was written: facts printed what
+  ucl_object_emit returned without meeting its failure, where the
+  parse meets libucl's failed allocations with sh_nomem. The first
+  commit was pushed, so the fix is a commit of its own.

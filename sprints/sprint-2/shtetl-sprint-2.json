@@ -64,7 +64,7 @@
     "provides": "One request that gives a program every fact status says, read by libucl, never parsed from text.",
     "estimated_size": "medium",
     "completed": "tested",
-    "note": "2026-12-25: built and tested (issue-docs/t-facts.md, c9cf9be): facts.c writes the document; accessors sh_house_state, sh_house_queue, sh_beam_state and sh_fstates decide once what status and the facts both say; every status read in five test programs checks the facts of the same objects (FA7-FA9), and check_daemon has FA1-FA6. make check, gate and xcheck pass on the mac; make check-freebsd passes on shtetl-sys, and its daemon answered shtetl facts as its status says."
+    "note": "2026-12-25: built and tested (issue-docs/t-facts.md, c9cf9be): facts.c writes the document; accessors sh_house_state, sh_house_queue, sh_beam_state and sh_fstates decide once what status and the facts both say; every status read in five test programs checks the facts of the same objects (FA7-FA9), and check_daemon has FA1-FA6. make check, gate and xcheck pass on the mac; make check-freebsd passes on shtetl-sys, and its daemon answered shtetl facts as its status says. 2026-12-25: 545ef61 meets an emit that fails with sh_nomem, found while t-frame was written; recorded in the worklog."
   },
   "t-frame": {
     "description": "shtetl-tui itself (plan 1, 2, 6): a program of its own; curses started and ended as zfs_rebase's picker does it, the terminal handed back as found on every way out; the ruled header, the key bar, the band; pages 1 to 3 switched by keys, page 1 drawn from t-facts as name, kind and state badge; the refusal below 80 by 24; resizing; the facts asked every two seconds. Pages are grids from facts, tested on the mac with no terminal. Verify: make check (family TV), and a look in a terminal.",
@@ -86,8 +86,8 @@
     ],
     "provides": "A TUI that shows the daemon's facts and gives the terminal back as it found it, to which pages and acts are added.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": ""
+    "completed": "tested",
+    "note": "2026-12-25: built in ac5d28b. The files are src/tui/tui.h, read.c, grid.c, page.c, screen.c, screen.h and main.c, not the grid.h and pages.c/h first expected. make check passes all 24 programs on the mac (family TV, check_tui), nineteen breaks each failing its cell. On shtetl-sys make check-freebsd passes at ac5d28b, and TV19 to TV25 were tried by hand under tmux. Worklog: sprints/sprint-2/issue-docs/t-frame.md."
   },
   "t-facts-houses": {
     "description": "The facts page 1 shows (plan 3): the system the host runs and outer space; whether each container's jail runs; the foundation version each house's active version is on, by its origin; when each version and save was made, by creation; each house's versions and saves on the run and on the lake, and its beam count, every snapshot the lake lacks (Q-T6); each foundation's schedule, its line in /etc/crontab shown as written (Q-T4), CLAUDE.md amended for that text; what each house requires and where its own data is placed; its recipe's layers. Verify: make check (family FA).",
@@ -110,7 +110,7 @@
     "provides": "Every fact page 1 and its details pane show.",
     "estimated_size": "large",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-25, from t-frame: a freeze is a stall whose reason is the word frozen, and nothing may read a stall's text, so the TUI shows a frozen house as STALLED. This issue owes a fact that a house is frozen, decided in house.c where the word is written; FROZEN white and BOOTED magenta get their attributes with it."
   },
   "t-houses": {
     "description": "Page 1 whole (plan 1, 2): the columns MADE, SCHEDULE, BEAM and STATE, the badges, the beam bar in eighths, the jail and booted marks, the stall's line, the details pane on enter; the acts save, freeze, restore and activate, each asked in the key bar first and its reply shown there. Verify: make check (families TV and TA).",
