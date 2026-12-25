@@ -145,6 +145,24 @@ check_outer, check_hroll and check_daemon on FreeBSD, and Z25 to Z27
 passed over libzfs on a memory disk of their own. m6-vm's cells
 (OS1, OS4, OS8, OS11 to OS14) are owed, so the issue stays in testing.
 
+## Found by m6-vm
+
+m6-vm's second attempt on shtetl-sys (issue-docs/m6-vm.md) stopped at
+the activation's entry, before any reroot. libzfs's zpool_create
+enables no feature, unlike zpool(8)'s create, so the pool on the
+memory disk refused the root's stream with ENOTSUP. The Z26 cells had
+made a pool and destroyed it, and none had sent a stream into one.
+sh_zpool_create now enables each feature the kernel supports, from
+libzfs's spa_feature_table, as zpool(8) does (576d24c). Z26 gains a
+row, a whole stream from the box's pool landing in the new pool. On
+shtetl-dev over libzfs, family Z gave 118 ok and that row failed on the
+old code, and 119 ok on the fix. make check, make gate and xcheck pass
+on the mac.
+
+The failure was said as the sender's "Interrupted system call", which
+hid the receiver's reason. That is m6-vm's finding 4, and it waits for
+the author.
+
 ## Commits
 
 - f56a5f4 sprints: outer space as ruled, Q-O1 to Q-O4
@@ -152,3 +170,4 @@ passed over libzfs on a memory disk of their own. m6-vm's cells
 - 46d685b sprints, matrix: outer space's snapshot (Q-O5), and its pool
   cells
 - 3a2e39e m6-outer-space: the system the host runs, through outer space
+- 576d24c m6-outer-space: outer space's pool made with every feature

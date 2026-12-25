@@ -1,0 +1,107 @@
+# m6-vm: the systems' run on a VM, across five boots
+
+## What was built
+
+1. tests/box/sysvm.sh makes the VM shtetl-sys on KIDON, as devvm.sh
+   makes shtetl-dev, under its own name, MAC and address
+   (192.168.1.51/24). devvm.sh takes its name and MAC from DEV_NAME
+   and DEV_MAC.
+2. Both VMs share one bridge, shtetl0, since an interface is a member
+   of one bridge at most. The first VM's run makes it and adds the
+   NIC, each VM adds its own tap, and the bridge is left made
+   (7be94d4). sysvm.sh's first run had been refused, re0 being a
+   member of shtetl-dev's bridge already.
+3. tests/vm/run.sh runs the systems on shtetl-sys in five stages, one
+   per boot (3957cc4). Each stage reads its number from s2vm:stage on
+   zroot/s2vm and appends its lines to one log in tests/vm/results.
+   - Stage 1, on the image's root: the four spaces in zroot/s2vm, the
+     daemon started, box rolled, the system s2sys created on it (SY1,
+     SY2) and `shtetl activate s2sys` asked (OS4).
+   - Stage 2, on s2sys's first version: the boot and the outer space it
+     came through checked (OS4, OS11 to OS14, OS20), a marker written,
+     box's packages rolled, and s2sys rolled through outer space (OS1).
+   - Stage 3, on the second version: the new version, the replayed
+     marker, the save and the outerspace snapshot's prune checked (OS1,
+     OS14, OS19); then a step that fails added to s2sys's recipe, and a
+     roll asked (OS8).
+   - Stage 4, still on the second version: the stall, the notifier and
+     the failed version taken away checked (OS8); bootfs set back to the
+     image's root, and a reboot.
+   - Stage 5, on the image's root: the versions unmounted (OS12, SY5),
+     and the run's count.
+4. A wait in run.sh for a foundation's line in the status spun forever
+   when box's first roll failed, since a failed first roll leaves no
+   line. It now ends there (a25ae95).
+5. tests/vm/README.md says what the machine needs, what each stage
+   does and checks, and how to get back by the console.
+
+## Decisions
+
+- The four spaces are in zroot/s2vm, on the pool the machine boots
+  from, since the loader boots a system only from that pool. PROPOSAL.
+- box is built on shtetl-sys from releng/15.1 of git.freebsd.org.
+- libucl and sudo are in box's packages, so s2sys installs no package
+  of its own, and a roll cannot meet a conflict in the package
+  database when box's packages change. PROPOSAL.
+- s2sys's recipe copies the machine's settings into each version, so
+  that each version boots as shtetl-sys: rc.conf, loader.conf, fstab,
+  hostid, resolv.conf, the users, sshd's settings and host keys, and
+  sudoers. It installs shtetl, zfs_rebase with its picker, and the
+  hook (Q-Y4). PROPOSAL.
+- The hook is an rc script, s2vmouter, in the image's root and in each
+  version. It writes what it finds in outer space to
+  /var/log/s2vm-outer.log, so that the next stage can check it.
+- The failing roll is made by a commands piece that exits 1.
+- outer.wait is 600 seconds. A start that fails in outer space leaves
+  ten minutes to look around over ssh before the reboot. PROPOSAL.
+- The run goes back to the image's root at its end by setting bootfs
+  by hand, since the image's root is no house's. PROPOSAL.
+
+## Findings
+
+1. The first attempt's fetch of releng/15.1 was refused by
+   git.freebsd.org with HTTP 504 after five minutes, while the server
+   packed the branch's whole history. The second attempt fetched it in
+   three minutes. The run keeps the default remote, and GITURL can
+   point at GitHub's mirror if it happens again.
+2. After that failed first fetch, the roll's reset of the build
+   checkout to HEAD failed as well, since the checkout had no commit
+   yet, and box.log said "zbuild not reset". Nothing is blocked by it,
+   since the next roll begins with git init and a fetch. I left it.
+3. The second attempt's activation failed at outer space's entry,
+   before any reroot: "zroot/ROOT/default@...-outerspace: Interrupted
+   system call". libzfs's zpool_create enables no feature, unlike
+   zpool(8)'s create, so outer space's pool on the memory disk refused
+   the root's stream with ENOTSUP (dmu_recv.c). A probe on shtetl-sys
+   showed it by hand: zfs receive into a pool made with -d said "pool
+   must be upgraded to receive this stream". Fixed in m6-outer-space
+   (576d24c), with a Z26 row that fails over libzfs on the old code and
+   passes on the fix.
+4. That failure was named by the sender, wrongly. dmu_send.c gives a
+   failed write inside its main loop as EINTR, not as the write's own
+   EPIPE, and zz_stream names the sender's error whenever it is not
+   EPIPE, ahead of the receiver's. So every refusal at a receive's
+   start, other than the three zz_stream names itself (ENODEV, EEXIST,
+   ETXTBSY), is said as the sender's "Interrupted system call". Taking
+   the sender's EINTR as its EPIPE would name the receiver's reason.
+   That is a new condition, so it waits for the author's answer. A Z14
+   row would test it: a whole stream longer than a pipe holds, sent
+   onto no parent, refused with the receiver's "No such file or
+   directory", as the fake says already.
+5. A failed activation stalls nothing and tells no notifier. Only
+   syslog and the house's log say it, and the status says the house is
+   active. That is as plan 7.3 rules, where only a roll's failure
+   stalls S, so I left it.
+
+## Verification
+
+The run is under way. The attempts' logs are kept on shtetl-sys in
+~/attempts.
+
+1. 2026-12-24 22:50Z, at 3957cc4: stage 1 waited forever after box's
+   fetch failed (findings 1 and 2), since the wait fixed in a25ae95 had
+   not reached shtetl-sys. I stopped it.
+2. 2026-12-25 01:14Z, at a25ae95: stage 1 gave 7 ok and 1 failed, OS4
+   the reroot (finding 3), in tests/vm/results/20261225T011401Z.log.
+   box was built in 53 minutes.
+3. 2026-12-25 02:59Z, at 576d24c: under way.
