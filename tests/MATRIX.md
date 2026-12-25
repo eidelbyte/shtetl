@@ -55,6 +55,7 @@ words. The fake's data is words; the box's are files.
 | Z4 | children | FN stops | FN's value returned |
 | Z4 | children | no such filesystem | "no such filesystem" |
 | Z5 | snapshot | three at once, a property | all taken, the property on each |
+| Z5 | snapshot | three at once | one createtxg for the three: one transaction, as lzc_snapshot takes them, which the fake gives too (t-facts-houses: a save counted once) |
 | Z5 | user | a snapshot | its own, else its filesystem's |
 | Z5 | snapshot | one name taken | "taken", none taken |
 | Z5 | snapshot | a filesystem missing | "no such filesystem", none taken |
@@ -1727,6 +1728,23 @@ every test program that reads status also reads the facts of the same
 objects and words them again (tests/factread.c, fact_lines): each
 state a status cell reaches is a facts cell too.
 
+t-facts-houses adds the facts page 1 shows, each read where it lives
+(plan 3): outer space; each foundation's newest version's creation
+and its schedules, its lines in /etc/crontab read as cron reads them
+(Q-T4); of each house, frozen, the foundation version its active
+version is a clone of, the version of a system the host runs, its
+jail, its versions in the run and the lake, the snapshots the lake
+lacks (Q-T6), what its jail sees and its recipe's layers. Further
+dimensions: a crontab's line (five fields, an @ word, cron's
+options, a setting, a comment, every other form) and the crontab
+(there, not there, no foundation to read it for); a version (a
+clone, made whole; on the run, the lake, both; a house's own, or
+another's, or incomplete); a snapshot (one the lake has, one it
+lacks, two taken at once); a jail (running, not); what a jail sees
+(its own, another's read-only, its own inside another's); a recipe
+(read, not there, refused); a fact ZFS or a file will not give; a
+failed house; a run with no lake.
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | FA1 | shtetl facts, a lake alone: no foundation, house or beam | the document whole, as libucl writes JSON: spaces.lake, foundations and houses empty, no beam key; 0 | tests/check_daemon.c |
@@ -1738,6 +1756,26 @@ state a status cell reaches is a facts cell too.
 | FA7 | every foundation state the suites reach: idle, waiting, rolling at a step, stalled; idle with no version | the words status gives, version its newest, step, stall; the idle one with no version left out, as status leaves out its line | tests/check_foundation.c, tests/check_roll.c, at each status read |
 | FA8 | every house state the suites reach: active, stalled, frozen, failed, held by a house, each act at each step, pull and beam among them | the words status gives, and version, step, stall and by | tests/check_house.c, tests/check_hroll.c, at each status read |
 | FA9 | every beam state the suites reach: converging with versions left, converged, retrying after failures | converging with step and left as status counts them; converged; retrying with each failure as status words it, and at, the time it tries again in seconds | tests/check_beam.c, at each status read |
+| FA10 | a crontab's line: five fields, the user, then `shtetl roll F --scheduled`, the command bare or by a path ending in /shtetl; two lines for one foundation | F's schedule, its fields drawn together by one blank, as written; each line in the file's order | tests/check_crontab.c |
+| FA11 | an @ word for the schedule, then the user and the roll | the @ word, alone | tests/check_crontab.c |
+| FA12 | cron's -n and -q between the user and the command, in either order | read past, the schedule the same | tests/check_crontab.c |
+| FA13 | no schedule: a blank line; a comment, its # against the first field; a setting, NAME=VALUE or NAME =VALUE, whose words would read as an entry's; a roll by hand, with no --scheduled; a word after; another program; another verb; a field short; no user; a line longer than an entry's thirteen words | none of them told; nothing refused | tests/check_crontab.c |
+| FA14 | a crontab that is not there | "FILE: why", -1 | tests/check_crontab.c |
+| FA15 | the daemon's crontab: two lines for generic, one for a foundation there is none of | generic's two schedules, in the file's order; nothing of the other | tests/check_daemon.c |
+| FA16 | the daemon's crontab not there; and not there with no foundation | "shtetl: FILE: why", the rest written, 1; with no foundation not read: nothing said, 0 | tests/check_daemon.c |
+| FA17 | a foundation with a version | made, its newest version's creation in seconds since the epoch | tests/check_daemon.c |
+| FA18 | the daemon in outer space; and not | outer true; no outer key | tests/check_daemon.c |
+| FA19 | a system the host's root is a version of; another system; the host in outer space, its root the copy | booted, the version's name; no booted; no booted | tests/check_daemon.c |
+| FA20 | a container's jail running, and not; a system | jail true; no jail; no jail | tests/check_daemon.c, tests/check_house.c |
+| FA21 | a house frozen; and not | frozen true; no frozen | tests/check_daemon.c |
+| FA22 | a version that is a clone of a foundation's version; one made whole | foundation and on, its origin's dataset's last word and its snapshot's name; neither | tests/check_daemon.c, tests/check_house.c |
+| FA23 | a house's versions: on the run alone; on the run and the lake; an older one the lake alone keeps; another house's on the lake; one of its own on the run with no create snapshot | each by name, oldest made first: made, the creation of its newest create or update snapshot; snapshots, counted on the run where it is, else the lake; run, lake; the house's made its active version's; the other house's and the incomplete one not among them | tests/check_house.c, tests/check_daemon.c |
+| FA24 | the snapshots the lake lacks: a create snapshot, the version's and the own data's at once; the version's sent, the own data's not; both sent; a save of both at once; a snapshot of the version alone | left 1, 1, none, 1, 2: a snapshot the lake has by guid not counted, two of one transaction (createtxg) counted once | tests/check_house.c, tests/check_daemon.c |
+| FA25 | what a jail sees: a house's own data, data another house gives, its own placed inside another's | sees, by path: house, data, at, in for one placed in another's, ro for another's | tests/check_house.c |
+| FA26 | a recipe resolved; one not there; one refused | layers, nearest last; none, nothing said; none, the queue's refusal said once | tests/check_daemon.c |
+| FA27 | a fact that cannot be read: the active version's house.conf gone | "house H: why", once, the house's other facts and the other houses' written, 1 | tests/check_daemon.c, tests/check_house.c |
+| FA28 | a failed house | what status says of it, and nothing more read | tests/check_house.c |
+| FA29 | a run and no lake, as when the lake's pool is not imported (Q-T8, ruled 2026-12-25) | the run's versions alone, run true, their snapshots counted there; no left; nothing said | tests/check_house.c |
 
 ## Family TV: shtetl-tui's views (sprint 2, t-frame)
 
@@ -1753,8 +1791,9 @@ box, the terminal (its kind, its colors, a resize, a signal, a hang
 up, the end). The mac tests the pages through their grids,
 tests/check_tui.c; the terminal is the box's, under tmux, keys sent
 and panes read. A freeze is a stall whose reason is the word frozen,
-and nothing reads a stall's text: FROZEN waits for a fact that says
-it (t-facts-houses), and until then a frozen house is STALLED.
+and nothing reads a stall's text: the fact frozen says it
+(t-facts-houses, FA21), the page reads it in t-houses, and until then
+a frozen house is STALLED.
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|

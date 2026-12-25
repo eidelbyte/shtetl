@@ -45,6 +45,7 @@ static const char usage[] =
 static struct sh_zfs *z;
 static struct cap c;
 static char lockp[1024], sockp[1024], logp[1024], jailp[1024];
+static char cronp[1024];
 static const char *errto;	/* the daemon's words, a file's, or stderr */
 static char kindbuf[256];
 static pid_t pid;
@@ -87,7 +88,7 @@ up(void)
 			_exit(1);
 		(void) write(fds[1], "", 1);
 		(void) close(fds[1]);
-		_exit(sh_daemon_run(sk, sockp, z, logp, jailp, &e) != 0);
+		_exit(sh_daemon_run(sk, sockp, z, logp, jailp, cronp, &e) != 0);
 	}
 	(void) close(fds[1]);
 	CHECK(read(fds[0], &ok, 1) == 1);
@@ -340,6 +341,7 @@ test_outer(void)
 	char *activatenope[] = { "activate", "nope" };
 	char *activatebox[] = { "activate", "box" };
 	char *activatesys2[] = { "activate", "sys2" };
+	char *facts[] = { "facts" };
 	char *activatetwo[] = { "activate", "sys2", "x" };
 	char fake[1024], errs[1024], logs[1024], block[1100];
 	const char *p, *k;
@@ -367,6 +369,13 @@ test_outer(void)
 	CHECK(sht(2, activatebox) == 1 &&
 	    strcmp(ebuf, "shtetl: box: booted\n") == 0);
 	CHECK((p = slurp(fake)) == NULL || strstr(p, "host ") == NULL);
+	/* FA19: box booted, the host's root its version; sys2 not */
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "houses.0.name"), "box") &&
+	    is(fact(obuf, "houses.0.booted"), "v1-box") &&
+	    is(fact(obuf, "houses.2.name"), "sys2") &&
+	    fact(obuf, "houses.2.booted") == NULL &&
+	    fact(obuf, "outer") == NULL);
 
 	/*
 	 * OS4: sys2 activated from box's version: exit 0 at once; the
@@ -402,6 +411,10 @@ test_outer(void)
 	    stat(block, &st) != 0);
 	CHECK(status() == 0 && strstr(obuf, "house web active v1-web\n") !=
 	    NULL);
+	/* FA18: outer space, outer; FA19: the copy at / no system's */
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "outer"), "true") &&
+	    fact(obuf, "houses.0.booted") == NULL);
 	CHECK(down() == 0);
 
 	/*
@@ -566,7 +579,8 @@ main(void)
 	};
 	char *big;
 	char buf[64], wantpid[32], zconfig[1024], path[2048], cwd[1024];
-	char other[1024];
+	char other[1024], born[32];
+	int64_t when;
 	size_t len;
 	int fd, lk, sk, kind, got;
 
@@ -577,6 +591,9 @@ main(void)
 	(void) snprintf(logp, sizeof (logp), "%s", scratch_path("logs"));
 	(void) snprintf(jailp, sizeof (jailp), "%s", scratch_path("jails"));
 	CHECK(mkdir(jailp, 0755) == 0);
+	/* the host's crontab, the schedules' (t-facts-houses): none yet */
+	(void) snprintf(cronp, sizeof (cronp), "%s",
+	    scratch_write("crontab", ""));
 	/* jail(8) the fake's, which logs its words, never the host's */
 	(void) snprintf(path, sizeof (path), "%s/tests/bin:%s",
 	    getcwd(cwd, sizeof (cwd)), getenv("PATH"));
@@ -675,6 +692,67 @@ main(void)
 	    is(fact(obuf, "houses.0.kind"), "system") &&
 	    is(fact(obuf, "houses.1.kind"), "container") &&
 	    fact(obuf, "houses.1.queued") == NULL);
+	/*
+	 * FA15: generic's schedules, from the daemon's crontab as written,
+	 * in its order, none for a line of no foundation; FA17: made, its
+	 * newest version's creation; FA18: no outer; FA20: the containers'
+	 * jails running, the system none; FA19: box not booted, the host's
+	 * root not said; FA21: none frozen; FA22: web's version no clone,
+	 * no foundation; FA23: each house's one version on the run and the
+	 * lake, none left; FA26: web's layers, the site's then its own;
+	 * db's recipe not there: none
+	 */
+	CHECK(sh_zfs_created(z, v1[0], &when, &c.c_err) == 0);
+	(void) snprintf(born, sizeof (born), "%lld", (long long)when);
+	(void) scratch_write("crontab", "0   3 * * 0 root /usr/local/sbin/"
+	    "shtetl roll generic --scheduled\n"
+	    "@hourly root shtetl roll other --scheduled\n"
+	    "@daily root shtetl roll generic --scheduled\n");
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "foundations.0.schedule"), "[2]") &&
+	    is(fact(obuf, "foundations.0.schedule.0"), "0 3 * * 0") &&
+	    is(fact(obuf, "foundations.0.schedule.1"), "@daily") &&
+	    is(fact(obuf, "foundations.0.made"), born) &&
+	    fact(obuf, "outer") == NULL &&
+	    fact(obuf, "houses.0.jail") == NULL &&
+	    fact(obuf, "houses.0.booted") == NULL &&
+	    fact(obuf, "houses.0.sees") == NULL &&
+	    is(fact(obuf, "houses.1.jail"), "true") &&
+	    is(fact(obuf, "houses.2.jail"), "true") &&
+	    fact(obuf, "houses.2.frozen") == NULL &&
+	    fact(obuf, "houses.2.foundation") == NULL &&
+	    is(fact(obuf, "houses.2.versions"), "[1]") &&
+	    is(fact(obuf, "houses.2.versions.0.run"), "true") &&
+	    is(fact(obuf, "houses.2.versions.0.lake"), "true") &&
+	    fact(obuf, "houses.2.left") == NULL &&
+	    is(fact(obuf, "houses.2.layers"), "[2]") &&
+	    is(fact(obuf, "houses.2.layers.0"), "shtetl.conf") &&
+	    is(fact(obuf, "houses.2.layers.1"), "containers/web.conf") &&
+	    fact(obuf, "houses.1.layers") == NULL);
+	/* FA16: the crontab not there: said, the rest written, 1 */
+	CHECK(unlink(cronp) == 0);
+	(void) snprintf(other, sizeof (other), "shtetl: %s: No such file or "
+	    "directory\n", cronp);
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, other) == 0 &&
+	    is(fact(obuf, "foundations.0.name"), "generic") &&
+	    fact(obuf, "foundations.0.schedule") == NULL &&
+	    is(fact(obuf, "houses.2.layers"), "[2]"));
+	(void) scratch_write("crontab", "");
+	/*
+	 * FA27: web's house.conf gone from its version, for one read:
+	 * what its jail sees said, its other facts and the others' written
+	 */
+	(void) snprintf(path, sizeof (path), "%s", scratch_path(
+	    "containers/web/.zfs/snapshot/c/var/db/shtetl/house.conf"));
+	(void) snprintf(other, sizeof (other), "%s.aside", path);
+	CHECK(rename(path, other) == 0);
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: house web: "
+	    ".zfs/snapshot/c/var/db/shtetl/house.conf: No such file or "
+	    "directory\n") == 0 &&
+	    is(fact(obuf, "houses.2.versions.0.name"), "v1-web") &&
+	    is(fact(obuf, "houses.2.jail"), "true") &&
+	    is(fact(obuf, "houses.1.jail"), "true"));
+	CHECK(rename(other, path) == 0);
 	CHECK(sht(2, factsx) == 2 && strcmp(obuf, "") == 0 &&
 	    strcmp(ebuf, usage) == 0);
 	/*
@@ -992,11 +1070,16 @@ main(void)
 	    strcmp(ebuf, "shtetl: no config space\n") == 0);
 	/* D25: no run: no beam, and no line of it */
 	CHECK(status() == 0 && strcmp(obuf, "space lake tank/lake\n") == 0);
-	/* FA1: its facts whole, as libucl writes JSON: no beam */
+	/*
+	 * FA1: its facts whole, as libucl writes JSON: no beam; FA16: no
+	 * foundation, so the crontab, not there, not read
+	 */
+	CHECK(unlink(cronp) == 0);
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    strcmp(obuf, "{\n    \"spaces\": {\n        \"lake\": "
 	    "\"tank/lake\"\n    },\n    \"foundations\": [\n\n    ],\n"
 	    "    \"houses\": [\n\n    ]\n}\n") == 0);
+	(void) scratch_write("crontab", "");
 	CHECK(down() == 0);
 
 	/*
@@ -1081,6 +1164,15 @@ main(void)
 		    is(fact(obuf, "houses.0.version"), "v1-app") &&
 		    is(fact(obuf, "houses.0.queued"), "[1]") &&
 		    is(fact(obuf, "houses.0.queued.0"), "s2"));
+		/*
+		 * FA21: frozen; FA22: on af at s1, the clone's origin;
+		 * FA26: its layers, its own nearest
+		 */
+		CHECK(is(fact(obuf, "houses.0.frozen"), "true") &&
+		    is(fact(obuf, "houses.0.foundation"), "af") &&
+		    is(fact(obuf, "houses.0.on"), "s1") &&
+		    is(fact(obuf, "houses.0.layers.1"),
+		    "containers/app.conf"));
 		/* ST10: its recipe refused now: said, its state shown, 1 */
 		(void) scratch_write("zconfig/containers/app.conf",
 		    "pkgs = 1;\n");
@@ -1094,6 +1186,9 @@ main(void)
 		    0 && is(fact(obuf, "houses.0.state"), "stalled") &&
 		    fact(obuf, "houses.0.queued") == NULL &&
 		    fact(obuf, "beam.state") != NULL);
+		/* FA26: no layers, the refusal said once, by the queue */
+		CHECK(fact(obuf, "houses.0.layers") == NULL &&
+		    is(fact(obuf, "houses.0.frozen"), "true"));
 		(void) scratch_write("zconfig/containers/app.conf",
 		    "pkg = [ \"x\" ];\n");
 
@@ -1308,7 +1403,7 @@ main(void)
 	CHECK(sh_zfs_create(z, "fast/lake", &lake, 1, &c.c_err) == 0);
 	cap_reset(&c);
 	CHECK(sh_daemon_listen(lockp, sockp, &lk, &sk, &c.c_err) == 0);
-	CHECK(sh_daemon_run(sk, sockp, z, logp, jailp, &c.c_err) == -1);
+	CHECK(sh_daemon_run(sk, sockp, z, logp, jailp, cronp, &c.c_err) == -1);
 	CHECK(cap_has(&c, "two lake roots: fast/lake and tank/lake"));
 	CHECK(stat(sockp, &st) != 0);
 	(void) close(sk);

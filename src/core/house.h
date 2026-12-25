@@ -29,6 +29,7 @@
 #define	SH_HOUSE_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include "core/err.h"
@@ -369,6 +370,80 @@ int sh_house_queue(const struct sh_house *h, const char *config,
  */
 int sh_house_queued(const struct sh_house *h, const char *config,
     FILE *out, struct sh_err *e);
+
+/*
+ * What shtetl facts says of a house besides status (t-facts-houses,
+ * sprint 2 plan 3), each read where it lives.
+ */
+
+/* Whether H is frozen: its stall the one a freeze or a revert sets. */
+int sh_house_frozen(const struct sh_house *h);
+
+/*
+ * The version of the system H the host runs, the dataset at /, into
+ * ROOT: 1; 0 where the host runs none of H's versions. -1 said to E.
+ */
+int sh_house_booted(const struct sh_house *h, char *root, size_t len,
+    struct sh_err *e);
+
+/*
+ * The foundation H's active version is a clone of, its copy's last
+ * word, into F, and the version of it, the snapshot's name, into V: 1;
+ * 0 where H has no version, or one that is a clone of none, a hand's.
+ * -1 said to E.
+ */
+int sh_house_on(const struct sh_house *h, char *f, size_t flen, char *v,
+    size_t vlen, struct sh_err *e);
+
+/*
+ * A dataset a container's jail sees (plan 7.3, 7.5): its house; its
+ * data key, its path below data/HOUSE; its path in the jail; the house
+ * its shtetl:in names, or ""; read-only where SS_RO.
+ */
+struct sh_seen {
+	char	*ss_house;
+	char	*ss_data;
+	char	*ss_at;
+	char	*ss_in;
+	int	ss_ro;
+};
+
+/*
+ * What the jail of the container H sees, as its start's block names it,
+ * into *SP and *NP by path: its own data, and what its active
+ * house.conf requires, as ZFS places them now; nothing is mounted. None
+ * for a system, which sees no house's data, or a house with no version.
+ * Refused, said to E: what the block's views refuse.
+ */
+int sh_house_sees(struct sh_house *h, struct sh_seen **sp, size_t *np,
+    struct sh_err *e);
+void sh_seen_free(struct sh_seen *s, size_t n);
+
+/*
+ * A version of a house as the spaces keep it (Q-T6): its top's last
+ * word; when it was made, the creation of its newest create or update
+ * snapshot, which a copy keeps; how many snapshots its top holds, the
+ * run's where the run holds it, the owner's; and the spaces it is in.
+ */
+struct sh_hver {
+	char	*hv_name;
+	int64_t	hv_made;
+	size_t	hv_snaps;
+	int	hv_run;
+	int	hv_lake;
+};
+
+/*
+ * What the spaces keep of H: its complete versions in the run and the
+ * lake, oldest made first, into *VP and *NP; and into *LEFT the
+ * snapshots of H the run holds and the lake lacks, by guid, of its
+ * versions' tops and its own data's root, those one transaction took,
+ * by their createtxg, counted once (Q-T6). With no lake, the run's
+ * versions, and none left (Q-T8). 0, or -1 said to E.
+ */
+int sh_house_kept(const struct sh_house *h, struct sh_hver **vp,
+    size_t *np, size_t *left, struct sh_err *e);
+void sh_hver_free(struct sh_hver *v, size_t n);
 
 /*
  * H's act stopped where it stands, as when the daemon stops: its child

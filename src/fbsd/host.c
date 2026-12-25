@@ -1,7 +1,7 @@
 /*
  * The host of the FreeBSD build: src/core/host.h over statfs(2), md(4)'s
- * control device, kenv(2) and init(8)'s signals (init.c's
- * transition_handler), what reboot(8) sends.
+ * control device, kenv(2), init(8)'s signals (init.c's
+ * transition_handler), what reboot(8) sends, and libjail.
  */
 
 #include <sys/param.h>
@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <jail.h>
 #include <kenv.h>
 #include <signal.h>
 #include <stdio.h>
@@ -104,4 +105,10 @@ sh_host_reboot(struct sh_err *e)
 		return (0);
 	sh_errf(e, "init: %s", strerror(errno));
 	return (-1);
+}
+
+int
+sh_host_jail(const char *name)
+{
+	return (jail_getid(name) >= 0);
 }

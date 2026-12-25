@@ -295,6 +295,7 @@ cells_snapshot(void)
 {
 	static const struct sh_zprop kind = { "shtetl:kind", "create" };
 	const char *v1[3];
+	uint64_t g, t[3];
 
 	v1[0] = at("f@v1");
 	v1[1] = at("f/usr@v1");
@@ -303,6 +304,11 @@ cells_snapshot(void)
 	    sh_zfs_snapshot(z, v1, 3, &kind, 1, &e) == 0 &&
 	    strcmp(user("f/var@v1", "shtetl:kind"), "create") == 0 &&
 	    strcmp(user("f@v1", "shtetl:kind"), "create") == 0);
+	cell("Z5", "three at once: one transaction, one createtxg",
+	    sh_zfs_snapinfo(z, v1[0], &g, &t[0], &e) == 0 &&
+	    sh_zfs_snapinfo(z, v1[1], &g, &t[1], &e) == 0 &&
+	    sh_zfs_snapinfo(z, v1[2], &g, &t[2], &e) == 0 &&
+	    t[0] == t[1] && t[1] == t[2]);
 	cell("Z5", "a snapshot inherits its filesystem's",
 	    strcmp(user("f/usr@v1", "shtetl:zcheck"), "f") == 0);
 	refused("Z5", "one taken: refused",

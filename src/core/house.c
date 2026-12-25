@@ -105,6 +105,12 @@ struct sh_hmake {
 	int			hm_data;	/* data/H made */
 };
 
+/*
+ * The stall a freeze sets, and a revert (plan 7.2, m5-revert): the
+ * person's, which only their roll of the house lifts.
+ */
+static const char frozen[] = "frozen";
+
 /* Names, as a walk finds them. */
 struct names {
 	char	**n_v;
@@ -454,6 +460,20 @@ booted(struct sh_zfs *z, const char *root, struct sh_err *e)
 	return (r);
 }
 
+int
+sh_house_booted(const struct sh_house *h, char *root, size_t len,
+    struct sh_err *e)
+{
+	char v[256];
+	int r;
+
+	if ((r = sh_host_root(root, len, e)) != 0 ||
+	    (r = sh_zfs_user(h->h_env->he_z, root, "shtetl:house", v,
+	    sizeof (v), e)) != 0)
+		return (r < 0 ? -1 : 0);
+	return (strcmp(v, h->h_name) == 0);
+}
+
 /*
  * Whether the host runs a version of the system H other than its
  * active one, booted by hand from the loader's menu: said to E, 1; 0;
@@ -463,16 +483,12 @@ booted(struct sh_zfs *z, const char *root, struct sh_err *e)
 static int
 other_booted(const struct sh_house *h, struct sh_err *e)
 {
-	char root[1024], v[256];
+	char root[1024];
 	int r;
 
-	if ((r = sh_host_root(root, sizeof (root), e)) != 0 ||
-	    strcmp(root, h->h_active) == 0 ||
-	    (r = sh_zfs_user(h->h_env->he_z, root, "shtetl:house", v,
-	    sizeof (v), e)) != 0)
+	if ((r = sh_house_booted(h, root, sizeof (root), e)) != 1 ||
+	    strcmp(root, h->h_active) == 0)
 		return (r < 0 ? -1 : 0);
-	if (strcmp(v, h->h_name) != 0)
-		return (0);
 	sh_errf(e, "%s: the host runs %s", h->h_name,
 	    strrchr(root, '/') + 1);
 	return (1);
@@ -834,37 +850,62 @@ seen(struct cand *c, size_t n, const char *name, const struct sh_node *req,
 }
 
 /*
- * The views of the house NAME's jail, into *WP: what it sees (seen),
- * each at its path in a jail (struct cand), mounted on the host where
- * it is not, whatever house it is, so that the houses start in any
- * order; sorted by path, so each comes before any below it. Refused:
- * what seen refuses; "PATH: seen from two datasets".
+ * What the house NAME's jail sees (seen) among the candidates read
+ * from RUN, into *CP and *NP, and those it sees into *VP and *NV, each
+ * at its path in a jail (struct cand), sorted by path, so each comes
+ * before any below it. Refused: what seen refuses; "PATH: seen from two
+ * datasets".
+ */
+static int
+sees(struct sh_zfs *z, const char *run, const char *name,
+    const struct sh_node *req, int ro, struct cand **cp, size_t *np,
+    struct cand ***vp, size_t *nv, struct sh_err *e)
+{
+	struct cand **v = NULL;
+	size_t i, k = 0;
+	int r;
+
+	*cp = NULL;
+	*np = 0;
+	if ((r = cands(z, run, cp, np, e)) == 0)
+		r = seen(*cp, *np, name, req, ro, e);
+	for (i = 0; r == 0 && i < *np; i++) {
+		if ((*cp)[i].c_ro < 0)
+			continue;
+		v = sh_realloc(v, (k + 1) * sizeof (*v));
+		v[k++] = &(*cp)[i];
+	}
+	if (k > 0)
+		qsort(v, k, sizeof (*v), cand_cmp);
+	for (i = 1; r == 0 && i < k; i++) {
+		if (strcmp(v[i]->c_path, v[i - 1]->c_path) == 0) {
+			sh_errf(e, "%s: seen from two datasets", v[i]->c_path);
+			r = -1;
+		}
+	}
+	*vp = v;
+	*nv = k;
+	return (r);
+}
+
+/*
+ * The views of the house NAME's jail, into *WP: what it sees (sees),
+ * each mounted on the host where it is not, whatever house it is, so
+ * that the houses start in any order. Refused: what sees refuses.
  */
 static int
 house_views(struct sh_zfs *z, const char *run, const char *name,
     const struct sh_node *req, int ro, struct views **wp, struct sh_err *e)
 {
 	struct views *w = sh_calloc(1, sizeof (*w));
-	struct cand *c = NULL, **v = NULL;
+	struct cand *c, **v;
 	char at[1024];
-	size_t i, n = 0, nv = 0;
+	size_t i, n, nv;
 	int r;
 
-	if ((r = cands(z, run, &c, &n, e)) == 0)
-		r = seen(c, n, name, req, ro, e);
-	for (i = 0, nv = 0; r == 0 && i < n; i++) {
-		if (c[i].c_ro < 0)
-			continue;
-		v = sh_realloc(v, (nv + 1) * sizeof (*v));
-		v[nv++] = &c[i];
-	}
-	if (nv > 0)
-		qsort(v, nv, sizeof (*v), cand_cmp);
+	r = sees(z, run, name, req, ro, &c, &n, &v, &nv, e);
 	for (i = 0; r == 0 && i < nv; i++) {
-		if (i > 0 && strcmp(v[i]->c_path, v[i - 1]->c_path) == 0) {
-			sh_errf(e, "%s: seen from two datasets", v[i]->c_path);
-			r = -1;
-		} else if ((r = sh_zfs_mount(z, v[i]->c_name, e)) == 0 &&
+		if ((r = sh_zfs_mount(z, v[i]->c_name, e)) == 0 &&
 		    (r = sh_zfs_mounted(z, v[i]->c_name, at, sizeof (at),
 		    e)) == 0) {
 			sh_errf(e, "%s: not mounted", v[i]->c_name);
@@ -907,6 +948,53 @@ house_conf(struct sh_house *h, struct sh_err *e)
 	n = shaken(h, SH_SHAKEN_HOUSE, &layer, root, sizeof (root), e);
 	free(layer);
 	return (n);
+}
+
+int
+sh_house_sees(struct sh_house *h, struct sh_seen **sp, size_t *np,
+    struct sh_err *e)
+{
+	struct sh_seen *s = NULL;
+	struct sh_node *n = NULL;
+	struct cand *c = NULL, **v = NULL;
+	size_t i, nc = 0, nv = 0;
+	int r = 0;
+
+	if (h->h_kind != SH_SYSTEM && h->h_active != NULL)
+		r = (n = house_conf(h, e)) == NULL ? -1 : sees(h->h_env->he_z,
+		    h->h_env->he_run, h->h_name, sh_obj_get(n, "requires"), 0,
+		    &c, &nc, &v, &nv, e);
+	if (r != 0)
+		nv = 0;
+	if (nv > 0)
+		s = sh_calloc(nv, sizeof (*s));
+	for (i = 0; i < nv; i++) {
+		s[i].ss_house = sh_strdup(v[i]->c_house);
+		s[i].ss_data = sh_strdup(v[i]->c_rel);
+		s[i].ss_at = sh_strdup(v[i]->c_path);
+		s[i].ss_in = sh_strdup(v[i]->c_in);
+		s[i].ss_ro = v[i]->c_ro;
+	}
+	free(v);
+	cands_free(c, nc);
+	sh_node_free(n);
+	*sp = s;
+	*np = nv;
+	return (r);
+}
+
+void
+sh_seen_free(struct sh_seen *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		free(s[i].ss_house);
+		free(s[i].ss_data);
+		free(s[i].ss_at);
+		free(s[i].ss_in);
+	}
+	free(s);
 }
 
 /*
@@ -3383,11 +3471,17 @@ int
 sh_house_freeze(struct sh_house *h, struct sh_err *e)
 {
 	if (busy(h, e) != 0 || sh_zfs_set(h->h_env->he_z, h->h_active,
-	    "shtetl:stall", "frozen", e) != 0)
+	    "shtetl:stall", frozen, e) != 0)
 		return (-1);
 	free(h->h_stall);
-	h->h_stall = sh_strdup("frozen");
+	h->h_stall = sh_strdup(frozen);
 	return (0);
+}
+
+int
+sh_house_frozen(const struct sh_house *h)
+{
+	return (h->h_stall != NULL && strcmp(h->h_stall, frozen) == 0);
 }
 
 static void
@@ -3472,13 +3566,13 @@ restore_update(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_house *h = s->rs_h;
 
 	(void) j;
-	if (sh_zfs_set(h->h_env->he_z, s->rs_new, "shtetl:stall", "frozen",
+	if (sh_zfs_set(h->h_env->he_z, s->rs_new, "shtetl:stall", frozen,
 	    e) != 0 || take(h->h_env->he_z, s->rs_new, NULL, "update",
 	    e) != 0)
 		return (-1);
 	s->rs_complete = 1;
 	free(h->h_stall);
-	h->h_stall = sh_strdup("frozen");
+	h->h_stall = sh_strdup(frozen);
 	return (0);
 }
 
@@ -4018,4 +4112,203 @@ sh_house_stop(struct sh_house *h)
 		roll_free(h->h_roll);
 	h->h_roll = NULL;
 	act_over(h);
+}
+
+int
+sh_house_on(const struct sh_house *h, char *f, size_t flen, char *v,
+    size_t vlen, struct sh_err *e)
+{
+	char o[1024], *at;
+	int r = 0;
+
+	if (h->h_active != NULL && (r = sh_zfs_origin(h->h_env->he_z,
+	    h->h_active, o, sizeof (o), e)) == 1) {
+		at = strchr(o, '@');
+		(void) snprintf(v, vlen, "%s", at + 1);
+		*at = '\0';
+		(void) snprintf(f, flen, "%s", strrchr(o, '/') + 1);
+	}
+	return (r);
+}
+
+static int
+counted(void *arg, const char *snap)
+{
+	(void) snap;
+	++*(size_t *)arg;
+	return (0);
+}
+
+/* Whether X is one of the N of V. */
+static int
+held(const uint64_t *v, size_t n, uint64_t x)
+{
+	while (n > 0) {
+		if (v[--n] == x)
+			return (1);
+	}
+	return (0);
+}
+
+/*
+ * OWN's snapshots that its copy COPY lacks by guid, their createtxgs
+ * added to *TP and *NT, each once; OWN's count into *NOWN. Neither need
+ * be there. 0, or -1 said to E.
+ */
+static int
+lacks(struct sh_zfs *z, const char *own, const char *copy, uint64_t **tp,
+    size_t *nt, size_t *nown, struct sh_err *e)
+{
+	struct names s[2] = { { NULL, 0 }, { NULL, 0 } };
+	const char *ds[2] = { own, copy };
+	uint64_t *g[2], *t[2];
+	char *name;
+	size_t i, k;
+	int r = 0;
+
+	for (i = 0; i < 2; i++) {
+		if (r == 0 && exists(z, ds[i]))
+			r = sh_zfs_snapshots(z, ds[i], name_add, &s[i], e);
+		g[i] = sh_calloc(s[i].n_n + 1, sizeof (uint64_t));
+		t[i] = sh_calloc(s[i].n_n + 1, sizeof (uint64_t));
+		for (k = 0; r == 0 && k < s[i].n_n; k++) {
+			name = join(ds[i], "@", s[i].n_v[k]);
+			r = sh_zfs_snapinfo(z, name, &g[i][k], &t[i][k], e);
+			free(name);
+		}
+	}
+	for (k = 0; r == 0 && k < s[0].n_n; k++) {
+		if (held(g[1], s[1].n_n, g[0][k]) || held(*tp, *nt, t[0][k]))
+			continue;
+		*tp = sh_realloc(*tp, (*nt + 1) * sizeof (**tp));
+		(*tp)[(*nt)++] = t[0][k];
+	}
+	*nown = s[0].n_n;
+	for (i = 0; i < 2; i++) {
+		names_free(&s[i]);
+		free(g[i]);
+		free(t[i]);
+	}
+	return (r);
+}
+
+/* Versions by when they were made, then by name. */
+static int
+hver_cmp(const void *a, const void *b)
+{
+	const struct sh_hver *x = a, *y = b;
+
+	if (x->hv_made != y->hv_made)
+		return (x->hv_made < y->hv_made ? -1 : 1);
+	return (strcmp(x->hv_name, y->hv_name));
+}
+
+/*
+ * TOP, the root's child of a space's containers or systems, added to
+ * H's versions *VP and *NP where its shtetl:house is H and it is
+ * complete, or found there by its name; with RUN, the run's, the
+ * snapshots its copy on the lake lacks added to *TP and *NT. 0, or -1
+ * said to E.
+ */
+static int
+kept_top(const struct sh_house *h, const char *top, int run,
+    struct sh_hver **vp, size_t *np, uint64_t **tp, size_t *nt,
+    struct sh_err *e)
+{
+	const struct sh_houseenv *env = h->h_env;
+	const char *word = strrchr(top, '/') + 1;
+	char house[256], snap[256], *name;
+	struct sh_hver *v;
+	uint64_t txg;
+	int64_t made;
+	size_t i;
+	int r;
+
+	if ((r = sh_zfs_user(env->he_z, top, "shtetl:house", house,
+	    sizeof (house), e)) != 0 || strcmp(house, h->h_name) != 0 ||
+	    (r = complete(env->he_z, top, snap, sizeof (snap), &txg,
+	    e)) != 1)
+		return (r < 0 ? -1 : 0);
+	for (i = 0; i < *np && strcmp((*vp)[i].hv_name, word) != 0; i++)
+		;
+	if (i == *np) {
+		name = join(top, "@", snap);
+		r = sh_zfs_created(env->he_z, name, &made, e);
+		free(name);
+		if (r != 0)
+			return (-1);
+		*vp = sh_realloc(*vp, (*np + 1) * sizeof (**vp));
+		(void) memset(&(*vp)[i], 0, sizeof (**vp));
+		(*vp)[i].hv_name = sh_strdup(word);
+		(*vp)[i].hv_made = made;
+		(*np)++;
+	}
+	v = &(*vp)[i];
+	if (!run) {
+		v->hv_lake = 1;
+		return (v->hv_run ? 0 : sh_zfs_snapshots(env->he_z, top,
+		    counted, &v->hv_snaps, e));
+	}
+	v->hv_run = 1;
+	/* with no lake, nothing to lack (Q-T8) */
+	if (env->he_lake == NULL)
+		return (sh_zfs_snapshots(env->he_z, top, counted,
+		    &v->hv_snaps, e));
+	name = join(env->he_lake, top + strlen(env->he_run), "");
+	r = lacks(env->he_z, top, name, tp, nt, &v->hv_snaps, e);
+	free(name);
+	return (r);
+}
+
+int
+sh_house_kept(const struct sh_house *h, struct sh_hver **vp, size_t *np,
+    size_t *left, struct sh_err *e)
+{
+	static const char *const dirs[] = { "/containers", "/systems" };
+	const struct sh_houseenv *env = h->h_env;
+	const char *space[2] = { env->he_run, env->he_lake };
+	struct names tops = { NULL, 0 };
+	char *dir, *own, *copy;
+	uint64_t *t = NULL;
+	size_t i, k, nt = 0, n;
+	int r = 0;
+
+	*vp = NULL;
+	*np = 0;
+	/* the run's first: a version's snapshots are counted there */
+	for (i = 0; r == 0 && i < 4 && space[i / 2] != NULL; i++) {
+		dir = join(space[i / 2], dirs[i % 2], "");
+		r = sh_zfs_children(env->he_z, dir, name_add, &tops, e);
+		for (k = 0; r == 0 && k < tops.n_n; k++)
+			r = kept_top(h, tops.n_v[k], i < 2, vp, np, &t, &nt,
+			    e);
+		names_free(&tops);
+		free(dir);
+	}
+	if (r == 0 && env->he_lake != NULL) {
+		own = data_of(env, h->h_name);
+		copy = join(env->he_lake, own + strlen(env->he_run), "");
+		r = lacks(env->he_z, own, copy, &t, &nt, &n, e);
+		free(own);
+		free(copy);
+	}
+	free(t);
+	if (r != 0) {
+		sh_hver_free(*vp, *np);
+		*vp = NULL;
+		*np = 0;
+		nt = 0;
+	} else if (*np > 0) {
+		qsort(*vp, *np, sizeof (**vp), hver_cmp);
+	}
+	*left = nt;
+	return (r);
+}
+
+void
+sh_hver_free(struct sh_hver *v, size_t n)
+{
+	while (n > 0)
+		free(v[--n].hv_name);
+	free(v);
 }

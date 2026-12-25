@@ -17,6 +17,7 @@
 #define	SH_SOCKET	"/var/run/shtetl.sock"
 #define	SH_LOGDIR	"/var/log/shtetl"	/* F.log, beam.log */
 #define	SH_JAILDIR	"/etc/jail.conf.d"	/* a container's block */
+#define	SH_CRONTAB	"/etc/crontab"		/* the schedules */
 #define	SH_BEAM_PERIOD	3600000		/* ms between convergences */
 #define	SH_BEAM_RETRY	60000		/* ms after a first failure */
 
@@ -44,7 +45,8 @@ void sh_daemon_refused(struct sh_zfs *z, struct sh_err *e);
  * skeleton made, the directory LOGDIR made for the logs, the houses
  * started, each container's jail with its block in JAILDIR, the beam
  * begun where the lake and the run are both found, its log
- * LOGDIR/beam.log; then the loop until SIGTERM or SIGINT, every roll
+ * LOGDIR/beam.log, and the foundations' schedules read from CRONTAB
+ * for shtetl facts; then the loop until SIGTERM or SIGINT, every roll
  * and the beam stopped, and the socket removed; the jails are left
  * running. What it has to say goes to E: why it could not start, and
  * a line for each roll or start that fails. -1 when it never started.
@@ -59,7 +61,8 @@ void sh_daemon_refused(struct sh_zfs *z, struct sh_err *e);
  * machine left in outer space (ruled 2026-12-24, Q-O1).
  */
 int sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
-    const char *logdir, const char *jaildir, struct sh_err *e);
+    const char *logdir, const char *jaildir, const char *crontab,
+    struct sh_err *e);
 
 /*
  * The command: its ARGC arguments sent to the daemon at SOCK, with FDS,

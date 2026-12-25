@@ -18,6 +18,8 @@ ln -s "$F/sys/x86/include" "$T/x86"
 for h in stdint.h stdatomic.h stdbool.h; do
 	[ -f "$F/sys/sys/$h" ] && ln -s "$F/sys/sys/$h" "$T/$h"
 done
+# libjail's, before the kernel's sys/jail.h that $F/sys/sys would give
+ln -s "$F/lib/libjail/jail.h" "$T/jail.h"
 printf '#define __FreeBSD_version 1501000\n' > "$T/osreldate.h"
 R=$(cc -print-resource-dir)/include
 ZT=$F/sys/contrib/openzfs

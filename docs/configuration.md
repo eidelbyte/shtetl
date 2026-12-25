@@ -170,6 +170,15 @@ rolls generic every Sunday at 03:00:
 A scheduled roll builds a new version even when nothing has changed,
 and every container on the foundation then rolls onto it.
 
+`shtetl facts`, which shtetl-tui shows, reads each foundation's
+schedule from /etc/crontab as cron reads that file: a line whose
+command is `shtetl`, or a path ending in `/shtetl`, then `roll`, the
+foundation and `--scheduled`, as four words, after the user and any
+of cron's `-n` and `-q`. Its schedule is shown as written, the five
+fields or an `@` word such as `@daily`. A line in another form, or
+in another crontab, rolls the foundation all the same, but shtetl
+does not know it as the foundation's schedule.
+
 ## 2. Reading a file
 
 Each file is read alone, by libucl, under rules stricter than UCL's

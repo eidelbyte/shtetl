@@ -15,29 +15,48 @@
 #include "core/foundation.h"
 #include "core/house.h"
 #include "core/spaces.h"
+#include "core/zfs.h"
 
 /*
- * The facts written to OUT, what shtetl status says, keyed:
+ * The facts written to OUT, what shtetl status says and what page 1 of
+ * shtetl-tui shows besides (t-facts-houses), keyed:
  *
  *	spaces		each space found, its root, by its name
+ *	outer		true in outer space, OUTER
  *	foundations	each foundation status shows, in its order: name,
- *			state; version, its newest; step, rolling; stall,
- *			stalled
+ *			state; version, its newest, and made, its
+ *			creation; step, rolling; stall, stalled;
+ *			schedule, each schedule of it in the crontab
+ *			CRONTAB, as written (crontab.h)
  *	houses		each house, in its order: name, kind, state as
  *			status words it; version, its active one; step,
  *			in an act; stall, its shtetl:stall; by, the house
  *			it is held by; queued, the versions waiting for it,
- *			read from CONFIG, where it is not NULL
+ *			read from CONFIG, where it is not NULL. Then, but
+ *			of a failed house: frozen; foundation and on,
+ *			what its active version is a clone of; booted, the
+ *			version of a system the host runs; jail, true
+ *			where a jail of its name runs; made, its active
+ *			version's; versions, each with its name, made,
+ *			snapshots, and run and lake, true where it is;
+ *			left, the snapshots the lake lacks, none with no
+ *			lake (house.h, sh_house_kept); sees, what its jail
+ *			sees, each with house, data, at, in and ro
+ *			(sh_house_sees);
+ *			layers, its recipe's files, nearest last, read
+ *			from CONFIG as it is now
  *	beam		B's, where there is one: state converging, its
  *			step and left, the versions left; converged; or
  *			retrying, its failing, why each, and at, the time
  *			it tries again, in seconds since the epoch
  *
- * A key with nothing to say is left out. A queue that cannot be read
- * is said to E and the rest written: 1; else 0.
+ * A time is in seconds since the epoch. A key with nothing to say is
+ * left out, a list with nothing in it too. A fact that cannot be read
+ * is said to E and the rest written: 1; else 0. Z reads ZFS.
  */
-int sh_facts(const struct sh_spaces *sp, struct sh_foundation *const *f,
-    size_t nf, struct sh_house *const *h, size_t nh, const struct sh_beam *b,
-    const char *config, FILE *out, struct sh_err *e);
+int sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
+    struct sh_foundation *const *f, size_t nf, struct sh_house *const *h,
+    size_t nh, const struct sh_beam *b, const char *config,
+    const char *crontab, int outer, FILE *out, struct sh_err *e);
 
 #endif	/* SH_FACTS_H */

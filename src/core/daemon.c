@@ -75,6 +75,7 @@ struct daemon {
 	enum outer		d_outer;
 	struct sh_outer		d_rec;		/* outer space's record */
 	struct sh_spaces	d_sp;
+	const char		*d_crontab;	/* the schedules */
 	char			*d_froot;	/* <lake>/foundations */
 	char			*d_oroot;	/* <lake>/foundation-builds */
 	struct sh_foundation	**d_found;
@@ -206,9 +207,9 @@ act_status(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl facts: what status says, as one JSON document (sprint 2,
- * t-facts); a queue that cannot be read is said, and the rest written:
- * 1.
+ * shtetl facts: what status says, and what shtetl-tui shows besides, as
+ * one JSON document (sprint 2, t-facts, t-facts-houses); a fact that
+ * cannot be read is said, and the rest written: 1.
  */
 static int
 act_facts(struct daemon *d, int argc, char **argv, FILE *out,
@@ -222,12 +223,13 @@ act_facts(struct daemon *d, int argc, char **argv, FILE *out,
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
-	/* the queues read from zconfig, as status reads them */
+	/* the queues and the layers read from zconfig, as status reads them */
 	ok = d->d_nhouses == 0 ||
 	    mounted(d, SH_SP_CONFIG, config, sizeof (config), e) == 0;
-	return (sh_facts(&d->d_sp, d->d_found, d->d_nfound, d->d_houses,
-	    d->d_nhouses, d->d_beam, ok && d->d_nhouses > 0 ? config : NULL,
-	    out, e) != 0 || !ok);
+	return (sh_facts(d->d_zfs, &d->d_sp, d->d_found, d->d_nfound,
+	    d->d_houses, d->d_nhouses, d->d_beam, ok && d->d_nhouses > 0 ?
+	    config : NULL, d->d_crontab, d->d_outer != OUT_NONE, out, e) !=
+	    0 || !ok);
 }
 
 static void watch(struct daemon *, struct conn *, int, int);
@@ -1077,7 +1079,8 @@ sh_daemon_refused(struct sh_zfs *z, struct sh_err *e)
 
 int
 sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
-    const char *logdir, const char *jaildir, struct sh_err *e)
+    const char *logdir, const char *jaildir, const char *crontab,
+    struct sh_err *e)
 {
 	struct daemon d;
 	struct kevent ev[3];
@@ -1091,6 +1094,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 	d.d_zfs = z;
 	d.d_err = e;
 	d.d_kq = -1;
+	d.d_crontab = crontab;
 	sh_builder_init(&d.d_builder);
 	/* the record at / is outer space's (m6-outer-space) */
 	if ((r = sh_outer_find(z, &d.d_rec, e)) < 0)

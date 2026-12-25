@@ -22,8 +22,10 @@ write interfaces that make them disappear.
   records kept beside the data.
 - Facts come from their binary source: properties, origins,
   createtxg, guids, nvlists. Names are for people; nothing parses a
-  name or printed text. The shaken recipe and zfs_rebase's resolution
-  are the text contracts, and nothing else is parsed.
+  name or printed text. The shaken recipe, zfs_rebase's resolution
+  and a foundation's schedule, its line in /etc/crontab read as cron
+  reads it (sprint 2, Q-T4), are the text contracts, and nothing else
+  is parsed.
 - Do not check in advance what ZFS, jail(8) or pkg(8) refuse on their
   own; report their refusal. A precheck is a second copy of a rule.
 - No temp files. Nothing is written outside the thing being built.

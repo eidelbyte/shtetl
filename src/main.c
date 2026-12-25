@@ -55,7 +55,8 @@ main(int argc, char **argv)
 	if ((r = sh_daemon_listen(SH_PIDFILE, SH_SOCKET, &lk, &sk, &e)) < 0)
 		sh_daemon_refused(z, &e);
 	if (r != 0 ||
-	    sh_daemon_run(sk, SH_SOCKET, z, SH_LOGDIR, SH_JAILDIR, &e) != 0)
+	    sh_daemon_run(sk, SH_SOCKET, z, SH_LOGDIR, SH_JAILDIR, SH_CRONTAB,
+	    &e) != 0)
 		return (1);
 	return (0);
 }

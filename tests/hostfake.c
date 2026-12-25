@@ -4,9 +4,12 @@
  * WHAT ARGS", in the order made, whatever process makes it; the one
  * $FAKE_FAIL names refused after its line, "hostfake: WHAT failed as
  * asked". The dataset at / is $FAKE_ROOT, or / is not ZFS's where it is
- * unset. The fake's memory disk is md0, every time; nothing of the
- * host is touched.
+ * unset. The fake's memory disk is md0, every time; a jail runs where
+ * tests/bin/jail keeps it, a file of its name in $FAKE_LOG.jails, as
+ * tests/bin/jls reads it; nothing of the host is touched.
  */
+
+#include <sys/stat.h>
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -77,4 +80,16 @@ int
 sh_host_reboot(struct sh_err *e)
 {
 	return (act("reboot", "", e));
+}
+
+int
+sh_host_jail(const char *name)
+{
+	const char *log = getenv("FAKE_LOG");
+	struct stat st;
+	char path[1024];
+
+	(void) snprintf(path, sizeof (path), "%s.jails/%s",
+	    log != NULL ? log : "/dev/null", name);
+	return (stat(path, &st) == 0);
 }

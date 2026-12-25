@@ -9,10 +9,15 @@
 
 #include <ucl.h>
 
+#include "core/cascade.h"
+#include "core/crontab.h"
 #include "core/facts.h"
+#include "core/host.h"
 #include "core/mem.h"
 #include "core/roll.h"
 #include "core/schema.h"
+#include "core/site.h"
+#include "core/zfs.h"
 
 /* S at KEY in O, where there is an S. */
 static void
@@ -30,10 +35,45 @@ add(ucl_object_t *o, const char *key, ucl_object_t *x)
 	(void) ucl_object_insert_key(o, x, key, 0, false);
 }
 
-static ucl_object_t *
-foundation(const struct sh_foundation *f)
+/* N at KEY in O, where it is not 0. */
+static void
+num(ucl_object_t *o, const char *key, int64_t n)
 {
-	ucl_object_t *o = ucl_object_typed_new(UCL_OBJECT);
+	if (n != 0)
+		add(o, key, ucl_object_fromint(n));
+}
+
+/* true at KEY in O, where Y. */
+static void
+yes(ucl_object_t *o, const char *key, int y)
+{
+	if (y)
+		add(o, key, ucl_object_frombool(true));
+}
+
+/* A schedule of F's, WHEN, kept in the object ARG by F (crontab.h). */
+static void
+schedule(void *arg, const char *f, const char *when)
+{
+	ucl_object_t *s = arg, *a;
+
+	if ((a = ucl_object_pop_key(s, f)) == NULL)
+		a = ucl_object_typed_new(UCL_ARRAY);
+	(void) ucl_array_append(a, ucl_object_fromstring(when));
+	(void) ucl_object_insert_key(s, a, f, 0, true);
+}
+
+/*
+ * F's, its newest version's creation read through Z, and its schedules
+ * taken from SCHED; a creation ZFS refuses said to E: *RC 1.
+ */
+static ucl_object_t *
+foundation(struct sh_zfs *z, const struct sh_foundation *f,
+    ucl_object_t *sched, int *rc, struct sh_err *e)
+{
+	ucl_object_t *o = ucl_object_typed_new(UCL_OBJECT), *a;
+	char snap[1024];
+	int64_t made = 0;
 
 	put(o, "name", f->f_name);
 	put(o, "state", sh_fstates[f->f_state]);
@@ -42,18 +82,132 @@ foundation(const struct sh_foundation *f)
 		put(o, "step", sh_roll_step(f->f_roll));
 	if (f->f_state == SH_F_STALLED)
 		put(o, "stall", f->f_stall);
+	if (f->f_newest != NULL) {
+		(void) snprintf(snap, sizeof (snap), "%s@%s", f->f_ds,
+		    f->f_newest);
+		if (sh_zfs_created(z, snap, &made, e) != 0)
+			*rc = 1;
+		num(o, "made", made);
+	}
+	if ((a = ucl_object_pop_key(sched, f->f_name)) != NULL)
+		add(o, "schedule", a);
 	return (o);
 }
 
-/* H's, with its queue read from CONFIG where it is not NULL: -1. */
+/*
+ * H's versions, made, the active one's, and left (sh_house_kept),
+ * into O; a refusal said to E: -1.
+ */
+static int
+kept(ucl_object_t *o, const struct sh_house *h, struct sh_err *e)
+{
+	ucl_object_t *a, *x;
+	struct sh_hver *v;
+	size_t i, n, left;
+
+	if (sh_house_kept(h, &v, &n, &left, e) != 0)
+		return (-1);
+	a = ucl_object_typed_new(UCL_ARRAY);
+	for (i = 0; i < n; i++) {
+		if (h->h_active != NULL && strcmp(v[i].hv_name,
+		    strrchr(h->h_active, '/') + 1) == 0)
+			num(o, "made", v[i].hv_made);
+		x = ucl_object_typed_new(UCL_OBJECT);
+		put(x, "name", v[i].hv_name);
+		num(x, "made", v[i].hv_made);
+		num(x, "snapshots", (int64_t)v[i].hv_snaps);
+		yes(x, "run", v[i].hv_run);
+		yes(x, "lake", v[i].hv_lake);
+		(void) ucl_array_append(a, x);
+	}
+	if (n > 0)
+		add(o, "versions", a);
+	else
+		ucl_object_unref(a);
+	num(o, "left", (int64_t)left);
+	sh_hver_free(v, n);
+	return (0);
+}
+
+/* What H's jail sees (sh_house_sees), into O; refused, -1. */
+static int
+sees(ucl_object_t *o, struct sh_house *h, struct sh_err *e)
+{
+	ucl_object_t *a, *x;
+	struct sh_seen *s;
+	size_t i, n;
+
+	if (sh_house_sees(h, &s, &n, e) != 0)
+		return (-1);
+	a = ucl_object_typed_new(UCL_ARRAY);
+	for (i = 0; i < n; i++) {
+		x = ucl_object_typed_new(UCL_OBJECT);
+		put(x, "house", s[i].ss_house);
+		put(x, "data", s[i].ss_data);
+		put(x, "at", s[i].ss_at);
+		if (s[i].ss_in[0] != '\0')
+			put(x, "in", s[i].ss_in);
+		yes(x, "ro", s[i].ss_ro);
+		(void) ucl_array_append(a, x);
+	}
+	if (n > 0)
+		add(o, "sees", a);
+	else
+		ucl_object_unref(a);
+	sh_seen_free(s, n);
+	return (0);
+}
+
+/*
+ * The layers of H's recipe, nearest last, as shtetl show names them,
+ * resolved from CONFIG and REPOS as it is now, into O; none where it
+ * is refused, which H's queue says, as status says it.
+ */
+static void
+layers(ucl_object_t *o, const struct sh_house *h, const char *config,
+    const char **repos)
+{
+	struct sh_recipe r;
+	ucl_object_t *a;
+	char target[300], *buf = NULL;
+	struct sh_err q;
+	size_t i, len = 0;
+	FILE *f;
+
+	f = sh_memstream(&buf, &len);
+	sh_err_init(&q, f, "");
+	(void) snprintf(target, sizeof (target), "%ss/%s",
+	    sh_kind_name(h->h_kind), h->h_name);
+	if (sh_recipe_resolve(config, repos, target, NULL, &r, &q,
+	    NULL) == 0) {
+		a = ucl_object_typed_new(UCL_ARRAY);
+		for (i = 0; i < r.sr_nlayers; i++)
+			(void) ucl_array_append(a,
+			    ucl_object_fromstring(r.sr_layers[i].sl_file));
+		add(o, "layers", a);
+	}
+	sh_recipe_free(&r);
+	(void) fclose(f);
+	free(buf);
+}
+
+/*
+ * H's, with its queue read from CONFIG where it is not NULL, and its
+ * layers there with REPOS: -1. A failed house, left out at the start,
+ * is known by what status says of it; of any other, every fact read
+ * where it lives, a refusal said to E as "house H: why": *RC 1.
+ */
 static ucl_object_t *
-house(const struct sh_house *h, const char *config, int *rc,
-    struct sh_err *e)
+house(struct sh_house *h, const char *config, const char **repos,
+    int *rc, struct sh_err *e)
 {
 	ucl_object_t *o = ucl_object_typed_new(UCL_OBJECT), *q;
+	char pfx[300], fd[256], v[256], root[1024];
+	struct sh_err he;
 	const char *step;
-	char **v;
+	char **qv;
 	size_t i, n;
+	int on, b = 0, k, s;
 
 	put(o, "name", h->h_name);
 	put(o, "kind", sh_kind_name(h->h_kind));
@@ -64,20 +218,41 @@ house(const struct sh_house *h, const char *config, int *rc,
 	put(o, "stall", h->h_stall);
 	if (h->h_state == SH_H_HELD)
 		put(o, "by", h->h_hold->h_name);
-	if (config == NULL)
-		return (o);
-	if (sh_house_queue(h, config, &v, &n, e) != 0)
-		*rc = 1;
-	q = ucl_object_typed_new(UCL_ARRAY);
-	for (i = 0; i < n; i++) {
-		(void) ucl_array_append(q, ucl_object_fromstring(v[i]));
-		free(v[i]);
+	if (config != NULL) {
+		if (sh_house_queue(h, config, &qv, &n, e) != 0)
+			*rc = 1;
+		q = ucl_object_typed_new(UCL_ARRAY);
+		for (i = 0; i < n; i++) {
+			(void) ucl_array_append(q,
+			    ucl_object_fromstring(qv[i]));
+			free(qv[i]);
+		}
+		free(qv);
+		if (n > 0)
+			add(o, "queued", q);
+		else
+			ucl_object_unref(q);
 	}
-	free(v);
-	if (n > 0)
-		add(o, "queued", q);
-	else
-		ucl_object_unref(q);
+	if (h->h_state == SH_H_FAILED)
+		return (o);
+	(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ", e->se_prefix,
+	    h->h_name);
+	sh_err_init(&he, e->se_out, pfx);
+	yes(o, "frozen", sh_house_frozen(h));
+	if ((on = sh_house_on(h, fd, sizeof (fd), v, sizeof (v), &he)) == 1) {
+		put(o, "foundation", fd);
+		put(o, "on", v);
+	}
+	if (h->h_kind == SH_SYSTEM &&
+	    (b = sh_house_booted(h, root, sizeof (root), &he)) == 1)
+		put(o, "booted", strrchr(root, '/') + 1);
+	yes(o, "jail", sh_host_jail(h->h_name));
+	k = kept(o, h, &he);
+	s = sees(o, h, &he);
+	if (on < 0 || b < 0 || k != 0 || s != 0)
+		*rc = 1;
+	if (repos != NULL)
+		layers(o, h, config, repos);
 	return (o);
 }
 
@@ -108,30 +283,54 @@ beam(const struct sh_beam *b)
 }
 
 int
-sh_facts(const struct sh_spaces *sp, struct sh_foundation *const *f,
-    size_t nf, struct sh_house *const *h, size_t nh, const struct sh_beam *b,
-    const char *config, FILE *out, struct sh_err *e)
+sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
+    struct sh_foundation *const *f, size_t nf, struct sh_house *const *h,
+    size_t nh, const struct sh_beam *b, const char *config,
+    const char *crontab, int outer, FILE *out, struct sh_err *e)
 {
-	ucl_object_t *top = ucl_object_typed_new(UCL_OBJECT), *o;
+	ucl_object_t *top = ucl_object_typed_new(UCL_OBJECT), *o, *sched;
+	const char **repos = NULL;
+	struct sh_site site;
 	unsigned char *doc;
-	size_t i;
+	char *buf = NULL;
+	struct sh_err q;
+	size_t i, len = 0;
+	FILE *qf;
 	int rc = 0;
 
 	o = ucl_object_typed_new(UCL_OBJECT);
 	for (i = 0; i < SH_SP_N; i++)
 		put(o, sh_space_name((enum sh_space)i), sp->ss_root[i]);
 	add(top, "spaces", o);
+	yes(top, "outer", outer);
+	/* the schedules, where there is a foundation to roll */
+	sched = ucl_object_typed_new(UCL_OBJECT);
+	if (nf > 0 && sh_crontab_read(crontab, schedule, sched, e) != 0)
+		rc = 1;
 	o = ucl_object_typed_new(UCL_ARRAY);
 	for (i = 0; i < nf; i++) {
 		/* as status: a first roll that failed leaves no version */
 		if (f[i]->f_state != SH_F_IDLE || f[i]->f_newest != NULL)
-			(void) ucl_array_append(o, foundation(f[i]));
+			(void) ucl_array_append(o, foundation(z, f[i], sched,
+			    &rc, e));
 	}
 	add(top, "foundations", o);
+	ucl_object_unref(sched);
+	/* the repositories, for the layers: a refusal the queues' to say */
+	qf = sh_memstream(&buf, &len);
+	sh_err_init(&q, qf, "");
+	if (config != NULL && sh_site_load(config, &site, &q) == 0)
+		repos = sh_site_repos(&site);
 	o = ucl_object_typed_new(UCL_ARRAY);
 	for (i = 0; i < nh; i++)
-		(void) ucl_array_append(o, house(h[i], config, &rc, e));
+		(void) ucl_array_append(o, house(h[i], config, repos, &rc, e));
 	add(top, "houses", o);
+	if (repos != NULL) {
+		free(repos);
+		sh_site_free(&site);
+	}
+	(void) fclose(qf);
+	free(buf);
 	if (b != NULL)
 		add(top, "beam", beam(b));
 	if ((doc = ucl_object_emit(top, UCL_EMIT_JSON)) == NULL)

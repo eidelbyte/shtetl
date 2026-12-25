@@ -14,8 +14,9 @@
 
 /*
  * The value at PATH in the facts document DOC, by libucl's path
- * lookup ("houses.1.state"): a string's text, a number's digits, an
- * array's or an object's count of elements as "[N]", or NULL where
+ * lookup ("houses.1.state"): a string's text, a number's digits, a
+ * boolean's true or false, an array's or an object's count of
+ * elements as "[N]", or NULL where
  * PATH holds nothing or DOC is no document. Valid until the next call.
  */
 const char *fact(const char *doc, const char *path);
@@ -36,5 +37,12 @@ const char *fact_lines(const char *doc);
  */
 const char *facts_of(struct sh_foundation *const *f, size_t nf,
     struct sh_house *const *h, size_t nh, const struct sh_beam *b);
+
+/*
+ * What the last facts_of was told of a fact it could not read, each a
+ * line as the daemon says it; "" for nothing. Valid until the next
+ * facts_of.
+ */
+const char *facts_said(void);
 
 #endif	/* FACTREAD_H */

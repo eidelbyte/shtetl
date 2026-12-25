@@ -11,6 +11,7 @@
 #include <ucl.h>
 
 #include "core/facts.h"
+#include "core/mem.h"
 #include "factread.h"
 
 const char *
@@ -31,6 +32,9 @@ fact(const char *doc, const char *path)
 		else if (o->type == UCL_INT)
 			(void) snprintf(v, sizeof (v), "%lld",
 			    (long long)ucl_object_toint(o));
+		else if (o->type == UCL_BOOLEAN)
+			(void) snprintf(v, sizeof (v), "%s",
+			    ucl_object_toboolean(o) ? "true" : "false");
 		else
 			(void) snprintf(v, sizeof (v), "[%u]", o->len);
 		r = v;
@@ -124,23 +128,37 @@ out:
 	return (buf != NULL ? buf : "");
 }
 
+static char *said;
+
 const char *
 facts_of(struct sh_foundation *const *f, size_t nf,
     struct sh_house *const *h, size_t nh, const struct sh_beam *b)
 {
 	static char *buf;
 	struct sh_spaces none;
+	struct sh_zfs *z;
 	struct sh_err e;
-	size_t len = 0;
-	FILE *o;
+	size_t len = 0, slen = 0;
+	FILE *o, *s;
 
 	free(buf);
-	buf = NULL;
+	free(said);
+	buf = said = NULL;
 	(void) memset(&none, 0, sizeof (none));
-	sh_err_init(&e, stderr, "facts: ");
-	if ((o = open_memstream(&buf, &len)) == NULL)
-		return (NULL);
-	(void) sh_facts(&none, f, nf, h, nh, b, NULL, o, &e);
+	o = sh_memstream(&buf, &len);
+	s = sh_memstream(&said, &slen);
+	sh_err_init(&e, s, "");
+	/* the fake's ZFS, and a crontab with no schedule */
+	if (sh_zfs_open(&z, &e) == 0)
+		(void) sh_facts(z, &none, f, nf, h, nh, b, NULL, "/dev/null",
+		    0, o, &e);
 	(void) fclose(o);
+	(void) fclose(s);
 	return (buf);
+}
+
+const char *
+facts_said(void)
+{
+	return (said != NULL ? said : "");
 }

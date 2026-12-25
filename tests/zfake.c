@@ -722,6 +722,7 @@ zf_copy(const char *src, const char *dst)
 	(void) closedir(dir);
 }
 
+/* As lzc_snapshot: one transaction, so one createtxg for every one. */
 int
 sh_zfs_snapshot(struct sh_zfs *z, const char *const *names, size_t n,
     const struct sh_zprop *props, size_t nprops, struct sh_err *e)
@@ -730,6 +731,7 @@ sh_zfs_snapshot(struct sh_zfs *z, const char *const *names, size_t n,
 	struct zf_obj *s;
 	char ds[ZF_NAME];
 	const char *why;
+	uint64_t txg;
 	size_t i, k;
 	int asked;
 
@@ -746,6 +748,7 @@ sh_zfs_snapshot(struct sh_zfs *z, const char *const *names, size_t n,
 	}
 	if (zf->zs_nsnaps + (int)n > ZF_SNAPS)
 		zf_die("too many snapshots", names[0]);
+	txg = ++zf->zs_txg;
 	for (i = 0; i < n; i++) {
 		(void) snprintf(ds, sizeof (ds), "%.*s",
 		    (int)strcspn(names[i], "@"), names[i]);
@@ -757,7 +760,7 @@ sh_zfs_snapshot(struct sh_zfs *z, const char *const *names, size_t n,
 		s->zo_origin[0] = '\0';
 		s->zo_rsnap[0] = '\0';
 		s->zo_guid = zf_guid();
-		s->zo_txg = ++zf->zs_txg;
+		s->zo_txg = txg;
 		s->zo_ctime = (int64_t)time(NULL);
 		for (k = 0; k < nprops; k++)
 			zf_put(s, props[k].zp_name, props[k].zp_value);

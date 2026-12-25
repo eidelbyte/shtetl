@@ -24,7 +24,8 @@ ZFS_CFLAGS = -I$(ZFS_TOP)/lib/libspl/include/os/freebsd \
 	-include $(ZFS_TOP)/include/os/freebsd/spl/sys/ccompile.h \
 	-include $(FREEBSD_SRC)/sys/modules/zfs/zfs_config.h \
 	-DNEED_SOLARIS_BOOLEAN -DHAVE_ISSETUGID -DHAVE_STRLCAT -DHAVE_STRLCPY
-ZFS_LIBS = -lzfs -lzfs_core -lnvpair
+# libjail with them: the layer's host asks it whether a jail runs.
+ZFS_LIBS = -lzfs -lzfs_core -lnvpair -ljail
 
 # libucl (docs/configuration.md 2). The FreeBSD build links the
 # textproc/libucl port: base's copy is PRIVATELIB. The portable build
@@ -71,7 +72,7 @@ CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/install.o $(BUILD)/commands.o $(BUILD)/beam.o \
 	$(BUILD)/prune.o $(BUILD)/house.o $(BUILD)/jail.o \
 	$(BUILD)/resolution.o $(BUILD)/trim.o $(BUILD)/notify.o \
-	$(BUILD)/outer.o $(BUILD)/facts.o
+	$(BUILD)/outer.o $(BUILD)/facts.o $(BUILD)/crontab.o
 # src/core/zfs.h has two implementations, picked at the link: the
 # FreeBSD layer over libzfs, and tests/zfake.c for the tests. The mac
 # has no ZFS to link a program against, so the portable flavor
@@ -96,7 +97,7 @@ TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
 	check_parse check_schema check_site check_cascade check_show \
 	check_shake check_job check_src check_roll check_install check_beam \
 	check_prune check_house check_jail check_hroll check_resolution \
-	check_notify check_outer check_tui
+	check_notify check_outer check_tui check_crontab
 
 ALL_portable = $(SHTETL_OBJS) shtetl-tui
 ALL_freebsd = shtetl shtetl-tui $(BUILD)/box_zcheck $(BUILD)/box_shake
@@ -159,17 +160,19 @@ $(BUILD)/wire.o: src/core/wire.c src/core/wire.h src/core/mem.h
 $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 	src/core/builder.h \
 	src/core/err.h src/core/facts.h src/core/foundation.h \
-	src/core/house.h src/core/job.h src/core/mem.h \
-	src/core/prune.h src/core/roll.h src/core/schema.h src/core/show.h \
+	src/core/host.h src/core/house.h src/core/job.h src/core/mem.h \
+	src/core/outer.h src/core/prune.h src/core/roll.h src/core/schema.h \
+	src/core/show.h \
 	src/core/site.h src/core/spaces.h src/core/syntax.h \
 	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/daemon.c
 # The facts (sprint 2, t-facts) are the second module that knows UCL:
 # they write it, as the parse reads it.
 $(BUILD)/facts.o: src/core/facts.c src/core/facts.h src/core/beam.h \
-	src/core/err.h src/core/foundation.h src/core/house.h src/core/job.h \
-	src/core/mem.h src/core/roll.h src/core/schema.h src/core/spaces.h \
-	src/core/wire.h src/core/zfs.h
+	src/core/cascade.h src/core/crontab.h src/core/err.h \
+	src/core/foundation.h src/core/host.h src/core/house.h src/core/job.h \
+	src/core/mem.h src/core/roll.h src/core/schema.h src/core/site.h \
+	src/core/spaces.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/facts.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/cascade.h src/core/commands.h src/core/err.h \
@@ -193,8 +196,9 @@ $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 	src/core/job.h src/core/mem.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/beam.c
 $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
-	src/core/commands.h src/core/err.h src/core/jail.h src/core/job.h \
-	src/core/mem.h src/core/notify.h src/core/rebase.h \
+	src/core/commands.h src/core/err.h src/core/host.h src/core/jail.h \
+	src/core/job.h src/core/mem.h src/core/notify.h src/core/outer.h \
+	src/core/rebase.h \
 	src/core/resolution.h src/core/schema.h src/core/shake.h \
 	src/core/show.h src/core/site.h src/core/syntax.h src/core/tree.h \
 	src/core/trim.h src/core/zfs.h
@@ -217,6 +221,8 @@ $(BUILD)/notify.o: src/core/notify.c src/core/notify.h src/core/err.h \
 $(BUILD)/outer.o: src/core/outer.c src/core/outer.h src/core/err.h \
 	src/core/host.h src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/outer.c
+$(BUILD)/crontab.o: src/core/crontab.c src/core/crontab.h src/core/err.h
+	$(CC) $(CFLAGS) -c -o $@ src/core/crontab.c
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
 $(BUILD)/src.o: src/core/src.c src/core/src.h src/core/cascade.h \
@@ -251,7 +257,7 @@ $(BUILD)/hostfake.o: tests/hostfake.c src/core/host.h src/core/err.h
 	$(CC) $(CFLAGS) -c -o $@ tests/hostfake.c
 $(BUILD)/factread.o: tests/factread.c tests/factread.h \
 	src/core/facts.h src/core/beam.h src/core/foundation.h \
-	src/core/house.h
+	src/core/house.h src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ tests/factread.c
 $(BUILD)/rbfake.o: tests/rbfake.c tests/rbfake.h src/core/rebase.h \
 	src/core/err.h src/core/job.h src/core/mem.h src/core/zfs.h

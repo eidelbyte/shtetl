@@ -657,6 +657,35 @@ test_nest(void)
 	    "\"%s/apache/apache/cache %s/apache/www/apache/cache nullfs rw 0 "
 	    "0\";\n}\n", owns, conts, owns, conts, owns, conts);
 	CHECK(ends(block("apache"), want));
+	/*
+	 * FA25: what apache's jail sees, in path order: nginx's www read-
+	 * only, its own apache and cache in it, shtetl:in nginx; nginx's,
+	 * its www, then apache's two in it read-only
+	 */
+	text = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(facts_said(), "") && is(fact(text, "houses.0.name"),
+	    "apache") && is(fact(text, "houses.0.sees"), "[3]") &&
+	    is(fact(text, "houses.0.sees.0.house"), "nginx") &&
+	    is(fact(text, "houses.0.sees.0.data"), "www") &&
+	    is(fact(text, "houses.0.sees.0.at"), "www") &&
+	    fact(text, "houses.0.sees.0.in") == NULL &&
+	    is(fact(text, "houses.0.sees.0.ro"), "true") &&
+	    is(fact(text, "houses.0.sees.1.house"), "apache") &&
+	    is(fact(text, "houses.0.sees.1.data"), "apache") &&
+	    is(fact(text, "houses.0.sees.1.at"), "www/apache") &&
+	    is(fact(text, "houses.0.sees.1.in"), "nginx") &&
+	    fact(text, "houses.0.sees.1.ro") == NULL &&
+	    is(fact(text, "houses.0.sees.2.data"), "apache/cache") &&
+	    is(fact(text, "houses.0.sees.2.at"), "www/apache/cache"));
+	CHECK(is(fact(text, "houses.1.name"), "nginx") &&
+	    is(fact(text, "houses.1.sees"), "[3]") &&
+	    is(fact(text, "houses.1.sees.0.house"), "nginx") &&
+	    fact(text, "houses.1.sees.0.ro") == NULL &&
+	    is(fact(text, "houses.1.sees.1.house"), "apache") &&
+	    is(fact(text, "houses.1.sees.1.at"), "www/apache") &&
+	    is(fact(text, "houses.1.sees.1.ro"), "true") &&
+	    is(fact(text, "houses.1.sees.2.at"), "www/apache/cache") &&
+	    is(fact(text, "houses.1.sees.2.ro"), "true"));
 	CHECK(stat(scratch_path("containers/apache/www"), &st) == 0 &&
 	    S_ISDIR(st.st_mode) &&
 	    stat(scratch_path("containers/apache/www/apache"), &st) != 0);
@@ -804,6 +833,133 @@ test_nest(void)
 	    strstr(block("nginx"), "/late3/late3 ") == NULL &&
 	    house("nginx")->h_nowed == 0);
 	CHECK(unsetenv("FAKE_FAIL") == 0);
+}
+
+/*
+ * Family FA (t-facts-houses): what facts says of a house, read where
+ * it lives. web made on g at V; its snapshots copied to the lake by
+ * hand, as the beam copies them, shtetl:house given and the kind set;
+ * a save and a snapshot taken after; an older version of web that the
+ * lake alone keeps, and versions that are not web's; then the same
+ * read with no lake.
+ */
+static void
+test_facts(void)
+{
+	static const struct sh_zprop old = { "shtetl:house", "web" };
+	static const struct sh_zprop other = { "shtetl:house", "db" };
+	static const struct sh_zprop created = { "shtetl:kind", "create" };
+	static const struct sh_zprop saved = { "shtetl:kind", "save" };
+	char snap[128], from[300], to[300], made[32];
+	const char *d, *v[2];
+	int64_t when;
+
+	fresh();
+	CHECK(is(make("web"), "house web active " VWEB "\n"));
+	create_snap(RC "/" VWEB, snap, sizeof (snap));
+	(void) snprintf(from, sizeof (from), RC "/" VWEB "@%s", snap);
+	CHECK(sh_zfs_created(z, from, &when, &c.c_err) == 0);
+	(void) snprintf(made, sizeof (made), "%lld", (long long)when);
+	/*
+	 * FA22: on g at V, by its version's origin; FA23: its one version,
+	 * made when its create snapshot was, the house's made the same, on
+	 * the run alone; FA24: the create snapshot, the version's and the
+	 * own data's taken at once, one unit the lake lacks; FA20: its
+	 * jail running
+	 */
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(facts_said(), "") && is(fact(d, "houses.0.foundation"),
+	    "g") && is(fact(d, "houses.0.on"), V) &&
+	    is(fact(d, "houses.0.made"), made) &&
+	    is(fact(d, "houses.0.versions"), "[1]") &&
+	    is(fact(d, "houses.0.versions.0.name"), VWEB) &&
+	    is(fact(d, "houses.0.versions.0.made"), made) &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "1") &&
+	    is(fact(d, "houses.0.versions.0.run"), "true") &&
+	    fact(d, "houses.0.versions.0.lake") == NULL &&
+	    is(fact(d, "houses.0.left"), "1") &&
+	    is(fact(d, "houses.0.jail"), "true"));
+	/* FA20: its jail not running: no jail */
+	CHECK(unlink(scratch_path("fake.log.jails/web")) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(fact(d, "houses.0.jail") == NULL);
+
+	/* FA24: the top's create snapshot on the lake: the own data's left */
+	(void) snprintf(to, sizeof (to), LAKE "/containers/" VWEB "@%s", snap);
+	CHECK(sh_zfs_send(z, from, NULL, to, NULL, &old, 1, &c.c_err) == 0 &&
+	    sh_zfs_set(z, to, "shtetl:kind", "create", &c.c_err) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(fact(d, "houses.0.versions.0.run"), "true") &&
+	    is(fact(d, "houses.0.versions.0.lake"), "true") &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "1") &&
+	    is(fact(d, "houses.0.left"), "1"));
+	/* and the own data's: nothing left, no left */
+	(void) snprintf(from, sizeof (from), RUN "/data/web@%s", snap);
+	(void) snprintf(to, sizeof (to), LAKE "/data/web@%s", snap);
+	CHECK(sh_zfs_send(z, from, NULL, to, NULL, NULL, 0, &c.c_err) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(facts_said(), "") && fact(d, "houses.0.left") == NULL);
+	/*
+	 * FA24: a save, the version and the own data at once: one unit;
+	 * a snapshot of the version alone: another; the run's counted
+	 */
+	v[0] = RC "/" VWEB "@s1";
+	v[1] = RUN "/data/web@s1";
+	CHECK(sh_zfs_snapshot(z, v, 2, &saved, 1, &c.c_err) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(fact(d, "houses.0.left"), "1") &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "2"));
+	v[0] = RC "/" VWEB "@s2";
+	CHECK(sh_zfs_snapshot(z, v, 1, NULL, 0, &c.c_err) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(fact(d, "houses.0.left"), "2") &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "3") &&
+	    is(fact(d, "houses.0.versions.0.made"), made));
+
+	/*
+	 * FA23: an older version of web the lake alone keeps, first by
+	 * when it was made, its two snapshots counted there, none left by
+	 * it; db's version on the lake, and one of web's on the run with
+	 * no create snapshot, not web's versions
+	 */
+	CHECK(sh_zfs_create(z, LAKE "/containers/15.1-releng-T-old", &old, 1,
+	    &c.c_err) == 0);
+	v[0] = LAKE "/containers/15.1-releng-T-old@c";
+	CHECK(sh_zfs_snapshot(z, v, 1, &created, 1, &c.c_err) == 0);
+	zfake_age(v[0], 3600);
+	v[0] = LAKE "/containers/15.1-releng-T-old@d";
+	CHECK(sh_zfs_snapshot(z, v, 1, NULL, 0, &c.c_err) == 0);
+	CHECK(sh_zfs_create(z, LAKE "/containers/15.1-releng-T-db", &other,
+	    1, &c.c_err) == 0);
+	v[0] = LAKE "/containers/15.1-releng-T-db@c";
+	CHECK(sh_zfs_snapshot(z, v, 1, &created, 1, &c.c_err) == 0);
+	CHECK(sh_zfs_create(z, RC "/15.1-releng-T-half", &old, 1,
+	    &c.c_err) == 0);
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(facts_said(), "") && is(fact(d, "houses.0.versions"),
+	    "[2]") && is(fact(d, "houses.0.versions.0.name"),
+	    "15.1-releng-T-old") &&
+	    fact(d, "houses.0.versions.0.run") == NULL &&
+	    is(fact(d, "houses.0.versions.0.lake"), "true") &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "2") &&
+	    is(fact(d, "houses.0.versions.1.name"), VWEB) &&
+	    is(fact(d, "houses.0.made"), made) &&
+	    is(fact(d, "houses.0.left"), "2"));
+
+	/*
+	 * FA29: the daemon with a run and no lake (Q-T8): the run's
+	 * version alone, its snapshots counted there, none left
+	 */
+	env.he_lake = NULL;
+	d = facts_of(NULL, 0, hs, nh, NULL);
+	env.he_lake = LAKE;
+	CHECK(is(facts_said(), "") && is(fact(d, "houses.0.versions"),
+	    "[1]") && is(fact(d, "houses.0.versions.0.name"), VWEB) &&
+	    is(fact(d, "houses.0.versions.0.run"), "true") &&
+	    fact(d, "houses.0.versions.0.lake") == NULL &&
+	    is(fact(d, "houses.0.versions.0.snapshots"), "3") &&
+	    is(fact(d, "houses.0.made"), made) &&
+	    fact(d, "houses.0.left") == NULL);
 }
 
 /*
@@ -1274,6 +1430,14 @@ main(void)
 	CHECK(is(slurp("fake.log"), want));
 	CHECK((text = slurp("logs/web.log")) != NULL &&
 	    strstr(text, "# failed: block: ") != NULL);
+	/*
+	 * FA27: what web's jail sees, its house.conf gone, unread: said
+	 * as "house web: why", once, at each read of its facts
+	 */
+	(void) snprintf(want, sizeof (want), "house web: .zfs/snapshot/%s/"
+	    "db/shtetl/house.conf: No such file or directory\n", snap);
+	CHECK(facts_of(NULL, 0, hs, nh, NULL) != NULL &&
+	    is(facts_said(), want));
 
 	/*
 	 * H18: the actor's start, ZFS refusing one house's mount: said
@@ -1297,6 +1461,13 @@ main(void)
 	restart();
 	CHECK(is(settle(), "house app failed\nhouse web active " VWEB "\n"));
 	CHECK(is(cap_text(&sys), "house app: zfake: mount failed as asked\n"));
+	/* FA28: the failed house's facts what status says, nothing read */
+	text = facts_of(NULL, 0, hs, nh, NULL);
+	CHECK(is(facts_said(), "") && is(fact(text, "houses.0.state"),
+	    "failed") && fact(text, "houses.0.versions") == NULL &&
+	    fact(text, "houses.0.jail") == NULL &&
+	    fact(text, "houses.0.sees") == NULL &&
+	    is(fact(text, "houses.1.jail"), "true"));
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	CHECK(is(slurp("fake.log"), want));
@@ -1486,6 +1657,7 @@ main(void)
 
 	test_nest();
 	test_system();
+	test_facts();
 
 	sh_houses_free(hs, nh);
 	(void) close(env.he_kq);
