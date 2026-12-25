@@ -1201,8 +1201,8 @@
     ],
     "provides": "A system whose older version runs is not rolled or restored from under it.",
     "estimated_size": "small",
-    "completed": "testing",
-    "note": "2026-12-25: built (issue-docs/m6-booted-older.md, 2bd27b5): other_booted reads the dataset at / and its shtetl:house; sh_house_roll asks it before a stall is lifted, sh_house_restore after the version's own checks. SY16 passes, and fails on the code before and with the check after the stall is lifted; make check, gate and xcheck pass. Testing: on shtetl-sys, an older s2sys version booted."
+    "completed": "tested",
+    "note": "2026-12-25: built (issue-docs/m6-booted-older.md, 2bd27b5): other_booted reads the dataset at / and its shtetl:house; sh_house_roll asks it before a stall is lifted, sh_house_restore after the version's own checks. SY16 passes, and fails on the code before and with the check after the stall is lifted; make check, gate and xcheck pass. Testing: on shtetl-sys, an older s2sys version booted. 2026-12-25: tested on shtetl-sys at 601fe90: booted on s2sys's first version by bootfs, its second active, the new daemon refused roll and restore, each 's2sys: the host runs 15.1-releng-2026-12-25T06_16_23Z-s2sys', exit 1, the stall kept and nothing made; the machine put back on its image's root."
   },
   "m6-outer-wait": {
     "description": "m6-outer-space's finding 1, as ruled on 2026-12-25: the daemon opens ZFS first, and a refusal of its lock or socket that leaves the lock its own, in outer space, waits outer.wait and reboots as a refused start does (Q-O1). \"already running\" is another daemon's lock and waits for nothing. Verify: make check (OS21 and D5 in check_daemon).",

@@ -44,6 +44,19 @@ host runs the other one.
 On the mac: make check passes all 23 programs, the gate is clean, and
 tools/xcheck-freebsd.sh passes every source.
 
+On shtetl-sys at 601fe90, on 2026-12-25, with m6-vm's s2sys still
+there, stalled by the failing roll, its second version active. bootfs
+was set to its first version, as a choice from the loader's menu
+would, and the machine rebooted onto it. The daemon installed in that
+version, from before this issue, started and left the version booted
+as it was (SY16's start). Then the new build's daemon, run from the
+checkout in its place, refused `shtetl roll s2sys` and `shtetl restore
+s2sys 15.1-releng-2026-12-25T06_16_23Z-s2sys`, each "s2sys: the host
+runs 15.1-releng-2026-12-25T06_16_23Z-s2sys", exit 1. After both,
+s2sys was stalled as before, with its two versions, bootfs as it was,
+no shtetl-outer pool, and nothing in s2sys's log. I stopped that
+daemon, set bootfs back to the image's root, and rebooted onto it.
+
 ## Commits
 
 - baddf82 plan, open questions: the rulings of 2026-12-25
