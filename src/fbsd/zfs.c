@@ -762,6 +762,9 @@ sh_zfs_resumable(struct sh_zfs *z, const char *ds, struct sh_err *e)
  * receiver's errno names the refusal (dmu_recv.c: ENODEV the base not
  * FROM's counterpart, EEXIST the target there, ETXTBSY changed since
  * its newest snapshot), else the sender's (EXDEV: FROM no ancestor).
+ * A sender's EPIPE is a receiver that stopped, and so is its EINTR,
+ * which dmu_send.c gives for a write that failed inside its loop: the
+ * receiver's errno is named then.
  */
 static int
 zz_stream(struct sh_zfs *z, const char *snap, const char *from,
@@ -818,7 +821,7 @@ zz_stream(struct sh_zfs *z, const char *snap, const char *from,
 	else if (rr == ETXTBSY)
 		sh_errf(e, "%.*s: changed since its newest snapshot", (int)n,
 		    to);
-	else if (sr != 0 && sr != EPIPE)
+	else if (sr != 0 && sr != EPIPE && sr != EINTR)
 		sh_errf(e, "%s: %s", snap, strerror(sr));
 	else
 		sh_errf(e, "%s: %s", to, strerror(rr));

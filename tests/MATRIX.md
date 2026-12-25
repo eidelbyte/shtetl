@@ -103,6 +103,7 @@ words. The fake's data is words; the box's are files.
 | Z14 | send | incremental onto a newest snapshot that is no counterpart; onto no filesystem; from no snapshot | "newest snapshot is not FROM's counterpart"; "no such filesystem"; "no such snapshot" |
 | Z14 | send | a clone stream | the target a clone of ORIGIN, its snapshot the source's |
 | Z14 | send | a clone stream onto an origin no counterpart | "not FROM's counterpart" |
+| Z14 | send | whole onto no parent, the stream longer than a pipe holds | the receiver's "TO: No such file or directory", not the sender's broken write, which dmu_send.c gives as EINTR (m6-vm: outer space's refusal said as "Interrupted system call") |
 | Z15 | send cut | an incremental | a receive to resume; the target's newest as before |
 | Z15 | send | while a receive to resume stands | "a receive to resume" |
 | Z15 | resume | an incremental; a whole | the snapshot the source's; nothing left to resume |

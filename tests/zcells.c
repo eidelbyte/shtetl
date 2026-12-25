@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -760,6 +761,9 @@ cells_send(void)
 	refused("Z14", "onto an origin no counterpart: refused",
 	    sh_zfs_send(z, at("c@x1"), at("s@5"), at("v@x1"), at("t@3"),
 	    NULL, 0, &e), "t@3", why);
+	refused("Z14", "a whole onto no parent: the receiver's reason",
+	    sh_zfs_send(z, at("t@5"), NULL, at("q/r@5"), NULL, NULL, 0, &e),
+	    "q/r@5", strerror(ENOENT));
 
 	cell("Z13", "c promoted: s's snapshots to @5 c's, s a clone of c@5",
 	    sh_zfs_promote(z, at("c"), &e) == 0 &&
