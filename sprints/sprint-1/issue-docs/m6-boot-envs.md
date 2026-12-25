@@ -150,11 +150,30 @@ The box makes no system, so the cells of family SY are the mac's. A
 version that boots on its own mountpoint layout, the PROPOSAL of
 section 4, is m6-vm's to show. The issue stays in testing until then.
 
+## Found by m6-vm
+
+The docs did not say what a system's recipe must give the machine,
+which Q-Y4 left to the recipe. m6-vm's third attempt showed the cost:
+s2sys's versions had no pkg, so pkg(7) bootstrapped pkg onto the
+running root at box's pkg roll, and the next roll's replay met that as
+a conflict in pkg's database (issue-docs/m6-vm.md, finding 6). The
+author asked for the section under whichever issue fits. It is in
+docs/configuration.md section 1: the machine's settings, to boot as
+itself, and shtetl, pkg, libucl and zfs_rebase with its picker, to
+run shtetl, with an example recipe that docshow reads as given
+(afeae55). doccheck passes.
+
+m6-vm's third attempt booted s2sys's first version at 03:56Z on
+2026-12-25, its usr/local mounted by rc.d/zfsbe (SY1), which is the
+PROPOSAL of section 4 on a real machine.
+
 ## Commits
 
 - ce60837 sprints: systems as houses, and the notifier's plug-in
 - 50ca6b6 matrix: family SY, systems as houses
 - c36f72a m6-boot-envs: systems as houses, made and rolled with no jail
 - 05c4ed7 make: house.o and daemon.o depend on schema.h
+- afeae55 m6-boot-envs: what a system's recipe gives the machine, in
+  the docs
 - the box's logs, run: 146 ok at c36f72a, and 147 ok and build: 167
   ok at c587109, 0 failed

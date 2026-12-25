@@ -84,10 +84,12 @@
    start, other than the three zz_stream names itself (ENODEV, EEXIST,
    ETXTBSY), is said as the sender's "Interrupted system call". Taking
    the sender's EINTR as its EPIPE would name the receiver's reason.
-   That is a new condition, so it waits for the author's answer. A Z14
-   row would test it: a whole stream longer than a pipe holds, sent
-   onto no parent, refused with the receiver's "No such file or
-   directory", as the fake says already.
+   That is a new condition, so I asked, and the author agreed on
+   2026-12-25. It is built in m6-outer-space (182c5ee), with a Z14 row:
+   a whole stream longer than a pipe holds, sent onto no parent, is
+   refused with the receiver's "No such file or directory", as the fake
+   said already. Over libzfs on shtetl-dev the row failed on the old
+   code (119 ok) and passes on the fix (120 ok).
 5. A failed activation stalls nothing and tells no notifier. Only
    syslog and the house's log say it, and the status says the house is
    active. That is as plan 7.3 rules, where only a roll's failure
@@ -107,9 +109,10 @@
    before its snapshot.
 7. The docs say nothing of what a system's recipe must give the
    machine: shtetl itself (Q-Y4), and with it pkg, libucl and
-   zfs_rebase. Finding 6 is what happens without pkg. A section in
-   docs/configuration.md is owed. I left it for the author, since
-   every line is owed to an issue and none holds it yet.
+   zfs_rebase. Finding 6 is what happens without pkg. The author asked
+   for it under whichever issue fits, and it is in docs/configuration.md
+   section 1 under m6-boot-envs (afeae55), with an example recipe that
+   shtetl reads as given.
 8. The failure's path through outer space was right in every part.
    The daemon in outer space asked the roll, the replay failed, the new
    version was taken away, s2sys was stalled with "replay: exited 1",

@@ -160,8 +160,15 @@ old code, and 119 ok on the fix. make check, make gate and xcheck pass
 on the mac.
 
 The failure was said as the sender's "Interrupted system call", which
-hid the receiver's reason. That is m6-vm's finding 4, and it waits for
-the author.
+hid the receiver's reason. That is m6-vm's finding 4. The author
+agreed to the fix on 2026-12-25: zz_stream now takes a sender's EINTR
+as its EPIPE, a receiver that stopped, since dmu_send.c gives a write
+that failed inside its loop as EINTR, and names the receiver's errno
+(182c5ee). Z14 gains a row, a whole stream onto no parent, refused
+with the receiver's "No such file or directory". On shtetl-dev over
+libzfs, family Z gave 119 ok with that row failing on the old code,
+and 120 ok on the fix. make check, make gate and xcheck pass on the
+mac.
 
 ## Commits
 
@@ -171,3 +178,5 @@ the author.
   cells
 - 3a2e39e m6-outer-space: the system the host runs, through outer space
 - 576d24c m6-outer-space: outer space's pool made with every feature
+- 182c5ee m6-outer-space: a receiver's refusal named, not the sender's
+  EINTR
