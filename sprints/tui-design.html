@@ -518,6 +518,7 @@
 <p>This is the shape I propose, pending the questions below. <code>shtetl-tui</code> is a C program like the rest of shtetl, written against the ncurses of FreeBSD's base system. It asks the daemon over the same socket the shtetl command uses. Every two seconds, and right after each act, it asks for the facts and redraws. Its acts are the requests the shtetl command already sends, so the TUI decides nothing that the command would not. For an update it sends its own terminal with the request, as the command does from a terminal, so the daemon can hand that terminal to the picker.</p>
 
 <h2 id="qs">Questions for you</h2>
+<p><b>Ruled on 2026-12-25.</b> You took every recommendation below. The plan of record is now sprints/sprint-2/implementation-plan.md, which quotes your answers in its section 9. Working out Q-T3 showed that the TUI needs no handshake: it only has to stop touching the terminal when the daemon says the picker has it (section 5 there). One question is still open, Q-T7, on how shtetl repo records a repository, in sprints/sprint-2/open-questions.md.</p>
 <p>Each has my recommendation first, in bold.</p>
 
 <div class="q"><h3>Q-T1: Where does the TUI get its facts?</h3>

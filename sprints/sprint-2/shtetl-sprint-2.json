@@ -1,0 +1,310 @@
+{
+  "_meta": {
+    "project": "shtetl",
+    "sprint": 2,
+    "created": "2026-12-25",
+    "note": "shtetl-tui, the TUI the author asked for on 2026-12-25, as sprints/tui-design.html draws it: three pages (houses, recipes, resources) and a graph toggle, over one structured reply of the daemon, shtetl facts, written and read by libucl. The plan is implementation-plan.md beside this file, the author's words its section 9; open-questions.md holds what waits on the author. Paths are relative to the shtetl repository root. Drive this file with tools/tracker.py --file sprints/sprint-2/shtetl-sprint-2.json.",
+    "planning_docs": [
+      "sprints/sprint-2/implementation-plan.md",
+      "sprints/sprint-2/open-questions.md",
+      "sprints/tui-design.html"
+    ],
+    "coding_guidelines": "CLAUDE.md at repo root",
+    "terminology": "house = a container or a system; version = one dataset of a house, cloned from one foundation version; active = the version a house runs from, its newest complete one and the only one mounted; roll = a foundation's next build, or a house's move onto the next version of its foundation; swap = the one act that makes a house's new version active; stall = a roll that failed, the object rolling no more until a person restarts it; shake = merge a recipe's layers into the shaken recipe, injected read-only into what it built; remote = a named place shtetl reaches, a git repository or the lake; beam = a dataset's copy converging to its owner's; owner = the space where a dataset is written. facts = the daemon's structured reply, shtetl facts; page = one of the TUI's three screens; grid = a page drawn as cells, before curses; badge = a word on a colored block at a row's right; hand-off = the TUI's turn at an attended roll's picker.",
+    "epics": [
+      "facts",
+      "tui",
+      "acts",
+      "box"
+    ],
+    "milestones": {
+      "T1": "the facts and the frame: shtetl facts with what status says, and shtetl-tui showing it on page 1, its pages, keys and terminal handled as the picker handles them",
+      "T2": "page 1 whole: its facts, its acts, and the update with its hand-off to the picker",
+      "T3": "page 2: the recipes and repositories, shtetl repo, and the builder left unplumbed",
+      "T4": "page 3 and the graph toggle on all three pages",
+      "T5": "the box: the TUI on shtetl-dev and shtetl-sys under tmux, an attended roll through the picker among it"
+    },
+    "worklogs": "sprints/sprint-2/issue-docs/<key>.md, written when the code lands. See the Worklogs section of CLAUDE.md."
+  },
+  "_schema": {
+    "purpose": "Field vocabulary for every issue object in this file. Use these exact terms; do not invent synonyms.",
+    "issue_fields": {
+      "description": "required, string. What to build and how to verify it.",
+      "requires": "required, array of issue keys from THIS file. Empty array means no dependency.",
+      "epic": "required, exactly one value from _meta.epics.",
+      "milestone": "required, the milestone this issue must be complete for, from _meta.milestones.",
+      "expected_changed_files": "required, array of paths relative to the repository root.",
+      "provides": "required, string. What the rest of the sprint can rely on once this is tested.",
+      "estimated_size": "required, one of: small | medium | large.",
+      "completed": "required, exactly one value from _schema.status.",
+      "note": "optional, string. Append with tracker.py note; never replace without cause."
+    },
+    "status": {
+      "order": "not-started > code > testing > tested",
+      "not-started": "no code written yet",
+      "code": "implementation written and compiling, not yet exercised",
+      "testing": "being exercised; tests being written or findings being fixed",
+      "tested": "verified working; issue closed"
+    }
+  },
+  "t-facts": {
+    "description": "shtetl facts: the daemon's structured reply (plan 3, Q-T1), one JSON document libucl writes, holding what shtetl status says today: the spaces; each foundation's state, step, stall and newest version; each house's kind, state, step, stall, active version and queue; the beam's state. Its own module, the second that knows libucl. Verify: make check (family FA), against status's lines for the same states.",
+    "requires": [],
+    "epic": "facts",
+    "milestone": "T1",
+    "expected_changed_files": [
+      "src/core/facts.c",
+      "src/core/facts.h",
+      "src/core/daemon.c",
+      "Makefile",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md",
+      "docs/configuration.md"
+    ],
+    "provides": "One request that gives a program every fact status says, read by libucl, never parsed from text.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-frame": {
+    "description": "shtetl-tui itself (plan 1, 2, 6): a program of its own; curses started and ended as zfs_rebase's picker does it, the terminal handed back as found on every way out; the ruled header, the key bar, the band; pages 1 to 3 switched by keys, page 1 drawn from t-facts as name, kind and state badge; the refusal below 80 by 24; resizing; the facts asked every two seconds. Pages are grids from facts, tested on the mac with no terminal. Verify: make check (family TV), and a look in a terminal.",
+    "requires": [
+      "t-facts"
+    ],
+    "epic": "tui",
+    "milestone": "T1",
+    "expected_changed_files": [
+      "src/tui/main.c",
+      "src/tui/grid.c",
+      "src/tui/grid.h",
+      "src/tui/pages.c",
+      "src/tui/pages.h",
+      "src/tui/screen.c",
+      "Makefile",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A TUI that shows the daemon's facts and gives the terminal back as it found it, to which pages and acts are added.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-facts-houses": {
+    "description": "The facts page 1 shows (plan 3): the system the host runs and outer space; whether each container's jail runs; the foundation version each house's active version is on, by its origin; when each version and save was made, by creation; each house's versions and saves on the run and on the lake, and its beam count, every snapshot the lake lacks (Q-T6); each foundation's schedule, its line in /etc/crontab shown as written (Q-T4), CLAUDE.md amended for that text; what each house requires and where its own data is placed; its recipe's layers. Verify: make check (family FA).",
+    "requires": [
+      "t-facts"
+    ],
+    "epic": "facts",
+    "milestone": "T2",
+    "expected_changed_files": [
+      "src/core/facts.c",
+      "src/core/beam.c",
+      "src/core/house.c",
+      "src/core/zfs.h",
+      "tests/zfake.c",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md",
+      "CLAUDE.md",
+      "docs/configuration.md"
+    ],
+    "provides": "Every fact page 1 and its details pane show.",
+    "estimated_size": "large",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-houses": {
+    "description": "Page 1 whole (plan 1, 2): the columns MADE, SCHEDULE, BEAM and STATE, the badges, the beam bar in eighths, the jail and booted marks, the stall's line, the details pane on enter; the acts save, freeze, restore and activate, each asked in the key bar first and its reply shown there. Verify: make check (families TV and TA).",
+    "requires": [
+      "t-frame",
+      "t-facts-houses"
+    ],
+    "epic": "tui",
+    "milestone": "T2",
+    "expected_changed_files": [
+      "src/tui/pages.c",
+      "src/tui/acts.c",
+      "src/tui/acts.h",
+      "src/tui/main.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "Page 1 as the design draws it, and every act of a house but the update.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-handoff": {
+    "description": "The update and its hand-off (plan 5, Q-T3): the daemon sends, on an attended roll's connection, a record as each step begins and a record when the step begun runs on the person's terminal, which the shtetl command ignores; u asks first, then sends roll H with the TUI's terminal, draws the steps live, touches nothing while the picker has the terminal, and repaints whole at the next record; the warning before a roll through outer space. Verify: make check (families HO and TA); the picker on the box in t-box.",
+    "requires": [
+      "t-houses"
+    ],
+    "epic": "acts",
+    "milestone": "T2",
+    "expected_changed_files": [
+      "src/core/wire.h",
+      "src/core/job.c",
+      "src/core/job.h",
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/core/daemon.c",
+      "src/tui/acts.c",
+      "tests/check_daemon.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "An update from the TUI that passes the terminal to zfs_rebase and back.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-facts-recipes": {
+    "description": "The facts page 2 shows (plan 3): the repositories, each with its remote and whether it is cloned; every recipe, its kind and where it is found; what is made from each, the houses by their recipe and the foundations by theirs. Verify: make check (family FA).",
+    "requires": [
+      "t-facts"
+    ],
+    "epic": "facts",
+    "milestone": "T3",
+    "expected_changed_files": [
+      "src/core/facts.c",
+      "src/core/site.c",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "Every fact page 2 shows.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-repo": {
+    "description": "shtetl repo NAME REMOTE (plan 4, Q-T5): the repository recorded as Q-T7 rules and cloned at once; refused as the shtetl command's acts are. Waits on Q-T7. Verify: make check (family RP).",
+    "requires": [
+      "t-facts-recipes"
+    ],
+    "epic": "acts",
+    "milestone": "T3",
+    "expected_changed_files": [
+      "src/core/daemon.c",
+      "src/core/site.c",
+      "docs/configuration.md",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A repository added from a command, and so from the TUI.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-recipes": {
+    "description": "Page 2 (plan 1, 2): the repositories, the field to paste a new one, which sends shtetl repo; every recipe with what is made from it and its state, AVAILABLE where nothing is; enter shows shtetl show RECIPE's text as it is; c creates a house from a recipe, with its foundation picked. Verify: make check (families TV and TA).",
+    "requires": [
+      "t-houses",
+      "t-facts-recipes",
+      "t-repo"
+    ],
+    "epic": "tui",
+    "milestone": "T3",
+    "expected_changed_files": [
+      "src/tui/pages.c",
+      "src/tui/acts.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "Page 2 as the design draws it.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-builder": {
+    "description": "b on page 2 opens the recipe builder's screen, which says it is not plumbed and goes back on any key (plan 1). Verify: make check (family TV).",
+    "requires": [
+      "t-recipes"
+    ],
+    "epic": "tui",
+    "milestone": "T3",
+    "expected_changed_files": [
+      "src/tui/pages.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "A place for the builder when it is designed.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-facts-resources": {
+    "description": "The facts page 3 shows (plan 3): each pool's health, size, allocated and free space, and its disks from the pool's config; the pool each space lives on; each dataset of the spaces with its used, available and referenced sizes, its owner house, its mountpoint, and the houses that see it. Verify: make check (family FA).",
+    "requires": [
+      "t-facts"
+    ],
+    "epic": "facts",
+    "milestone": "T4",
+    "expected_changed_files": [
+      "src/core/facts.c",
+      "src/core/zfs.h",
+      "src/fbsd/zfs.c",
+      "tests/zfake.c",
+      "tests/check_daemon.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "Every fact page 3 shows.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-resources": {
+    "description": "Page 3 (plan 1, 2): the pools with their bars, FULL above 80 percent, and disks; the spaces; the datasets with sizes, owners and borrowers. Verify: make check (family TV).",
+    "requires": [
+      "t-frame",
+      "t-facts-resources"
+    ],
+    "epic": "tui",
+    "milestone": "T4",
+    "expected_changed_files": [
+      "src/tui/pages.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "Page 3 as the design draws it.",
+    "estimated_size": "small",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-graph": {
+    "description": "g on every page (plan 1): page 1's houses hanging from their foundations, an arrow from each owner through its dataset to each house that requires it; page 2's recipes with their layers, nearest last; page 3's pools, spaces and datasets and who mounts each. The toggle holds across pages. Verify: make check (family TV).",
+    "requires": [
+      "t-houses",
+      "t-recipes",
+      "t-resources"
+    ],
+    "epic": "tui",
+    "milestone": "T4",
+    "expected_changed_files": [
+      "src/tui/graph.c",
+      "src/tui/pages.c",
+      "tests/check_tui.c",
+      "tests/MATRIX.md"
+    ],
+    "provides": "The dependency graphs the author asked for on every page.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  },
+  "t-box": {
+    "description": "The TUI on the box (plan 7): on shtetl-dev and shtetl-sys under tmux, keys sent and panes read; each page against the machine's state; an act of each kind; an attended roll with a conflict through the picker and back; the terminal's modes the same after every way out, q, a signal, the daemon gone. Verify: the run's pushed log.",
+    "requires": [
+      "t-handoff",
+      "t-graph",
+      "t-builder"
+    ],
+    "epic": "box",
+    "milestone": "T5",
+    "expected_changed_files": [
+      "tests/box/tui.sh",
+      "tests/MATRIX.md"
+    ],
+    "provides": "The TUI verified where it runs.",
+    "estimated_size": "medium",
+    "completed": "not-started",
+    "note": ""
+  }
+}

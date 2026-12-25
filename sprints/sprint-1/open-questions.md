@@ -11,6 +11,6 @@ Q-R3 (2026-11-29), Q-R4 (2026-12-22), Q-N1, Q-L1, Q-N2, Q-N3 and Q-S1
 q-r4-www.html, beside this file, draws Q-R4 and the design that its
 ruling chose.
 
-The TUI the author asked for on 2026-12-25 is the next work, past
-this sprint. Its six questions, Q-T1 to Q-T6, are open, and
-sprints/tui-design.html asks them.
+The TUI the author asked for on 2026-12-25 is sprint 2's work. Its
+questions Q-T1 to Q-T6 were ruled the same day, and what waits on the
+author now is in sprints/sprint-2/open-questions.md.

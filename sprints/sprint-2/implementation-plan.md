@@ -1,0 +1,199 @@
+# Sprint 2: shtetl-tui
+
+Sprint 1 built shtetl itself, and every one of its issues is tested
+(sprints/sprint-1). Sprint 2 builds the TUI the author asked for on
+2026-12-25, as sprints/tui-design.html draws it. That page is the
+picture; this file is the plan of record, and section 9 holds the
+author's words.
+
+## 1. What the TUI is
+
+shtetl-tui is a program of its own, installed beside shtetl, as
+zfs_rebase-picker sits beside zfs_rebase (Q-T2). Like the shtetl
+command, it decides nothing: it asks the daemon over the same socket,
+and every act it offers is a request the shtetl command can send.
+
+It has three pages, and a toggle that turns each into a graph.
+
+1. Houses. Each foundation is a row, with the containers and systems
+   built on it below it. Each row says when its active version was
+   made, how it is updated, how far the lake is behind, and its state
+   as badges. Enter opens a house's details. The acts are update,
+   save, freeze, restore and activate.
+2. Recipes. The recipe repositories, each with whether it is cloned,
+   and a field to add one; then every recipe, with what is made from
+   it. Enter shows the merged recipe; c creates a house from one; b
+   opens the recipe builder, which is not plumbed.
+3. Resources. The pools, with their health, how full they are and
+   their disks; the four spaces and their pools; the datasets, with
+   their sizes, their owner, and the houses that see them.
+
+g turns the page into a graph of what depends on what, and holds
+across pages.
+
+## 2. The look
+
+The TUI takes the ways of zfs_rebase's picker, so that an update
+passing from one to the other feels like one tool: the terminal's own
+colors and background, a ruled box at the top, the keys in a reversed
+bar on the last line, yes-or-no questions asked in that bar, the
+selected row a band of bright black, the alternate screen, and a
+refusal below 80 columns by 24 lines.
+
+Each house and foundation carries badges at the right end of its
+row: black text on a colored block, always a word, so color is never
+the only sign. CURRENT is green, UPDATE n blue, BUILDING and ROLLING
+cyan with the step, SAVING yellow, WAITING and HELD slate, FROZEN
+white, STALLED and FAILED red, BOOTED and OUTER SPACE magenta, and
+AVAILABLE, on page 2, dark. The beam bar fills in blue in eighths of a
+cell; a pool's or a dataset's bar turns yellow above 80 percent and
+gains a FULL badge. The bars and trees use UTF-8 block and line
+characters, and # and . with ASCII lines on a terminal without UTF-8.
+The source stays ASCII: those characters are written as escapes.
+
+CLAUDE.md's rule holds: a TUI hands the terminal back as it found it
+on every way out.
+
+## 3. The facts (Q-T1)
+
+The TUI never reads printed text. One request, `shtetl facts`,
+returns everything the pages show as one document, which libucl
+writes as JSON and the TUI reads with libucl. A person may run it
+too. The daemon holds most of these facts already; the rest are read
+where they live, each from its binary source:
+
+| fact | source |
+|------|--------|
+| spaces, foundations, houses, states, steps, stalls, queues, the beam | the daemon, as status says them |
+| the system the host runs, outer space | sh_host_root and the record on / |
+| whether a container's jail runs | the daemon, which started it |
+| the foundation version a house's active version is on | its origin |
+| when a version or a save was made | creation |
+| a house's beam count (Q-T6) | the snapshots of the house the run holds and the lake lacks |
+| a foundation's schedule (Q-T4) | its line in /etc/crontab |
+| the repositories, and whether each is cloned | the site's settings, and zconfig |
+| every recipe, and what is made from it | zconfig, and shtetl:house and the foundations |
+| pools, their health, disks and sizes | the pools' config and properties |
+| datasets, their sizes, owners and borrowers | properties, and each version's shaken recipe (requires, in) |
+
+The schedule is the one new text that shtetl reads. CLAUDE.md names
+the shaken recipe and zfs_rebase's resolution as the only texts
+parsed; the author's Q-T4 adds the schedule's line, read as cron
+reads it, in the place docs/configuration.md tells the person to
+write it: /etc/crontab, a line whose command is `shtetl roll F
+--scheduled`. Its schedule is shown as written, the five fields or an
+@ word, and nothing is computed from it. Its issue amends CLAUDE.md.
+
+A house's beam count is every snapshot of it the lake lacks,
+versions and saves both, since each is a unit the beam resolves
+(Q-T6). The status line's count stays the beam's versions left.
+
+## 4. The acts
+
+Save, freeze, restore, activate, create, pkg and roll are the
+requests the shtetl command sends, with the same words, and their
+replies are shown in the key bar. Adding a repository is a new verb,
+`shtetl repo NAME REMOTE`, which writes the setting and clones the
+repository at once (Q-T5); how it writes next to the person's own
+text is open question Q-T7.
+
+## 5. The update and the hand-off (Q-T3)
+
+u on a house with an UPDATE badge asks first in the key bar, then
+sends `roll H` with the TUI's terminal, as the shtetl command does
+from a terminal: an attended roll. Today its reply is held until the
+roll ends. The daemon will also send, on that connection, a record as
+each step of the roll begins, with the step's name, and a record when
+the step just begun runs on the person's terminal: the picker. The
+shtetl command ignores both.
+
+The TUI draws the roll's steps live from those records. When the
+terminal's record comes, it stops touching the terminal at once: it
+reads only the socket, draws nothing, and reads no key, so the picker
+has the terminal alone. The picker saves the modes it finds and puts
+them back as it ends, so the TUI need not let go of curses first,
+which no record could make safe: a record sent as the picker starts
+races it. At the next record, a step or the reply, the TUI takes the
+screen back and repaints it whole.
+
+A roll of the system the host runs goes through outer space, and the
+machine reboots twice. The TUI warns first: the session ends at the
+reroot, and nobody is there to answer a conflict, so a conflict
+stalls that roll. A host that runs an older version of the system,
+booted by hand, has its roll refused (SY16).
+
+## 6. How it is built
+
+shtetl-tui is C, in kernel style, against the ncurses of FreeBSD's
+base system, which the mac's SDK also has. Every two seconds, and
+right after each act, it asks for the facts and redraws.
+
+Its pages are drawn in two layers. A page is a pure function from the
+facts to a grid of cells, each a character and an attribute; the
+curses layer copies a grid to the screen and reads keys. The mac
+tests the pages through their grids, from facts documents, with no
+terminal; the box tests the program in a terminal under tmux, by keys
+sent and panes read.
+
+## 7. Testing
+
+Matrix-first, as in sprint 1, in tests/MATRIX.md, with new families:
+
+- FA: `shtetl facts`, each fact against the state that makes it.
+- TV: the TUI's views, each page's grid against the facts that make
+  it.
+- TA: the TUI's acts, each key's request and what the bar says of
+  the reply.
+- HO: the hand-off, the records of an attended roll and the TUI's
+  turns at the picker.
+- RP: `shtetl repo`.
+
+The box run, t-box, runs the TUI on shtetl-dev and shtetl-sys under
+tmux, and an attended roll with a conflict through the picker.
+
+## 8. Issues and milestones
+
+The page proposed one large t-facts. It is split by page instead, so
+that each page's issue brings the facts it shows, and nothing is
+built before a page reads it:
+
+| milestone | issues |
+|-----------|--------|
+| T1, the facts and the frame | t-facts, t-frame |
+| T2, page 1 whole | t-facts-houses, t-houses, t-handoff |
+| T3, page 2 | t-facts-recipes, t-repo, t-recipes, t-builder |
+| T4, page 3 and the graph | t-facts-resources, t-resources, t-graph |
+| T5, the box | t-box |
+
+## 9. The author's words
+
+### 2026-12-25 (Q-T1 to Q-T6)
+
+Asked six questions on the design page, each with a recommendation,
+the author answered:
+
+    Q-T1: a is correct
+    Q-T2: a again
+    Q-T3: I don't fully understand the ramifications of this, so I'm
+    ok deferring to you, with b
+    Q-T4: a is correct. simple is good
+    Q-T5: a, yes. TUI can edit the config.
+    Q-T6: a, yes. each resolvable unit. thus, a snapshot.
+
+So the TUI reads one structured reply from the daemon, written and
+read by libucl (Q-T1); it is a program of its own, shtetl-tui (Q-T2);
+the daemon tells it when the picker has the terminal, and it shows the
+roll's steps live (Q-T3, section 5); a schedule is shown as its cron
+fields are written (Q-T4); the TUI adds a repository through a new
+verb that writes the setting and clones it at once (Q-T5); and a
+house's beam bar counts every snapshot the lake lacks (Q-T6).
+
+Of the original request, the same day:
+
+    I'm thinking the aesthetic is like inverted color badges eg like
+    blue background black text badge for updateable, green for
+    updated, red for stalled, etc to the right of all houses. Blue
+    filling int block drawing chars for beam coherence, yellow badge
+    for saving... you can dream up a good idea. Maybe make a design
+    webpage to go through first before you code up a TUI frontend to
+    shtetl
