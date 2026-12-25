@@ -178,7 +178,7 @@
 <li>A revert checks the containers that see its nested views by their active recipes. A container that is rolling onto a new recipe that newly sees such a view is not counted (m5-nest, finding 1). The recommendation is to leave it unbuilt, since it needs two actions by a person within the same few seconds.</li>
 <li>An old foundation.conf that still gives <code>datasets</code> is refused now, since the key became <code>root</code> (m5-syntax, finding 1). A foundation version made before the change has to be rolled anew before a container is made on it.</li>
 <li>Cell W22, the daemon stopped at one exact point of a roll, is tested over the fake but not on the box, because nothing outside the daemon can stop it there. It needs a fault point.</li>
-<li>zfs_rebase lost a stop that arrived before its conflict picker opened. It is now filed in the zfs_rebase project as lost-stop and fixed on the tool's branch lost-stop, which waits for you to merge it.</li>
+<li>zfs_rebase lost a stop that arrived before its conflict picker opened. It is now filed in the zfs_rebase project as lost-stop and fixed on the tool's branch lost-stop, which you merged into the tool's main on 2026-12-25. shtetl-dev still runs the tool from before the fix.</li>
 <li>pw(8) writes <code>/var/log/userlog</code>, so a foundation and a container that both run pw conflict on that file at every roll. You ruled that this can be thought about later.</li>
 </ul>
 <h2 id="left">How the sprint ended</h2>
