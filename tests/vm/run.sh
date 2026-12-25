@@ -108,7 +108,9 @@ answering() {
 # KIND NAME's status line, once it neither waits nor works.
 settled() {	# KIND NAME
 	while :; do
-		_l=$("$SH" status 2>&1 | grep "^$1 $2 ")
+		# its state, not a version it has queued
+		_l=$("$SH" status 2>&1 | grep "^$1 $2 " |
+		    grep -v "^$1 $2 queued ")
 		case $_l in
 		"$1 $2 idle "*|"$1 $2 active "*|"$1 $2 stalled "*|\
 		"$1 $2 failed")

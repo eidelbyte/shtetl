@@ -122,6 +122,13 @@
    roll that failed, it would have passed the boot and asked the next
    roll. It now ends where the active version is not the new one
    (df97886).
+10. The fourth attempt's one failure was the run's own. After the
+    failing roll, the status gives s2sys two lines, its stall and the
+    version it has queued, box's next one, and run.sh's settled took
+    both, so OS8's check read two lines where it wanted one. The stall
+    line was right, s2vm-fail's, as the failure's own words show.
+    settled now takes the house's state and leaves its queued line
+    out.
 
 ## Verification
 
@@ -142,4 +149,21 @@ The run is under way. The attempts' logs are kept on shtetl-sys in
    Stage 2's roll stalled in outer space (finding 6), and the machine
    came back up on the first version. I did not run stage 3, so the
    log has no count of its own.
-4. At df97886: under way.
+4. 2026-12-25 04:19Z, at df97886: all five stages ran, 49 ok and 1
+   failed, in tests/vm/results/20261225T041941Z.log. box was built in
+   54 minutes, and stages 2 to 5 took six minutes together.
+   - The activation went through outer space and the machine came up
+     on s2sys's first version at 05:14Z.
+   - Stage 2's roll went through outer space, its replay clean, and
+     the machine came up on the second version at 05:16Z, made on
+     box's next version, with the marker carried over and the
+     outerspace snapshot pruned from both spaces (OS1, OS11, OS14,
+     OS19, SY12).
+   - Stage 3's roll, with a piece that fails, stalled s2sys in outer
+     space, took the new version away, told the notifier, and the
+     machine came back up on the second version at 05:18Z (OS8).
+   - Stage 5 found the machine back on the image's root and s2sys's
+     versions unmounted (OS12, SY5).
+   The one failure was OS8's check of the stall line, the run's own
+   fault (finding 10).
+5. At the fix of finding 10: under way, from stage 1.
