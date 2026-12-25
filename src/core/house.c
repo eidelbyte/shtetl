@@ -43,6 +43,7 @@
 #include "core/cascade.h"
 #include "core/commands.h"
 #include "core/err.h"
+#include "core/host.h"
 #include "core/house.h"
 #include "core/jail.h"
 #include "core/job.h"
@@ -451,6 +452,30 @@ booted(struct sh_zfs *z, const char *root, struct sh_err *e)
 	if ((r = sh_zfs_mounted(z, root, at, sizeof (at), e)) == 1)
 		r = strcmp(at, "/") == 0;
 	return (r);
+}
+
+/*
+ * Whether the host runs a version of the system H other than its
+ * active one, booted by hand from the loader's menu: said to E, 1; 0;
+ * -1. H's roll or restore would take its active version while the
+ * host runs the other, so both are refused (SY16, ruled 2026-12-25).
+ */
+static int
+other_booted(const struct sh_house *h, struct sh_err *e)
+{
+	char root[1024], v[256];
+	int r;
+
+	if ((r = sh_host_root(root, sizeof (root), e)) != 0 ||
+	    strcmp(root, h->h_active) == 0 ||
+	    (r = sh_zfs_user(h->h_env->he_z, root, "shtetl:house", v,
+	    sizeof (v), e)) != 0)
+		return (r < 0 ? -1 : 0);
+	if (strcmp(v, h->h_name) != 0)
+		return (0);
+	sh_errf(e, "%s: the host runs %s", h->h_name,
+	    strrchr(root, '/') + 1);
+	return (1);
 }
 
 /*
@@ -3324,7 +3349,8 @@ sh_house_roll(struct sh_house ***hp, size_t *np, struct sh_house *h,
 {
 	int rc;
 
-	if (busy(h, e) != 0)
+	if (busy(h, e) != 0 ||
+	    (h->h_kind == SH_SYSTEM && other_booted(h, e) != 0))
 		return (-1);
 	/* any stall lifted first, a freeze among them (plan 7.4) */
 	if (h->h_stall != NULL) {
@@ -3791,6 +3817,8 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 		free(new);
 		return (r < 0 ? -1 : enter(h, SH_H_RESTORING, "restore", vn,
 		    e));
+	} else if (h->h_kind == SH_SYSTEM && other_booted(h, e) != 0) {
+		r = -1;
 	} else if ((r = house_log(h, "a", e)) == 0 &&
 	    (r = sh_zfs_set(env->he_z, h->h_active, "shtetl:making", new,
 	    e)) != 0) {

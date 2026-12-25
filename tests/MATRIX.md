@@ -1657,7 +1657,7 @@ one. A system's own data waits (plan 7.1): the schema gives `data` and
 | SY13 | shtetl restore S V, the host not running S | as a container's restore, with no jail stopped or started; S's versions unmounted at its end; its own data's line trimmed back to V's (Y17); the lake's copy read at lake/systems/V | tests/check_hroll.c; the lake's path, tests/check_daemon.c |
 | SY14 | a container's create, its owed views, and its restore's nested check, a system among the houses | the system's house.conf not read: it sees no house's data; nothing said of it | tests/check_house.c, tests/check_hroll.c |
 | SY15 | shtetl pkg S | no package upgraded and nothing snapshotted: its step refused, "house S: packages: ...", said once; a system's packages wait (sprints/future-work.md) | tests/check_house.c |
-| SY16 | an older version of S booted by hand from the loader's menu, its active one not | the start leaves the booted one as it is; S's acts take its active version, as of a system the host does not run | finding (issue-docs/m6-boot-envs.md) |
+| SY16 | an older version of S booted by hand from the loader's menu, its active one not | the start leaves the booted one as it is; S's roll and restore refused, "S: the host runs V", before anything is done, a freeze kept (ruled 2026-12-25) | tests/check_hroll.c |
 | SY17 | the usage | create, freeze, pkg, restore, roll and save name a HOUSE | tests/check_daemon.c (D-cells' usage) |
 | SY18 | the daemon's start, a system first by name among the houses | its start, which runs no program, ends at once and asks the houses idle; a house not yet given its version is starting from the moment it is found, so none is asked to roll | tests/check_daemon.c |
 

@@ -1677,6 +1677,32 @@ test_outer(void)
 	CHECK(sh_house_activate(house("box"), &c.c_err) == -1 &&
 	    is(cap_text(&c), "box: booted\n"));
 	(void) unsetenv("FAKE_ROOT");
+
+	/*
+	 * SY16: an older version of box booted by hand, its active one
+	 * not: its roll and its restore refused, nothing done, box's
+	 * freeze kept (ruled 2026-12-25)
+	 */
+	box_made();
+	next();
+	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
+	CHECK(box_roll() == 0);
+	CHECK(is(settle(), "house box active 15.1-releng-U-box\n"));
+	if (!there(LS "/15.1-releng-T-box"))
+		CHECK(sh_zfs_create(z, LS "/15.1-releng-T-box", &h, 1,
+		    &c.c_err) == 0);
+	zfake_boot(BOLD);
+	CHECK(setenv("FAKE_ROOT", BOLD, 1) == 0);
+	CHECK(sh_house_freeze(house("box"), &c.c_err) == 0);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(box_roll() == -1 &&
+	    is(cap_text(&c), "box: the host runs 15.1-releng-T-box\n"));
+	CHECK(box_restore("15.1-releng-T-box") == -1 &&
+	    is(cap_text(&c), "box: the host runs 15.1-releng-T-box\n"));
+	CHECK(is(status(), "house box stalled frozen\n") &&
+	    slurp("fake.log") == NULL && !there("shtetl-outer") &&
+	    marker(BNEW) == NULL);
+	(void) unsetenv("FAKE_ROOT");
 }
 
 int

@@ -606,6 +606,11 @@ only the person's `shtetl roll S` does (Q-Y1). The system the host
 runs, its active version mounted at `/`, is never mounted or
 unmounted by shtetl, and its roll and its restore are refused, `S:
 booted`, until m6-outer-space builds the stop through outer space.
+Where the host runs another of S's versions, booted by hand from the
+loader's menu, S's roll and restore are refused, `S: the host runs
+V`, before anything is done, since either would take S's active
+version while the host runs the other (SY16, m6-booted-older; ruled
+2026-12-25).
 `shtetl pkg S` is refused at its packages step, the version not being
 mounted, since a system's packages wait (sprints/future-work.md).
 
