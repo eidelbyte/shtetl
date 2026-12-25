@@ -9,12 +9,13 @@
 #include "tui/tui.h"
 
 void
-tv_grid_init(struct tv_grid *g, int w, int h)
+tv_grid_init(struct tv_grid *g, int w, int h, int ascii)
 {
 	int i;
 
 	g->g_w = w;
 	g->g_h = h;
+	g->g_ascii = ascii;
 	g->g_c = sh_calloc((size_t)w * (size_t)h, sizeof (*g->g_c));
 	for (i = 0; i < w * h; i++)
 		g->g_c[i].c_ch = ' ';
@@ -38,6 +39,21 @@ tv_put(struct tv_grid *g, int row, int col, int at, const char *s)
 		c->c_at = (unsigned char)at;
 	}
 	return (col);
+}
+
+void
+tv_putc(struct tv_grid *g, int row, int col, int at, uint32_t ch)
+{
+	struct tv_cell *c;
+
+	if (col >= g->g_w)
+		return;
+	if (g->g_ascii)
+		ch = ch == TV_CH_EIGHTHS(8) ? '#' : ch == TV_CH_TEE ? '|' :
+		    ch == TV_CH_ELBOW ? '`' : ch == TV_CH_DIAMOND ? '*' : '.';
+	c = &g->g_c[row * g->g_w + col];
+	c->c_ch = ch;
+	c->c_at = (unsigned char)at;
 }
 
 void
@@ -66,8 +82,16 @@ tv_grid_text(const struct tv_grid *g)
 		c = &g->g_c[r * g->g_w];
 		for (end = g->g_w; end > 0 && c[end - 1].c_ch == ' '; end--)
 			;
-		for (i = 0; i < end; i++)
-			(void) fputc((int)c[i].c_ch, f);
+		/* ASCII, and the blocks and lines, U+2500 on: 3 bytes */
+		for (i = 0; i < end; i++) {
+			if (c[i].c_ch < 0x80) {
+				(void) fputc((int)c[i].c_ch, f);
+				continue;
+			}
+			(void) fputc(0xe0 | (int)(c[i].c_ch >> 12), f);
+			(void) fputc(0x80 | (int)((c[i].c_ch >> 6) & 0x3f), f);
+			(void) fputc(0x80 | (int)(c[i].c_ch & 0x3f), f);
+		}
 		(void) fputc('\n', f);
 	}
 	(void) fclose(f);

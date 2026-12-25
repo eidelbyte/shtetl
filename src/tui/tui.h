@@ -13,23 +13,61 @@
 
 /*
  * A foundation, a house and the beam, as shtetl facts says them, each
- * field "" where it says none. Zeroed, the facts are none: what the TUI
- * shows before the daemon first answers.
+ * string "" where it says none, each number and flag 0. Zeroed, the
+ * facts are none: what the TUI shows before the daemon first answers.
  */
 struct tv_found {
 	char	*f_name;
 	char	*f_state;
 	char	*f_step;
+	char	*f_version;
+	char	*f_stall;
+	int64_t	f_made;		/* its newest version's creation */
+	char	**f_sched;	/* its schedules, as written */
+	size_t	f_nsched;
+};
+
+/* A version of a house, as the spaces keep it. */
+struct tv_ver {
+	char	*vr_name;
+	int64_t	vr_made;
+	int64_t	vr_snaps;
+	int	vr_run;
+	int	vr_lake;
+};
+
+/* A dataset a house's jail sees. */
+struct tv_seen {
+	char	*se_house;
+	char	*se_data;
+	char	*se_at;
+	char	*se_in;
+	int	se_ro;
 };
 
 struct tv_house {
-	char	*h_name;
-	char	*h_kind;
-	char	*h_state;
-	char	*h_step;
-	char	*h_stall;
-	char	*h_by;
-	size_t	h_nqueued;
+	char		*h_name;
+	char		*h_kind;
+	char		*h_state;
+	char		*h_step;
+	char		*h_stall;
+	char		*h_by;
+	char		*h_version;
+	char		*h_foundation;	/* what its version is a clone of */
+	char		*h_on;
+	char		*h_booted;	/* the version of it the host runs */
+	char		**h_queued;
+	size_t		h_nqueued;
+	int		h_frozen;
+	int		h_jail;
+	int64_t		h_made;
+	int64_t		h_left;		/* snapshots the lake lacks */
+	struct tv_ver	*h_ver;
+	size_t		h_nver;
+	struct tv_seen	*h_sees;
+	size_t		h_nsees;
+	char		**h_layers;
+	size_t		h_nlayers;
 };
 
 struct tv_facts {
@@ -38,6 +76,7 @@ struct tv_facts {
 	struct tv_house	*t_house;
 	size_t		t_nhouse;
 	char		t_beam[16];	/* its state: "", no beam */
+	int		t_outer;	/* the host in outer space */
 };
 
 /*
@@ -58,6 +97,11 @@ enum tv_at {
 	TV_A_YELLOW,
 	TV_A_SLATE,
 	TV_A_RED,
+	TV_A_WHITE,
+	TV_A_MAGENTA,
+	TV_A_FG_GREEN,		/* the marks and the bar: the color on */
+	TV_A_FG_MAGENTA,	/* the terminal's own background */
+	TV_A_FG_BLUE,
 	TV_A_N
 };
 
@@ -71,10 +115,24 @@ struct tv_cell {
 struct tv_grid {
 	int		g_w;
 	int		g_h;
+	int		g_ascii;	/* the terminal has no UTF-8 */
 	struct tv_cell	*g_c;
 };
 
-void tv_grid_init(struct tv_grid *g, int w, int h);
+/*
+ * The characters beyond ASCII the pages draw (plan 2), as code points,
+ * so that the source stays ASCII; on a terminal without UTF-8 the grid
+ * draws them as ASCII: #, a cell of the bar full; ., a part of one or
+ * none; |, `, *.
+ */
+#define	TV_CH_TEE	0x251c		/* a house on its foundation */
+#define	TV_CH_ELBOW	0x2514		/* the last house on it */
+#define	TV_CH_EIGHTHS(k) (0x2590 - (k))	/* K eighths of a cell, 1 to 8 */
+#define	TV_CH_SHADE	0x2591		/* a cell of the bar empty */
+#define	TV_CH_DIAMOND	0x25c6		/* a mark */
+
+/* G, W by H, every cell a blank; ASCII where the terminal has no UTF-8. */
+void tv_grid_init(struct tv_grid *g, int w, int h, int ascii);
 void tv_grid_free(struct tv_grid *g);
 /*
  * S at ROW and COL in AT, cut at the edge, each byte that is not
@@ -82,27 +140,37 @@ void tv_grid_free(struct tv_grid *g);
  * the terminal as a control: the column after.
  */
 int tv_put(struct tv_grid *g, int row, int col, int at, const char *s);
+/* CH, a TV_CH_ character, at ROW and COL in AT, where there is the column. */
+void tv_putc(struct tv_grid *g, int row, int col, int at, uint32_t ch);
 /* Every cell of ROW in TV_A_TEXT given AT instead. */
 void tv_row_at(struct tv_grid *g, int row, int at);
 /*
- * G's text, a line for each row, its trailing blanks left out:
- * allocated, the caller's.
+ * G's text in UTF-8, a line for each row, its trailing blanks left
+ * out: allocated, the caller's.
  */
 char *tv_grid_text(const struct tv_grid *g);
 
 /* The pages, and the keys the TUI answers beside ASCII. */
 enum tv_page { TV_P_HOUSES, TV_P_RECIPES, TV_P_RESOURCES };
-enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_NONE };
+enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_ENTER, TV_K_ESC, TV_K_NONE };
 
 /* The TUI's state. */
 struct tv {
 	struct tv_facts	v_f;
 	int		v_up;		/* the daemon answered the last ask */
 	const char	*v_host;	/* the machine's name */
+	int64_t		v_now;		/* the time ages are told from */
 	enum tv_page	v_page;
-	size_t		v_sel;		/* the band's row on page 1 */
-	size_t		v_top;		/* the first of them shown */
-	char		v_bar[256];	/* said in the key bar, or "" */
+	size_t		v_sel;		/* the band's foundation or house */
+	size_t		v_top;		/* page 1's first line shown */
+	int		v_detail;	/* the details pane open */
+	size_t		v_vsel;		/* the version chosen in it */
+	char		v_bar[256];	/* what the facts' reply said, or "" */
+	char		v_said[256];	/* what an act's reply said, or "" */
+	char		v_ask[512];	/* the question in the key bar, or "" */
+	char		v_req[3][256];	/* the request asked, then sent */
+	int		v_nreq;		/* its words, 0 for none */
+	int		v_go;		/* answered yes: main sends it */
 };
 
 /*
@@ -115,8 +183,19 @@ struct tv {
 void tv_reply(struct tv *v, const char *out, const char *err);
 /* V drawn into G, its size the terminal's. */
 void tv_draw(struct tv *v, struct tv_grid *g);
-/* KEY, one the person pressed, answered: 1 where the TUI quits. */
+/*
+ * KEY, one the person pressed, answered: 1 where the TUI quits. An act
+ * is asked in the key bar first; y answers it, and V_GO says to send
+ * V_REQ, as the shtetl command would; any other key lets it go.
+ */
 int tv_key(struct tv *v, int key);
+/*
+ * The reply to V's request taken: its exit status RC, and what it sent
+ * on standard output and on standard error; said in the key bar until
+ * the next key: the first line it sent, or that it was done or
+ * refused where it sent none.
+ */
+void tv_done(struct tv *v, int rc, const char *out, const char *err);
 
 /* The floor: a terminal smaller than this is refused (as the picker). */
 #define	TV_MIN_W	80

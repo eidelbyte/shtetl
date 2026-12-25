@@ -21,13 +21,20 @@
  * - SIGWINCH is ncurses' own, which getch answers with KEY_RESIZE.
  * - Nothing is written to standard output or error while curses is
  *   up: the caller says what it has to say after tv_screen_end.
+ * - The cells are written as wide characters, in the person's locale;
+ *   where it is not UTF-8 the grid has drawn them as ASCII.
  */
+
+/* curses' wide-character calls, which X/Open's extended curses names */
+#define	_XOPEN_SOURCE_EXTENDED	1
 
 #include <sys/types.h>
 #include <sys/ioctl.h>
 
 #include <curses.h>
 #include <errno.h>
+#include <langinfo.h>
+#include <locale.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -36,6 +43,7 @@
 #include <term.h>
 #include <termios.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #include "tui/screen.h"
 
@@ -82,9 +90,10 @@ atend(void)
 
 /*
  * The badges' pairs, black on each color, numbered by their at; the
- * band's, the terminal's own text on color 8, its bright black, where
- * there is one. -1 is the terminal's own color, which keeps the TUI in
- * the person's scheme; a curses without it gets white.
+ * marks' and the bar's, the color on the terminal's own background;
+ * the band's, the terminal's own text on color 8, its bright black,
+ * where there is one. -1 is the terminal's own color, which keeps the
+ * TUI in the person's scheme; a curses without it gets white on black.
  */
 static void
 colors(void)
@@ -92,18 +101,25 @@ colors(void)
 	static const short bg[TV_A_N] = {
 		[TV_A_GREEN] = COLOR_GREEN, [TV_A_BLUE] = COLOR_BLUE,
 		[TV_A_CYAN] = COLOR_CYAN, [TV_A_YELLOW] = COLOR_YELLOW,
-		[TV_A_SLATE] = 8, [TV_A_RED] = COLOR_RED
+		[TV_A_SLATE] = 8, [TV_A_RED] = COLOR_RED,
+		[TV_A_WHITE] = COLOR_WHITE, [TV_A_MAGENTA] = COLOR_MAGENTA,
+		[TV_A_FG_GREEN] = COLOR_GREEN,
+		[TV_A_FG_MAGENTA] = COLOR_MAGENTA, [TV_A_FG_BLUE] = COLOR_BLUE
 	};
-	short fg = -1;
+	short fg = -1, back = -1;
 	int at;
 
 	if (!has_colors() || start_color() != OK)
 		return;
-	if (use_default_colors() != OK)
+	if (use_default_colors() != OK) {
 		fg = COLOR_WHITE;
-	for (at = TV_A_GREEN; at < TV_A_N; at++)
+		back = COLOR_BLACK;
+	}
+	for (at = TV_A_GREEN; at < TV_A_FG_GREEN; at++)
 		(void) init_pair((short)at, COLOR_BLACK, bg[at] < COLORS ?
 		    bg[at] : COLOR_WHITE);
+	for (; at < TV_A_N; at++)
+		(void) init_pair((short)at, bg[at], back);
 	colored = 1;
 	if (COLORS > 8) {
 		(void) init_pair(TV_A_BAND, fg, 8);
@@ -112,7 +128,7 @@ colors(void)
 }
 
 int
-tv_screen_start(char *err, size_t len)
+tv_screen_start(int *ascii, char *err, size_t len)
 {
 	static const int fatal[] = { SIGINT, SIGQUIT, SIGTERM, SIGHUP,
 		SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE };
@@ -148,6 +164,8 @@ tv_screen_start(char *err, size_t len)
 	for (i = 0; i < sizeof (fatal) / sizeof (fatal[0]); i++)
 		(void) sigaction(fatal[i], &sa, NULL);
 	(void) atexit(atend);
+	(void) setlocale(LC_CTYPE, "");
+	*ascii = strcmp(nl_langinfo(CODESET), "UTF-8") != 0;
 	/* newterm, not initscr, which prints and exits where it fails */
 	if ((sp = newterm(t, stdout, stdin)) == NULL) {
 		restore();
@@ -174,6 +192,8 @@ tv_screen_start(char *err, size_t len)
 	(void) noecho();
 	(void) nonl();
 	(void) keypad(stdscr, TRUE);
+	/* a lone esc answered as the picker answers it */
+	(void) set_escdelay(60);
 	(void) curs_set(0);
 	colors();
 	return (0);
@@ -202,28 +222,41 @@ tv_screen_size(int *w, int *h)
 	getmaxyx(stdscr, *h, *w);
 }
 
-/* What AT is drawn in on this terminal. */
-static chtype
-attr(int at)
+/*
+ * What AT is drawn in on this terminal, into the cell CC with CH: a
+ * badge reversed and bold where there are no colors, a mark and the
+ * bar bold.
+ */
+static void
+cell(cchar_t *cc, uint32_t ch, int at)
 {
-	if (at == TV_A_TEXT)
-		return (A_NORMAL);
+	wchar_t w[2] = { (wchar_t)ch, L'\0' };
+	attr_t a = A_NORMAL;
+	short pair = 0;
+
 	if (at == TV_A_BAR || (at == TV_A_BAND && !banded))
-		return (A_REVERSE);
-	if (!colored)
-		return (A_REVERSE | A_BOLD);
-	return ((chtype)COLOR_PAIR(at));
+		a = A_REVERSE;
+	else if (at != TV_A_TEXT && colored)
+		pair = (short)at;
+	else if (at >= TV_A_FG_GREEN)
+		a = A_BOLD;
+	else if (at != TV_A_TEXT)
+		a = A_REVERSE | A_BOLD;
+	(void) setcchar(cc, w, a, pair, NULL);
 }
 
 void
 tv_screen_show(const struct tv_grid *g)
 {
 	const struct tv_cell *c = g->g_c;
+	cchar_t cc;
 	int r, i;
 
 	for (r = 0; r < g->g_h; r++) {
-		for (i = 0; i < g->g_w; i++, c++)
-			(void) mvaddch(r, i, (chtype)c->c_ch | attr(c->c_at));
+		for (i = 0; i < g->g_w; i++, c++) {
+			cell(&cc, c->c_ch, c->c_at);
+			(void) mvadd_wch(r, i, &cc);
+		}
 	}
 	(void) refresh();
 }
@@ -246,6 +279,12 @@ tv_screen_key(int ms)
 		return (TV_K_UP);
 	case KEY_DOWN:
 		return (TV_K_DOWN);
+	case KEY_ENTER:
+	case '\r':
+	case '\n':
+		return (TV_K_ENTER);
+	case '\033':
+		return (TV_K_ESC);
 	}
 	return (k);
 }

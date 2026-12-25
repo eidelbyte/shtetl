@@ -12,10 +12,11 @@
 
 /*
  * curses started on the terminal, the alternate screen taken, the
- * terminal put back on every way out from here on: 0; or -1, ERR
- * saying why, the terminal as it was found and never written to.
+ * terminal put back on every way out from here on, and *ASCII 1 where
+ * the person's locale is not UTF-8: 0; or -1, ERR saying why, the
+ * terminal as it was found and never written to.
  */
-int tv_screen_start(char *err, size_t len);
+int tv_screen_start(int *ascii, char *err, size_t len);
 /* curses ended and the terminal put back as it was found. */
 void tv_screen_end(void);
 /* The window's size now. */
@@ -24,7 +25,8 @@ void tv_screen_size(int *w, int *h);
 void tv_screen_show(const struct tv_grid *g);
 /*
  * The next key, waiting MS milliseconds at most: an ASCII key, TV_K_UP,
- * TV_K_DOWN, or TV_K_NONE where none came, or the window was resized.
+ * TV_K_DOWN, TV_K_ENTER, TV_K_ESC, or TV_K_NONE where none came, or the
+ * window was resized.
  */
 int tv_screen_key(int ms);
 

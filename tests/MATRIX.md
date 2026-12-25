@@ -1777,7 +1777,7 @@ failed house; a run with no lake.
 | FA28 | a failed house | what status says of it, and nothing more read | tests/check_house.c |
 | FA29 | a run and no lake, as when the lake's pool is not imported (Q-T8, ruled 2026-12-25) | the run's versions alone, run true, their snapshots counted there; no left; nothing said | tests/check_house.c |
 
-## Family TV: shtetl-tui's views (sprint 2, t-frame)
+## Family TV: shtetl-tui's views (sprint 2, t-frame, t-houses)
 
 Sprint 2's plan 2 and 6: shtetl-tui asks the daemon for its facts
 every two seconds and draws them, a page being a function from the
@@ -1792,20 +1792,30 @@ up, the end). The mac tests the pages through their grids,
 tests/check_tui.c; the terminal is the box's, under tmux, keys sent
 and panes read. A freeze is a stall whose reason is the word frozen,
 and nothing reads a stall's text: the fact frozen says it
-(t-facts-houses, FA21), the page reads it in t-houses, and until then
-a frozen house is STALLED.
+(t-facts-houses, FA21), and page 1 draws it FROZEN (TV5).
+
+t-houses draws page 1 whole, TV27 to TV37, and adds dimensions: a
+house's place (on a foundation listed, the last on it, on none); its
+marks (a jail running, the system the host runs); its beam (the share
+of the run's snapshots the lake has, a count that fits or does not,
+nothing on the run, no beam); its badges against the width; a stall's
+line against the window; the header's parts; the details pane (a
+house's, a foundation's, its versions against its room); an age's
+unit; and the terminal's UTF-8. Page 1's columns are laid out for the
+floor's 80, where the design's were drawn at 100: a name of 12, and a
+schedule shown as written without the word cron.
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | TV1 | the window drawn before the daemon first answers | daemon down, no beam, no counts but 0, the column heads and no row | tests/check_tui.c |
 | TV2 | shtetl facts' JSON, as FA1 gives it | read: no foundation, house or beam | tests/check_tui.c |
 | TV3 | a reply that is no document, or a document that is no object | refused, why said after "facts: " | tests/check_tui.c |
-| TV4 | a document of another version: a key missing, an array that is not one, an element that is no object | a blank for each, no rows for the array, a row of blanks for the element; nothing refused | tests/check_tui.c |
-| TV5 | page 1 at 80 by 24, every foundation state and every house state, act and queue | the ruled header, its tabs, the machine's line; NAME, KIND, STATE; foundations, then houses, in the facts' order; CURRENT, BUILDING step, WAITING, STALLED; UPDATE n, STALLED and UPDATE n, CURRENT, HELD by, STALLED, ROLLING step and UPDATE n, SAVING, ROLLING, FAILED; the key bar | tests/check_tui.c |
-| TV6 | each badge's cells | black on its color, the blanks either side too, the gap between two not; the key bar reversed across the row | tests/check_tui.c |
+| TV4 | a document of another version: a key missing, an array that is not one, an element that is no object, a number or a flag of another type | a blank for each, no rows for the array, a row of blanks for the element, 0 for the number and the flag; nothing refused | tests/check_tui.c |
+| TV5 | page 1 at 80 by 24, every foundation state and every house state, act and queue, no house on a foundation listed | the ruled header, its tabs, the machine's line; NAME, KIND, MADE, SCHEDULE, BEAM, STATE; foundations, then houses, in the facts' order, each made by hand, - for no time and no bar; CURRENT, BUILDING step, WAITING, STALLED and its stall's line; UPDATE n, FROZEN and UPDATE n with no stall's line, CURRENT, HELD by, STALLED and its line, ROLLING step with no room for UPDATE n, SAVING, ROLLING, FAILED; page 1's key bar | tests/check_tui.c |
+| TV6 | each badge's cells | black on its color, FROZEN on white, the blanks either side too, the gap between two not; the key bar reversed across the row | tests/check_tui.c |
 | TV7 | the band, and down and up | on the first row at the start, the row on bright black, a badge its own color; moved by one, stopped at either end | tests/check_tui.c |
 | TV8 | more rows than the window holds | the band past the last row shown scrolls them by one, its row kept in sight, both ways | tests/check_tui.c |
-| TV9 | facts that shrink under the band | the band on the last row there is | tests/check_tui.c |
+| TV9 | facts that shrink under the band, scrolled to the end of a longer list | the band on the last row there is, the rows shown from the first where the window has room for them all | tests/check_tui.c |
 | TV10 | 2, 3, 1 | the page's tab bracketed, pages 2 and 3 empty until their issues, the band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
 | TV11 | a key with no use | nothing | tests/check_tui.c |
 | TV12 | a document and an error, as FA6 gives | the facts taken, the error's first line in the key bar until the next key | tests/check_tui.c |
@@ -1823,3 +1833,44 @@ a frozen house is STALLED.
 | TV24 | the terminal hung up while up | the TUI ends, and does not spin | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
 | TV25 | a terminal with eight colors, and one with none | the band reversed where there is no color 8; each badge reversed and bold where there are no colors | the box under tmux, by hand in t-frame's worklog; scripted in t-box |
 | TV26 | a byte that is not printable ASCII, a control among them, in a message or a name | drawn as ?, none reaching the terminal | tests/check_tui.c |
+| TV27 | the town at 80 by 24: houses on each foundation, a jail running, the system the host runs, versions and what the lake lacks | MADE an age; SCHEDULE a foundation's first schedule as written and +n for the rest, or by hand; with F for a container on F, by hand for a system, frozen for a frozen house; the beam's bar and count; the badges | tests/check_tui.c |
+| TV28 | a house on a foundation listed, the last on it, a house on a foundation not listed | below its foundation on the tree's line, the last on the elbow; with the houses on none, after the foundations | tests/check_tui.c |
+| TV29 | a container whose jail runs, the system the host runs, a house with neither; the band on one | a mark in green, in magenta, none; on the band the mark keeps its color | tests/check_tui.c |
+| TV30 | the beam's bar: 3 of 4 snapshots on the lake, 1 of 3, all, none, 100 of 200; a version on the lake alone; no beam | of the run's snapshots the share the lake has, in eighths of eight cells, filled cells blue, the rest shaded, full only where the lake lacks none; the count after where it is no more than two digits, else left out; - with nothing on the run, and with no beam | tests/check_tui.c |
+| TV31 | BOOTED, and BOOTED with a queue; UPDATE n after ROLLING replay at 80 and at 100; HELD by a long name | BOOTED magenta in place of CURRENT, UPDATE n after it; UPDATE n left out at 80, where it does not fit whole, drawn at 100; the state cut at the edge | tests/check_tui.c |
+| TV32 | a stall's line; the band on a row whose stall's line is past the window | at column 18 below the row, the band not on it, none below a frozen house; the rows scrolled so both are seen | tests/check_tui.c |
+| TV33 | the header with the system the host runs, in outer space, at 80 and at 100 | runs S; OUTER SPACE in magenta; the counts left out where they do not fit whole, drawn where they do | tests/check_tui.c |
+| TV34 | enter on a house, on a foundation; up and down in the pane; esc; a pane taller than the window leaves, versions more than its room | the pane at the bottom, the list above it: a house's title, active, on, queued, beam, requires, own data, recipe, booted, its versions with * before the active one and the band on it first; a foundation's newest and schedules; the version chosen moved, stopping at either end; esc closes it; the band's row kept, the pane no taller than leaves it, its versions scrolled to keep the one chosen in sight; the pane's keys in the bar | tests/check_tui.c |
+| TV35 | the town without UTF-8 | # for a full cell of the bar, . for a part of one or none, \| and \` for the tree's lines, * for a mark | tests/check_tui.c |
+| TV36 | ages of 0 and 59 seconds, 59 minutes, an hour, 23 hours, a day, 99 and 100 days, 99 and 100 weeks | 0m, 0m, 59m, 1h, 23h, 1d, 99d, 14w, 99w, 1y, each with ago; - where there is no time (TV5) | tests/check_tui.c |
+| TV37 | page 1 on the box's terminal, in a UTF-8 locale and in the C locale; enter and a lone esc; the marks and the bar with colors and without | the blocks, lines and marks drawn as UTF-8, and as # . \| \` * in the C locale; the pane opened and closed, esc answered within 60 milliseconds; the marks and the bar in their colors, bold where there are none | the box under tmux, by hand in t-houses' worklog; scripted in t-box |
+
+## Family TA: shtetl-tui's acts (sprint 2, t-houses)
+
+Sprint 2's plan 4: an act is the request the shtetl command sends,
+with the same words, asked first as a yes-or-no question in the key
+bar, and its reply said there. Dimensions: the key (s, f, a, r, any
+other at a question); where the band is (a house, a foundation, the
+details pane and the version chosen in it); the answer; the reply
+(its exit status, and what it said on standard output and error);
+the bar's width against the question; and the facts changing between
+the question and its answer. The page asks the daemon nothing: it
+sets the request and says to send it, and main sends it with
+sh_command and asks for the facts right after. The mac tests the
+page, tests/check_tui.c; the requests sent are the box's. The TUI
+checks nothing in advance: an act the daemon refuses, a save of a
+foundation or an activate of a container, is asked, sent and its
+refusal said.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| TA1 | s on a house, then y | save H? in the bar, y/n after it, nothing to send; on y the request save H, to be sent once, the bar saying shtetl save H until the reply | tests/check_tui.c |
+| TA2 | f on a house, then y | the question freeze H?, then the request freeze H | tests/check_tui.c |
+| TA3 | a on a system, then y | the question activate S through outer space?, then the request activate S | tests/check_tui.c |
+| TA4 | r in the pane on the version chosen, then y; r outside the pane; r in a foundation's pane | the question restore H to V?, then the request restore H V; nothing asked outside the pane or in a foundation's | tests/check_tui.c |
+| TA5 | any key but y at a question: q, down | the question gone, nothing to send, and the key nothing else: q does not quit, down does not move the band | tests/check_tui.c |
+| TA6 | s on a foundation, then y, and the daemon's refusal | asked and sent as typed; the refusal's first line in the bar | tests/check_tui.c |
+| TA7 | the reply: exit 0 and nothing said, exit 0 and a line, exit 1 and an error, exit 1 and nothing; a facts reply, then a key | VERB H: done; its first line; the error's first line; VERB H: refused; kept in the bar across the facts' replies until the next key | tests/check_tui.c |
+| TA8 | a question longer than the bar | cut so that its y/n is seen | tests/check_tui.c |
+| TA9 | on the box: a save, a freeze, a refusal; activate and restore of a system | the request sent as the shtetl command sends it, its reply in the bar, the facts asked right after; outer space entered, the session ending | the box under tmux: a save and a refusal by hand in t-houses' worklog; a freeze, which only a roll lifts, and outer space's activate and restore in t-box, with a container of its own |
+| TA10 | the facts changing between the question and its answer | the request keeps the words asked | tests/check_tui.c |

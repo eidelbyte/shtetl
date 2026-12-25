@@ -5,6 +5,7 @@
  * so that a daemon older than the TUI leaves a blank, not a NULL.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,26 @@ str(const ucl_object_t *o, const char *key)
 	return (sh_strdup(s != NULL ? s : ""));
 }
 
+/* O's number at KEY, or 0. */
+static int64_t
+num(const ucl_object_t *o, const char *key)
+{
+	int64_t n = 0;
+
+	(void) ucl_object_toint_safe(ucl_object_lookup(o, key), &n);
+	return (n);
+}
+
+/* O's flag at KEY: 1 where it is true. */
+static int
+flag(const ucl_object_t *o, const char *key)
+{
+	bool b = false;
+
+	(void) ucl_object_toboolean_safe(ucl_object_lookup(o, key), &b);
+	return (b);
+}
+
 /* O's array at KEY, its length in *NP: 0 where there is none. */
 static const ucl_object_t *
 array(const ucl_object_t *o, const char *key, size_t *np)
@@ -31,6 +52,61 @@ array(const ucl_object_t *o, const char *key, size_t *np)
 
 	*np = a != NULL && ucl_object_type(a) == UCL_ARRAY ? a->len : 0;
 	return (a);
+}
+
+/* O's array of strings at KEY, copied, its length in *NP. */
+static char **
+strs(const ucl_object_t *o, const char *key, size_t *np)
+{
+	const ucl_object_t *a = array(o, key, np);
+	const char *s;
+	char **v;
+	size_t i;
+
+	v = sh_calloc(*np + 1, sizeof (*v));
+	for (i = 0; i < *np; i++) {
+		s = ucl_object_tostring(ucl_array_find_index(a,
+		    (unsigned int)i));
+		v[i] = sh_strdup(s != NULL ? s : "");
+	}
+	return (v);
+}
+
+static void
+strs_free(char **v, size_t n)
+{
+	while (n > 0)
+		free(v[--n]);
+	free(v);
+}
+
+/* H's versions and what its jail sees, from O. */
+static void
+kept(const ucl_object_t *o, struct tv_house *h)
+{
+	const ucl_object_t *a, *x;
+	size_t i;
+
+	a = array(o, "versions", &h->h_nver);
+	h->h_ver = sh_calloc(h->h_nver + 1, sizeof (*h->h_ver));
+	for (i = 0; i < h->h_nver; i++) {
+		x = ucl_array_find_index(a, (unsigned int)i);
+		h->h_ver[i].vr_name = str(x, "name");
+		h->h_ver[i].vr_made = num(x, "made");
+		h->h_ver[i].vr_snaps = num(x, "snapshots");
+		h->h_ver[i].vr_run = flag(x, "run");
+		h->h_ver[i].vr_lake = flag(x, "lake");
+	}
+	a = array(o, "sees", &h->h_nsees);
+	h->h_sees = sh_calloc(h->h_nsees + 1, sizeof (*h->h_sees));
+	for (i = 0; i < h->h_nsees; i++) {
+		x = ucl_array_find_index(a, (unsigned int)i);
+		h->h_sees[i].se_house = str(x, "house");
+		h->h_sees[i].se_data = str(x, "data");
+		h->h_sees[i].se_at = str(x, "at");
+		h->h_sees[i].se_in = str(x, "in");
+		h->h_sees[i].se_ro = flag(x, "ro");
+	}
 }
 
 int
@@ -63,6 +139,11 @@ tv_read(const char *doc, struct tv_facts *f, char *err, size_t errlen)
 		f->t_found[i].f_name = str(o, "name");
 		f->t_found[i].f_state = str(o, "state");
 		f->t_found[i].f_step = str(o, "step");
+		f->t_found[i].f_version = str(o, "version");
+		f->t_found[i].f_stall = str(o, "stall");
+		f->t_found[i].f_made = num(o, "made");
+		f->t_found[i].f_sched = strs(o, "schedule",
+		    &f->t_found[i].f_nsched);
 	}
 	f->t_nfound = n;
 	a = array(top, "houses", &n);
@@ -75,9 +156,22 @@ tv_read(const char *doc, struct tv_facts *f, char *err, size_t errlen)
 		f->t_house[i].h_step = str(o, "step");
 		f->t_house[i].h_stall = str(o, "stall");
 		f->t_house[i].h_by = str(o, "by");
-		(void) array(o, "queued", &f->t_house[i].h_nqueued);
+		f->t_house[i].h_version = str(o, "version");
+		f->t_house[i].h_foundation = str(o, "foundation");
+		f->t_house[i].h_on = str(o, "on");
+		f->t_house[i].h_booted = str(o, "booted");
+		f->t_house[i].h_queued = strs(o, "queued",
+		    &f->t_house[i].h_nqueued);
+		f->t_house[i].h_frozen = flag(o, "frozen");
+		f->t_house[i].h_jail = flag(o, "jail");
+		f->t_house[i].h_made = num(o, "made");
+		f->t_house[i].h_left = num(o, "left");
+		f->t_house[i].h_layers = strs(o, "layers",
+		    &f->t_house[i].h_nlayers);
+		kept(o, &f->t_house[i]);
 	}
 	f->t_nhouse = n;
+	f->t_outer = flag(top, "outer");
 	b = ucl_object_tostring(ucl_object_lookup_path(top, "beam.state"));
 	(void) snprintf(f->t_beam, sizeof (f->t_beam), "%s",
 	    b != NULL ? b : "");
@@ -92,20 +186,41 @@ out:
 void
 tv_facts_free(struct tv_facts *f)
 {
-	size_t i;
+	struct tv_house *h;
+	size_t i, k;
 
 	for (i = 0; i < f->t_nfound; i++) {
 		free(f->t_found[i].f_name);
 		free(f->t_found[i].f_state);
 		free(f->t_found[i].f_step);
+		free(f->t_found[i].f_version);
+		free(f->t_found[i].f_stall);
+		strs_free(f->t_found[i].f_sched, f->t_found[i].f_nsched);
 	}
 	for (i = 0; i < f->t_nhouse; i++) {
-		free(f->t_house[i].h_name);
-		free(f->t_house[i].h_kind);
-		free(f->t_house[i].h_state);
-		free(f->t_house[i].h_step);
-		free(f->t_house[i].h_stall);
-		free(f->t_house[i].h_by);
+		h = &f->t_house[i];
+		free(h->h_name);
+		free(h->h_kind);
+		free(h->h_state);
+		free(h->h_step);
+		free(h->h_stall);
+		free(h->h_by);
+		free(h->h_version);
+		free(h->h_foundation);
+		free(h->h_on);
+		free(h->h_booted);
+		strs_free(h->h_queued, h->h_nqueued);
+		strs_free(h->h_layers, h->h_nlayers);
+		for (k = 0; k < h->h_nver; k++)
+			free(h->h_ver[k].vr_name);
+		free(h->h_ver);
+		for (k = 0; k < h->h_nsees; k++) {
+			free(h->h_sees[k].se_house);
+			free(h->h_sees[k].se_data);
+			free(h->h_sees[k].se_at);
+			free(h->h_sees[k].se_in);
+		}
+		free(h->h_sees);
 	}
 	free(f->t_found);
 	free(f->t_house);

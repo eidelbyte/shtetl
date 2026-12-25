@@ -131,7 +131,7 @@ $(BUILD)/tui_read.o: src/tui/read.c src/tui/tui.h src/core/mem.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/tui/read.c
 $(BUILD)/tui_grid.o: src/tui/grid.c src/tui/tui.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/tui/grid.c
-$(BUILD)/tui_page.o: src/tui/page.c src/tui/tui.h
+$(BUILD)/tui_page.o: src/tui/page.c src/tui/tui.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/tui/page.c
 
 # tests/box/run.sh's program: family Z against libzfs.
