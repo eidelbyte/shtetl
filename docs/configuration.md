@@ -57,6 +57,42 @@ Files in other directories are not recipes; a
 recipe names them in `import`, by their path in the root, `.conf`
 included.
 
+A system is its recipe's alone (plan 18, 2026-12-24): nothing of the
+machine that runs it is copied into its versions. So a system's
+recipe gives each version what the machine needs, both to boot as
+itself and to run shtetl. To boot, a version needs the machine's
+settings: its rc.conf, loader.conf, fstab and hostid, its users, and
+its ssh host keys. A `commands-external` piece can copy them from the
+root the machine runs into `$SHTETL_ROOT`, and the copied rc.conf
+keeps `shtetl_enable="YES"`. To run shtetl, a version needs shtetl
+itself; pkg, which shtetl runs for every recipe's packages; libucl,
+which shtetl links; and zfs_rebase with zfs_rebase-picker, which a
+roll's replay runs. Without pkg, pkg(7), the base system's stub,
+installs pkg onto the running root at the first package step, and the
+system's next roll meets that change to pkg's database as a conflict.
+The packages may be the system's own or its foundation's, since a
+version's packages are installed before its first snapshot. For
+example, with shtetl installed from a checkout:
+
+```ucl
+pkg = [ "pkg", "libucl" ];
+commands-external {
+    machine = <<EOD
+cd / || exit 1
+for f in etc/rc.conf boot/loader.conf etc/fstab etc/hostid \
+    etc/group etc/master.passwd etc/ssh/ssh_host_*; do
+	cp -p "/$f" "$SHTETL_ROOT/$f" || exit 1
+done
+pwd_mkdb -p -d "$SHTETL_ROOT/etc" "$SHTETL_ROOT/etc/master.passwd"
+EOD
+    shtetl = <<EOD
+make -C /root/shtetl install DESTDIR="$SHTETL_ROOT" &&
+    cp -p /usr/local/sbin/zfs_rebase /usr/local/sbin/zfs_rebase-picker \
+    "$SHTETL_ROOT/usr/local/sbin/"
+EOD
+}
+```
+
 The top holds the site's own recipes. Each recipe repository
 `remotes.recipes` names (section 3) is a directory of zconfig named
 for its remote, laid out as the top is; shtetl clones one that is
