@@ -191,8 +191,8 @@
     ],
     "provides": "A repository added from a command, and so from the TUI.",
     "estimated_size": "small",
-    "completed": "not-started",
-    "note": "2026-12-26, from t-facts-recipes: the facts do not say when a repository was cloned (the design's 'cloned 3d ago'); nothing shtetl keeps says it. A live run with a repository, cloned and not, is owed on the box; shtetl-sys's zconfig names none."
+    "completed": "tested",
+    "note": "2026-12-26, from t-facts-recipes: the facts do not say when a repository was cloned (the design's 'cloned 3d ago'); nothing shtetl keeps says it. A live run with a repository, cloned and not, is owed on the box; shtetl-sys's zconfig names none. 2026-12-26: tested at fa139b0 on the mac (make check 25 ok; RP1 - RP14, CW10; seventeen breaks each caught) and on shtetl-sys (check-freebsd 25 ok; live add, refusals and a Ctrl-C'd clone, zconfig snapshotted and rolled back). Against the tracker text: the clone first and the settings switched in last, so a failed clone changes nothing. Worklog issue-docs/t-repo.md; two findings there (a refused switch leaves the clone; a repository may be named foundations, containers or systems)."
   },
   "t-recipes": {
     "description": "Page 2 (plan 1, 2): the repositories, the field to paste a new one, which sends shtetl repo; every recipe with what is made from it and its state, AVAILABLE where nothing is; enter shows shtetl show RECIPE's text as it is; c creates a house from a recipe, with its foundation picked. Verify: make check (families TV and TA).",
@@ -212,7 +212,7 @@
     "provides": "Page 2 as the design draws it.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": "2026-12-26, from t-facts-recipes: the facts give repositories (name, remote, cloned) and recipes (name, kind, recipe as shtetl show takes it, in, made), by kind, the top's then each repository's. The same recipe in two places is listed once per place, both made where its house is listed; show the two together. A refused shtetl.conf is said as 'recipes: why' and both lists are left out."
+    "note": "2026-12-26, from t-facts-recipes: the facts give repositories (name, remote, cloned) and recipes (name, kind, recipe as shtetl show takes it, in, made), by kind, the top's then each repository's. The same recipe in two places is listed once per place, both made where its house is listed; show the two together. A refused shtetl.conf is said as 'recipes: why' and both lists are left out. 2026-12-26, from t-repo: shtetl repo NAME REMOTE holds its reply until the clone and the switch end, and tells its steps ('NAME: clone', 'shtetl.conf') to a request with a terminal; a hang-up stops it. One at a time: 'NAME: adding'."
   },
   "t-builder": {
     "description": "b on page 2 opens the recipe builder's screen, which says it is not plumbed and goes back on any key (plan 1). Verify: make check (family TV).",
@@ -305,6 +305,6 @@
     "provides": "The TUI verified where it runs.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen."
+    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen. 2026-12-26, from t-repo: RP15, a remote given as a host and a path, written as given and cloned over https."
   }
 }
