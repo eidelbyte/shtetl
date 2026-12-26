@@ -1878,11 +1878,11 @@ left out: no issue needs them.
 t-box runs the TUI on the box, in a tmux window of the box run
 (tests/box/tui.sh), and adds TV66 and TV67: the machine's own state
 against each page, and a container that requires another's data in
-the graphs and in SEEN BY. The yellow bar and FULL badge of a pool past
-80 percent (TV52) are not shown on a real terminal: page 3 shows only
-a pool that holds a space, and the box's one pool holds the run, so
-filling it past 80 percent would fill the run. The unblocking work is
-a space of the box's own on a small pool.
+the graphs and in SEEN BY. TV52's yellow bar and FULL badge are shown
+on the box after it: page 3 shows only a pool that holds a space, and
+the box's one pool holds the run, so a filesystem outside the spaces
+is filled with random blocks to 84 percent, which leaves the run room,
+and destroyed.
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
@@ -1937,7 +1937,7 @@ a space of the box's own on a small pool.
 | TV49 | page 2 on the box's terminal: backspace as the terminal sends it (the backspace key's code, C-h, DEL); a paste into the add box | each taken as backspace; the paste typed as its characters | tests/box/tui.sh; by hand in t-recipes' worklog |
 | TV50 | b on page 2, then any key: x, q, a page's digit, esc, enter (t-builder) | the recipe builder's box, saying it is not plumbed and what it is to be, its bar any key back; the key closes it and does nothing else, the list and page 2's bar back | tests/check_tui.c |
 | TV51 | page 3 at the floor: three pools, a mirror under half full, two lone disks above 80 percent, one that says no size; and without UTF-8 | from row 3, a pool to a row in the facts' order: name, health, the share allocated as a bar of 12 cells in eighths, its percent, allocated of its size in 1024s; its vdevs, a mirror's type before its disks, a lone disk its path alone, "; " between, cut at the edge; no size: 0 percent, the bar empty; # and . for the bar's cells without UTF-8 | tests/check_tui.c |
-| TV52 | a pool's share: under 80 percent, 80, 81, 84 | the bar in the terminal's own color to 80 itself; above it, yellow, and a FULL badge in yellow after the percent | tests/check_tui.c |
+| TV52 | a pool's share: under 80 percent, 80, 81, 84 | the bar in the terminal's own color to 80 itself; above it, yellow, and a FULL badge in yellow after the percent | tests/check_tui.c; on a real terminal, tests/box/tui.sh: the run's pool filled to 84 percent and emptied again |
 | TV53 | the spaces, four on three pools | a blank line, the heads, a space to a row in the facts' order: its name, its root, the pool that lists it | tests/check_tui.c |
 | TV54 | the datasets at the floor: roots, ones below them, one of a space not listed, a name longer than its column; owned by a house and by none; seen by its owner alone, by another read-only, by two others | a blank line, the heads, a dataset to a row: its space's name and the rest of its name below the space's root, a root its space's name alone, one of a space not listed its whole name; a name longer than its column its middle cut out; used and referenced in 1024s, a decimal below 10, available left out at the floor (ruled 2026-12-26); its owner or -; the houses but its owner that see it, read-only after one that sees it so | tests/check_tui.c |
 | TV55 | page 3 wider than the floor: 85, 86 and 100 columns | the datasets' names take the width beyond 80, the rest of each row after them; AVAIL, available in 1024s, drawn from 86 columns, where the window has its six beyond the floor; a pool's disks whole; every dataset in sight | tests/check_tui.c |

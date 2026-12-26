@@ -6,7 +6,8 @@
 # modes (stty -g) before and after it and its exit status; keys are sent
 # to it and the window read, its attributes too. The cells of
 # tests/MATRIX.md: where it cannot start (TV20); started and quit
-# (TV19); each page against the machine (TV67); three terminals' colors
+# (TV19); each page against the machine (TV67), the run's pool past 80
+# percent on page 3 (TV52); three terminals' colors
 # (TV25); UTF-8 and the C locale, enter and esc (TV37); resized (TV21),
 # signalled (TV22), hung up (TV24), and the daemon stopped and started
 # under it (TV23); backspace and a paste in page 2's add box (TV49); a
@@ -194,6 +195,26 @@ tui() {
 	    awk -v p="$P/" 'index($2, p) == 1 { print $1, $2 }' | sort |
 	    tr '\n' ' ')" "$(zfs get -H -r -o value,name -s local \
 	    -t filesystem shtetl:space $P | sort | tr '\t\n' '  ')"
+
+	# TV52: the run's pool past 80 percent, a filesystem outside the
+	# spaces filled with random blocks to 84: its bar yellow and FULL
+	# after its percent; the filesystem destroyed, under 80 again,
+	# neither. 84 leaves the run room
+	_n=$(zpool list -Hp -o size,allocated $P |
+	    awk '{ printf "%d", ($1 * 0.84 - $2) / 1048576 }')
+	x zfs create $P/tv52
+	x dd if=/dev/random of=$BALT/tv52/fill bs=1m count=$_n 2>/dev/null
+	cell TV52 "past 80 percent: FULL after the pool's percent" \
+	    "$(seen "^  $P .* [89][0-9]%  *FULL " 60)" yes
+	_e=$(tm capture-pane -e -p -t tui | grep "^  $P ")
+	cell TV52 "its bar yellow, its FULL black on yellow" \
+	    "$(echo "$_e" | grep -c "$ESC\[38;5;3m.*$ESC\[48;5;3m FULL ")" 1
+	x zfs destroy $P/tv52
+	cell TV52 "under 80 again: no FULL" \
+	    "$(seen "^  $P .* [ 1-7][0-9]%  *[^F ]" 120)" yes
+	_e=$(tm capture-pane -e -p -t tui | grep "^  $P ")
+	cell TV52 "its bar the terminal's own color" \
+	    "$(echo "$_e" | grep -c -e "$ESC\[38;5;3m" -e "$ESC\[48;5;3m")" 0
 	keys q
 	cell TV19 "q: 0, the modes as they were" "$(ended)" "0 same"
 	cell TV19 "the shell's screen back, none of the TUI's" \
