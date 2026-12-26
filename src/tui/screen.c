@@ -21,10 +21,14 @@
  * - SIGWINCH is ncurses' own, which getch answers with KEY_RESIZE.
  * - An attended roll's picker has the terminal while the TUI touches
  *   nothing (t-handoff). It puts back the modes it found, curses', and
- *   as it ends it leaves the alternate screen for the normal one.
- *   curses is taken back as from a shell: endwin, and then the next
- *   refresh puts back curses' modes and its keypad, enters the
- *   alternate screen again and repaints it whole.
+ *   as it ends it leaves the alternate screen for the normal one, the
+ *   cursor put back where the TUI began, and prints its last lines
+ *   there. curses is taken back as from a shell: the alternate screen
+ *   entered again, which saves the cursor below those lines, so that
+ *   endwin's exit of it puts the cursor back there and not where the
+ *   TUI began (t-box); then the next refresh puts back curses' modes
+ *   and its keypad, enters the alternate screen again and repaints it
+ *   whole.
  * - Nothing is written to standard output or error while curses is
  *   up: the caller says what it has to say after tv_screen_end.
  * - The cells are written as wide characters, in the person's locale;
@@ -61,6 +65,7 @@ static struct termios tio;
 static volatile sig_atomic_t saved, up, alt, restored;
 static SCREEN *sp;
 static int colored, banded, scrolled;
+static const char *enter;	/* the alternate screen's entry, or NULL */
 
 static void
 restore(void)
@@ -188,11 +193,13 @@ tv_screen_start(int *ascii, char *err, size_t len)
 	 */
 	s = tigetstr("smcup");
 	scrolled = s == NULL || s == (char *)-1;
+	enter = scrolled ? NULL : s;
 	for (i = 0; scrolled && i < sizeof (kinds) / sizeof (kinds[0]); i++) {
 		if (strncmp(t, kinds[i], strlen(kinds[i])) != 0)
 			continue;
 		alt = 1;
 		scrolled = 0;
+		enter = ALT_ON;
 		(void) write(STDOUT_FILENO, ALT_ON, sizeof (ALT_ON) - 1);
 	}
 	(void) cbreak();
@@ -226,9 +233,12 @@ tv_screen_end(void)
 void
 tv_screen_back(void)
 {
+	/* putp writes through stdio, curses through its own buffer */
+	if (enter != NULL) {
+		(void) putp(enter);
+		(void) fflush(stdout);
+	}
 	(void) endwin();
-	if (alt)
-		(void) write(STDOUT_FILENO, ALT_ON, sizeof (ALT_ON) - 1);
 }
 
 void

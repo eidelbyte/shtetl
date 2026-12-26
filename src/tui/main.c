@@ -76,7 +76,7 @@ stepped(void *arg, const char *step, int term)
  * terminal, as the shtetl command sends it, V's roll drawn as it goes,
  * and its reply in *OUT and *ERR, the caller's to free: its exit
  * status. A signal that half-closed it is raised again, to end the TUI
- * as it would have, once the reply is in.
+ * as it would have, once the reply is in and the terminal taken back.
  */
 static int
 request(struct tv *v, int argc, char *const *argv, char **out, char **err)
@@ -93,11 +93,11 @@ request(struct tv *v, int argc, char *const *argv, char **out, char **err)
 	rc = sh_command(SH_SOCKET, argc, argv, &pe, o, e);
 	(void) fclose(o);
 	(void) fclose(e);
-	if (pe.pe_sig != 0)
-		(void) raise(pe.pe_sig);
 	if (handed)
 		tv_screen_back();
 	handed = 0;
+	if (pe.pe_sig != 0)
+		(void) raise(pe.pe_sig);
 	return (rc);
 }
 
