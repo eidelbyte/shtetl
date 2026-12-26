@@ -38,9 +38,13 @@ main(void)
 	FILE *o;
 	int failed;
 
-	/* the top as tests/box/run.sh makes it: no mountpoint to inherit */
+	/*
+	 * the top as tests/box/run.sh makes it: no mountpoint to inherit,
+	 * its pool on a memory disk
+	 */
 	zfake_reset();
 	zfake_pool("tank");
+	zfake_pool_disk("tank", 0, "disk", "/dev/md1");
 	cap_open(&c);
 	CHECK(sh_zfs_open(&z, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, "tank/zc", &none, 1, &c.c_err) == 0);

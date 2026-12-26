@@ -166,6 +166,7 @@ sees(ucl_object_t *o, struct sh_house *h, struct sh_err *e)
 	a = ucl_object_typed_new(UCL_ARRAY);
 	for (i = 0; i < n; i++) {
 		x = ucl_object_typed_new(UCL_OBJECT);
+		put(x, "dataset", s[i].ss_ds);
 		put(x, "house", s[i].ss_house);
 		put(x, "data", s[i].ss_data);
 		put(x, "at", s[i].ss_at);
@@ -392,6 +393,115 @@ recipes(ucl_object_t *top, const char *config, const char **repos,
 	list(top, "recipes", a);
 }
 
+/* The vdevs of a pool being read, its last one's disks. */
+struct vdevs {
+	ucl_object_t	*vd_list;
+	ucl_object_t	*vd_disks;
+	int		vd_top;
+};
+
+/* A disk of a pool's top-level vdev TOP, into the vdevs ARG. */
+static int
+disk(void *arg, int top, const char *type, const char *path)
+{
+	struct vdevs *d = arg;
+	ucl_object_t *v;
+
+	if (d->vd_disks == NULL || top != d->vd_top) {
+		v = ucl_object_typed_new(UCL_OBJECT);
+		put(v, "type", type);
+		d->vd_disks = ucl_object_typed_new(UCL_ARRAY);
+		add(v, "disks", d->vd_disks);
+		(void) ucl_array_append(d->vd_list, v);
+		d->vd_top = top;
+	}
+	(void) ucl_array_append(d->vd_disks, ucl_object_fromstring(path));
+	return (0);
+}
+
+/*
+ * The pools the spaces of SP are on, each once, into TOP, in the order
+ * of the first space on each; one that cannot be read said, *RC 1.
+ */
+static void
+pools(ucl_object_t *top, struct sh_zfs *z, const struct sh_spaces *sp,
+    int *rc, struct sh_err *e)
+{
+	ucl_object_t *a = ucl_object_typed_new(UCL_ARRAY), *o, *on[SH_SP_N];
+	char seen[SH_SP_N][256];
+	struct sh_zpool p;
+	struct vdevs d;
+	size_t i, k, n = 0;
+
+	for (i = 0; i < SH_SP_N; i++) {
+		if (sp->ss_root[i] == NULL)
+			continue;
+		d.vd_list = ucl_object_typed_new(UCL_ARRAY);
+		d.vd_disks = NULL;
+		if (sh_zpool_of(z, sp->ss_root[i], &p, disk, &d, e) != 0) {
+			ucl_object_unref(d.vd_list);
+			*rc = 1;
+			continue;
+		}
+		for (k = 0; k < n && strcmp(seen[k], p.zp_name) != 0; k++)
+			;
+		if (k == n) {
+			(void) snprintf(seen[n], sizeof (seen[n]), "%s",
+			    p.zp_name);
+			o = ucl_object_typed_new(UCL_OBJECT);
+			put(o, "name", p.zp_name);
+			put(o, "health", p.zp_health);
+			add(o, "size", ucl_object_fromint((int64_t)p.zp_size));
+			add(o, "allocated",
+			    ucl_object_fromint((int64_t)p.zp_alloc));
+			add(o, "free", ucl_object_fromint((int64_t)p.zp_free));
+			on[n] = ucl_object_typed_new(UCL_ARRAY);
+			add(o, "spaces", on[n++]);
+			list(o, "vdevs", d.vd_list);
+			(void) ucl_array_append(a, o);
+		} else {
+			ucl_object_unref(d.vd_list);
+		}
+		(void) ucl_array_append(on[k], ucl_object_fromstring(
+		    sh_space_name((enum sh_space)i)));
+	}
+	list(top, "pools", a);
+}
+
+/* A walk of a space's datasets. */
+struct walk {
+	struct sh_zfs	*wk_z;
+	ucl_object_t	*wk_list;
+	const char	*wk_space;
+	struct sh_err	*wk_err;
+};
+
+/* DS, a dataset of the walk ARG, and every filesystem below it. */
+static int
+dataset(void *arg, const char *ds)
+{
+	struct walk *w = arg;
+	struct sh_zsize s;
+	ucl_object_t *x;
+	char h[256];
+	int r;
+
+	if (sh_zfs_sizes(w->wk_z, ds, &s, w->wk_err) != 0 ||
+	    (r = sh_zfs_user(w->wk_z, ds, "shtetl:house", h, sizeof (h),
+	    w->wk_err)) == -1)
+		return (-1);
+	x = ucl_object_typed_new(UCL_OBJECT);
+	put(x, "name", ds);
+	put(x, "space", w->wk_space);
+	add(x, "used", ucl_object_fromint((int64_t)s.zs_used));
+	add(x, "available", ucl_object_fromint((int64_t)s.zs_avail));
+	add(x, "referenced", ucl_object_fromint((int64_t)s.zs_refer));
+	if (r == 0)
+		put(x, "house", h);
+	(void) ucl_array_append(w->wk_list, x);
+	return (sh_zfs_children(w->wk_z, ds, dataset, w, w->wk_err));
+}
+
 static ucl_object_t *
 beam(const struct sh_beam *b)
 {
@@ -427,6 +537,7 @@ sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
 	ucl_object_t *top = ucl_object_typed_new(UCL_OBJECT), *o, *sched;
 	const char **repos = NULL;
 	struct sh_site site;
+	struct walk w;
 	unsigned char *doc;
 	char pfx[300];
 	struct sh_err q;
@@ -461,6 +572,17 @@ sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
 	for (i = 0; i < nh; i++)
 		(void) ucl_array_append(o, house(h[i], config, repos, &rc, e));
 	add(top, "houses", o);
+	pools(top, z, sp, &rc, e);
+	w.wk_z = z;
+	w.wk_list = ucl_object_typed_new(UCL_ARRAY);
+	w.wk_err = e;
+	for (i = 0; i < SH_SP_N; i++) {
+		w.wk_space = sh_space_name((enum sh_space)i);
+		if (sp->ss_root[i] != NULL &&
+		    dataset(&w, sp->ss_root[i]) != 0)
+			rc = 1;
+	}
+	list(top, "datasets", w.wk_list);
 	if (repos != NULL) {
 		repositories(top, &site, config);
 		recipes(top, config, repos, f, nf, h, nh, &rc, e);

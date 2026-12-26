@@ -905,6 +905,89 @@ main(void)
 	    is(fact(obuf, "houses.1.kind"), "container") &&
 	    fact(obuf, "houses.1.queued") == NULL);
 	/*
+	 * FA35: the pools of the spaces, each once, in the order of its
+	 * first space: tank, of the lake and config, no disk, as
+	 * zfake_pool makes it; fast, of the run, DEGRADED, 80 of 100 MiB
+	 * allocated, a mirror of two disks and a disk. FA37: the datasets
+	 * of each space, in the spaces' order, each before its children:
+	 * the lake's root, using what it and the nine below it refer to,
+	 * its pool's free left to it, no house; web's version in the lake,
+	 * its house web; config's root, then the run's; db's data, its
+	 * house db; the run's foundations last
+	 */
+	zfake_pool_space("fast", "DEGRADED", 100 << 20, 80 << 20);
+	zfake_pool_disk("fast", 0, "mirror", "/dev/ada0p3");
+	zfake_pool_disk("fast", 0, "mirror", "/dev/ada1p3");
+	zfake_pool_disk("fast", 1, "disk", "/dev/da0");
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "pools"), "[2]") &&
+	    is(fact(obuf, "pools.0.name"), "tank") &&
+	    is(fact(obuf, "pools.0.health"), "ONLINE") &&
+	    is(fact(obuf, "pools.0.size"), "1073741824") &&
+	    is(fact(obuf, "pools.0.allocated"), "0") &&
+	    is(fact(obuf, "pools.0.free"), "1073741824") &&
+	    is(fact(obuf, "pools.0.spaces"), "[2]") &&
+	    is(fact(obuf, "pools.0.spaces.0"), "lake") &&
+	    is(fact(obuf, "pools.0.spaces.1"), "config") &&
+	    fact(obuf, "pools.0.vdevs") == NULL &&
+	    is(fact(obuf, "pools.1.name"), "fast") &&
+	    is(fact(obuf, "pools.1.health"), "DEGRADED") &&
+	    is(fact(obuf, "pools.1.size"), "104857600") &&
+	    is(fact(obuf, "pools.1.allocated"), "83886080") &&
+	    is(fact(obuf, "pools.1.free"), "20971520") &&
+	    is(fact(obuf, "pools.1.spaces"), "[1]") &&
+	    is(fact(obuf, "pools.1.spaces.0"), "run") &&
+	    is(fact(obuf, "pools.1.vdevs"), "[2]") &&
+	    is(fact(obuf, "pools.1.vdevs.0.type"), "mirror") &&
+	    is(fact(obuf, "pools.1.vdevs.0.disks"), "[2]") &&
+	    is(fact(obuf, "pools.1.vdevs.0.disks.0"), "/dev/ada0p3") &&
+	    is(fact(obuf, "pools.1.vdevs.0.disks.1"), "/dev/ada1p3") &&
+	    is(fact(obuf, "pools.1.vdevs.1.type"), "disk") &&
+	    is(fact(obuf, "pools.1.vdevs.1.disks"), "[1]") &&
+	    is(fact(obuf, "pools.1.vdevs.1.disks.0"), "/dev/da0"));
+	CHECK(is(fact(obuf, "datasets"), "[22]") &&
+	    is(fact(obuf, "datasets.0.name"), "tank/lake") &&
+	    is(fact(obuf, "datasets.0.space"), "lake") &&
+	    is(fact(obuf, "datasets.0.used"), "983040") &&
+	    is(fact(obuf, "datasets.0.available"), "1073741824") &&
+	    is(fact(obuf, "datasets.0.referenced"), "98304") &&
+	    fact(obuf, "datasets.0.house") == NULL &&
+	    is(fact(obuf, "datasets.1.name"), "tank/lake/foundations") &&
+	    is(fact(obuf, "datasets.2.name"),
+	    "tank/lake/foundations/generic") &&
+	    is(fact(obuf, "datasets.5.name"), "tank/lake/containers/v1-web") &&
+	    is(fact(obuf, "datasets.5.house"), "web") &&
+	    is(fact(obuf, "datasets.10.name"), "tank/config") &&
+	    is(fact(obuf, "datasets.10.space"), "config") &&
+	    is(fact(obuf, "datasets.11.name"), "fast/run") &&
+	    is(fact(obuf, "datasets.11.space"), "run") &&
+	    is(fact(obuf, "datasets.11.available"), "20971520") &&
+	    is(fact(obuf, "datasets.19.name"), "fast/run/data/db") &&
+	    is(fact(obuf, "datasets.19.used"), "98304") &&
+	    is(fact(obuf, "datasets.19.house"), "db") &&
+	    is(fact(obuf, "datasets.21.name"), "fast/run/foundations"));
+	/*
+	 * FA36: the run's pool that cannot be read: said, the other
+	 * written, and the datasets; FA38: a dataset of the lake that
+	 * cannot be read: said, its space's walk ended there, the other
+	 * spaces' written, and the pools
+	 */
+	zfake_fail_nth("pool_of", 3);
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: zfake: pool_of "
+	    "failed as asked\n") == 0 &&
+	    is(fact(obuf, "pools"), "[1]") &&
+	    is(fact(obuf, "pools.0.spaces"), "[2]") &&
+	    is(fact(obuf, "datasets"), "[22]"));
+	zfake_fail_nth("sizes", 2);
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: zfake: sizes "
+	    "failed as asked\n") == 0 &&
+	    is(fact(obuf, "pools"), "[2]") &&
+	    is(fact(obuf, "datasets"), "[13]") &&
+	    is(fact(obuf, "datasets.0.name"), "tank/lake") &&
+	    is(fact(obuf, "datasets.1.name"), "tank/config") &&
+	    is(fact(obuf, "datasets.2.name"), "fast/run"));
+	zfake_pool_space("fast", "ONLINE", (uint64_t)1 << 30, 0);
+	/*
 	 * FA15: generic's schedules, from the daemon's crontab as written,
 	 * in its order, none for a line of no foundation; FA17: made, its
 	 * newest version's creation; FA18: no outer; FA20: the containers'
@@ -1379,14 +1462,31 @@ main(void)
 	/* D25: no run: no beam, and no line of it */
 	CHECK(status() == 0 && strcmp(obuf, "space lake tank/lake\n") == 0);
 	/*
-	 * FA1: its facts whole, as libucl writes JSON: no beam; FA16: no
-	 * foundation, so the crontab, not there, not read
+	 * FA1: its facts, as libucl writes JSON: no beam; the lake's pool;
+	 * the lake's root, using what it and the five it keeps below it
+	 * refer to, those five after it; FA16: no foundation, so the
+	 * crontab, not there, not read
 	 */
 	CHECK(unlink(cronp) == 0);
+	(void) snprintf(other, sizeof (other), "{\n    \"spaces\": {\n"
+	    "        \"lake\": \"tank/lake\"\n    },\n"
+	    "    \"foundations\": [\n\n    ],\n    \"houses\": [\n\n    ],\n"
+	    "    \"pools\": [\n        {\n"
+	    "            \"name\": \"tank\",\n"
+	    "            \"health\": \"ONLINE\",\n"
+	    "            \"size\": 1073741824,\n"
+	    "            \"allocated\": 0,\n"
+	    "            \"free\": 1073741824,\n"
+	    "            \"spaces\": [\n                \"lake\"\n"
+	    "            ]\n        }\n    ],\n    \"datasets\": [\n"
+	    "        {\n            \"name\": \"tank/lake\",\n"
+	    "            \"space\": \"lake\",\n"
+	    "            \"used\": 589824,\n");
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
-	    strcmp(obuf, "{\n    \"spaces\": {\n        \"lake\": "
-	    "\"tank/lake\"\n    },\n    \"foundations\": [\n\n    ],\n"
-	    "    \"houses\": [\n\n    ]\n}\n") == 0);
+	    strncmp(obuf, other, strlen(other)) == 0 &&
+	    is(fact(obuf, "datasets"), "[6]") &&
+	    is(fact(obuf, "datasets.5.name"), "tank/lake/data") &&
+	    fact(obuf, "beam") == NULL);
 	(void) scratch_write("crontab", "");
 	CHECK(down() == 0);
 

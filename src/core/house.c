@@ -969,6 +969,7 @@ sh_house_sees(struct sh_house *h, struct sh_seen **sp, size_t *np,
 	if (nv > 0)
 		s = sh_calloc(nv, sizeof (*s));
 	for (i = 0; i < nv; i++) {
+		s[i].ss_ds = sh_strdup(v[i]->c_name);
 		s[i].ss_house = sh_strdup(v[i]->c_house);
 		s[i].ss_data = sh_strdup(v[i]->c_rel);
 		s[i].ss_at = sh_strdup(v[i]->c_path);
@@ -989,6 +990,7 @@ sh_seen_free(struct sh_seen *s, size_t n)
 	size_t i;
 
 	for (i = 0; i < n; i++) {
+		free(s[i].ss_ds);
 		free(s[i].ss_house);
 		free(s[i].ss_data);
 		free(s[i].ss_at);

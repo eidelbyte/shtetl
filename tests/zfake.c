@@ -31,6 +31,7 @@
 #define	ZF_PROPS	16
 #define	ZF_WORDS	8
 #define	ZF_NAME		256
+#define	ZF_DISKS	4
 
 struct zf_prop {
 	char	zp_name[ZF_NAME];
@@ -57,6 +58,14 @@ struct zf_obj {
 	int		zo_made;	/* made by that stream */
 	uint64_t	zo_refer;	/* a filesystem's referenced, or 0 */
 	int		zo_host;	/* booted: its files the host's */
+	/* a pool's root: the pool's own facts */
+	char		zo_health[16];
+	uint64_t	zo_size;
+	uint64_t	zo_alloc;
+	int		zo_ndisks;
+	int		zo_top[ZF_DISKS];
+	char		zo_type[ZF_DISKS][16];
+	char		zo_path[ZF_DISKS][64];
 };
 
 struct sh_zfs {
@@ -193,10 +202,53 @@ zfake_reset(void)
 void
 zfake_pool(const char *pool)
 {
+	struct zf_obj *d = &zf->zs_ds[zf->zs_n];
+
 	if (zf->zs_n == ZF_DS || zf_fs(pool) != NULL)
 		zf_die("cannot make pool", pool);
-	(void) memset(&zf->zs_ds[zf->zs_n], 0, sizeof (zf->zs_ds[0]));
-	(void) snprintf(zf->zs_ds[zf->zs_n++].zo_name, ZF_NAME, "%s", pool);
+	(void) memset(d, 0, sizeof (*d));
+	(void) snprintf(d->zo_name, ZF_NAME, "%s", pool);
+	(void) snprintf(d->zo_health, sizeof (d->zo_health), "ONLINE");
+	d->zo_size = (uint64_t)1 << 30;
+	zf->zs_n++;
+}
+
+/* The root of the pool NAME, a filesystem's, is in. */
+static struct zf_obj *
+zf_pool(const char *name)
+{
+	char root[ZF_NAME];
+	struct zf_obj *d;
+
+	(void) snprintf(root, sizeof (root), "%.*s", (int)strcspn(name, "/"),
+	    name);
+	if ((d = zf_fs(root)) == NULL)
+		zf_die("no such pool", name);
+	return (d);
+}
+
+void
+zfake_pool_space(const char *pool, const char *health, uint64_t size,
+    uint64_t alloc)
+{
+	struct zf_obj *d = zf_pool(pool);
+
+	(void) snprintf(d->zo_health, sizeof (d->zo_health), "%s", health);
+	d->zo_size = size;
+	d->zo_alloc = alloc;
+}
+
+void
+zfake_pool_disk(const char *pool, int top, const char *type,
+    const char *path)
+{
+	struct zf_obj *d = zf_pool(pool);
+
+	if (d->zo_ndisks == ZF_DISKS)
+		zf_die("too many disks", pool);
+	d->zo_top[d->zo_ndisks] = top;
+	(void) snprintf(d->zo_type[d->zo_ndisks], 16, "%s", type);
+	(void) snprintf(d->zo_path[d->zo_ndisks++], 64, "%s", path);
 }
 
 void
@@ -1417,25 +1469,68 @@ zfake_bootfs(void)
 	return (zf->zs_bootfs);
 }
 
-/* 96 KiB, what an empty filesystem refers to on the box, unless set. */
+/* What the filesystem D refers to: 96 KiB, an empty one's, unless set. */
+static uint64_t
+zf_refer(const struct zf_obj *d)
+{
+	return (d->zo_refer != 0 ? d->zo_refer : 96 * 1024);
+}
+
 int
-sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+sh_zfs_sizes(struct sh_zfs *z, const char *ds, struct sh_zsize *s,
     struct sh_err *e)
 {
-	const struct zf_obj *d;
+	const struct zf_obj *d, *l;
+	size_t n = strlen(ds);
+	int i;
 
 	(void) z;
-	if (zf_fails("referenced", e))
+	if (zf_fails("sizes", e))
 		return (-1);
 	if ((d = zf_fs(ds)) == NULL) {
 		sh_errf(e, "zfake: %s: no such filesystem", ds);
 		return (-1);
 	}
-	*n = d->zo_refer != 0 ? d->zo_refer : 96 * 1024;
+	l = zf_pool(ds);
+	s->zs_refer = zf_refer(d);
+	s->zs_avail = l->zo_size - l->zo_alloc;
+	for (i = 0, s->zs_used = 0; i < zf->zs_n; i++) {
+		if (strncmp(zf->zs_ds[i].zo_name, ds, n) == 0 &&
+		    (zf->zs_ds[i].zo_name[n] == '\0' ||
+		    zf->zs_ds[i].zo_name[n] == '/'))
+			s->zs_used += zf_refer(&zf->zs_ds[i]);
+	}
 	return (0);
 }
 
-/* The device is the system's: the fake makes the pool on nothing. */
+int
+sh_zpool_of(struct sh_zfs *z, const char *ds, struct sh_zpool *p,
+    int (*fn)(void *arg, int top, const char *type, const char *path),
+    void *arg, struct sh_err *e)
+{
+	const struct zf_obj *l;
+	int i, r = 0;
+
+	(void) z;
+	if (zf_fails("pool_of", e))
+		return (-1);
+	if (zf_fs(ds) == NULL) {
+		sh_errf(e, "zfake: %s: no such filesystem", ds);
+		return (-1);
+	}
+	l = zf_pool(ds);
+	(void) snprintf(p->zp_name, sizeof (p->zp_name), "%s", l->zo_name);
+	(void) snprintf(p->zp_health, sizeof (p->zp_health), "%s",
+	    l->zo_health);
+	p->zp_size = l->zo_size;
+	p->zp_alloc = l->zo_alloc;
+	p->zp_free = l->zo_size - l->zo_alloc;
+	for (i = 0; r == 0 && i < l->zo_ndisks; i++)
+		r = fn(arg, l->zo_top[i], l->zo_type[i], l->zo_path[i]);
+	return (r);
+}
+
+/* The device is the system's: the fake makes the pool on its name. */
 int
 sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
     const struct sh_zprop *props, size_t nprops, struct sh_err *e)
@@ -1452,6 +1547,7 @@ sh_zpool_create(struct sh_zfs *z, const char *pool, const char *dev,
 		return (-1);
 	}
 	zfake_pool(pool);
+	zfake_pool_disk(pool, 0, "disk", dev);
 	d = zf_fs(pool);
 	for (i = 0; i < nprops; i++)
 		zf_put(d, props[i].zp_name, props[i].zp_value);

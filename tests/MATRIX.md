@@ -131,10 +131,11 @@ words. The fake's data is words; the box's are files.
 | Z19 | send, resume | a whole cut, resumed | canmount=noauto, set there: on the box the cut's own receive did not set it |
 | Z19 | send | incremental onto a filesystem with a user property of its own | the property kept: canmount is set locally, not received, as a first received set clears the local properties (dsl_prop_get_received) |
 | Z24 | send | whole, and a clone stream, with properties given | each set on TO's filesystem as canmount=noauto is, there before the data lands (m5-restore) |
-| Z25 | referenced | a filesystem; no such filesystem | its bytes, more than 0; "no such filesystem" (m6-outer-space) |
+| Z25 | sizes | a filesystem; no such filesystem | its referenced bytes, more than 0 (m6-outer-space), its used no less, some available (t-facts-resources); "no such filesystem" |
 | Z26 | zpool create, zpool destroy | a new pool on a device, its root given canmount=off; made again; destroyed; destroyed again | made, its root canmount off, set locally, not mounted; "exists"; nothing of it left; "no such pool" (m6-outer-space) |
 | Z26 | zpool create, send | a whole stream into the new pool from a pool whose features are active, as the box's are | it lands: each feature the kernel supports is enabled, as zpool(8)'s create enables them, where libzfs's enables none and the receive is refused (m6-vm: shtetl-sys's root refused, 2026-12-25) |
 | Z27 | bootfs | a filesystem of a pool; no such filesystem | taken; "no such filesystem" (m6-outer-space) |
+| Z28 | pool of | a filesystem of the top's pool; a filesystem of a pool made on one device; no such filesystem | its pool's name, its health, its size with allocated and free no more, a disk; ONLINE, its one disk the device, at top-level vdev 0, a disk; "no such filesystem" (t-facts-resources) |
 
 The streams' cells cut a stream through the driver (zc_cut): on the
 box as probe P1 cuts it, zfs send into head -c into zfs receive -s;
@@ -1717,7 +1718,7 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS20 | the entry from a root no house owns (no shtetl:house), as at the first activation | its outerspace snapshot destroyed once the copy is made, and when a step fails | tests/check_outer.c; m6-vm |
 | OS21 | the daemon refused before its start in outer space, its lock its own: the lock's or the socket's path refused | as OS9: outer.wait waited, then init asked to reboot, bootfs untouched; not in outer space, nothing; "already running" waits for nothing (D5); ZFS not opened, nothing, since nothing says where it is (ruled 2026-12-25) | tests/check_daemon.c |
 
-## Family FA: shtetl facts (sprint 2, t-facts, t-facts-houses, t-facts-recipes)
+## Family FA: shtetl facts (sprint 2, t-facts and each page's facts)
 
 Sprint 2's plan 3 (Q-T1, ruled 2026-12-25): `shtetl facts` returns
 what status says as one JSON document that libucl writes, for the TUI
@@ -1755,9 +1756,17 @@ what is made from it (a foundation, a container, a system, nothing);
 a kind's directory (there, not there, unreadable); and shtetl.conf
 (read, refused).
 
+t-facts-resources adds the facts page 3 shows: the pools the spaces
+are on, and the datasets of the spaces, with the full name of each
+dataset a jail sees, so that page 3 joins them without reading a
+name. Further dimensions: pools and spaces (two spaces on one pool,
+one on another); a pool's disks (none, a mirror, a disk alone) and
+health; a dataset (a space's root, one below it, owned by a house or
+by none); a pool or a dataset ZFS will not give.
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
-| FA1 | shtetl facts, a lake alone: no foundation, house or beam | the document whole, as libucl writes JSON: spaces.lake, foundations and houses empty, no beam key; 0 | tests/check_daemon.c |
+| FA1 | shtetl facts, a lake alone: no foundation, house or beam | the document as libucl writes JSON: spaces.lake, foundations and houses empty, the lake's pool, the lake's root and the five it keeps, no beam key; 0 | tests/check_daemon.c |
 | FA2 | a full daemon: three spaces, a foundation, a system and two containers, the beam converged | each space by its name, none for a space not found; what status says of each foundation, house and the beam, in its order | tests/check_daemon.c |
 | FA3 | a house's kind | system for a system, container for a container | tests/check_daemon.c |
 | FA4 | shtetl facts with a word | the usage, 2, nothing on standard output | tests/check_daemon.c |
@@ -1781,7 +1790,7 @@ a kind's directory (there, not there, unreadable); and shtetl.conf
 | FA22 | a version that is a clone of a foundation's version; one made whole | foundation and on, its origin's dataset's last word and its snapshot's name; neither | tests/check_daemon.c, tests/check_house.c |
 | FA23 | a house's versions: on the run alone; on the run and the lake; an older one the lake alone keeps; another house's on the lake; one of its own on the run with no create snapshot | each by name, oldest made first: made, the creation of its newest create or update snapshot; snapshots, counted on the run where it is, else the lake; run, lake; the house's made its active version's; the other house's and the incomplete one not among them | tests/check_house.c, tests/check_daemon.c |
 | FA24 | the snapshots the lake lacks: a create snapshot, the version's and the own data's at once; the version's sent, the own data's not; both sent; a save of both at once; a snapshot of the version alone | left 1, 1, none, 1, 2: a snapshot the lake has by guid not counted, two of one transaction (createtxg) counted once | tests/check_house.c, tests/check_daemon.c |
-| FA25 | what a jail sees: a house's own data, data another house gives, its own placed inside another's | sees, by path: house, data, at, in for one placed in another's, ro for another's | tests/check_house.c |
+| FA25 | what a jail sees: a house's own data, data another house gives, its own placed inside another's | sees, by path: dataset, its full name (t-facts-resources), house, data, at, in for one placed in another's, ro for another's | tests/check_house.c |
 | FA26 | a recipe resolved; one not there; one refused | layers, nearest last; none, nothing said; none, the queue's refusal said once | tests/check_daemon.c |
 | FA27 | a fact that cannot be read: the active version's house.conf gone | "house H: why", once, the house's other facts and the other houses' written, 1 | tests/check_daemon.c, tests/check_house.c |
 | FA28 | a failed house | what status says of it, and nothing more read | tests/check_house.c |
@@ -1791,6 +1800,10 @@ a kind's directory (there, not there, unreadable); and shtetl.conf
 | FA32 | what is made from a recipe: a foundation, a container, a system of a repository, nothing; a recipe of one kind named for a house of another | made true where the foundation or house of its name and kind is listed; left out where none is, and where only another kind's has the name | tests/check_daemon.c |
 | FA33 | a kind's directory that cannot be read | said, its path in zconfig and why; the other recipes written; 1 | tests/check_daemon.c |
 | FA34 | shtetl.conf refused, no house with a queue to say it; no config space | said once, "recipes: why"; no repositories, no recipes, the houses written; 1. With no config space: neither key (FA1) | tests/check_daemon.c |
+| FA35 | the pools of the spaces: two spaces on one pool, one on another; a pool with no disk, one with a mirror of two disks and a disk; ONLINE, DEGRADED | each pool once, in the order of its first space: name, health, size, allocated and free in bytes, the names of its spaces; vdevs, each its type and its disks' paths in order, none for no disk | tests/check_daemon.c |
+| FA36 | a pool that cannot be read | said once; the other pools written, and the datasets; 1 | tests/check_daemon.c |
+| FA37 | the datasets of the spaces: a space's root, a filesystem below it, one owned by a house; another space | each filesystem of each space, in the spaces' order, each before those below it: name, space, used (it and all below), available, referenced, house where shtetl:house says one, none where nothing does | tests/check_daemon.c |
+| FA38 | a dataset that cannot be read | said once; its space's walk ends there, the datasets before it and the other spaces' written, and the pools; 1 | tests/check_daemon.c |
 
 ## Family TV: the TUI's views (sprint 2, t-frame, t-houses, t-recipes)
 

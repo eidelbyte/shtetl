@@ -1053,16 +1053,82 @@ sh_zfs_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 }
 
 int
-sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+sh_zfs_sizes(struct sh_zfs *z, const char *ds, struct sh_zsize *s,
     struct sh_err *e)
 {
 	zfs_handle_t *zhp;
 
 	if ((zhp = zz_open(z, ds, e)) == NULL)
 		return (-1);
-	*n = zfs_prop_get_int(zhp, ZFS_PROP_REFERENCED);
+	s->zs_used = zfs_prop_get_int(zhp, ZFS_PROP_USED);
+	s->zs_avail = zfs_prop_get_int(zhp, ZFS_PROP_AVAILABLE);
+	s->zs_refer = zfs_prop_get_int(zhp, ZFS_PROP_REFERENCED);
 	zfs_close(zhp);
 	return (0);
+}
+
+/*
+ * FN for each disk below the vdev V, a leaf with a path, part of the
+ * top-level vdev TOP of TYPE: a leaf without one, as a removed vdev's
+ * indirect leaves the tree, is no disk.
+ */
+static int
+zz_disks(nvlist_t *v, int top, const char *type,
+    int (*fn)(void *, int, const char *, const char *), void *arg)
+{
+	nvlist_t **c;
+	const char *path;
+	uint_t i, n;
+	int r = 0;
+
+	if (nvlist_lookup_nvlist_array(v, ZPOOL_CONFIG_CHILDREN, &c, &n) != 0)
+		return (nvlist_lookup_string(v, ZPOOL_CONFIG_PATH, &path) != 0 ?
+		    0 : fn(arg, top, type, path));
+	for (i = 0; r == 0 && i < n; i++)
+		r = zz_disks(c[i], top, type, fn, arg);
+	return (r);
+}
+
+/*
+ * The pool opened again by its name, as zpool list opens it: the
+ * daemon's handle keeps a pool's properties and config as first read
+ * (libzfs_pool.c, zpool_get_prop_int). zpool_open_canfail, so that an
+ * unavailable pool is said with its health.
+ */
+int
+sh_zpool_of(struct sh_zfs *z, const char *ds, struct sh_zpool *p,
+    int (*fn)(void *arg, int top, const char *type, const char *path),
+    void *arg, struct sh_err *e)
+{
+	zfs_handle_t *zhp;
+	zpool_handle_t *zp;
+	nvlist_t *tree, **top;
+	uint_t i, n = 0;
+	int r = 0;
+
+	if ((zhp = zz_open(z, ds, e)) == NULL)
+		return (-1);
+	(void) snprintf(p->zp_name, sizeof (p->zp_name), "%s",
+	    zfs_get_pool_name(zhp));
+	zfs_close(zhp);
+	if ((zp = zpool_open_canfail(z->zz_hdl, p->zp_name)) == NULL) {
+		zz_err(z, e, p->zp_name);
+		return (-1);
+	}
+	(void) zpool_get_prop(zp, ZPOOL_PROP_HEALTH, p->zp_health,
+	    sizeof (p->zp_health), NULL, B_FALSE);
+	p->zp_size = zpool_get_prop_int(zp, ZPOOL_PROP_SIZE, NULL);
+	p->zp_alloc = zpool_get_prop_int(zp, ZPOOL_PROP_ALLOCATED, NULL);
+	p->zp_free = zpool_get_prop_int(zp, ZPOOL_PROP_FREE, NULL);
+	if (nvlist_lookup_nvlist(zpool_get_config(zp, NULL),
+	    ZPOOL_CONFIG_VDEV_TREE, &tree) == 0)
+		(void) nvlist_lookup_nvlist_array(tree, ZPOOL_CONFIG_CHILDREN,
+		    &top, &n);
+	for (i = 0; r == 0 && i < n; i++)
+		r = zz_disks(top[i], (int)i, fnvlist_lookup_string(top[i],
+		    ZPOOL_CONFIG_TYPE), fn, arg);
+	zpool_close(zp);
+	return (r);
 }
 
 /*

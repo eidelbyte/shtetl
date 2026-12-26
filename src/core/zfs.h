@@ -236,13 +236,41 @@ int sh_zfs_resume(struct sh_zfs *z, const char *ds, struct sh_err *e);
  */
 int sh_zfs_abort(struct sh_zfs *z, const char *ds, struct sh_err *e);
 
+/* The bytes a filesystem takes, as zfs list says them. */
+struct sh_zsize {
+	uint64_t	zs_used;	/* it and all below it */
+	uint64_t	zs_avail;	/* left to it */
+	uint64_t	zs_refer;	/* its own, referenced */
+};
+
 /*
- * The bytes the filesystem DS refers to, its referenced, into *N
- * (m6-outer-space: the memory disk a copy of it needs). Refused: "no
- * such filesystem".
+ * The bytes the filesystem DS uses, has left and refers to, into *S
+ * (m6-outer-space: the memory disk a copy of it needs, its referenced;
+ * t-facts-resources). Refused: "no such filesystem".
  */
-int sh_zfs_referenced(struct sh_zfs *z, const char *ds, uint64_t *n,
+int sh_zfs_sizes(struct sh_zfs *z, const char *ds, struct sh_zsize *s,
     struct sh_err *e);
+
+/* A pool, as zpool list says it. */
+struct sh_zpool {
+	char		zp_name[256];
+	char		zp_health[16];	/* ONLINE, DEGRADED, ... */
+	uint64_t	zp_size;
+	uint64_t	zp_alloc;
+	uint64_t	zp_free;
+};
+
+/*
+ * The pool the filesystem DS is in, into *P (t-facts-resources), read
+ * afresh; and FN for each of its disks, a leaf of its vdev tree with a
+ * path, in the tree's order, with the index and the type of the
+ * top-level vdev it is part of (disk, file, mirror, raidz, ...). A
+ * pool's spares and caches are not its vdevs. Refused: "no such
+ * filesystem".
+ */
+int sh_zpool_of(struct sh_zfs *z, const char *ds, struct sh_zpool *p,
+    int (*fn)(void *arg, int top, const char *type, const char *path),
+    void *arg, struct sh_err *e);
 
 /*
  * The pool POOL made on the device DEV, a disk, with no cache file, so

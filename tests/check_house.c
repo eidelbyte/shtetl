@@ -658,18 +658,22 @@ test_nest(void)
 	    "0\";\n}\n", owns, conts, owns, conts, owns, conts);
 	CHECK(ends(block("apache"), want));
 	/*
-	 * FA25: what apache's jail sees, in path order: nginx's www read-
-	 * only, its own apache and cache in it, shtetl:in nginx; nginx's,
-	 * its www, then apache's two in it read-only
+	 * FA25: what apache's jail sees, in path order, each by its
+	 * dataset's name: nginx's www read-only, its own apache and cache
+	 * in it, shtetl:in nginx; nginx's, its www, then apache's two in it
+	 * read-only
 	 */
 	text = facts_of(NULL, 0, hs, nh, NULL);
 	CHECK(is(facts_said(), "") && is(fact(text, "houses.0.name"),
 	    "apache") && is(fact(text, "houses.0.sees"), "[3]") &&
+	    is(fact(text, "houses.0.sees.0.dataset"), RUN "/data/nginx/www") &&
 	    is(fact(text, "houses.0.sees.0.house"), "nginx") &&
 	    is(fact(text, "houses.0.sees.0.data"), "www") &&
 	    is(fact(text, "houses.0.sees.0.at"), "www") &&
 	    fact(text, "houses.0.sees.0.in") == NULL &&
 	    is(fact(text, "houses.0.sees.0.ro"), "true") &&
+	    is(fact(text, "houses.0.sees.1.dataset"),
+	    RUN "/data/apache/apache") &&
 	    is(fact(text, "houses.0.sees.1.house"), "apache") &&
 	    is(fact(text, "houses.0.sees.1.data"), "apache") &&
 	    is(fact(text, "houses.0.sees.1.at"), "www/apache") &&

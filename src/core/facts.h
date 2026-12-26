@@ -18,9 +18,9 @@
 #include "core/zfs.h"
 
 /*
- * The facts written to OUT, what shtetl status says and what pages 1
- * and 2 of shtetl-tui show besides (t-facts-houses, t-facts-recipes),
- * keyed:
+ * The facts written to OUT, what shtetl status says and what pages 1,
+ * 2 and 3 of shtetl-tui show besides (t-facts-houses, t-facts-recipes,
+ * t-facts-resources), keyed:
  *
  *	spaces		each space found, its root, by its name
  *	outer		true in outer space, OUTER
@@ -42,8 +42,8 @@
  *			snapshots, and run and lake, true where it is;
  *			left, the snapshots the lake lacks, none with no
  *			lake (house.h, sh_house_kept); sees, what its jail
- *			sees, each with house, data, at, in and ro
- *			(sh_house_sees);
+ *			sees, each with dataset, its name, house, data,
+ *			at, in and ro (sh_house_sees);
  *			layers, its recipe's files, nearest last, read
  *			from CONFIG as it is now
  *	repositories	each recipe repository shtetl.conf names, in its
@@ -54,6 +54,16 @@
  *			kind, recipe as shtetl show takes it, in, the
  *			repository it is in, and made, true where the
  *			house or foundation of its name and kind is listed
+ *	pools		the pools the spaces are on, each once, in the
+ *			order of the first space on it: name, health,
+ *			size, allocated and free, in bytes, spaces, the
+ *			names of those on it, and vdevs, its top-level
+ *			vdevs, each with type and disks, their paths
+ *			(zfs.h, sh_zpool_of)
+ *	datasets	each filesystem of each space, in the spaces'
+ *			order, each before those below it: name, space,
+ *			used, available and referenced, in bytes, and
+ *			house, its shtetl:house, set there or inherited
  *	beam		B's, where there is one: state converging, its
  *			step and left, the versions left; converged; or
  *			retrying, its failing, why each, and at, the time

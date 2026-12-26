@@ -399,11 +399,12 @@ int sh_house_on(const struct sh_house *h, char *f, size_t flen, char *v,
     size_t vlen, struct sh_err *e);
 
 /*
- * A dataset a container's jail sees (plan 7.3, 7.5): its house; its
- * data key, its path below data/HOUSE; its path in the jail; the house
- * its shtetl:in names, or ""; read-only where SS_RO.
+ * A dataset a container's jail sees (plan 7.3, 7.5): its name; its
+ * house; its data key, its path below data/HOUSE; its path in the jail;
+ * the house its shtetl:in names, or ""; read-only where SS_RO.
  */
 struct sh_seen {
+	char	*ss_ds;
 	char	*ss_house;
 	char	*ss_data;
 	char	*ss_at;

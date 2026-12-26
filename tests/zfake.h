@@ -49,11 +49,28 @@ void zfake_import(void);
 void zfake_boot(const char *ds);
 
 /*
- * The filesystem DS made to refer to N bytes, as sh_zfs_referenced
- * reads them; 96 KiB until it is, what an empty one refers to on the
- * box.
+ * The filesystem DS made to refer to N bytes, as sh_zfs_sizes reads
+ * them; 96 KiB until it is, what an empty one refers to on the box. A
+ * filesystem uses what it and those below it refer to, and has left
+ * what its pool has free.
  */
 void zfake_refer(const char *ds, uint64_t n);
+
+/*
+ * The pool POOL's health, size and allocated bytes, as sh_zpool_of
+ * reads them, its free what the size leaves: ONLINE, 1 GiB and none
+ * until set.
+ */
+void zfake_pool_space(const char *pool, const char *health, uint64_t size,
+    uint64_t alloc);
+
+/*
+ * PATH made POOL's last disk, part of its top-level vdev TOP of TYPE;
+ * a pool zfake_pool makes has none, one sh_zpool_create makes its
+ * device, a disk.
+ */
+void zfake_pool_disk(const char *pool, int top, const char *type,
+    const char *path);
 
 /* The filesystem sh_zpool_bootfs set last, or "". */
 const char *zfake_bootfs(void);

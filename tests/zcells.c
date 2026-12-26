@@ -791,26 +791,52 @@ refused_at(const char *id, const char *what, int rc, const char *name,
 	cell(id, what, rc == -1 && strstr(heard(), want) != NULL);
 }
 
+/* A disk sh_zpool_of finds, as "TOP TYPE PATH;" after those in ARG. */
+static int
+disk(void *arg, int t, const char *type, const char *path)
+{
+	char *b = arg;
+	size_t n = strlen(b);
+
+	(void) snprintf(b + n, 512 - n, "%d %s %s;", t, type, path);
+	return (0);
+}
+
 /*
  * The pools (m6-outer-space): ZC_POOL made on ZC_DEV, its root
  * canmount=off, a whole stream from the top's pool landing in it, a
- * filesystem in it made its bootfs, then destroyed; and a filesystem's
- * referenced bytes.
+ * filesystem in it made its bootfs, the pool read, then destroyed; and
+ * a filesystem's sizes (t-facts-resources).
  */
 static void
 cells_pool(void)
 {
 	static const struct sh_zprop off = { "canmount", "off" };
-	char fs[300], to[300], buf[1024];
+	char fs[300], to[300], buf[1024], disks[512], want[300];
+	struct sh_zsize s;
+	struct sh_zpool p;
 	const char *cm;
-	uint64_t n;
 
 	(void) snprintf(fs, sizeof (fs), "%s/b", zc_pool);
 	(void) snprintf(to, sizeof (to), "%s/o@1", zc_pool);
-	cell("Z25", "referenced: a filesystem's, more than 0",
-	    sh_zfs_referenced(z, at("t"), &n, &e) == 0 && n > 0);
-	refused("Z25", "referenced of no such filesystem: refused",
-	    sh_zfs_referenced(z, at("nope"), &n, &e), "nope",
+	cell("Z25", "sizes: a filesystem's, its referenced more than 0, "
+	    "its used no less, some left to it",
+	    sh_zfs_sizes(z, at("t"), &s, &e) == 0 && s.zs_refer > 0 &&
+	    s.zs_used >= s.zs_refer && s.zs_avail > 0);
+	refused("Z25", "sizes of no such filesystem: refused",
+	    sh_zfs_sizes(z, at("nope"), &s, &e), "nope",
+	    "no such filesystem");
+	(void) snprintf(want, sizeof (want), "%.*s", (int)strcspn(top, "/"),
+	    top);
+	disks[0] = '\0';
+	cell("Z28", "the pool of a filesystem: the top's pool, its health "
+	    "said, its sizes, a disk",
+	    sh_zpool_of(z, at("t"), &p, disk, disks, &e) == 0 &&
+	    strcmp(p.zp_name, want) == 0 && p.zp_health[0] != '\0' &&
+	    p.zp_size > 0 && p.zp_alloc <= p.zp_size &&
+	    p.zp_free <= p.zp_size && strchr(disks, ';') != NULL);
+	refused("Z28", "the pool of no such filesystem: refused",
+	    sh_zpool_of(z, at("nope"), &p, disk, disks, &e), "nope",
 	    "no such filesystem");
 	cell("Z26", "a pool made on the device, its root canmount off",
 	    sh_zpool_create(z, zc_pool, zc_dev, &off, 1, &e) == 0 &&
@@ -830,6 +856,15 @@ cells_pool(void)
 	refused("Z27", "bootfs of no such filesystem: refused",
 	    sh_zpool_bootfs(z, at("nope"), &e), "nope",
 	    "no such filesystem");
+	(void) snprintf(want, sizeof (want), "0 disk %s;", zc_dev);
+	disks[0] = '\0';
+	cell("Z28", "the pool made on the device: ONLINE, sized, its one "
+	    "disk the device",
+	    sh_zpool_of(z, fs, &p, disk, disks, &e) == 0 &&
+	    strcmp(p.zp_name, zc_pool) == 0 &&
+	    strcmp(p.zp_health, "ONLINE") == 0 && p.zp_size > 0 &&
+	    p.zp_alloc <= p.zp_size && p.zp_free <= p.zp_size &&
+	    strcmp(disks, want) == 0);
 	cell("Z26", "destroyed: nothing of it left",
 	    sh_zpool_destroy(z, zc_pool, &e) == 0 &&
 	    sh_zfs_mounted(z, fs, buf, sizeof (buf), &e) == -1);

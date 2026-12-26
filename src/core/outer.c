@@ -111,7 +111,8 @@ sh_outer_enter(struct sh_zfs *z, const char *act, const char *house,
 	struct names t = { NULL, 0 }, s = { NULL, 0 };
 	char root[1024], at[64], name[1100], v[256], dev[32];
 	time_t now = time(NULL);
-	uint64_t sum = 0, n;
+	struct sh_zsize n;
+	uint64_t sum = 0;
 	struct tm tm;
 	size_t i;
 	int stray = 0, made = 0, unit = -1, rc;
@@ -138,9 +139,9 @@ sh_outer_enter(struct sh_zfs *z, const char *act, const char *house,
 		goto out;
 	}
 	for (i = 0; i < t.n_n; i++) {
-		if (sh_zfs_referenced(z, t.n_v[i], &n, e) != 0)
+		if (sh_zfs_sizes(z, t.n_v[i], &n, e) != 0)
 			goto out;
-		sum += n;
+		sum += n.zs_refer;
 	}
 	if (sh_host_md((2 * sum + GIB - 1) / GIB * GIB, &unit, e) != 0)
 		goto out;
