@@ -180,6 +180,23 @@ libzfs, family Z gave 119 ok with that row failing on the old code,
 and 120 ok on the fix. make check, make gate and xcheck pass on the
 mac.
 
+## Found by t-sys
+
+Sprint 2's t-sys (sprints/sprint-2/issue-docs/t-sys.md) asked a
+system's restore from the TUI on shtetl-sys, and it was refused inside
+outer space, "outer space: no lake space", the machine back on the
+version it ran. Every house's start in outer space forks nothing, so
+it ends inside the daemon's start, and the idle hook asked the act
+there, before the beam was started; the restore asks the beam. m6-vm
+never asked a restore through outer space, and family OS's daemon
+test asked only an activate and a refused roll. The act is now asked
+once the start is over: outer space found is OUT_FOUND until then,
+and the start makes it ready after the beam's start (6c1b9db). The
+daemon test asks a restore there, refused by the house as its version
+is not the lake's; it fails on the old code. The restore from the TUI
+passed on shtetl-sys with the fix. make check, make gate and xcheck
+pass on the mac.
+
 ## Commits
 
 - f56a5f4 sprints: outer space as ruled, Q-O1 to Q-O4
@@ -190,3 +207,5 @@ mac.
 - 576d24c m6-outer-space: outer space's pool made with every feature
 - 182c5ee m6-outer-space: a receiver's refusal named, not the sender's
   EINTR
+- 6c1b9db m6-outer-space: outer space's act asked once the daemon is
+  up

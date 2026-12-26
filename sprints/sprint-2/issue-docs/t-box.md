@@ -246,6 +246,15 @@ sign, which awk refuses, so nothing was written; the size is now
 reckoned on a line of its own. The checks' patterns were tried by
 hand on the pool re-imported before the second run.
 
+## After t-sys
+
+TA9's system half, which this issue left deferred, is shown by t-sys
+on shtetl-sys with a throwaway system beside s2sys: its activate and
+restore from page 1, each through outer space, and the booted one's
+activate refused (tests/vm/results/tui-20261226T205730Z.log). The
+restore found a fault in outer space, fixed there (6c1b9db). The
+acts on s2sys itself stay unasked.
+
 ## Commits
 
 - 4e033a6 tui: the screen taken back below the picker's last lines

@@ -162,7 +162,9 @@ Matrix-first, as in sprint 1, in tests/MATRIX.md, with new families:
 - RP: `shtetl repo`.
 
 The box run, t-box, runs the TUI on shtetl-dev and shtetl-sys under
-tmux, and an attended roll with a conflict through the picker.
+tmux, and an attended roll with a conflict through the picker. t-sys
+asks a system's activate and restore from the TUI on shtetl-sys, of a
+throwaway system beside s2sys, through outer space.
 
 ## 8. Issues and milestones
 
@@ -176,7 +178,7 @@ built before a page reads it:
 | T2, page 1 whole | t-facts-houses, t-houses, t-handoff |
 | T3, page 2 | t-facts-recipes, t-repo, t-recipes, t-builder |
 | T4, page 3 and the graph | t-facts-resources, t-resources, t-graph |
-| T5, the box | t-box, t-said |
+| T5, the box | t-box, t-said, t-sys |
 
 ## 9. The author's words
 

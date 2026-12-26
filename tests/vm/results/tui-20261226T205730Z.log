@@ -1,0 +1,315 @@
+== shtetl 1845cfa (6c1b9db, its message reworded before the push), and bb872e9 before it: tui on shtetl-sys 2026-12-26T20:57:30Z
+== a system's activate and restore from the TUI (TA9, t-sys), a throwaway system s2tv beside s2sys, which is not touched
+== set up on the image's root, zroot/ROOT/default, at bb872e9: shtetl and shtetl-tui installed (make install), the service restarted
+== systems/s2tv.conf s2sys.conf's commands-external alone (machine, shtetl); shtetl create s2tv --on box at 20:57:30Z, active 15.1-releng-2026-12-25T06_22_07Z-s2tv
+== shtetl pkg box at 20:57:45Z: box's 15.1-releng-2026-12-26T20_57_49Z-pkg, queued for s2tv (and s2sys, stalled, which takes none)
+== the TUI run as root under tmux -L tv, 100 by 30, LC_ALL=C; each screen read with capture-pane
+== 2026-12-26T21:08:24Z shtetl-sys: the TUI on the image's root, s2tv updated from it
+tmux 3.7c
++-- shtetl -------------------------------------------------- [1 houses]  2 recipes  3 resources --+
+| host shtetl-sys    daemon up    beam converged    1 foundation, 2 houses                         |
++--------------------------------------------------------------------------------------------------+
+  NAME         KIND       MADE    SCHEDULE      BEAM        STATE
+  box          foundation 10m ago by hand                    CURRENT
+  | s2sys      system     1d ago  by hand       ########     STALLED   UPDATE 2
+                  stalled: commands: s2vm-fail: exited 1
+  ` s2tv       system     10m ago by hand       ########     UPDATE 1
+
+
+
+
+
+
+
+
+
+
+
+
+
++-- s2tv, a system on box -------------------------------------------------------------------------+
+| active    15.1-releng-2026-12-25T06_22_07Z-s2tv, made 10m ago                                    |
+| on        box's 15.1-releng-2026-12-25T06_22_07Z-pkg                                             |
+| queued    15.1-releng-2026-12-26T20_57_49Z-pkg                                                   |
+| beam      the lake has every snapshot the run holds                                              |
+| recipe    shtetl.conf, systems/s2tv.conf                                                         |
+| versions  * 15.1-releng-2026-12-25T06_22_07Z-s2tv, run and lake, 1 snapshot, made 10m ago        |
++--------------------------------------------------------------------------------------------------+
+ up/dn  u update  s save  f freeze  r restore  a activate  esc back  q quit
+-- after u:
+update s2tv?  y/n
+-- 21:08:47 shtetl roll s2tv: replay
+-- 21:08:49 shtetl roll s2tv: replay
+-- 21:08:51 shtetl roll s2tv: replay
+-- 21:08:53 shtetl roll s2tv: replay
+-- 21:08:55 shtetl roll s2tv: replay
+-- 21:08:57 roll s2tv: done
+-- after the roll:
+  NAME         KIND       MADE    SCHEDULE      BEAM        STATE
+  box          foundation 11m ago by hand                    CURRENT
+  | s2sys      system     1d ago  by hand       ########     STALLED   UPDATE 2
+                  stalled: commands: s2vm-fail: exited 1
+  ` s2tv       system     0m ago  by hand       ########     CURRENT
+
+roll s2tv: done
+house s2tv active 15.1-releng-2026-12-26T20_57_49Z-s2tv
+zroot/s2vm/lake/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+zroot/s2vm/lake/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+zroot/ROOT/default
+beam converged
+{ sec = 1798185715, usec = 22304 } Fri D
+== 2026-12-26T21:09:27Z a and y on s2tv: activate through outer space
+-- after a:
+activate s2tv through outer space? this session ends  y/n
+-- 21:09:28 bar: shtetl activate s2tv
+   row:   ` s2tv       system     0m ago  by hand       ########     CURRENT
+-- 21:09:29 bar: activate s2tv: done
+   row:   ` s2tv       system     0m ago  by hand       ########     ROLLING outer space
+Connection to 192.168.1.51 closed by remote host.
+-- 21:09:31 the session ended
+-- after the activate
+shtetl-sys
+zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv 148970940 568984 148401956     0%    /
+zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+zroot
+-- s2vm-outer.log:
+mount zroot/s2vm/run/containers /containers
+mount zroot/home /home
+mount zroot/s2vm/build /s2vm/build
+mount zroot/tmp /tmp
+mount zroot/s2vm/config /s2vm/config
+mount zroot/s2vm/lake /s2vm/lake
+mount zroot/s2vm/run /s2vm/run
+mount zroot/usr/obj /usr/obj
+mount zroot/var/audit /var/audit
+mount zroot/usr/ports /usr/ports
+mount zroot/var/crash /var/crash
+mount zroot/usr/src /usr/src
+mount zroot/var/log /var/log
+mount zroot/var/mail /var/mail
+mount zroot/var/tmp /var/tmp
+record shtetl:act activate
+record shtetl:act-house s2tv
+record shtetl:act-from zroot/ROOT/default
+mountfrom zfs:shtetl-outer/root
+md md0
+-- status:
+mdconfig: open(/dev/mdctl): Permission denied
+space lake zroot/s2vm/lake
+space config zroot/s2vm/config
+space build zroot/s2vm/build
+space run zroot/s2vm/run
+foundation box idle 15.1-releng-2026-12-26T20_57_49Z-pkg
+house s2sys stalled commands: s2vm-fail: exited 1
+house s2sys queued 15.1-releng-2026-12-25T06_22_07Z-pkg 15.1-releng-2026-12-26T20_57_49Z-pkg
+house s2tv active 15.1-releng-2026-12-26T20_57_49Z-s2tv
+beam converged
+-- syslog:
+Dec 24 22:55:34 shtetl-sys shtetl[1664]: foundation box: src: fetch: exited 128
+Dec 25 02:08:01 shtetl-sys shtetl[3519]: house s2sys: outer space: zroot/ROOT/default@2026-12-25T02_08_01Z-outerspace: Interrupted system call
+Dec 25 03:57:22 shtetl-sys shtetl[2750]: house s2sys: replay: exited 1
+Dec 25 05:17:49 shtetl-sys shtetl[2705]: house s2sys: commands: s2vm-fail: exited 1
+Dec 25 06:23:05 shtetl-sys shtetl[2753]: house s2sys: commands: s2vm-fail: exited 1
+Dec 26 01:01:35 shtetl-sys shtetl[32934]: foundation nosuch: recipe: foundations/nosuch.conf: no such file
+Dec 26 05:47:57 shtetl-sys shtetl[69228]: already running
+-- s2tv.log:
+# replay
+# replay
+# replay
+# replay
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+# outer space
+== 2026-12-26T21:10:36Z on s2tv's second version: the TUI, s2tv's details, its first version chosen
+md: []
+[1/2] Extracting libevent-2.1.13_1: .......... done
+[2/2] Installing tmux-3.7c_1...
+[2/2] Extracting tmux-3.7c_1: ........ done
+/usr/local/bin/tmux
+tmux 3.7c
++-- shtetl -------------------------------------------------- [1 houses]  2 recipes  3 resources --+
+| host shtetl-sys    runs s2tv    daemon up    beam converged    1 foundation, 2 houses            |
++--------------------------------------------------------------------------------------------------+
+  NAME         KIND       MADE    SCHEDULE      BEAM        STATE
+  box          foundation 13m ago by hand                    CURRENT
+  | s2sys      system     1d ago  by hand       ########     STALLED   UPDATE 2
+                  stalled: commands: s2vm-fail: exited 1
+* ` s2tv       system     2m ago  by hand       ########     BOOTED
+
+
+
+
+
+
+
+
+
+
+
+
++-- s2tv, a system on box -------------------------------------------------------------------------+
+| active    15.1-releng-2026-12-26T20_57_49Z-s2tv, made 2m ago                                     |
+| on        box's 15.1-releng-2026-12-26T20_57_49Z-pkg                                             |
+| beam      the lake has every snapshot the run holds                                              |
+| recipe    shtetl.conf, systems/s2tv.conf                                                         |
+| booted    15.1-releng-2026-12-26T20_57_49Z-s2tv, the version the host runs                       |
+| versions    15.1-releng-2026-12-25T06_22_07Z-s2tv, run and lake, 2 snapshots, made 13m ago       |
+|           * 15.1-releng-2026-12-26T20_57_49Z-s2tv, run and lake, 2 snapshots, made 2m ago        |
++--------------------------------------------------------------------------------------------------+
+ up/dn  u update  s save  f freeze  r restore  a activate  esc back  q quit
+== 2026-12-26T21:11:28Z a and y on s2tv, the system the host runs; then up, r and y: restore through outer space
+-- after a: activate s2tv through outer space? this session ends  y/n
+-- after y: shtetl: s2tv: booted
+house s2tv active 15.1-releng-2026-12-26T20_57_49Z-s2tv
+-- after up, r: restore s2tv to 15.1-releng-2026-12-25T06_22_07Z-s2tv? its newer versions are destroyed, and i  y/n
+-- 21:11:33 bar: restore s2tv to 15.1-releng-2026-12-25T06_22_07Z-s2tv? its newer versions are destroyed, and i  y/n
+   row: * ` s2tv       system     2m ago  by hand       ########     BOOTED
+Connection to 192.168.1.51 closed by remote host.
+-- 21:11:34 the session ended
+21:12:19 up: { sec = 1798319522 root: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv bootfs: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+-- status:
+house s2tv active 15.1-releng-2026-12-26T20_57_49Z-s2tv
+beam converged
+-- s2tv.log:
+# pull zroot/s2vm/lake/foundations/box@15.1-releng-2026-12-25T06_22_07Z-pkg
+# external: machine
+# external: shtetl
+install -d /zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv/usr/local/sbin /zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv/usr/local/etc/rc.d
+install -m 0555 shtetl /zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv/usr/local/sbin/shtetl
+install -m 0555 shtetl-tui /zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv/usr/local/sbin/shtetl-tui
+install -m 0555 etc/rc.d/shtetl /zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv/usr/local/etc/rc.d/shtetl
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv is the rebased tree, unmounted
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv is the rebased tree, and zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv@2026-12-26T20_57_30Z-create is what it wa
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local is the rebased tree, unmounted
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local is the rebased tree, and zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local@2026-12-26T20_57_30Z-
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+# outer space
+# outer space
+-- syslog:
+Dec 25 06:23:05 shtetl-sys shtetl[2753]: house s2sys: commands: s2vm-fail: exited 1
+Dec 26 01:01:35 shtetl-sys shtetl[32934]: foundation nosuch: recipe: foundations/nosuch.conf: no such file
+Dec 26 05:47:57 shtetl-sys shtetl[69228]: already running
+Dec 26 21:11:47 shtetl-sys shtetl[2695]: outer space: no lake space
+-- outer log, the last:
+== outer space 2026-12-26T21:11:35Z
+mount shtetl-outer/root /
+mount devfs /dev
+mount /dev/gpt/efiboot0 /boot/efi
+mount shtetl-outer/root/usr/local /usr/local
+record shtetl:act restore
+record shtetl:act-house s2tv
+record shtetl:act-from zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+mountfrom zfs:shtetl-outer/root
+md md0
+zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+-
+mount zroot/home /home
+mount zroot/tmp /tmp
+mount zroot/s2vm/run/containers /containers
+mount zroot/s2vm/build /s2vm/build
+mount zroot/usr/ports /usr/ports
+mount zroot/usr/obj /usr/obj
+mount zroot/var/audit /var/audit
+mount zroot/usr/src /usr/src
+mount zroot/var/crash /var/crash
+mount zroot/var/log /var/log
+mount zroot/var/tmp /var/tmp
+mount zroot/var/mail /var/mail
+mount zroot/s2vm/config /s2vm/config
+mount zroot/s2vm/lake /s2vm/lake
+mount zroot/s2vm/run /s2vm/run
+
+1:== outer space 2026-12-26T21:09:32Z
+25:== outer space 2026-12-26T21:11:35Z
+== 2026-12-26T21:22:30Z the fix (1845cfa) installed on s2tv's second version; the restore again: details, up, r and y
+* ` s2tv       system     13m ago by hand       ########     BOOTED
++-- s2tv, a system on box -------------------------------------------------------------------------+
+| active    15.1-releng-2026-12-26T20_57_49Z-s2tv, made 13m ago                                    |
+| on        box's 15.1-releng-2026-12-26T20_57_49Z-pkg                                             |
+| beam      the lake has every snapshot the run holds                                              |
+| recipe    shtetl.conf, systems/s2tv.conf                                                         |
+| booted    15.1-releng-2026-12-26T20_57_49Z-s2tv, the version the host runs                       |
+| versions    15.1-releng-2026-12-25T06_22_07Z-s2tv, run and lake, 2 snapshots, made 25m ago       |
+|           * 15.1-releng-2026-12-26T20_57_49Z-s2tv, run and lake, 3 snapshots, made 13m ago       |
++--------------------------------------------------------------------------------------------------+
+ up/dn  u update  s save  f freeze  r restore  a activate  esc back  q quit
+-- after r: restore s2tv to 15.1-releng-2026-12-25T06_22_07Z-s2tv? its newer versions are destroyed, and i  y/n
+-- 21:22:38 bar: shtetl restore s2tv 15.1-releng-2026-12-25T06_22_07Z-s2tv
+   row: * ` s2tv       system     13m ago by hand       ########     BOOTED
+-- 21:22:38 bar: restore s2tv: done
+   row: * ` s2tv       system     13m ago by hand       ######.. 1   ROLLING outer space
+Connection to 192.168.1.51 closed by remote host.
+-- 21:22:39 the session ended
+21:23:24 up: { sec = 1798320187 root: zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv bootfs: zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+-- after the restore
+zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv 148991728 568900 148422828     0%    /
+zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+zroot
+-- status:
+house s2tv stalled frozen
+house s2tv queued 15.1-releng-2026-12-26T20_57_49Z-pkg
+beam converged
+-- versions:
+zroot/s2vm/lake/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+-- facts:
+            "state": "stalled",
+            "stall": "frozen",
+            "frozen": true,
+            "booted": "15.1-releng-2026-12-25T06_22_07Z-s2tv",
+        "state": "converged"
+-- syslog:
+Dec 26 01:01:35 shtetl-sys shtetl[32934]: foundation nosuch: recipe: foundations/nosuch.conf: no such file
+Dec 26 05:47:57 shtetl-sys shtetl[69228]: already running
+Dec 26 21:11:47 shtetl-sys shtetl[2695]: outer space: no lake space
+-- s2tv.log:
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv is the rebased tree, and zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv@2026-12-26T20_57_30Z-create is what it wa
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local is the rebased tree, unmounted
+# replay
+zfs_rebase: zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local is the rebased tree, and zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv/usr/local@2026-12-26T20_57_30Z-
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+# outer space
+# outer space
+# outer space
+# restore zroot/s2vm/lake/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+# version zroot/s2vm/run/systems/15.1-releng-2026-12-25T06_22_07Z-s2tv
+-- outer log, the last:
+== outer space 2026-12-26T21:22:38Z
+record shtetl:act restore
+record shtetl:act-house s2tv
+record shtetl:act-from zroot/s2vm/run/systems/15.1-releng-2026-12-26T20_57_49Z-s2tv
+mountfrom zfs:shtetl-outer/root
+md md0
+1
+-r-xr-xr-x  1 root wheel 276384 Dec 26 20:57 /usr/local/sbin/shtetl
+== 2026-12-26T21:24:23Z bootfs set to zroot/ROOT/default by hand, and a reboot
+zroot/ROOT/default
+Shutdown NOW!
+shutdown: [pid 1242]
+Shutdown NOW!
+
+System shutdown time has arrived
+21:25:09 root: zroot/ROOT/default bootfs: zroot/ROOT/default
+== 2026-12-26T21:25:30Z on zroot/ROOT/default: s2tv taken down by hand (shtetl has no command for it), the service stopped
+== zfs destroy -r of s2tv's version in the run and the lake and its data in both: 30 datasets and snapshots, every one whose shtetl:house is s2tv
+== systems/s2tv.conf, /var/log/shtetl/s2tv.log and /var/log/s2vm-outer.log removed, their contents above
+== 1845cfa built on the image's root and installed, the service started
+space lake zroot/s2vm/lake
+space config zroot/s2vm/config
+space build zroot/s2vm/build
+space run zroot/s2vm/run
+foundation box idle 15.1-releng-2026-12-26T20_57_49Z-pkg
+house s2sys stalled commands: s2vm-fail: exited 1
+house s2sys queued 15.1-releng-2026-12-25T06_22_07Z-pkg 15.1-releng-2026-12-26T20_57_49Z-pkg
+beam converged
+bootfs zroot/ROOT/default, s2vm:stage done
+== result: the update of s2tv not booted ok; activate ok; activate of the booted s2tv refused, "booted"; restore at bb872e9 failed ("outer space: no lake space", the machine back on the version it ran); restore at 1845cfa ok
