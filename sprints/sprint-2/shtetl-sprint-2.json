@@ -130,8 +130,8 @@
     ],
     "provides": "Page 1 as the design draws it, and every act of a house but the update.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": "2026-12-25, from t-facts-houses: the facts are there (FA15 to FA28): frozen, booted, jail, made, schedule, versions, left, sees, layers, outer. FROZEN white and BOOTED magenta, the badges t-frame left STALLED and unmarked, are this issue's, read from frozen and booted."
+    "completed": "tested",
+    "note": "2026-12-25, from t-facts-houses: the facts are there (FA15 to FA28): frozen, booted, jail, made, schedule, versions, left, sees, layers, outer. FROZEN white and BOOTED magenta, the badges t-frame left STALLED and unmarked, are this issue's, read from frozen and booted. 2026-12-26: built and tested at 07af106 (worklog issue-docs/t-houses.md). make check 25 ok, gate clean, xcheck clean on the mac; check-freebsd 25 ok on shtetl-sys, and page 1, the pane, the C locale, a save and a refusal tried live under tmux. The acts live in page.c and main.c, not acts.c. Deferred to t-box: TV37 and TA9 scripted, a freeze, activate and restore. A foundation has no beam bar: no fact gives its count."
   },
   "t-handoff": {
     "description": "The update and its hand-off (plan 5, Q-T3): the daemon sends, on an attended roll's connection, a record as each step begins and a record when the step begun runs on the person's terminal, which the shtetl command ignores; u asks first, then sends roll H with the TUI's terminal, draws the steps live, touches nothing while the picker has the terminal, and repaints whole at the next record; the warning before a roll through outer space. Verify: make check (families HO and TA); the picker on the box in t-box.",
@@ -155,7 +155,7 @@
     "provides": "An update from the TUI that passes the terminal to zfs_rebase and back.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-houses: u belongs in page.c's two key bars (hkeys, dkeys) and asks in the bar as s, f, a and r do (ask(), v_req, v_go). main.c's act() sends with sh_command's FDS NULL; the attended roll needs the terminal's three descriptors instead, with curses ended (tv_screen_end) before the send and started again after, so that the picker has the terminal."
   },
   "t-facts-recipes": {
     "description": "The facts page 2 shows (plan 3): the repositories, each with its remote and whether it is cloned; every recipe, its kind and where it is found; what is made from each, the houses by their recipe and the foundations by theirs. Verify: make check (family FA).",
