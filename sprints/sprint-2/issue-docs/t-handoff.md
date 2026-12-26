@@ -215,3 +215,21 @@ Deferred:
 
 - bfc24ee t-handoff: the update, its steps, and the picker's turn
 - this worklog and the tracker, in the commit after it
+
+## After t-box
+
+The box run answered the first gotcha above. Under tmux, the picker's
+exit of the alternate screen puts the cursor back where the TUI began,
+and its last lines are printed there, on the normal screen. The TUI's
+endwin at the take-back then left the alternate screen a second time,
+and the terminal put the cursor back where the TUI began once more, so
+the shell's next line was written over the picker's first. After C-c at
+the picker, the box showed "tui-exit 130" over "zfs_rebase: " in
+"zfs_rebase: stopped by SIGTERM while the editor ran". tv_screen_back
+now enters the alternate screen first, which saves the cursor below the
+picker's lines, flushing stdout after it since putp writes through
+stdio, and then calls endwin; a signal held through a request is raised
+after the take-back, not before. The TUI does not leave the alternate
+screen at the HAND record instead: the picker starts in the daemon at
+the same time, and the two switches would race. Commit 4e033a6; the
+box's check of it is t-box's.
