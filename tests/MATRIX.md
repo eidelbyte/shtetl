@@ -1986,11 +1986,11 @@ roll, which the TUI does not send (TA14).
 | TA1 | s on a house, then y | save H? in the bar, y/n after it, nothing to send; on y the request save H, to be sent once, the bar saying shtetl save H until the reply | tests/check_tui.c |
 | TA2 | f on a house, then y | the question freeze H?, then the request freeze H | tests/check_tui.c |
 | TA3 | a on a system, then y | the question activate S through outer space?, then the request activate S | tests/check_tui.c |
-| TA4 | r in the pane on the version chosen, then y; r outside the pane; r in a foundation's pane | the question restore H to V?, then the request restore H V; nothing asked outside the pane or in a foundation's | tests/check_tui.c |
+| TA4 | r in the pane on the version chosen, then y; r outside the pane; r in a foundation's pane | the question restore H?, naming H alone, its warning whole at 80 columns, the version the pane's band, then the request restore H V; nothing asked outside the pane or in a foundation's (amended by t-sys) | tests/check_tui.c |
 | TA5 | any key but y at a question: q, down | the question gone, nothing to send, and the key nothing else: q does not quit, down does not move the band | tests/check_tui.c |
 | TA6 | s on a foundation, then y, and the daemon's refusal | asked and sent as typed; the refusal's first line in the bar | tests/check_tui.c |
 | TA7 | the reply: exit 0 and nothing said, exit 0 and a line, exit 1 and an error, exit 1 and nothing; a facts reply, then a key | VERB H: done; its first line; the error's first line; VERB H: refused; kept in the bar across the facts' replies until the next key | tests/check_tui.c |
-| TA8 | a question longer than the bar | cut so that its y/n is seen | tests/check_tui.c |
+| TA8 | a question longer than the bar, its house's name long | cut so that its y/n is seen (amended by t-sys) | tests/check_tui.c |
 | TA9 | on the box: a save, a freeze, a refusal; activate and restore of a system | the request sent as the shtetl command sends it, its reply in the bar, the facts asked right after; outer space entered, the session ending | tests/box/tui.sh: a save, a container's activate refused, a freeze; a save and a refusal by hand in t-houses' worklog; a system's activate, the booted one's refused, and restore by hand on shtetl-sys, a throwaway system beside s2sys (tests/vm/results/tui-20261226T205730Z.log, t-sys) |
 | TA10 | the facts changing between the question and its answer | the request keeps the words asked | tests/check_tui.c |
 | TA11 | u on a house, then y | the question update H?, then the request roll H | tests/check_tui.c |

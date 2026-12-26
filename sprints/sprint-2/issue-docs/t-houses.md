@@ -205,6 +205,15 @@ Deferred to t-box:
 - The facts leave `left` out where it is 0, and the TUI reads a
   missing number as 0.
 
+## After t-sys
+
+The restore's question no longer names the version: r in the pane
+asks "restore H? its newer versions are destroyed, and it is frozen",
+the version the pane's band, as the author ruled on 2026-12-26 (plan
+9), since a real version's name pushed the warning off the bar
+(t-sys). TA4 and TA8 are amended; TA8 is now shown by a house with a
+long name.
+
 ## Commits
 
 - 07af106 t-houses: page 1 whole, its details pane and its acts

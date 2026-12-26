@@ -86,14 +86,27 @@ for every hook; that is a larger change than this needed.
   too, beside the one it already waited for; it takes none while
   stalled.
 
-## Finding, not built
+## The restore's question
 
-The restore's question at 100 columns reads "restore s2tv to
+The restore's question at 100 columns read "restore s2tv to
 15.1-releng-2026-12-25T06_22_07Z-s2tv? its newer versions are
 destroyed, and i  y/n": TA8 cuts a long question so that its y/n is
-seen, and a real version name pushes the warning's end off the bar,
-"and it is frozen" here. At 80 columns more of it goes. This is for
-the author; the version's name is in the details pane beside it.
+seen, and a real version name pushed the warning's end off the bar,
+"and it is frozen" here; at 80 columns more of it went. Asked whether
+to drop the version's name, which the details pane shows chosen just
+above the bar, the author answered "yes go ahead and shorten" (plan
+9). r in the pane now asks "restore H? its newer versions are
+destroyed, and it is frozen", 60 characters and the name, whole at 80
+columns for a name of up to 14; the request still names the version
+(src/tui/page.c). ask() gives the question the house's name alone, as
+no question names a second word now.
+
+TA4's check is the new question at 80 columns. TA8's had been this
+question cut at 80; no question is cut there now for the town's
+names, so TA8 starts the TUI on a house whose name is 80 characters
+and asks its save, cut so that its y/n is seen. With the cut taken
+out of the bar's drawing, TA8's check fails. tests/box/tui.sh asks no
+restore, so nothing there changes.
 
 ## Verification
 
@@ -103,15 +116,16 @@ the author; the version's name is in the details pane beside it.
   boot time; the restore by status and facts (stalled frozen, frozen
   true, booted the first version), and the versions in both spaces.
 - On the mac: make check (25 programs), make gate and xcheck pass at
-  6c1b9db. The new daemon check fails on bb872e9's daemon.c.
+  6c1b9db. The new daemon check fails on bb872e9's daemon.c. The
+  question's change passes the same, in the commit after the records.
 
 ## Gotchas
 
 - A version of box has no tmux or git. A run on a system's version
   that needs either installs it there, and it goes with the version.
-- The confirm question is the bar's last line; the details pane's
-  first line under it is the chosen version. Read the question
-  before the y.
+- The restore's question names the house alone; the version chosen
+  is the details pane's band, just above the bar, and the request
+  sent after the y names it, "shtetl restore H V".
 - shtetl-sys's rc hook writes /var/log/s2vm-outer.log on every outer
   space; it was absent before this run and is removed after it.
 
@@ -119,5 +133,7 @@ the author; the version's name is in the details pane beside it.
 
 - 6c1b9db m6-outer-space: outer space's act asked once the daemon is
   up
-- this worklog, the transcript, the tracker and the matrix, in the
-  commit after it
+- 1acaad4 tracker, worklog: t-sys, a system's acts from the TUI
+  shown
+- the restore's question shortened, with this section, in the commit
+  after it

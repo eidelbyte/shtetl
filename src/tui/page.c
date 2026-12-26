@@ -1358,7 +1358,8 @@ words(struct tv *v, int n, const char *const *w)
 
 /*
  * The request VERB NAME, and ARG where it is not NULL, kept, and asked
- * in the key bar: the question Q, which names NAME and then ARG.
+ * in the key bar: the question Q, which names NAME alone; a restore's
+ * ARG, its version, is the pane's band, a name too long for the bar.
  */
 static void
 ask(struct tv *v, const char *q, const char *verb, const char *name,
@@ -1367,7 +1368,7 @@ ask(struct tv *v, const char *q, const char *verb, const char *name,
 	const char *w[] = { verb, name, arg };
 
 	words(v, arg != NULL ? 3 : 2, w);
-	(void) snprintf(v->v_ask, sizeof (v->v_ask), q, name, arg);
+	(void) snprintf(v->v_ask, sizeof (v->v_ask), q, name);
 }
 
 /*
@@ -1439,9 +1440,8 @@ hkey(struct tv *v, int key)
 		ask(v, "activate %s through outer space? this session ends",
 		    "activate", name, NULL);
 	else if (key == 'r' && v->v_detail && h != NULL && h->h_nver > 0)
-		ask(v, "restore %s to %s? its newer versions are destroyed, "
-		    "and it is frozen", "restore", name,
-		    h->h_ver[v->v_vsel].vr_name);
+		ask(v, "restore %s? its newer versions are destroyed, and it "
+		    "is frozen", "restore", name, h->h_ver[v->v_vsel].vr_name);
 	free(a);
 }
 

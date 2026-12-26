@@ -818,10 +818,10 @@ test_acts(void)
 	tv_done(&v, 0, "", "");
 
 	/*
-	 * TA4, TA8: r: restore H to the version chosen in the pane, and
-	 * the house frozen; outside the pane, and in a foundation's,
-	 * nothing asked; a question longer than the bar cut so that its
-	 * y/n is seen
+	 * TA4: r: restore H to the version chosen in the pane, and the
+	 * house frozen, the question naming H alone, its warning whole at
+	 * 80 columns, and the request the version; outside the pane, and
+	 * in a foundation's, nothing asked
 	 */
 	CHECK(tv_key(&v, 'r') == 0 && v.v_ask[0] == '\0');
 	(void) tv_key(&v, TV_K_UP);
@@ -829,12 +829,9 @@ test_acts(void)
 	(void) tv_key(&v, TV_K_ENTER);
 	(void) tv_key(&v, TV_K_UP);
 	(void) tv_key(&v, 'r');
-	draw(100, 24);
-	CHECK(is(row(23), "restore nginx to v1-nginx? its newer versions are "
-	    "destroyed, and it is frozen  y/n"));
 	draw(80, 24);
-	CHECK(is(row(23), "restore nginx to v1-nginx? its newer versions are "
-	    "destroyed, and it is fro  y/n"));
+	CHECK(is(row(23), "restore nginx? its newer versions are destroyed, "
+	    "and it is frozen  y/n"));
 	(void) tv_key(&v, 'y');
 	CHECK(v.v_go && v.v_nreq == 3 && is(v.v_req[0], "restore") &&
 	    is(v.v_req[1], "nginx") && is(v.v_req[2], "v1-nginx"));
@@ -938,6 +935,19 @@ test_acts(void)
 	CHECK(is(row(23), "update apache?  y/n"));
 	(void) tv_key(&v, 'n');
 	(void) tv_key(&v, TV_K_ESC);
+
+	/*
+	 * TA8: a question longer than the bar, its house's name long: cut
+	 * so that its y/n is seen
+	 */
+	fresh("houses [ { name = a-house-whose-name-is-so-long-that-every-"
+	    "question-about-it-is-cut-at-the-key-bar; kind = container;\n"
+	    "  state = active; version = v1; }, ]\n");
+	(void) tv_key(&v, 's');
+	draw(80, 24);
+	CHECK(is(row(23), "save a-house-whose-name-is-so-long-that-every-"
+	    "question-about-it-is-cut-at-  y/n"));
+	(void) tv_key(&v, 'n');
 }
 
 /* Each character of S pressed, as a paste types it. */

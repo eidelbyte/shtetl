@@ -299,6 +299,20 @@ failure is the last line it wrote (t-said). A request from a terminal
 sends two descriptors. zfs_rebase is not changed, and -qq stays as
 ruled. Q-T9 has no lines left to step.
 
+### 2026-12-26 (the restore's question)
+
+Told that on shtetl-sys, at 100 columns, the restore's question was
+cut before "and it is frozen", a real version's name pushing the
+warning's end off the bar, and asked whether to shorten the question
+by dropping the version's name, which the details pane shows chosen
+just above it, the author answered:
+
+    yes go ahead and shorten
+
+So r in the pane asks "restore H? its newer versions are destroyed,
+and it is frozen", whole at 80 columns for a name of up to 14
+characters, and the request still names the version chosen (t-sys).
+
 Of the original request, the same day as Q-T1:
 
     I'm thinking the aesthetic is like inverted color badges eg like
