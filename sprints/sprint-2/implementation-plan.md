@@ -93,11 +93,14 @@ versions and saves both, since each is a unit the beam resolves
 Save, freeze, restore, activate, create, pkg and roll are the
 requests the shtetl command sends, with the same words, and their
 replies are shown in the key bar. Adding a repository is a new verb,
-`shtetl repo NAME REMOTE`, which writes the setting and clones the
-repository at once (Q-T5). It reads shtetl.conf, adds the repository
-under `remotes.recipes`, and writes the whole file again through
-shtetl's own writer, as a new file renamed over the old one; the
-person's comments and layout in that file are not kept (Q-T7).
+`shtetl repo NAME REMOTE`, which writes the setting, and nothing
+else (Q-T5; ruled again 2026-12-26): the next foundation build clones
+it, as it clones every repository missing. It reads shtetl.conf, adds
+the repository under `remotes.recipes`, and writes the whole file
+again through shtetl's own writer, as a new file renamed over the old
+one; the person's comments and layout in that file are not kept
+(Q-T7). A repository may not be named foundations, containers or
+systems, the directories of zconfig's own recipes.
 
 ## 5. The update and the hand-off (Q-T3)
 
@@ -223,7 +226,25 @@ the whole file again through show's writer, in a variant that prints
 one file's own settings without the layers' comments, as a new file
 renamed over the old one (t-repo).
 
-Of the original request, the same day:
+### 2026-12-26 (t-repo)
+
+Told that `shtetl repo` had been built to clone the repository first
+and switch the new shtetl.conf in only after, its reply held until
+then, one at a time, a Ctrl-C stopping it; and that a repository
+named foundations, containers or systems would sit where zconfig
+keeps its own recipes, the author answered:
+
+    I think you've gone overboard anyway. Why are we cloning and
+    stuff. Just edit the file, or edit a temp file and atomic
+    rename... KEEP IT SIMPLE STUPID. yeah just fail those three
+    names. Let's continue
+
+So `shtetl repo` writes the setting alone, a new file renamed over
+shtetl.conf, and replies at once; the clone is the next foundation
+build's (plan 4 of sprint 1). shtetl.conf's check refuses a
+repository named foundations, containers or systems.
+
+Of the original request, the same day as Q-T1:
 
     I'm thinking the aesthetic is like inverted color badges eg like
     blue background black text badge for updateable, green for

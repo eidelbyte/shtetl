@@ -176,7 +176,7 @@
     "note": "2026-12-26: tested at 14d4dca on the mac (make check 25 ok, FA30 - FA34, eleven breaks each caught) and on shtetl-sys (check-freebsd 25 ok; live shtetl facts gave box and s2sys, both made, no repositories). Worklog issue-docs/t-facts-recipes.md. site.c needed no change: sh_site_repos and the merged remotes.recipes give both lists."
   },
   "t-repo": {
-    "description": "shtetl repo NAME REMOTE (plan 4, Q-T5, Q-T7): shtetl.conf read, the repository added under remotes.recipes, and the whole file written again through show's writer, in a variant that prints one file's own settings without the layers' comments, as a new file renamed over the old; then cloned at once; refused as the shtetl command's acts are. Verify: make check (family RP).",
+    "description": "shtetl repo NAME REMOTE (plan 4, Q-T5, Q-T7, ruled again 2026-12-26): shtetl.conf read, the repository added under remotes.recipes, and the whole file written again through show's writer, in a variant that prints one file's own settings without the layers' comments, as a new file renamed over the old; nothing cloned, the next foundation build clones it; refused as the shtetl command's acts are; a repository named foundations, containers or systems refused by shtetl.conf's check. Verify: make check (families RP, CS).",
     "requires": [
       "t-facts-recipes"
     ],
@@ -185,8 +185,10 @@
     "expected_changed_files": [
       "src/core/daemon.c",
       "src/core/site.c",
+      "src/core/show.c",
       "docs/configuration.md",
       "tests/check_daemon.c",
+      "tests/check_site.c",
       "tests/MATRIX.md"
     ],
     "provides": "A repository added from a command, and so from the TUI.",
