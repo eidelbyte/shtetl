@@ -31,7 +31,7 @@ logged(void *cookie, const char *p, int n)
 int
 main(int argc, char **argv)
 {
-	struct sh_person term = { { 0, 1, 2 }, NULL, NULL, 0 };
+	struct sh_person term = { { 0, 1 }, NULL, NULL, 0 };
 	struct sh_zfs *z;
 	struct sh_err e;
 	FILE *log;

@@ -903,9 +903,13 @@ test_acts(void)
 	draw(80, 24);
 	CHECK(is(row(23), "shtetl roll apache: replay") &&
 	    at(23, 79) == TV_A_BAR && v.v_go);
-	tv_done(&v, 1, "", "shtetl: apache: stalled picker: exited 1\n");
+	/* HO8: a stall's why zfs_rebase's last line, cut at the edge */
+	tv_done(&v, 1, "", "shtetl: apache: stalled picker: zfs_rebase: 1 name "
+	    "unanswered in the resolution /var/db/zfs_rebase/zrun/containers/"
+	    "15.1-releng-U-apache/resolution\n");
 	draw(80, 24);
-	CHECK(is(row(23), "shtetl: apache: stalled picker: exited 1"));
+	CHECK(is(row(23), "shtetl: apache: stalled picker: zfs_rebase: 1 name "
+	    "unanswered in the resolution"));
 
 	/*
 	 * TA13: u on the system the host runs: the warning first, outer

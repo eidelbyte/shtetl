@@ -111,7 +111,11 @@ rf_log(char *const *v)
 	(void) fclose(f);
 }
 
-/* The run ended RC, the job told so as it is of the program. */
+/*
+ * The run ended RC, the job told so as it is of the program, by its
+ * status: off a terminal, standard output is the job's; on one, the
+ * job hears its standard error, where the program's last line is.
+ */
 static void
 rf_exit(int rc)
 {
@@ -260,7 +264,7 @@ rf_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
 
 	rf_local(z, ds, SH_REBASE_TAG, &tag, e);
 	if (!tag.rl_got) {
-		(void) printf("zfs_rebase: %s: no rebase\n", ds);
+		(void) fprintf(stderr, "zfs_rebase: %s: no rebase\n", ds);
 		rf_exit(2);
 	}
 	rf_local(z, ds, SH_REBASE_PHASE, &phase, e);
@@ -285,11 +289,11 @@ rf_abort(struct sh_zfs *z, const char *ds, struct sh_err *e)
  * -c [-i] IDENT: the run stopped at its conflicts taken on from the
  * gate; with -i, a person at the picker, shown the resolution, the
  * fake's a line on standard input naming a choice, keep, onto or
- * from, which answers every name left; anything else, or none, and the
- * gate stands, exit 1. The picker refuses with no TERM, or an empty
- * one, exit 1, as zfs_rebase-picker does. Then a name left unanswered
- * leaves the gate standing, exit 1, as headless; none, and the run goes
- * to done.
+ * from, which answers every name left; anything else, or none, answers
+ * nothing. The picker refuses with no TERM, or an empty one, exit 1, as
+ * zfs_rebase-picker does. Then a name left unanswered leaves the gate
+ * standing, said on standard error as zfs_rebase says it, exit 1, as
+ * headless; none, and the run goes to done.
  */
 static void
 rf_continue(struct sh_zfs *z, const char *ident, int inter, struct sh_err *e)
@@ -305,7 +309,7 @@ rf_continue(struct sh_zfs *z, const char *ident, int inter, struct sh_err *e)
 	    ident);
 	rf_local(z, ds, SH_REBASE_TAG, &tag, e);
 	if (!tag.rl_got) {
-		(void) printf("zfs_rebase: %s: no rebase\n", ident);
+		(void) fprintf(stderr, "zfs_rebase: %s: no rebase\n", ident);
 		rf_exit(2);
 	}
 	if (inter && (type == NULL || type[0] == '\0')) {
@@ -327,12 +331,19 @@ rf_continue(struct sh_zfs *z, const char *ident, int inter, struct sh_err *e)
 			if (strcmp(line, words[i]) == 0)
 				break;
 		}
-		if (text == NULL || i == 3)
-			rf_exit(1);
-		line[4] = '\0';
-		(void) rf_answer(ds, line);
+		if (text != NULL && i < 3) {
+			line[4] = '\0';
+			(void) rf_answer(ds, line);
+		}
 	}
-	if ((left = rf_answer(ds, NULL)) != 0)
+	if ((left = rf_answer(ds, NULL)) > 0) {
+		path = sh_rebase_resolution(ds);
+		(void) fprintf(stderr, "zfs_rebase: %s: conflicts unresolved\n"
+		    "zfs_rebase: %d name%s unanswered in the resolution %s\n",
+		    ds, left, left == 1 ? "" : "s", path);
+		free(path);
+	}
+	if (left != 0)
 		rf_exit(left < 0 ? 2 : 1);
 	rf_local(z, ds, RF_PRE, &pre, e);
 	rf_unrecord(z, ds, e);
@@ -397,7 +408,7 @@ rf_run(struct sh_job *j, void *arg, struct sh_err *e)
 	/* refused, as the program refuses, before anything is touched */
 	if (!rf_mounted(z, from, e) || !rf_mounted(z, onto, e) ||
 	    (base != NULL && !rf_mounted(z, base, e))) {
-		(void) printf("zfs_rebase: a side is not mounted\n");
+		(void) fprintf(stderr, "zfs_rebase: a side is not mounted\n");
 		rf_exit(2);
 	}
 	if (!clone && (!u || base == NULL))

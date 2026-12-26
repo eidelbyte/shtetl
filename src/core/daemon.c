@@ -54,7 +54,7 @@ struct conn {
 	int		c_fd;
 	struct sh_buf	c_in;
 	struct sh_buf	c_out;
-	int		c_fds[3];
+	int		c_fds[2];
 	int		c_nfds;
 	char		*c_term;	/* their TERM, or NULL */
 	struct sh_house	*c_held;
@@ -249,7 +249,7 @@ house_roll(struct daemon *d, struct sh_house *h, const char *config,
 	struct conn *c = d->d_conn;
 	struct sh_hattend *a = NULL;
 
-	if (c->c_nfds == 3) {
+	if (c->c_nfds == 2) {
 		a = sh_calloc(1, sizeof (*a));
 		(void) memcpy(a->ha_fds, c->c_fds, sizeof (a->ha_fds));
 		a->ha_term = c->c_term;
@@ -919,7 +919,7 @@ accepted(struct daemon *d, int sk)
 }
 
 /*
- * Descriptors that came with C's bytes, SCM_RIGHTS in M: three, a
+ * Descriptors that came with C's bytes, SCM_RIGHTS in M: two, a
  * terminal's, kept with C; any others closed.
  */
 static void
@@ -937,7 +937,7 @@ taken(struct conn *c, struct msghdr *m)
 		(void) memcpy(fds, CMSG_DATA(cm), n * sizeof (int));
 		for (i = 0; i < n; i++) {
 			(void) fcntl(fds[i], F_SETFD, FD_CLOEXEC);
-			if (n == 3 && c->c_nfds < 3)
+			if (n == 2 && c->c_nfds < 2)
 				c->c_fds[c->c_nfds++] = fds[i];
 			else
 				(void) close(fds[i]);

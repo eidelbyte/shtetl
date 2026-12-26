@@ -154,11 +154,11 @@ heard(void *arg, const char *step, int term)
 	    term ? 'h' : 's', step);
 }
 
-/* shtetl ARGV sent with FDS, three descriptors, as from a terminal. */
+/* shtetl ARGV sent with FDS, two descriptors, as from a terminal. */
 static int
 shtfd(int argc, char **argv, const int *fds)
 {
-	struct sh_person pe = { { fds[0], fds[1], fds[2] }, NULL, NULL, 0 };
+	struct sh_person pe = { { fds[0], fds[1] }, NULL, NULL, 0 };
 	FILE *o, *e;
 	int r;
 
@@ -177,7 +177,7 @@ shtfd(int argc, char **argv, const int *fds)
 }
 
 /*
- * A terminal's stand-in: a pipe, its read end the three descriptors
+ * A terminal's stand-in: a pipe, its read end the two descriptors
  * sent, into FDS; its write end, the test's, returned.
  */
 static int
@@ -186,7 +186,7 @@ term(int *fds)
 	int p[2];
 
 	CHECK(pipe(p) == 0);
-	fds[0] = fds[1] = fds[2] = p[0];
+	fds[0] = fds[1] = p[0];
 	return (p[1]);
 }
 
@@ -321,14 +321,14 @@ drain(int fd, struct sh_buf *b)
 }
 
 /*
- * shtetl ARGV sent by hand with FDS, three descriptors, as from a
+ * shtetl ARGV sent by hand with FDS, two descriptors, as from a
  * terminal, and what the daemon sends read until it hangs up, into B,
  * in 10 s: 0; -1 where it holds the connection on.
  */
 static int
 rawfd(int argc, char **argv, const int *fds, struct sh_buf *b)
 {
-	char cbuf[CMSG_SPACE(3 * sizeof (int))], buf[4096];
+	char cbuf[CMSG_SPACE(2 * sizeof (int))], buf[4096];
 	struct sh_buf args = { NULL, 0, 0 }, io = { NULL, 0, 0 };
 	struct timeval tv = { 10, 0 };
 	struct cmsghdr *cm;
@@ -351,8 +351,8 @@ rawfd(int argc, char **argv, const int *fds, struct sh_buf *b)
 	cm = CMSG_FIRSTHDR(&m);
 	cm->cmsg_level = SOL_SOCKET;
 	cm->cmsg_type = SCM_RIGHTS;
-	cm->cmsg_len = CMSG_LEN(3 * sizeof (int));
-	(void) memcpy(CMSG_DATA(cm), fds, 3 * sizeof (int));
+	cm->cmsg_len = CMSG_LEN(2 * sizeof (int));
+	(void) memcpy(CMSG_DATA(cm), fds, 2 * sizeof (int));
 	CHECK(sendmsg(fd, &m, 0) == (ssize_t)io.b_len);
 	CHECK(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof (tv)) == 0);
 	while ((n = read(fd, buf, sizeof (buf))) > 0)
@@ -1549,7 +1549,7 @@ main(void)
 		char *statapp[] = { "status", "app" };
 		char said[1200];
 		struct sh_spaces sp;
-		int fds[3], w;
+		int fds[2], w;
 		pid_t kid;
 		FILE *f;
 
@@ -1722,11 +1722,12 @@ main(void)
 		 * picker's TERM, a daemon with a TERM of its own, app's replay
 		 * onto s2 stopping at its conflicts: no type sent, the picker
 		 * has no TERM and refuses, exit 1, the answer unread, the roll
-		 * stalled; sent, the picker reads the answer and ends 0, and
-		 * the roll goes on past it to its packages, where it stalls
-		 * lending resolv.conf: the fixture lays no tree in s2. The roll
-		 * reads the lake's af, the owner of the run's copy, made after
-		 * the start so that the beam leaves the fixture be
+		 * stalled, its refusal the stall's why (HO8); sent, the picker
+		 * reads the answer and ends 0, and the roll goes on past it to
+		 * its packages, where it stalls lending resolv.conf: the
+		 * fixture lays no tree in s2. The roll reads the lake's af, the
+		 * owner of the run's copy, made after the start so that the
+		 * beam leaves the fixture be
 		 */
 		rbfake_end("fast/run/containers/s2-app", 1);
 		CHECK(setenv("TERM", "xterm", 1) == 0);
@@ -1737,8 +1738,9 @@ main(void)
 		CHECK(unsetenv("TERM") == 0);
 		w = term(fds);
 		CHECK(write(w, "keep\n", 5) == 5);
-		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf,
-		    "shtetl: app: stalled picker: exited 1\n") == 0);
+		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf, "shtetl: "
+		    "app: stalled picker: zfs_rebase-picker: the picker needs "
+		    "TERM set to the terminal's type\n") == 0);
 		/* HO2: the picker heard as on the terminal, then the undoing */
 		CHECK(strstr(steps, "s replay\nh picker\ns stall\n") != NULL);
 		CHECK(!let_go(w, fds));

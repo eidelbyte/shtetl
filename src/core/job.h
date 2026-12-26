@@ -46,7 +46,7 @@ struct sh_job {
 	struct sh_step	*j_added;	/* the step added last */
 	struct sh_step	**j_ins;	/* where a then's steps go */
 	pid_t		j_pid;		/* the child under way, or 0 */
-	int		j_fd;		/* its output, or -1 */
+	int		j_fd;		/* its output, while j_pid */
 	struct sh_buf	j_line;		/* the line it has not ended yet */
 	char		j_said[1024];	/* the last line it wrote */
 	/* told as each step begins, its name, on a terminal; or NULL */
@@ -88,14 +88,15 @@ void sh_job_fork(struct sh_job *j, const char *step,
 
 /*
  * The step added last, a child's, run on a person's terminal (m5-queue,
- * the attended roll): the descriptors FDS, copied, its standard input,
- * output and error, and TYPE, copied, its TERM, the terminal's type;
- * TYPE NULL, it has no TERM, the daemon's being no terminal's. No pipe,
- * so nothing it writes is the job's, and its failure is said as a
- * program's is, "STEP: exited N". FDS are the caller's, open while the
- * step can run.
+ * the attended roll): the descriptors FDS, copied, its standard input
+ * and output, and TYPE, copied, its TERM, the terminal's type; TYPE
+ * NULL, it has no TERM, the daemon's being no terminal's. Its standard
+ * error is the job's, as every child's is, so that what it says is
+ * logged and not drawn over what it draws (t-said); its failure is the
+ * last line it wrote ("STEP: its words"), as a forked call's is. FDS
+ * are the caller's, open while the step can run.
  */
-void sh_job_term(struct sh_job *j, const int fds[3], const char *type);
+void sh_job_term(struct sh_job *j, const int fds[2], const char *type);
 
 /*
  * The step added last, a child's: its exit with STATUS no failure, but

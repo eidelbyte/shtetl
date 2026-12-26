@@ -674,6 +674,13 @@ said() {	# FROM
 	    sed 's/.*shtetl\[[0-9]*\]: //'
 }
 
+# What zfs_rebase said in s2app's picker steps since line FROM of its
+# log, the step's standard error being the log's (t-said).
+picker_said() {	# FROM
+	tail -n "+$1" "/var/log/shtetl/$J2.log" |
+	    sed -n '/^# picker$/,/^# /p' | grep '^zfs_rebase: '
+}
+
 # s2app's recipe: www, its own data (m5-own-line), outside every version
 # at /data/s2app/www and seen at /www through a view; command pieces of its
 # own, run once, at its create, so that its first save holds what they
@@ -1302,10 +1309,14 @@ conflicts() {
 	sleep 2
 	echo "E10: the terminal after:"
 	tm capture-pane -p -t roll -S -100
-	cell W19 "the terminal: exit 0, none of zfs_rebase's advice" \
-	    "$(tm capture-pane -p -t roll -S -100 | grep -c -e 'zfs_rebase -' \
-	    -e 'continue with' -e 'zfs inherit') $(tm capture-pane -p \
-	    -t roll -S -100 | grep -o 'shtetl-exit [0-9]*')" "0 shtetl-exit 0"
+	cell W19 "the terminal: exit 0, none of zfs_rebase's lines" \
+	    "$(tm capture-pane -p -t roll -S -100 | grep -c zfs_rebase) $(tm \
+	    capture-pane -p -t roll -S -100 | grep -o 'shtetl-exit [0-9]*')" \
+	    "0 shtetl-exit 0"
+	cell W19 "s2app's log: zfs_rebase's words at the picker, no advice" \
+	    "$(picker_said $_lfrom | grep -c -e 'zfs_rebase -' \
+	    -e 'continue with' -e 'zfs inherit') $(picker_said $_lfrom |
+	    grep -c ' is the rebased tree, unmounted$')" "0 1"
 	tm kill-server
 	cell E10 "the answer placed before pwd_mkdb: operator's from s2app" \
 	    "$(users)" "$USERS"

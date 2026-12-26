@@ -2499,7 +2499,7 @@ roll_free(struct sh_hroll *r)
 	free(r->hr_ids);
 	names_free(&r->hr_owed);
 	if (r->hr_attend != NULL) {
-		for (i = 0; i < 3; i++)
+		for (i = 0; i < 2; i++)
 			(void) close(r->hr_attend->ha_fds[i]);
 		free(r->hr_attend->ha_term);
 		free(r->hr_attend);

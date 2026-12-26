@@ -66,13 +66,13 @@ int sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 
 /*
  * A person at a terminal, sending a request (m5-queue): its standard
- * input, output and error, which go with it; STEP, where not NULL,
+ * input and output, which go with it; STEP, where not NULL,
  * told with ARG each step of an attended roll as it begins, its name
  * and whether it runs on the terminal (t-handoff); and SIG, the signal
  * that half-closed the request, or 0.
  */
 struct sh_person {
-	int	pe_fds[3];
+	int	pe_fds[2];
 	void	(*pe_step)(void *arg, const char *step, int term);
 	void	*pe_arg;
 	int	pe_sig;

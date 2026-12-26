@@ -40,7 +40,7 @@ static int
 send_all(int fd, struct sh_buf *io, const int *fds, const char *sock,
     struct sh_err *e)
 {
-	char cbuf[CMSG_SPACE(3 * sizeof (int))];
+	char cbuf[CMSG_SPACE(2 * sizeof (int))];
 	struct cmsghdr *cm;
 	struct msghdr m;
 	struct iovec iov;
@@ -59,8 +59,8 @@ send_all(int fd, struct sh_buf *io, const int *fds, const char *sock,
 			cm = CMSG_FIRSTHDR(&m);
 			cm->cmsg_level = SOL_SOCKET;
 			cm->cmsg_type = SCM_RIGHTS;
-			cm->cmsg_len = CMSG_LEN(3 * sizeof (int));
-			(void) memcpy(CMSG_DATA(cm), fds, 3 * sizeof (int));
+			cm->cmsg_len = CMSG_LEN(2 * sizeof (int));
+			(void) memcpy(CMSG_DATA(cm), fds, 2 * sizeof (int));
 		}
 		if ((n = sendmsg(fd, &m, 0)) < 0) {
 			sh_errf(e, "%s: %s", sock, strerror(errno));

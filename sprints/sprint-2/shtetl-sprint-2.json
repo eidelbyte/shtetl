@@ -307,6 +307,41 @@
     "provides": "The TUI verified where it runs.",
     "estimated_size": "medium",
     "completed": "tested",
-    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen. 2026-12-26, from t-repo: RP15, a remote given as a host and a path, written as given and cloned over https. 2026-12-26, supersedes the t-repo note above: RP15 is covered on the mac (the remote written as given); nothing of t-repo's is owed here. 2026-12-26, from t-recipes: TV49 (backspace as DEL and C-h, a paste) was run by hand under tmux on shtetl-sys; script it. TA22's create of a house through the create box is here, with a container of its own. 2026-12-26, from t-builder: shtetl-sys's service runs an installed shtetl without the facts command, which the TUI shows as daemon down; run the TUI against a daemon of this history. 2026-12-25 (t-resources): show page 3's yellow bar and FULL badge on a real terminal, on a small pool filled past 80 percent; and SEEN BY with a house that requires another's data. 2026-12-26, from t-graph: show page 1's edges and page 3's seen datasets on a real terminal with a container that sees another's data; shtetl-sys has none. 2026-12-26, tested: tests/box/tui.sh, the box run's last stage, passed on shtetl-dev at 5f20fb8, 240 ok and 0 failed, 73 of them the TUI's (tests/box/results/build-20261226T091829Z.log). Its terminal half also ran on shtetl-sys, all but the two checks that need a running container. The box found that the TUI's take-back after the picker put the cursor back above the picker's last lines, so the shell wrote over them; fixed in 4e033a6. Open: Q-T9, zfs_rebase's lines after C-c at the picker step to the right in the TUI's terminal modes. Deferred: a system's activate and restore from the TUI, the yellow bar on a real terminal, the acts on shtetl-sys."
+    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen. 2026-12-26, from t-repo: RP15, a remote given as a host and a path, written as given and cloned over https. 2026-12-26, supersedes the t-repo note above: RP15 is covered on the mac (the remote written as given); nothing of t-repo's is owed here. 2026-12-26, from t-recipes: TV49 (backspace as DEL and C-h, a paste) was run by hand under tmux on shtetl-sys; script it. TA22's create of a house through the create box is here, with a container of its own. 2026-12-26, from t-builder: shtetl-sys's service runs an installed shtetl without the facts command, which the TUI shows as daemon down; run the TUI against a daemon of this history. 2026-12-25 (t-resources): show page 3's yellow bar and FULL badge on a real terminal, on a small pool filled past 80 percent; and SEEN BY with a house that requires another's data. 2026-12-26, from t-graph: show page 1's edges and page 3's seen datasets on a real terminal with a container that sees another's data; shtetl-sys has none. 2026-12-26, tested: tests/box/tui.sh, the box run's last stage, passed on shtetl-dev at 5f20fb8, 240 ok and 0 failed, 73 of them the TUI's (tests/box/results/build-20261226T091829Z.log). Its terminal half also ran on shtetl-sys, all but the two checks that need a running container. The box found that the TUI's take-back after the picker put the cursor back above the picker's last lines, so the shell wrote over them; fixed in 4e033a6. Open: Q-T9, zfs_rebase's lines after C-c at the picker step to the right in the TUI's terminal modes. Deferred: a system's activate and restore from the TUI, the yellow bar on a real terminal, the acts on shtetl-sys. 2026-12-26, from t-said: the take-back's entry of the alternate screen before endwin (4e033a6) is undone, the lines it kept whole being the house log's now; TA15's and HO4's checks of the shell's screen expect none of zfs_rebase's lines; Q-T9 is settled by t-said."
+  },
+  "t-said": {
+    "description": "What the picker's step says goes to the house log, not the person's terminal (Q-T9, ruled 2026-12-26, plan 5 and 9): the step keeps the terminal for its standard input and output, and its standard error is the job's pipe, as every step's is; its failure is the last line it wrote, the stall's reason in the command's reply and the TUI's bar. A request from a terminal sends two descriptors, input and output. zfs_rebase unchanged. The t-box take-back's re-entry of the alternate screen, owed to the lines zfs_rebase left on the normal screen, undone. Verify: make check (J19, D28, Q14, HO8); the box run, TA15, HO4 and W19: none of zfs_rebase's lines on the terminal, its words at the picker in the house log, a stopped picker's stall its last line.",
+    "requires": [
+      "t-box"
+    ],
+    "epic": "acts",
+    "milestone": "T5",
+    "expected_changed_files": [
+      "src/core/job.c",
+      "src/core/job.h",
+      "src/core/command.c",
+      "src/core/daemon.c",
+      "src/core/daemon.h",
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/main.c",
+      "src/tui/main.c",
+      "src/tui/screen.c",
+      "src/tui/screen.h",
+      "tests/check_job.c",
+      "tests/check_daemon.c",
+      "tests/check_hroll.c",
+      "tests/check_tui.c",
+      "tests/rbfake.c",
+      "tests/box/build.sh",
+      "tests/box/tui.sh",
+      "tests/MATRIX.md",
+      "sprints/sprint-2/implementation-plan.md",
+      "sprints/sprint-2/open-questions.md"
+    ],
+    "provides": "One program drawing on the person's terminal at a time: the picker; everything zfs_rebase says in the house log, and a stall said in zfs_rebase's last words.",
+    "estimated_size": "small",
+    "completed": "testing",
+    "note": "2026-12-26 built (testing): mac checks pass; the box run owed."
   }
 }

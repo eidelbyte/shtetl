@@ -121,6 +121,14 @@ which no record could make safe: a record sent as the picker starts
 races it. At the next record, a step or the reply, the TUI takes the
 screen back and repaints it whole.
 
+The picker's step has the person's terminal for its standard input
+and output only; its standard error is the job's, as every step's
+is (t-said, ruled 2026-12-26). zfs_rebase's words at the picker, its
+account and its refusals and the picker's, go to the house log, and
+the step's failure is the last line it wrote: the stall's reason, in
+the command's reply and the TUI's bar. Only the picker draws on the
+terminal, and shtetl says the rest.
+
 A roll of the system the host runs goes through outer space, and the
 machine reboots twice. The TUI warns first: the session ends at the
 reroot, and nobody is there to answer a conflict, so a conflict
@@ -168,7 +176,7 @@ built before a page reads it:
 | T2, page 1 whole | t-facts-houses, t-houses, t-handoff |
 | T3, page 2 | t-facts-recipes, t-repo, t-recipes, t-builder |
 | T4, page 3 and the graph | t-facts-resources, t-resources, t-graph |
-| T5, the box | t-box |
+| T5, the box | t-box, t-said |
 
 ## 9. The author's words
 
@@ -256,6 +264,38 @@ without a quota, the author answered:
 
 So page 3 draws AVAIL only where the window has its six columns
 beyond the floor, and at the floor the dataset's name has them.
+
+### 2026-12-26 (Q-T9: zfs_rebase's lines on the terminal)
+
+Told that after Ctrl-C at the picker inside the TUI zfs_rebase's last
+lines stepped right across the shell's screen (Q-T9), and that -qq,
+as ruled on 2026-11-14, leaves out only the final check's report and
+the hints, the author answered:
+
+    I was also thinking that we could enrich zfs rebases return codes
+    so that in -qq mode we could know and report the failures
+    ourselves. This means only one app needs to own rendering at a
+    time
+
+and then:
+
+    we could trap both the string in a separate pipe stream if zfs
+    rebase reports these strings to an error pipe instead of an output
+    pipe, though, right? and then render those strings ourselves? the
+    problem we're tryign to avoid is render-smashing
+
+Told that zfs_rebase already writes every line of a run to standard
+error, and the picker draws only on standard input and output, so
+that the change is shtetl's alone, the author answered:
+
+    great!
+
+So the picker's step keeps the person's terminal for its standard
+input and output, and its standard error is the job's pipe, as every
+step's is: zfs_rebase's words go to the house log, and the step's
+failure is the last line it wrote (t-said). A request from a terminal
+sends two descriptors. zfs_rebase is not changed, and -qq stays as
+ruled. Q-T9 has no lines left to step.
 
 Of the original request, the same day as Q-T1:
 

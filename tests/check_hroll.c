@@ -739,7 +739,7 @@ attended(int *answer)
 	CHECK((a = calloc(1, sizeof (*a))) != NULL && pipe(in) == 0);
 	a->ha_fds[0] = in[0];
 	CHECK((a->ha_fds[1] = open(scratch_path("term"), O_WRONLY | O_CREAT |
-	    O_TRUNC, 0644)) >= 0 && (a->ha_fds[2] = dup(a->ha_fds[1])) >= 0);
+	    O_TRUNC, 0644)) >= 0);
 	a->ha_term = strdup("xterm");
 	a->ha_done = told_done;
 	*answer = in[1];
@@ -751,7 +751,6 @@ attended(int *answer)
 	(void) close(in[0]);
 	(void) close(in[1]);
 	(void) close(a->ha_fds[1]);
-	(void) close(a->ha_fds[2]);
 	free(a->ha_term);
 	free(a);
 	return (-1);
@@ -1715,6 +1714,7 @@ main(void)
 	char path[1024], cwd[1024], want[4096], cr[128], fin[128], up[128];
 	char l[8][1024];
 	const char *v[10], *text;
+	char *rp;
 	int i;
 
 	cap_open(&c);
@@ -2549,7 +2549,10 @@ main(void)
 		CHECK((text = slurp("fake.log")) != NULL &&
 		    strstr(text, want) != NULL);
 
-		/* Q14: answered otherwise: undone, stalled, the person told */
+		/*
+		 * Q14: answered otherwise: undone, stalled, the person told
+		 * zfs_rebase's last line, which was its error's (HO8)
+		 */
 		made();
 		next();
 		snap_at(OLD, 0, cr, sizeof (cr));
@@ -2558,10 +2561,14 @@ main(void)
 		CHECK(attended(&fd) == 0);
 		until_picker();
 		CHECK(write(fd, "no\n", 3) == 3);
-		CHECK(is(settle(), "house web stalled picker: exited 1\n") &&
-		    told_status == 1 &&
-		    is(told_text, "web: stalled picker: exited 1") &&
-		    !there(NEW));
+		rp = sh_rebase_resolution(NEW);
+		(void) snprintf(path, sizeof (path), "stalled picker: "
+		    "zfs_rebase: 1 name unanswered in the resolution %s", rp);
+		free(rp);
+		(void) snprintf(want, sizeof (want), "house web %s\n", path);
+		CHECK(is(settle(), want) && told_status == 1 &&
+		    strncmp(told_text, "web: ", 5) == 0 &&
+		    is(told_text + 5, path) && !there(NEW));
 		(void) close(fd);
 
 		/*

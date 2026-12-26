@@ -81,7 +81,7 @@ stepped(void *arg, const char *step, int term)
 static int
 request(struct tv *v, int argc, char *const *argv, char **out, char **err)
 {
-	struct sh_person pe = { { 0, 1, 2 }, stepped, v, 0 };
+	struct sh_person pe = { { 0, 1 }, stepped, v, 0 };
 	size_t olen = 0, elen = 0;
 	FILE *o, *e;
 	int rc;

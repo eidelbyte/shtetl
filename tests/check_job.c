@@ -429,33 +429,39 @@ main(void)
 
 	/*
 	 * J19: a child on descriptors of its own, a terminal's stand-in:
-	 * what it reads and writes there, none of it the log's; a forked
-	 * call failing there said as a program is, its words not the job's
+	 * what it reads and writes on its output there, none of it the
+	 * log's, and what it writes on its error the log's, none of it
+	 * the terminal's (t-said); a forked call or a program failing
+	 * there said by the last line it wrote (HO8)
 	 */
 	{
-		int in[2], out[2], fds[3];
+		int in[2], out[2], fds[2];
 		char got[64];
 		ssize_t n;
 
 		CHECK(pipe(in) == 0 && pipe(out) == 0);
 		fds[0] = in[0];
 		fds[1] = out[1];
-		fds[2] = out[1];
 		fresh();
-		child("talk", "echo hi; read x; echo got $x");
+		child("talk", "echo hi; echo said >&2; read x; echo got $x");
 		sh_job_term(&job, fds, NULL);
 		CHECK(write(in[1], "yes\n", 4) == 4);
 		CHECK(strcmp(run(), "(well)") == 0);
-		CHECK(logged("# talk\n") && !logged("hi"));
+		CHECK(logged("# talk\nsaid\n") && !logged("hi"));
 		fresh();
 		sh_job_fork(&job, "quietly", fork_fails, NULL);
 		sh_job_term(&job, fds, NULL);
-		CHECK(strcmp(run(), "quietly: exited 1") == 0);
+		CHECK(strcmp(run(), "quietly: zrun/foundations/f: no such "
+		    "filesystem") == 0);
+		fresh();
+		child("stops", "echo stopped >&2; echo where >&2; exit 1");
+		sh_job_term(&job, fds, NULL);
+		CHECK(strcmp(run(), "stops: where") == 0);
+		CHECK(logged("# stops\nstopped\nwhere\n"));
 		(void) close(out[1]);
 		CHECK((n = read(out[0], got, sizeof (got) - 1)) > 0);
 		got[n] = '\0';
-		CHECK(strcmp(got, "hi\ngot yes\nzrun/foundations/f: no such "
-		    "filesystem\n") == 0);
+		CHECK(strcmp(got, "hi\ngot yes\n") == 0);
 		(void) close(in[0]);
 		(void) close(in[1]);
 		(void) close(out[0]);
@@ -465,14 +471,13 @@ main(void)
 	 * none, no TERM, the daemon's not handed on
 	 */
 	{
-		int out[2], fds[3];
+		int out[2], fds[2];
 		char got[64];
 		ssize_t n;
 
 		CHECK(pipe(out) == 0 && setenv("TERM", "daemon", 1) == 0);
 		fds[0] = out[0];
 		fds[1] = out[1];
-		fds[2] = out[1];
 		fresh();
 		child("typed", "printenv TERM || echo none");
 		sh_job_term(&job, fds, "vt100");

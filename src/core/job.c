@@ -28,8 +28,8 @@ struct sh_step {
 	int		(*sp_fn)(struct sh_job *, void *, struct sh_err *);
 	void		*sp_arg;
 	int		sp_fork;	/* the call made in a child */
-	int		sp_term;	/* the child on sp_fds, no pipe */
-	int		sp_fds[3];
+	int		sp_term;	/* its input and output sp_fds */
+	int		sp_fds[2];
 	char		*sp_type;	/* its TERM there, or NULL */
 	int		sp_then;	/* the exit sp_tfn answers, or -1 */
 	int		(*sp_tfn)(struct sh_job *, void *, struct sh_err *);
@@ -88,7 +88,6 @@ sh_job_init(struct sh_job *j, FILE *log,
 	j->j_end = end;
 	j->j_arg = arg;
 	j->j_last = &j->j_steps;
-	j->j_fd = -1;
 }
 
 void
@@ -126,7 +125,7 @@ sh_job_fork(struct sh_job *j, const char *step,
 }
 
 void
-sh_job_term(struct sh_job *j, const int fds[3], const char *type)
+sh_job_term(struct sh_job *j, const int fds[2], const char *type)
 {
 	j->j_added->sp_term = 1;
 	(void) memcpy(j->j_added->sp_fds, fds, sizeof (j->j_added->sp_fds));
@@ -224,7 +223,7 @@ job_spawn(struct sh_job *j, int kq)
 
 	(void) fprintf(j->j_log, "# %s\n", s->sp_name);
 	j->j_said[0] = '\0';
-	if (!s->sp_term && pipe(fds) != 0)
+	if (pipe(fds) != 0)
 		return (-1);
 	if ((pid = fork()) == 0) {
 		/* the daemon's ignored signals would outlive the exec */
@@ -235,7 +234,6 @@ job_spawn(struct sh_job *j, int kq)
 		if (s->sp_term) {
 			(void) dup2(s->sp_fds[0], 0);
 			(void) dup2(s->sp_fds[1], 1);
-			(void) dup2(s->sp_fds[2], 2);
 			if (s->sp_type != NULL)
 				(void) setenv("TERM", s->sp_type, 1);
 			else
@@ -244,8 +242,8 @@ job_spawn(struct sh_job *j, int kq)
 			null = open("/dev/null", O_RDONLY);
 			(void) dup2(null, 0);
 			(void) dup2(fds[1], 1);
-			(void) dup2(fds[1], 2);
 		}
+		(void) dup2(fds[1], 2);
 		if (s->sp_fork) {
 			sh_err_init(&e, stderr, "");
 			_exit(s->sp_fn(j, s->sp_arg, &e) != 0);
@@ -254,22 +252,18 @@ job_spawn(struct sh_job *j, int kq)
 		(void) dprintf(2, "%s: %s\n", argv[0], strerror(errno));
 		_exit(127);
 	}
-	if (!s->sp_term)
-		(void) close(fds[1]);
+	(void) close(fds[1]);
 	if (pid < 0) {
-		if (!s->sp_term)
-			(void) close(fds[0]);
+		(void) close(fds[0]);
 		return (-1);
 	}
 	(void) setpgid(pid, pid);
 	j->j_pid = pid;
-	if (!s->sp_term) {
-		(void) fcntl(fds[0], F_SETFD, FD_CLOEXEC);
-		(void) fcntl(fds[0], F_SETFL, O_NONBLOCK);
-		j->j_fd = fds[0];
-		EV_SET(&ev, fds[0], EVFILT_READ, EV_ADD, 0, 0, j);
-		(void) kevent(kq, &ev, 1, NULL, 0, NULL);
-	}
+	(void) fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+	(void) fcntl(fds[0], F_SETFL, O_NONBLOCK);
+	j->j_fd = fds[0];
+	EV_SET(&ev, fds[0], EVFILT_READ, EV_ADD, 0, 0, j);
+	(void) kevent(kq, &ev, 1, NULL, 0, NULL);
 	EV_SET(&ev, pid, EVFILT_PROC, EV_ADD, NOTE_EXIT, 0, j);
 	/* gone before it could be watched: its exit is now */
 	if (kevent(kq, &ev, 1, NULL, 0, NULL) != 0 && errno == ESRCH)
@@ -335,8 +329,9 @@ job_next(struct sh_job *j, int kq)
 /*
  * The first step's child has exited: its output read to the last, it
  * reaped, what is left of its group sent SIGTERM; the next step, or
- * the end: a forked call's why its words, a program's its status. An
- * exit a then answers is its call's, the steps it adds next.
+ * the end: its why the last line it wrote where that was said to a
+ * person, a forked call's or a terminal's, else its status. An exit a
+ * then answers is its call's, the steps it adds next.
  */
 static void
 job_exited(struct sh_job *j, int kq)
@@ -345,13 +340,10 @@ job_exited(struct sh_job *j, int kq)
 	char why[1024];
 	int st, r;
 
-	if (j->j_fd >= 0) {
-		job_read(j);
-		if (j->j_line.b_len > 0)
-			job_line(j, j->j_line.b_data, j->j_line.b_len);
-		(void) close(j->j_fd);
-		j->j_fd = -1;
-	}
+	job_read(j);
+	if (j->j_line.b_len > 0)
+		job_line(j, j->j_line.b_data, j->j_line.b_len);
+	(void) close(j->j_fd);
 	while (waitpid(j->j_pid, &st, 0) == -1 && errno == EINTR)
 		;
 	(void) kill(-j->j_pid, SIGTERM);
@@ -371,8 +363,8 @@ job_exited(struct sh_job *j, int kq)
 		job_next(j, kq);
 		return;
 	}
-	/* a child on a terminal said its words there, not to the job */
-	if (WIFEXITED(st) && s->sp_fork && !s->sp_term)
+	/* a forked call's words, and a terminal's, were said to a person */
+	if (WIFEXITED(st) && (s->sp_fork || s->sp_term))
 		(void) snprintf(why, sizeof (why), "%s: %s",
 		    j->j_steps->sp_name, j->j_said);
 	else if (WIFEXITED(st))
@@ -425,8 +417,7 @@ sh_job_stop(struct sh_job *j, int kq)
 		(void) kill(-j->j_pid, SIGTERM);
 		while (waitpid(j->j_pid, &st, 0) == -1 && errno == EINTR)
 			;
-		if (j->j_fd >= 0)
-			(void) close(j->j_fd);
+		(void) close(j->j_fd);
 	}
 	while (j->j_steps != NULL)
 		step_drop(j);

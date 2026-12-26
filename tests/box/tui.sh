@@ -86,12 +86,11 @@ typed() {
 bar() { win | tail -1; }
 
 # The shell's screen after the TUI, its lines but blank ones each by
-# its first twelve characters, a run of the picker's lines, each whole
-# from its "zfs_rebase: ", as one.
-picked() {
-	winall | grep -v '^$' | sed 's/^ *zfs_rebase: .*/zfs_rebase/' |
-	    cut -c1-12 | uniq | tr '\n' ' '
+# its first twelve characters.
+shell_after() {
+	winall | grep -v '^$' | cut -c1-12 | tr '\n' ' '
 }
+
 
 # Page 1's band on NAME, a house on box: the first row, then down past
 # box and the houses status lists before NAME, in the facts' order.
@@ -358,6 +357,7 @@ tui() {
 	band $J2
 	keys u
 	cell TA15 "u on s2app: asked" "$(bar)" "update $J2?  y/n"
+	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
 	keys y
 	cell TA15 "y: its steps in the bar" "$(seen "^shtetl roll $J2: " 120)" \
 	    yes
@@ -373,6 +373,9 @@ tui() {
 	    "$(seen '^+-- shtetl' 600)" yes
 	cell TA15 "s2app rolled onto box's newest version" \
 	    "$(house_settled $J2)" "house $J2 active $V-DATE-$J2"
+	cell TA15 "zfs_rebase's words at the picker in s2app's log" \
+	    "$(picker_said $_lfrom |
+	    grep -c ' is the rebased tree, unmounted$')" 1
 	sleep 3
 	echo "TA15: the terminal after:"
 	win
@@ -402,11 +405,8 @@ tui() {
 	cell TA15 "q: 0, the modes as they were" "$(ended)" "0 same"
 	echo "TA15: the shell's screen after:"
 	winall | grep -v '^$'
-	# a line of the picker's after its first may begin further right:
-	# it puts back the TUI's modes, in which a newline is no return
-	# (open-questions.md, Q-T9)
-	cell TA15 "the picker's last lines whole, the shell's next below" \
-	    "$(picked)" "modes gfmt1: zfs_rebase tui-exit 0 modes gfmt1: "
+	cell TA15 "the shell's screen: none of zfs_rebase's lines" \
+	    "$(shell_after)" "modes gfmt1: tui-exit 0 modes gfmt1: "
 
 	# HO4: rolled once more, s2app frozen; u, and C-c at the picker:
 	# the picker ended, the roll stalled and undone, the TUI ending
@@ -417,6 +417,7 @@ tui() {
 	tui_up 160 50
 	seen '^| host .*daemon up' >/dev/null
 	band $J2
+	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
 	keys u y
 	cell HO4 "u, y on s2app: the picker" \
 	    "$(seen 'zfs_rebase: conflicts' 1200)" yes
@@ -425,12 +426,17 @@ tui() {
 	    "$(ended 600)" "130 same"
 	echo "HO4: the shell's screen after:"
 	winall | grep -v '^$'
-	cell HO4 "the picker's last lines whole, the shell's next below" \
-	    "$(picked)" "modes gfmt1: zfs_rebase tui-exit 130 modes gfmt1: "
+	cell HO4 "the shell's screen: none of zfs_rebase's lines" \
+	    "$(shell_after)" "modes gfmt1: tui-exit 130 modes gfmt1: "
 	cell HO4 "s2app stalled, no clone, no run of zfs_rebase" \
 	    "$(stalled $J2 | cut -d' ' -f1-3) $(zfs get -H -r -s local \
 	    -o value zfs_rebase:tag $RC | wc -l | tr -d ' ')" \
 	    "house $J2 stalled 0"
+	_why=' stalled picker: zfs_rebase: the resolution .* stands at the'
+	cell HO4 "the stall zfs_rebase's last line, its stop in the log" \
+	    "$(stalled $J2 | grep -c "$_why conflicts gate\$") $(picker_said \
+	    $_lfrom | grep -c ': stopped by SIGTERM while the editor ran$')" \
+	    "1 1"
 
 	# TA22: page 2's show; s2tui created from its recipe on box; a
 	# repository added and one refused, the refusal the command's
