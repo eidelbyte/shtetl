@@ -250,8 +250,8 @@
     ],
     "provides": "Every fact page 3 shows.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": ""
+    "completed": "tested",
+    "note": "2026-12-25: built and tested at 5b24534. mac: make check 25 ok, gate clean, xcheck passes, 23 breaks caught. shtetl-sys: check-freebsd 25 ok; family Z over libzfs 124 ok, none failed (Z25, Z28); live facts on zroot match zpool list and zfs list. Mountpoint left out: page 3 shows none. Worklog issue-docs/t-facts-resources.md."
   },
   "t-resources": {
     "description": "Page 3 (plan 1, 2): the pools with their bars, FULL above 80 percent, and disks; the spaces; the datasets with sizes, owners and borrowers. Verify: make check (family TV).",
@@ -269,7 +269,7 @@
     "provides": "Page 3 as the design draws it.",
     "estimated_size": "small",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-25 (t-facts-resources): facts give pools (health, size, allocated, free, spaces, vdevs with disk paths) and datasets (full name, space, used, available, referenced, house). Seen by: the houses whose sees list a dataset's name, its owner left out. Names are full; cut the space root's length to show them short."
   },
   "t-graph": {
     "description": "g on every page (plan 1): page 1's houses hanging from their foundations, an arrow from each owner through its dataset to each house that requires it; page 2's recipes with their layers, nearest last; page 3's pools, spaces and datasets and who mounts each. The toggle holds across pages. Verify: make check (family TV).",
