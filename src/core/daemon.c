@@ -34,9 +34,11 @@
 #include "core/outer.h"
 #include "core/prune.h"
 #include "core/roll.h"
+#include "core/root.h"
 #include "core/show.h"
 #include "core/site.h"
 #include "core/spaces.h"
+#include "core/src.h"
 #include "core/syntax.h"
 #include "core/wire.h"
 #include "core/zfs.h"
@@ -45,9 +47,10 @@ struct daemon;
 
 /*
  * One person's command, from its request to the last of its reply: the
- * descriptors that came with it and their terminal's type, and the
- * house whose attended roll holds its reply until the roll ends
- * (m5-queue), its steps sent meanwhile (t-handoff).
+ * descriptors that came with it and their terminal's type, and, where
+ * an act holds its reply until it ends, an attended roll (m5-queue) or
+ * a repository's (t-repo), its steps sent meanwhile (t-handoff), what
+ * tells the act, with c_harg, that the person has gone.
  */
 struct conn {
 	enum sh_ev	c_ev;		/* SH_EV_CONN, first, for the udata */
@@ -57,9 +60,24 @@ struct conn {
 	int		c_fds[3];
 	int		c_nfds;
 	char		*c_term;	/* their TERM, or NULL */
-	struct sh_house	*c_held;
+	void		(*c_held)(void *);
+	void		*c_harg;
 	struct daemon	*c_d;
 	struct conn	*c_next;
+};
+
+/*
+ * shtetl repo's act under way (t-repo): its job and log, shtetl.conf
+ * and the new one switched in over it at the end, the repository's
+ * name, and whose reply waits on it. rp_new NULL: none under way.
+ */
+struct repo {
+	struct sh_job	rp_job;
+	FILE		*rp_log;
+	char		*rp_new;
+	char		*rp_conf;
+	char		*rp_name;
+	struct conn	*rp_conn;
 };
 
 /*
@@ -89,6 +107,7 @@ struct daemon {
 	struct sh_houseenv	d_henv;
 	struct conn		*d_conns;
 	struct conn		*d_conn;	/* whose request is acted on */
+	struct repo		d_repo;
 };
 
 static const char usage[] =
@@ -98,6 +117,7 @@ static const char usage[] =
 	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE|FOUNDATION\n"
+	"       shtetl repo NAME REMOTE\n"
 	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
 	"       shtetl roll HOUSE|FOUNDATION\n"
 	"       shtetl roll FOUNDATION --scheduled\n"
@@ -236,6 +256,13 @@ static void watch(struct daemon *, struct conn *, int, int);
 static void held_step(void *, const char *, int);
 static void held_done(void *, int, const char *);
 
+/* The person attending a roll gone (sh_house_hangup). */
+static void
+roll_gone(void *h)
+{
+	sh_house_hangup(h);
+}
+
 /*
  * H's roll asked, attended where the request brought a terminal, its
  * reply held from before the roll begins, which may end before it
@@ -255,7 +282,8 @@ house_roll(struct daemon *d, struct sh_house *h, const char *config,
 		a->ha_step = held_step;
 		a->ha_done = held_done;
 		a->ha_arg = c;
-		c->c_held = h;
+		c->c_held = roll_gone;
+		c->c_harg = h;
 	}
 	if (sh_house_roll(&d->d_houses, &d->d_nhouses, h, config, a, e) != 0) {
 		free(a);
@@ -551,6 +579,108 @@ act_show(struct daemon *d, int argc, char **argv, FILE *out,
 	return (sh_show(root, argc == 2 ? argv[1] : NULL, out, e->se_out));
 }
 
+/* The act over: the new shtetl.conf dropped where it was not switched. */
+static void
+repo_over(struct repo *rp, int failed)
+{
+	if (failed)
+		(void) unlink(rp->rp_new);
+	(void) fclose(rp->rp_log);
+	free(rp->rp_new);
+	free(rp->rp_conf);
+	free(rp->rp_name);
+	rp->rp_new = NULL;
+}
+
+/* The switch, the act's last step: the new shtetl.conf over the old. */
+static int
+repo_switch(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct repo *rp = arg;
+
+	(void) j;
+	if (rename(rp->rp_new, rp->rp_conf) == 0)
+		return (0);
+	sh_errf(e, "%s", strerror(errno));
+	return (-1);
+}
+
+static void
+repo_end(struct sh_job *j, const char *why, void *arg)
+{
+	struct repo *rp = arg;
+	struct conn *c = rp->rp_conn;
+
+	(void) j;
+	repo_over(rp, why != NULL);
+	held_done(c, why != NULL, why != NULL ? why : "");
+}
+
+/* The person gone: the clone stopped, and so the act. */
+static void
+repo_gone(void *arg)
+{
+	struct repo *rp = arg;
+
+	sh_job_kill(&rp->rp_job);
+}
+
+/*
+ * shtetl repo NAME REMOTE (t-repo; Q-T5, Q-T7): the recipe repository
+ * NAME, its remote REMOTE, cloned into its directory of zconfig, then
+ * named under remotes.recipes of shtetl.conf, written whole as a new
+ * file and switched in over it; the reply held until then, the steps
+ * sent meanwhile. One at a time; the person going stops it. A failure
+ * leaves shtetl.conf as it was, and git takes back its clone.
+ */
+static int
+act_repo(struct daemon *d, int argc, char **argv, FILE *out,
+    struct sh_err *e)
+{
+	struct repo *rp = &d->d_repo;
+	struct conn *c = d->d_conn;
+	char config[1024], path[1024];
+
+	(void) out;
+	if (argc != 3) {
+		(void) fputs(usage, e->se_out);
+		return (2);
+	}
+	if (rp->rp_new != NULL) {
+		sh_errf(e, "%s: adding", rp->rp_name);
+		return (1);
+	}
+	if (mounted(d, SH_SP_CONFIG, config, sizeof (config), e) != 0)
+		return (1);
+	(void) snprintf(path, sizeof (path), "%s/repos.log",
+	    d->d_env.re_logdir);
+	if ((rp->rp_log = fopen(path, "a")) == NULL) {
+		sh_errf(e, "%s: %s", path, strerror(errno));
+		return (1);
+	}
+	if (sh_site_add(config, argv[1], argv[2], "shtetl.conf.new",
+	    e) != 0) {
+		(void) fclose(rp->rp_log);
+		return (1);
+	}
+	(void) setvbuf(rp->rp_log, NULL, _IOLBF, 0);
+	rp->rp_new = sh_root_path(config, "shtetl.conf.new");
+	rp->rp_conf = sh_root_path(config, sh_site_conf);
+	rp->rp_name = sh_strdup(argv[1]);
+	rp->rp_conn = c;
+	sh_job_init(&rp->rp_job, rp->rp_log, repo_end, rp);
+	/* its steps told where it is attended, as a roll's */
+	rp->rp_job.j_begun = c->c_nfds == 3 ? held_step : NULL;
+	rp->rp_job.j_barg = c;
+	sh_src_clone(&rp->rp_job, config, argv[1], argv[2]);
+	sh_job_call(&rp->rp_job, sh_site_conf, repo_switch, rp);
+	/* held from before it begins, as a roll's */
+	c->c_held = repo_gone;
+	c->c_harg = rp;
+	sh_job_run(&rp->rp_job, d->d_kq);
+	return (-1);
+}
+
 static const struct {
 	const char	*a_verb;
 	int		(*a_fn)(struct daemon *, int, char **, FILE *,
@@ -561,6 +691,7 @@ static const struct {
 	{ "facts", act_facts },
 	{ "freeze", act_freeze },
 	{ "pkg", act_pkg },
+	{ "repo", act_repo },
 	{ "restore", act_restore },
 	{ "roll", act_roll },
 	{ "save", act_save },
@@ -952,7 +1083,7 @@ readable(struct daemon *d, struct conn *c)
 	taken(c, &m);
 	if (c->c_held != NULL) {
 		if (n <= 0) {
-			sh_house_hangup(c->c_held);
+			c->c_held(c->c_harg);
 			watch(d, c, EVFILT_READ, EV_DELETE);
 		}
 		return;
@@ -1250,6 +1381,11 @@ out:
 		wait = outer_wait(&d);
 	while (d.d_conns != NULL)
 		hang_up(&d, d.d_conns);
+	/* a stopped repository's: git takes back its clone */
+	if (d.d_repo.rp_new != NULL) {
+		sh_job_stop(&d.d_repo.rp_job, d.d_kq);
+		repo_over(&d.d_repo, 1);
+	}
 	/* what a stopped roll leaves, the next start puts back */
 	for (f = 0; f < d.d_nfound; f++)
 		sh_roll_stop(d.d_found[f]);

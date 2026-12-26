@@ -459,6 +459,7 @@ spelling.
 | CW7 | the site settings print with built-in or shtetl.conf on each value | covered: check_show.c |
 | CW8 | a key that stacks prints its values with their layers: ver a value a line, each ending in its layer (a comment never between [ and the first value, which libucl would read as part of it); buildopts, jailconf and each commands block as an object of pieces keyed by their files, heredocs where they hold lines | covered: check_show.c |
 | CW9 | kernconf prints as { file; lines { pieces } }; only a collection's entries carry a layer comment, so lines prints as text does | covered: configuration.md, examples keys and text |
+| CW10 | one file's own tree printed bare, as shtetl repo writes shtetl.conf again (t-repo, Q-T7): every recipe the cells above show, its merged tree | parses back to the same tree; no layer's comment (RP5 holds the text whole) | covered: check_show.c |
 
 ### CL: retired
 
@@ -1918,3 +1919,39 @@ a person tells its steps: the job's listener is set for no other.
 | HO5 | an attended roll that ends before its request is answered: a system's, its save refused, its undoing all calls | its steps, its reply once, and the connection closed | tests/check_daemon.c (read by hand to the close) |
 | HO6 | the person gone while the roll tells its steps | the writes refused let go, the connection held to the roll's end, the roll ended and stalled | tests/check_daemon.c (Q16) |
 | HO7 | an unattended roll | no step told, the reply at once | by construction: the job's listener is set only for a roll with a person; tests/check_daemon.c (Q17) |
+
+## Family RP: shtetl repo (sprint 2, t-repo)
+
+Sprint 2's plan 4 (Q-T5, Q-T7, ruled 2026-12-25): `shtetl repo NAME
+REMOTE` adds a recipe repository. It reads shtetl.conf, adds NAME
+under `remotes.recipes`, checks the file as it is and as it would be,
+and writes it whole through show's writer as a new file,
+shtetl.conf.new; it clones the repository into zconfig/NAME, and only
+then renames the new file over shtetl.conf, the one switch, so that a
+clone that fails changes nothing. The reply is held until the end, the
+steps told meanwhile where the request came from a terminal. One at a
+time; the person going stops the clone. Dimensions: the words; the
+config space (mounted, not, none); shtetl.conf (refused as it is, a
+name or a remote it refuses, written again); the repository (new,
+named and not cloned, its directory there); the clone (made, refused
+by git, stopped); the new file and the log (written, refused); the
+switch (made, refused); a second request while one is under way; the
+person going; the daemon stopping.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| RP1 | shtetl repo with no word, one, three | the usage, 2 | tests/check_daemon.c |
+| RP2 | zconfig not mounted; no config space | said as show says it, 1 | tests/check_daemon.c |
+| RP3 | a name, a remote shtetl.conf's check refuses (a name with a dot, an absolute path) | said as the check says it, the key's path in shtetl.conf; 1; nothing cloned, shtetl.conf as it was, no new file | tests/check_daemon.c |
+| RP4 | shtetl.conf refused as it is: a setting it refuses; a remotes not an object, which adding the repository would write over | its refusal, 1; nothing cloned, the file as it was | tests/check_daemon.c |
+| RP5 | a repository added, from a terminal | its steps told, "NAME: clone" then "shtetl.conf"; the reply 0 and empty; cloned; shtetl.conf written again whole, its own settings in their order and values, no comment, a list a value a line, a text of lines a heredoc, the repository under remotes.recipes, remotes added last where it was not there; no new file left; the facts saying it cloned, its recipes listed | tests/check_daemon.c |
+| RP6 | a repository named and not cloned, with another remote | cloned; its remote the new one, in its place; the others as they were | tests/check_daemon.c |
+| RP7 | the repository's directory there | git refuses it, its words in repos.log; "NAME: clone: exited 128", 1; shtetl.conf as it was, no new file | tests/check_daemon.c |
+| RP8 | a remote git cannot clone | "NAME: clone: exited 128", 1, the step in repos.log; shtetl.conf as it was, no new file, no directory | tests/check_daemon.c |
+| RP9 | a second request while one's clone is under way | "NAME: adding", the one under way, 1; the first then ends well | tests/check_daemon.c |
+| RP10 | the person gone while the clone is under way | the clone stopped; the new file dropped, shtetl.conf as it was, no directory; the daemon answers on | tests/check_daemon.c |
+| RP11 | the switch refused, shtetl.conf a directory by then | "shtetl.conf: why", 1; the new file dropped; the clone left (worklog, a finding) | tests/check_daemon.c |
+| RP12 | the new file not written | said, 1; nothing cloned | tests/check_daemon.c |
+| RP13 | the daemon stopped while the clone is under way | the new file dropped, shtetl.conf as it was, no directory; no reply | tests/check_daemon.c |
+| RP14 | repos.log not opened | said, 1; nothing written | tests/check_daemon.c |
+| RP15 | a remote given as a host and a path | written to shtetl.conf as given; cloned over https, as a foundation's build clones it (sh_src_url) | deferred to t-box: the tests reach no network; the URL's form is family G's (check_src.c) |

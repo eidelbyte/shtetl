@@ -2,15 +2,18 @@
  * shtetl.conf: its schema, the built-in settings, and the merge.
  */
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "core/err.h"
 #include "core/mem.h"
 #include "core/parse.h"
 #include "core/root.h"
 #include "core/schema.h"
+#include "core/show.h"
 #include "core/site.h"
 #include "core/syntax.h"
 #include "core/tree.h"
@@ -433,6 +436,53 @@ sh_site_load(const char *root, struct sh_site *s, struct sh_err *e)
 	}
 	s->ss_merged = built;
 	return (0);
+}
+
+int
+sh_site_add(const char *root, const char *name, const char *remote,
+    const char *to, struct sh_err *e)
+{
+	const char *at[] = { "remotes", "recipes", name };
+	struct sh_node *conf, *add, *o;
+	char *path = NULL;
+	FILE *f;
+	int missing, k, r = -1;
+
+	conf = sh_root_parse(root, sh_site_conf, &missing, e);
+	if (conf == NULL && !missing)
+		return (-1);
+	if (conf == NULL)
+		conf = sh_node_new(SH_OBJECT, sh_site_conf);
+	/* { remotes { recipes { NAME = REMOTE } } }, from REMOTE out */
+	add = sh_node_str(remote, strlen(remote), sh_site_conf);
+	for (k = 3; k > 0; k--) {
+		o = sh_node_new(SH_OBJECT, sh_site_conf);
+		sh_obj_set(o, at[k - 1], add, sh_site_conf);
+		add = o;
+	}
+	/* the file as it is, then with the repository */
+	if (sh_site_check(conf, sh_site_conf, e) != 0)
+		goto out;
+	site_merge(conf, add, 0);
+	if (sh_site_check(conf, sh_site_conf, e) != 0)
+		goto out;
+	path = sh_root_path(root, to);
+	if ((f = fopen(path, "w")) == NULL) {
+		sh_errf(e, "%s: %s", to, strerror(errno));
+		goto out;
+	}
+	sh_show_conf(f, conf);
+	if (fclose(f) != 0) {
+		sh_errf(e, "%s: %s", to, strerror(errno));
+		(void) unlink(path);
+		goto out;
+	}
+	r = 0;
+out:
+	free(path);
+	sh_node_free(add);
+	sh_node_free(conf);
+	return (r);
 }
 
 const char **

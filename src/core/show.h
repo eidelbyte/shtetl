@@ -1,7 +1,8 @@
 /*
  * show: a merged recipe, or the site settings, printed as UCL
  * that parses back to the same keys, values and order, each value
- * with a comment naming its layer.
+ * with a comment naming its layer; or one file's own settings, with
+ * none.
  */
 
 #ifndef	SH_SHOW_H
@@ -15,6 +16,13 @@
 
 void sh_show_recipe(FILE *out, const struct sh_recipe *r);
 void sh_show_site(FILE *out, const struct sh_site *s);
+
+/*
+ * CONF, one file's own tree, printed whole as UCL that parses back to
+ * it, with no layer's comment: the file shtetl repo writes again
+ * (Q-T7).
+ */
+void sh_show_conf(FILE *out, const struct sh_node *conf);
 
 /*
  * shtetl show [RECIPE] over the configuration root ROOT: RECIPE merged,

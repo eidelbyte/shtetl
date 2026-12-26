@@ -1,6 +1,6 @@
 /*
  * What show prints: tests/MATRIX.md family CW, every cell
- * (CW1 - CW7). Every case is a round trip: the text printed must
+ * (CW1 - CW8, CW10). Every case is a round trip: the text printed must
  * parse back, under shtetl's own parse, to the tree it came from.
  */
 
@@ -49,7 +49,10 @@ round_trip(const struct sh_node *want)
 	sh_node_free(back);
 }
 
-/* TARGET in ROOT resolved, shown into out, and round-tripped. */
+/*
+ * TARGET in ROOT resolved, its tree printed bare (CW10) and then shown
+ * into out, each round-tripped.
+ */
 static void
 show(const char *rt, const char *target)
 {
@@ -61,6 +64,12 @@ show(const char *rt, const char *target)
 	    NULL) != 0)
 		printf("%s did not resolve:\n%s", target, cap_text(&c));
 	CHECK(c.c_err.se_count == 0);
+	free(out);
+	out = NULL;
+	CHECK((f = open_memstream(&out, &outlen)) != NULL);
+	sh_show_conf(f, r.sr_merged);
+	CHECK(fclose(f) == 0);
+	round_trip(r.sr_merged);
 	free(out);
 	out = NULL;
 	f = open_memstream(&out, &outlen);

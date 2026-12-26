@@ -317,23 +317,28 @@ sh_src_record(FILE *out, const struct sh_src *s, struct sh_err *e)
 }
 
 void
+sh_src_clone(struct sh_job *j, const char *config, const char *name,
+    const char *remote)
+{
+	char *dir = sh_root_path(config, name), *url = sh_src_url(remote);
+
+	src_git(j, name, "clone", "clone", "-q", url, dir, NULL);
+	free(url);
+	free(dir);
+}
+
+void
 sh_src_recipes(struct sh_job *j, const char *config,
     const struct sh_site *site)
 {
 	const struct sh_node *repos;
 	const struct sh_pair *pr;
-	char *dir, *url;
 	size_t i;
 
 	repos = sh_obj_get(sh_obj_get(site->ss_merged, "remotes"), "recipes");
 	for (i = 0; repos != NULL && i < repos->sn_obj.ob_n; i++) {
 		pr = &repos->sn_obj.ob_v[i];
-		if (sh_root_kind(config, pr->pr_key) != 0)
-			continue;
-		dir = sh_root_path(config, pr->pr_key);
-		url = sh_src_url(pr->pr_val->sn_str);
-		src_git(j, pr->pr_key, "clone", "clone", "-q", url, dir, NULL);
-		free(url);
-		free(dir);
+		if (sh_root_kind(config, pr->pr_key) == 0)
+			sh_src_clone(j, config, pr->pr_key, pr->pr_val->sn_str);
 	}
 }

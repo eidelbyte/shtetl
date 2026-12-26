@@ -43,6 +43,7 @@
 struct sw {
 	FILE	*sw_out;
 	int	sw_entries;	/* the depth whose objects are entries */
+	int	sw_bare;	/* no layer's comment */
 };
 
 static void
@@ -145,15 +146,22 @@ sw_scalar(struct sw *w, const struct sh_node *v)
 }
 
 /*
- * LEAD, then "# SET", or "# SET, over ADDED"; nothing when the key
- * names the layer itself (a commands block's pieces).
+ * Whether PR's value carries its layer's comment: not when the key
+ * names the layer itself (a commands block's pieces), nor when bare.
  */
+static int
+sw_said(const struct sw *w, const struct sh_pair *pr)
+{
+	return (!w->sw_bare && strcmp(pr->pr_key, pr->pr_val->sn_from) != 0);
+}
+
+/* LEAD, then "# SET", or "# SET, over ADDED", where said (sw_said). */
 static void
 sw_from(struct sw *w, const struct sh_pair *pr, const char *lead)
 {
 	const char *set = pr->pr_val->sn_from;
 
-	if (strcmp(pr->pr_key, set) == 0)
+	if (!sw_said(w, pr))
 		return;
 
 	(void) fprintf(w->sw_out, "%s# %s", lead, set);
@@ -203,8 +211,10 @@ sw_list(struct sw *w, const struct sh_pair *pr, int depth)
 		el = v->sn_arr.ar_v[i];
 		sw_indent(w, depth + 1);
 		sw_element(w, el, depth + 1);
-		(void) fprintf(w->sw_out, "%s  # %s\n",
-		    i + 1 < v->sn_arr.ar_n ? "," : "", el->sn_from);
+		(void) fputs(i + 1 < v->sn_arr.ar_n ? "," : "", w->sw_out);
+		if (!w->sw_bare)
+			(void) fprintf(w->sw_out, "  # %s", el->sn_from);
+		(void) fputc('\n', w->sw_out);
 	}
 	sw_indent(w, depth);
 	(void) fputs("]\n", w->sw_out);
@@ -222,7 +232,7 @@ sw_pair(struct sw *w, const struct sh_pair *pr, int depth)
 		return;
 	}
 	if (v->sn_type == SH_STR && sw_heredoc(v->sn_str, term)) {
-		if (strcmp(pr->pr_key, v->sn_from) != 0) {
+		if (sw_said(w, pr)) {
 			sw_indent(w, depth);
 			sw_from(w, pr, "");
 			(void) fputc('\n', w->sw_out);
@@ -272,6 +282,7 @@ sh_show_recipe(FILE *out, const struct sh_recipe *r)
 	size_t i;
 
 	w.sw_out = out;
+	w.sw_bare = 0;
 	(void) fprintf(out, "# %s: a %s's recipe, its layers merged\n",
 	    r->sr_file, sh_kind_name(r->sr_kind));
 	(void) fprintf(out, "# layers, nearest last:");
@@ -295,6 +306,7 @@ sh_show_site(FILE *out, const struct sh_site *s)
 
 	w.sw_out = out;
 	w.sw_entries = -1;
+	w.sw_bare = 0;
 	if (s->ss_has_conf)
 		(void) fprintf(out, "# the site's settings: %s over the "
 		    "built-in ones\n", sh_site_conf);
@@ -302,6 +314,17 @@ sh_show_site(FILE *out, const struct sh_site *s)
 		(void) fprintf(out, "# the site's settings: the built-in ones; "
 		    "there is no %s\n", sh_site_conf);
 	sw_body(&w, s->ss_merged, 0);
+}
+
+void
+sh_show_conf(FILE *out, const struct sh_node *conf)
+{
+	struct sw w;
+
+	w.sw_out = out;
+	w.sw_entries = -1;
+	w.sw_bare = 1;
+	sw_body(&w, conf, 0);
 }
 
 int

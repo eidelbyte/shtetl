@@ -35,6 +35,17 @@ int sh_site_load(const char *root, struct sh_site *s, struct sh_err *e);
 void sh_site_free(struct sh_site *s);
 
 /*
+ * shtetl.conf of the configuration root ROOT with the recipe repository
+ * NAME under remotes.recipes, its remote REMOTE, in its place if it is
+ * named there, else last: shtetl.conf's own settings, its comments and
+ * layout not kept (Q-T7), written whole by show's writer to TO, a new
+ * file of ROOT. The file is checked as it is and then as it would be.
+ * 0, or -1 with the reasons reported to E and TO not left.
+ */
+int sh_site_add(const char *root, const char *name, const char *remote,
+    const char *to, struct sh_err *e);
+
+/*
  * The recipe repositories remotes.recipes names, each a directory of
  * zconfig: their names, NULL-ended, in the order given. The array is
  * the caller's to free; the names are the site's.

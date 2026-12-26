@@ -44,9 +44,17 @@ void sh_src_steps(struct sh_job *j, struct sh_src *s);
 void sh_src_reset(struct sh_job *j, const char *build);
 
 /*
+ * The recipe repository NAME, its remote REMOTE, cloned into its
+ * directory of zconfig CONFIG, as a step of J named "NAME: clone";
+ * git refuses a directory that is there.
+ */
+void sh_src_clone(struct sh_job *j, const char *config, const char *name,
+    const char *remote);
+
+/*
  * Each recipe repository SITE names that is missing from zconfig
- * CONFIG cloned into its directory, as steps of J. One that is there
- * is the person's, and never touched (plan 4).
+ * CONFIG cloned into its directory, as steps of J (sh_src_clone). One
+ * that is there is the person's, and never touched (plan 4).
  */
 void sh_src_recipes(struct sh_job *j, const char *config,
     const struct sh_site *site);
