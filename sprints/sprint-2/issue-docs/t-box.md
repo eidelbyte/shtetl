@@ -233,6 +233,19 @@ there; its raise of the signal after the take-back stays. TA15's and
 HO4's checks of the shell's screen expect none of zfs_rebase's lines,
 and the step Q-T9 allowed for has nothing left to step.
 
+TV52, which this issue left unshown on a real terminal, is shown
+after it (6e67909): the TUI stage fills a filesystem outside the
+spaces with random blocks to 84 percent of the run's pool, which
+leaves the run room, and reads page 3: FULL after the pool's percent,
+the bar yellow and the badge black on yellow, and once the filesystem
+is destroyed, the pool under 80 again with neither. The box run
+passed on shtetl-dev at 6e67909, 247 ok and 0 failed
+(tests/box/results/build-20261226T190901Z.log). Its first try failed
+the fill's two checks: an awk expression broken after its division
+sign, which awk refuses, so nothing was written; the size is now
+reckoned on a line of its own. The checks' patterns were tried by
+hand on the pool re-imported before the second run.
+
 ## Commits
 
 - 4e033a6 tui: the screen taken back below the picker's last lines
