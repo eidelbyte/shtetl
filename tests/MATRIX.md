@@ -1716,7 +1716,7 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS20 | the entry from a root no house owns (no shtetl:house), as at the first activation | its outerspace snapshot destroyed once the copy is made, and when a step fails | tests/check_outer.c; m6-vm |
 | OS21 | the daemon refused before its start in outer space, its lock its own: the lock's or the socket's path refused | as OS9: outer.wait waited, then init asked to reboot, bootfs untouched; not in outer space, nothing; "already running" waits for nothing (D5); ZFS not opened, nothing, since nothing says where it is (ruled 2026-12-25) | tests/check_daemon.c |
 
-## Family FA: shtetl facts (sprint 2, t-facts)
+## Family FA: shtetl facts (sprint 2, t-facts, t-facts-houses, t-facts-recipes)
 
 Sprint 2's plan 3 (Q-T1, ruled 2026-12-25): `shtetl facts` returns
 what status says as one JSON document that libucl writes, for the TUI
@@ -1744,6 +1744,15 @@ lacks, two taken at once); a jail (running, not); what a jail sees
 (its own, another's read-only, its own inside another's); a recipe
 (read, not there, refused); a fact ZFS or a file will not give; a
 failed house; a run with no lake.
+
+t-facts-recipes adds the facts page 2 shows: the recipe repositories
+shtetl.conf names, and every recipe file in zconfig, with what is
+made from it. Further dimensions: a repository (none named, cloned,
+not cloned); a file in a kind's directory (N.conf, another name, a
+directory); a recipe's place (zconfig's top, a repository) and kind;
+what is made from it (a foundation, a container, a system, nothing);
+a kind's directory (there, not there, unreadable); and shtetl.conf
+(read, refused).
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
@@ -1776,6 +1785,11 @@ failed house; a run with no lake.
 | FA27 | a fact that cannot be read: the active version's house.conf gone | "house H: why", once, the house's other facts and the other houses' written, 1 | tests/check_daemon.c, tests/check_house.c |
 | FA28 | a failed house | what status says of it, and nothing more read | tests/check_house.c |
 | FA29 | a run and no lake, as when the lake's pool is not imported (Q-T8, ruled 2026-12-25) | the run's versions alone, run true, their snapshots counted there; no left; nothing said | tests/check_house.c |
+| FA30 | the recipe repositories: none named; one cloned and one not | none, the key left out; each in shtetl.conf's order, its name and remote, cloned where its directory is in zconfig | tests/check_daemon.c |
+| FA31 | the recipe files of zconfig's top and of each repository: N.conf of each kind, a file of another name, a directory named N.conf; a repository not cloned | each regular N.conf listed, by kind (foundations, containers, systems), then the top's and each repository's in order, then by name: its name N, kind, recipe as shtetl show takes it (kind's directory and N), and in, the repository; the rest left out; none from the repository not cloned | tests/check_daemon.c |
+| FA32 | what is made from a recipe: a foundation, a container, a system of a repository, nothing; a recipe of one kind named for a house of another | made true where the foundation or house of its name and kind is listed; left out where none is, and where only another kind's has the name | tests/check_daemon.c |
+| FA33 | a kind's directory that cannot be read | said, its path in zconfig and why; the other recipes written; 1 | tests/check_daemon.c |
+| FA34 | shtetl.conf refused, no house with a queue to say it; no config space | said once, "recipes: why"; no repositories, no recipes, the houses written; 1. With no config space: neither key (FA1) | tests/check_daemon.c |
 
 ## Family TV: shtetl-tui's views (sprint 2, t-frame, t-houses)
 

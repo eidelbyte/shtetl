@@ -4,6 +4,8 @@
  * knows the format.
  */
 
+#include <dirent.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,9 +17,14 @@
 #include "core/host.h"
 #include "core/mem.h"
 #include "core/roll.h"
+#include "core/root.h"
 #include "core/schema.h"
 #include "core/site.h"
 #include "core/zfs.h"
+
+/* The kinds, in the order their recipes are listed. */
+static const enum sh_kind kinds[] = { SH_FOUNDATION, SH_CONTAINER,
+	SH_SYSTEM };
 
 /* S at KEY in O, where there is an S. */
 static void
@@ -49,6 +56,23 @@ yes(ucl_object_t *o, const char *key, int y)
 {
 	if (y)
 		add(o, key, ucl_object_frombool(true));
+}
+
+/* The array A at KEY in O, where it holds something; else dropped. */
+static void
+list(ucl_object_t *o, const char *key, ucl_object_t *a)
+{
+	if (ucl_array_size(a) > 0)
+		add(o, key, a);
+	else
+		ucl_object_unref(a);
+}
+
+/* Whether F is listed: as status, a first roll that failed has no version. */
+static int
+shown(const struct sh_foundation *f)
+{
+	return (f->f_state != SH_F_IDLE || f->f_newest != NULL);
 }
 
 /* A schedule of F's, WHEN, kept in the object ARG by F (crontab.h). */
@@ -256,6 +280,118 @@ house(struct sh_house *h, const char *config, const char **repos,
 	return (o);
 }
 
+/*
+ * The recipe repositories SITE's remotes.recipes names, in its order,
+ * into TOP: each its name, its remote, and cloned where it is in
+ * zconfig CONFIG, as a foundation's build judges it (sh_src_recipes).
+ */
+static void
+repositories(ucl_object_t *top, const struct sh_site *site,
+    const char *config)
+{
+	const struct sh_node *r;
+	const struct sh_pair *pr;
+	ucl_object_t *a = ucl_object_typed_new(UCL_ARRAY), *x;
+	size_t i;
+
+	r = sh_obj_get(sh_obj_get(site->ss_merged, "remotes"), "recipes");
+	for (i = 0; r != NULL && i < r->sn_obj.ob_n; i++) {
+		pr = &r->sn_obj.ob_v[i];
+		x = ucl_object_typed_new(UCL_OBJECT);
+		put(x, "name", pr->pr_key);
+		put(x, "remote", pr->pr_val->sn_str);
+		yes(x, "cloned", sh_root_kind(config, pr->pr_key) != 0);
+		(void) ucl_array_append(a, x);
+	}
+	list(top, "repositories", a);
+}
+
+/* A file name a recipe can have: N.conf. */
+static int
+conf(const struct dirent *d)
+{
+	size_t n = strlen(d->d_name);
+
+	return (n > 5 && strcmp(d->d_name + n - 5, ".conf") == 0);
+}
+
+/*
+ * The recipes of KIND in PLACE, a recipe repository of zconfig CONFIG
+ * or "" for its top, appended to A by name: each a regular file N.conf
+ * of the kind's directory there, with its name N, its kind, the recipe
+ * as shtetl show takes it, the repository it is in, and made where a
+ * foundation of F or a house of H made from it is listed. A kind with
+ * no directory there has none; a directory refused is said to E: *RC 1.
+ */
+static void
+listed(ucl_object_t *a, const char *config, const char *place,
+    enum sh_kind kind, struct sh_foundation *const *f, size_t nf,
+    struct sh_house *const *h, size_t nh, int *rc, struct sh_err *e)
+{
+	struct dirent **names;
+	ucl_object_t *x;
+	char rel[600], recipe[300], *dir, *name;
+	size_t k;
+	int i, n, m;
+
+	(void) snprintf(rel, sizeof (rel), "%s%s%ss", place,
+	    place[0] != '\0' ? "/" : "", sh_kind_name(kind));
+	dir = sh_root_path(config, rel);
+	if ((n = scandir(dir, &names, conf, alphasort)) < 0 &&
+	    errno != ENOENT) {
+		sh_errf(e, "%s: %s", rel, strerror(errno));
+		*rc = 1;
+	}
+	for (i = 0; i < n; i++) {
+		name = names[i]->d_name;
+		if (sh_root_kind(dir, name) == 'f') {
+			name[strlen(name) - 5] = '\0';
+			for (m = 0, k = 0; kind == SH_FOUNDATION && k < nf; k++)
+				m |= shown(f[k]) && strcmp(f[k]->f_name,
+				    name) == 0;
+			for (k = 0; kind != SH_FOUNDATION && k < nh; k++)
+				m |= h[k]->h_kind == kind &&
+				    strcmp(h[k]->h_name, name) == 0;
+			(void) snprintf(recipe, sizeof (recipe), "%ss/%s",
+			    sh_kind_name(kind), name);
+			x = ucl_object_typed_new(UCL_OBJECT);
+			put(x, "name", name);
+			put(x, "kind", sh_kind_name(kind));
+			put(x, "recipe", recipe);
+			if (place[0] != '\0')
+				put(x, "in", place);
+			yes(x, "made", m);
+			(void) ucl_array_append(a, x);
+		}
+		free(names[i]);
+	}
+	if (n >= 0)
+		free(names);
+	free(dir);
+}
+
+/*
+ * Every recipe of zconfig CONFIG, into TOP: by kind, and in each kind
+ * those at its top first, then each of the repositories REPOS', in
+ * their order (listed).
+ */
+static void
+recipes(ucl_object_t *top, const char *config, const char **repos,
+    struct sh_foundation *const *f, size_t nf, struct sh_house *const *h,
+    size_t nh, int *rc, struct sh_err *e)
+{
+	ucl_object_t *a = ucl_object_typed_new(UCL_ARRAY);
+	size_t k, i;
+
+	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
+		listed(a, config, "", kinds[k], f, nf, h, nh, rc, e);
+		for (i = 0; repos[i] != NULL; i++)
+			listed(a, config, repos[i], kinds[k], f, nf, h, nh,
+			    rc, e);
+	}
+	list(top, "recipes", a);
+}
+
 static ucl_object_t *
 beam(const struct sh_beam *b)
 {
@@ -292,10 +428,9 @@ sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
 	const char **repos = NULL;
 	struct sh_site site;
 	unsigned char *doc;
-	char *buf = NULL;
+	char pfx[300];
 	struct sh_err q;
-	size_t i, len = 0;
-	FILE *qf;
+	size_t i;
 	int rc = 0;
 
 	o = ucl_object_typed_new(UCL_OBJECT);
@@ -309,28 +444,29 @@ sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
 		rc = 1;
 	o = ucl_object_typed_new(UCL_ARRAY);
 	for (i = 0; i < nf; i++) {
-		/* as status: a first roll that failed leaves no version */
-		if (f[i]->f_state != SH_F_IDLE || f[i]->f_newest != NULL)
+		if (shown(f[i]))
 			(void) ucl_array_append(o, foundation(z, f[i], sched,
 			    &rc, e));
 	}
 	add(top, "foundations", o);
 	ucl_object_unref(sched);
-	/* the repositories, for the layers: a refusal the queues' to say */
-	qf = sh_memstream(&buf, &len);
-	sh_err_init(&q, qf, "");
+	/* the repositories, for the layers and page 2's recipes */
+	(void) snprintf(pfx, sizeof (pfx), "%srecipes: ", e->se_prefix);
+	sh_err_init(&q, e->se_out, pfx);
 	if (config != NULL && sh_site_load(config, &site, &q) == 0)
 		repos = sh_site_repos(&site);
+	else if (config != NULL)
+		rc = 1;
 	o = ucl_object_typed_new(UCL_ARRAY);
 	for (i = 0; i < nh; i++)
 		(void) ucl_array_append(o, house(h[i], config, repos, &rc, e));
 	add(top, "houses", o);
 	if (repos != NULL) {
+		repositories(top, &site, config);
+		recipes(top, config, repos, f, nf, h, nh, &rc, e);
 		free(repos);
 		sh_site_free(&site);
 	}
-	(void) fclose(qf);
-	free(buf);
 	if (b != NULL)
 		add(top, "beam", beam(b));
 	if ((doc = ucl_object_emit(top, UCL_EMIT_JSON)) == NULL)

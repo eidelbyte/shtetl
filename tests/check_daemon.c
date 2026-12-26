@@ -820,6 +820,96 @@ main(void)
 	    is(fact(obuf, "houses.2.jail"), "true") &&
 	    is(fact(obuf, "houses.1.jail"), "true"));
 	CHECK(rename(other, path) == 0);
+	/*
+	 * FA31, FA32: the recipes of zconfig's top, by name: broken, made
+	 * into nothing, and web, made; FA30: no repository named, none
+	 */
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    fact(obuf, "repositories") == NULL &&
+	    is(fact(obuf, "recipes"), "[2]") &&
+	    is(fact(obuf, "recipes.0.name"), "broken") &&
+	    is(fact(obuf, "recipes.0.kind"), "container") &&
+	    is(fact(obuf, "recipes.0.recipe"), "containers/broken") &&
+	    fact(obuf, "recipes.0.in") == NULL &&
+	    fact(obuf, "recipes.0.made") == NULL &&
+	    is(fact(obuf, "recipes.1.name"), "web") &&
+	    is(fact(obuf, "recipes.1.made"), "true"));
+	/*
+	 * FA30: two repositories, rw cloned and rn not; FA31: by kind,
+	 * the top's then rw's, each by name, a file not N.conf and a
+	 * directory left out, rn having none; FA32: made into generic, a
+	 * foundation, web and box, a system, rw's; gone and x into nothing,
+	 * and db, a system's recipe, into nothing: the house db a container
+	 */
+	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n"
+	    "remotes { recipes { rw = \"https://example.org/rw.git\"; "
+	    "rn = \"https://example.org/rn.git\"; } }\n");
+	(void) scratch_write("zconfig/foundations/gone.conf", "");
+	(void) scratch_write("zconfig/foundations/generic.conf", "");
+	(void) scratch_write("zconfig/rw/containers/x.conf", "");
+	(void) scratch_write("zconfig/rw/containers/README", "");
+	CHECK(mkdir(scratch_path("zconfig/rw/containers/d.conf"), 0755) == 0);
+	(void) scratch_write("zconfig/rw/systems/box.conf", "");
+	(void) scratch_write("zconfig/systems/db.conf", "");
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "repositories"), "[2]") &&
+	    is(fact(obuf, "repositories.0.name"), "rw") &&
+	    is(fact(obuf, "repositories.0.remote"),
+	    "https://example.org/rw.git") &&
+	    is(fact(obuf, "repositories.0.cloned"), "true") &&
+	    is(fact(obuf, "repositories.1.name"), "rn") &&
+	    fact(obuf, "repositories.1.cloned") == NULL &&
+	    is(fact(obuf, "recipes"), "[7]") &&
+	    is(fact(obuf, "recipes.0.name"), "generic") &&
+	    is(fact(obuf, "recipes.0.kind"), "foundation") &&
+	    is(fact(obuf, "recipes.0.recipe"), "foundations/generic") &&
+	    is(fact(obuf, "recipes.0.made"), "true") &&
+	    is(fact(obuf, "recipes.1.name"), "gone") &&
+	    fact(obuf, "recipes.1.made") == NULL &&
+	    is(fact(obuf, "recipes.2.name"), "broken") &&
+	    is(fact(obuf, "recipes.3.name"), "web") &&
+	    is(fact(obuf, "recipes.4.name"), "x") &&
+	    is(fact(obuf, "recipes.4.in"), "rw") &&
+	    is(fact(obuf, "recipes.4.recipe"), "containers/x") &&
+	    fact(obuf, "recipes.4.made") == NULL &&
+	    is(fact(obuf, "recipes.5.name"), "db") &&
+	    is(fact(obuf, "recipes.5.kind"), "system") &&
+	    fact(obuf, "recipes.5.in") == NULL &&
+	    fact(obuf, "recipes.5.made") == NULL &&
+	    is(fact(obuf, "recipes.6.name"), "box") &&
+	    is(fact(obuf, "recipes.6.kind"), "system") &&
+	    is(fact(obuf, "recipes.6.in"), "rw") &&
+	    is(fact(obuf, "recipes.6.made"), "true"));
+	/* FA33: a kind's directory that cannot be read: said, the rest */
+	(void) scratch_write("zconfig/rw/foundations", "");
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: rw/foundations: "
+	    "Not a directory\n") == 0 &&
+	    is(fact(obuf, "recipes"), "[7]") &&
+	    is(fact(obuf, "recipes.6.name"), "box"));
+	/*
+	 * FA34: shtetl.conf refused, no house with a queue to say it: said
+	 * once, no repositories, no recipes, the houses written
+	 */
+	(void) scratch_write("zconfig/shtetl.conf", "run { keep = x; }\n");
+	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: recipes: "
+	    "shtetl.conf: run.keep: must be an integer\n") == 0 &&
+	    fact(obuf, "repositories") == NULL &&
+	    fact(obuf, "recipes") == NULL &&
+	    is(fact(obuf, "houses.2.name"), "web"));
+	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
+	CHECK(unlink(scratch_path("zconfig/foundations/gone.conf")) == 0 &&
+	    unlink(scratch_path("zconfig/foundations/generic.conf")) == 0 &&
+	    rmdir(scratch_path("zconfig/foundations")) == 0 &&
+	    unlink(scratch_path("zconfig/rw/containers/x.conf")) == 0 &&
+	    unlink(scratch_path("zconfig/rw/containers/README")) == 0 &&
+	    rmdir(scratch_path("zconfig/rw/containers/d.conf")) == 0 &&
+	    rmdir(scratch_path("zconfig/rw/containers")) == 0 &&
+	    unlink(scratch_path("zconfig/rw/systems/box.conf")) == 0 &&
+	    rmdir(scratch_path("zconfig/rw/systems")) == 0 &&
+	    unlink(scratch_path("zconfig/rw/foundations")) == 0 &&
+	    rmdir(scratch_path("zconfig/rw")) == 0 &&
+	    unlink(scratch_path("zconfig/systems/db.conf")) == 0 &&
+	    rmdir(scratch_path("zconfig/systems")) == 0);
 	CHECK(sht(2, factsx) == 2 && strcmp(obuf, "") == 0 &&
 	    strcmp(ebuf, usage) == 0);
 	/*

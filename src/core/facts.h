@@ -18,8 +18,9 @@
 #include "core/zfs.h"
 
 /*
- * The facts written to OUT, what shtetl status says and what page 1 of
- * shtetl-tui shows besides (t-facts-houses), keyed:
+ * The facts written to OUT, what shtetl status says and what pages 1
+ * and 2 of shtetl-tui show besides (t-facts-houses, t-facts-recipes),
+ * keyed:
  *
  *	spaces		each space found, its root, by its name
  *	outer		true in outer space, OUTER
@@ -45,13 +46,23 @@
  *			(sh_house_sees);
  *			layers, its recipe's files, nearest last, read
  *			from CONFIG as it is now
+ *	repositories	each recipe repository shtetl.conf names, in its
+ *			order: name, remote, and cloned, true where it is
+ *			in CONFIG
+ *	recipes		each recipe file of CONFIG, by kind, the top's
+ *			first and then each repository's, by name: name,
+ *			kind, recipe as shtetl show takes it, in, the
+ *			repository it is in, and made, true where the
+ *			house or foundation of its name and kind is listed
  *	beam		B's, where there is one: state converging, its
  *			step and left, the versions left; converged; or
  *			retrying, its failing, why each, and at, the time
  *			it tries again, in seconds since the epoch
  *
- * A time is in seconds since the epoch. A key with nothing to say is
- * left out, a list with nothing in it too. A fact that cannot be read
+ * Layers, repositories and recipes are written only where CONFIG's
+ * shtetl.conf is read; its refusal is said once, "recipes: why". A time
+ * is in seconds since the epoch. A key with nothing to say is left
+ * out, a list with nothing in it too. A fact that cannot be read
  * is said to E and the rest written: 1; else 0. Z reads ZFS.
  */
 int sh_facts(struct sh_zfs *z, const struct sh_spaces *sp,
