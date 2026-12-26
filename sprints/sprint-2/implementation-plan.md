@@ -244,6 +244,19 @@ shtetl.conf, and replies at once; the clone is the next foundation
 build's (plan 4 of sprint 1). shtetl.conf's check refuses a
 repository named foundations, containers or systems.
 
+### 2026-12-26 (page 3 at 80 columns)
+
+Told that at 80 columns page 3's dataset names were too narrow to tell
+two versions of a house apart, and asked whether to drop the AVAIL
+column there, which is the pool's free space for every dataset
+without a quota, the author answered:
+
+    This all looks fine. Let's drop the column at 80 sure. Keep
+    working :) you're doing great
+
+So page 3 draws AVAIL only where the window has its six columns
+beyond the floor, and at the floor the dataset's name has them.
+
 Of the original request, the same day as Q-T1:
 
     I'm thinking the aesthetic is like inverted color badges eg like

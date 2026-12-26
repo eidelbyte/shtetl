@@ -104,6 +104,23 @@ On shtetl-sys, at 8a9d906:
 - shtetl-sys's datasets have no borrower, so SEEN BY was empty there.
   It is held by TV54 on the mac.
 
+## After the author's answer
+
+The first gotcha above went to the author, who ruled on 2026-12-26 to
+drop AVAIL at 80 columns (implementation-plan.md 9). The dataset
+columns are now set from the right edge. AVAIL is drawn only where
+the window has its six columns beyond the floor, from 86 on, and at
+the floor the name is 30 wide instead of 24. s2sys's two versions'
+usr datasets now differ at the floor ("lake/systems/..._23Z-s2sys/usr"
+and "..._36Z-s2sys/usr"); their usr/local datasets still look alike
+there ("lake/systems/...2sys/usr/local"), and a wider window tells
+them apart. TV54 and TV55 are amended, with a check at 85 and 86
+columns.
+Three breaks were caught: AVAIL always drawn, never drawn, and drawn
+a column early. make check passed, 25 programs and doccheck, and make
+gate was clean.
+
 ## Commits
 
 - 8a9d906: page 3, its reader, the yellow, TV51 to TV57.
+- c4b253e: AVAIL left out at the floor (ruled 2026-12-26).
