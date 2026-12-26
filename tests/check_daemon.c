@@ -500,6 +500,21 @@ test_outer(void)
 	    strstr(p, "daemon: outer space: box: up to date\n") != NULL);
 
 	/*
+	 * OS7, OS8: a restore asked there once the start is over, the beam
+	 * started, though every house's start ended inside it: refused by
+	 * the house, its version not the lake's; sys2's version bootfs
+	 */
+	CHECK(sh_zfs_set(z, COPY, "shtetl:act", "restore", &c.c_err) == 0 &&
+	    sh_zfs_set(z, COPY, "shtetl:act-house", "sys2", &c.c_err) == 0 &&
+	    sh_zfs_set(z, COPY, "shtetl:act-version", "nope", &c.c_err) == 0);
+	(void) unlink(fake);
+	up();
+	CHECK(until_file(fake, "host reboot\n") && is(zfake_bootfs(), SYS2));
+	CHECK(down() == 0);
+	CHECK((p = slurp(errs)) != NULL && strstr(p, "daemon: outer space: "
+	    "zfake: tank/lake/systems/nope: no such filesystem\n") != NULL);
+
+	/*
 	 * OS9: the start refused in outer space, its log directory a
 	 * file: outer.wait waited, then the reboot asked, bootfs as it
 	 * was; 0 at once; -1 never; a stop while it waits, none

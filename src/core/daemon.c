@@ -63,10 +63,11 @@ struct conn {
 };
 
 /*
- * Outer space's act (m6-outer-space): no outer space; its act to ask,
- * once no house is busy; asked; over, the reboot asked.
+ * Outer space's act (m6-outer-space): no outer space; found, the
+ * daemon's start not over; its act to ask, once no house is busy;
+ * asked; over, the reboot asked.
  */
-enum outer { OUT_NONE, OUT_READY, OUT_ASKED, OUT_OVER };
+enum outer { OUT_NONE, OUT_FOUND, OUT_READY, OUT_ASKED, OUT_OVER };
 
 struct daemon {
 	int			d_kq;
@@ -1150,7 +1151,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 	/* the record at / is outer space's (m6-outer-space) */
 	if ((r = sh_outer_find(z, &d.d_rec, e)) < 0)
 		goto out;
-	d.d_outer = r == 0 ? OUT_READY : OUT_NONE;
+	d.d_outer = r == 0 ? OUT_FOUND : OUT_NONE;
 	r = -1;
 	if (sh_spaces_find(z, &d.d_sp, e) != 0 ||
 	    sh_spaces_skeleton(z, &d.d_sp, e) != 0)
@@ -1240,8 +1241,15 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_benv.be_darg = &d;
 		d.d_beam = sh_beam_start(&d.d_benv);
 	}
-	if (d.d_outer != OUT_NONE)
+	/*
+	 * the act asked once the start is over, the beam with it: a house's
+	 * start that forks nothing, as every one in outer space, ends
+	 * inside the daemon's (OS7)
+	 */
+	if (d.d_outer != OUT_NONE) {
+		d.d_outer = OUT_READY;
 		outer_next(&d);
+	}
 	/*
 	 * One event at a time: an event that ends a job or a connection
 	 * frees it, and no other already taken can name it then.
