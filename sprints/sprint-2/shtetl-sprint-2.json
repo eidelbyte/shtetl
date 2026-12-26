@@ -172,8 +172,8 @@
     ],
     "provides": "Every fact page 2 shows.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": ""
+    "completed": "tested",
+    "note": "2026-12-26: tested at 14d4dca on the mac (make check 25 ok, FA30 - FA34, eleven breaks each caught) and on shtetl-sys (check-freebsd 25 ok; live shtetl facts gave box and s2sys, both made, no repositories). Worklog issue-docs/t-facts-recipes.md. site.c needed no change: sh_site_repos and the merged remotes.recipes give both lists."
   },
   "t-repo": {
     "description": "shtetl repo NAME REMOTE (plan 4, Q-T5, Q-T7): shtetl.conf read, the repository added under remotes.recipes, and the whole file written again through show's writer, in a variant that prints one file's own settings without the layers' comments, as a new file renamed over the old; then cloned at once; refused as the shtetl command's acts are. Verify: make check (family RP).",
@@ -192,7 +192,7 @@
     "provides": "A repository added from a command, and so from the TUI.",
     "estimated_size": "small",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-facts-recipes: the facts do not say when a repository was cloned (the design's 'cloned 3d ago'); nothing shtetl keeps says it. A live run with a repository, cloned and not, is owed on the box; shtetl-sys's zconfig names none."
   },
   "t-recipes": {
     "description": "Page 2 (plan 1, 2): the repositories, the field to paste a new one, which sends shtetl repo; every recipe with what is made from it and its state, AVAILABLE where nothing is; enter shows shtetl show RECIPE's text as it is; c creates a house from a recipe, with its foundation picked. Verify: make check (families TV and TA).",
@@ -212,7 +212,7 @@
     "provides": "Page 2 as the design draws it.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-facts-recipes: the facts give repositories (name, remote, cloned) and recipes (name, kind, recipe as shtetl show takes it, in, made), by kind, the top's then each repository's. The same recipe in two places is listed once per place, both made where its house is listed; show the two together. A refused shtetl.conf is said as 'recipes: why' and both lists are left out."
   },
   "t-builder": {
     "description": "b on page 2 opens the recipe builder's screen, which says it is not plumbed and goes back on any key (plan 1). Verify: make check (family TV).",
@@ -287,7 +287,7 @@
     "provides": "The dependency graphs the author asked for on every page.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-facts-recipes: the layer files a recipe imports (the design's 'common/tls imported by 2') are not in the facts yet; they come with this issue."
   },
   "t-box": {
     "description": "The TUI on the box (plan 7): on shtetl-dev and shtetl-sys under tmux, keys sent and panes read; each page against the machine's state; an act of each kind; an attended roll with a conflict through the picker and back; the terminal's modes the same after every way out, q, a signal, the daemon gone. Verify: the run's pushed log.",
