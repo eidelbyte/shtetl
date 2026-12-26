@@ -213,8 +213,8 @@
     ],
     "provides": "Page 2 as the design draws it.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": "2026-12-26, from t-facts-recipes: the facts give repositories (name, remote, cloned) and recipes (name, kind, recipe as shtetl show takes it, in, made), by kind, the top's then each repository's. The same recipe in two places is listed once per place, both made where its house is listed; show the two together. A refused shtetl.conf is said as 'recipes: why' and both lists are left out. 2026-12-26, from t-repo: shtetl repo NAME REMOTE holds its reply until the clone and the switch end, and tells its steps ('NAME: clone', 'shtetl.conf') to a request with a terminal; a hang-up stops it. One at a time: 'NAME: adding'. 2026-12-26, supersedes the t-repo note above: shtetl repo NAME REMOTE now replies at once and tells no steps; the repository shows not cloned until a foundation build clones it."
+    "completed": "tested",
+    "note": "2026-12-26, from t-facts-recipes: the facts give repositories (name, remote, cloned) and recipes (name, kind, recipe as shtetl show takes it, in, made), by kind, the top's then each repository's. The same recipe in two places is listed once per place, both made where its house is listed; show the two together. A refused shtetl.conf is said as 'recipes: why' and both lists are left out. 2026-12-26, from t-repo: shtetl repo NAME REMOTE holds its reply until the clone and the switch end, and tells its steps ('NAME: clone', 'shtetl.conf') to a request with a terminal; a hang-up stops it. One at a time: 'NAME: adding'. 2026-12-26, supersedes the t-repo note above: shtetl repo NAME REMOTE now replies at once and tells no steps; the repository shows not cloned until a foundation build clones it. 2026-12-26: built and tested at 10d34bc on the mac (make check 25 ok; TV38 - TV48, TA16 - TA21; 38 breaks each caught) and on shtetl-sys (check-freebsd 25 ok; page 2 driven by keys under tmux: show, the create box, a repository added and one refused, zconfig snapshotted and rolled back). The create itself is t-box's (TA22)."
   },
   "t-builder": {
     "description": "b on page 2 opens the recipe builder's screen, which says it is not plumbed and goes back on any key (plan 1). Verify: make check (family TV).",
@@ -231,7 +231,7 @@
     "provides": "A place for the builder when it is designed.",
     "estimated_size": "small",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-recipes: a box is page 2's state, v_box (enum tv_box), and tv_key gives an open box every key first; add the builder as a box, its key b in page 2's key bar (rkeys in page.c), drawn with ruled()."
   },
   "t-facts-resources": {
     "description": "The facts page 3 shows (plan 3): each pool's health, size, allocated and free space, and its disks from the pool's config; the pool each space lives on; each dataset of the spaces with its used, available and referenced sizes, its owner house, its mountpoint, and the houses that see it. Verify: make check (family FA).",
@@ -307,6 +307,6 @@
     "provides": "The TUI verified where it runs.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen. 2026-12-26, from t-repo: RP15, a remote given as a host and a path, written as given and cloned over https. 2026-12-26, supersedes the t-repo note above: RP15 is covered on the mac (the remote written as given); nothing of t-repo's is owed here."
+    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen. 2026-12-26, from t-repo: RP15, a remote given as a host and a path, written as given and cloned over https. 2026-12-26, supersedes the t-repo note above: RP15 is covered on the mac (the remote written as given); nothing of t-repo's is owed here. 2026-12-26, from t-recipes: TV49 (backspace as DEL and C-h, a paste) was run by hand under tmux on shtetl-sys; script it. TA22's create of a house through the create box is here, with a container of its own."
   }
 }
