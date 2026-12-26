@@ -55,6 +55,15 @@ static char *obuf, *ebuf;
 static size_t olen, elen;
 
 /*
+ * What the last command from a terminal heard: its roll's steps, a line
+ * each, "s STEP", or "h STEP" for one on the terminal; and the signal
+ * that half-closed it.
+ */
+static char steps[1024];
+static int sig;
+static int deaf;		/* no listener, as the shtetl command has */
+
+/*
  * A failed CHECK exits: the daemon goes with it, or it would hold the
  * test's output open and make check would wait on it for ever.
  */
@@ -132,21 +141,36 @@ sht(int argc, char **argv)
 	return (r);
 }
 
+/* A step of the roll heard, a line of steps. */
+static void
+heard(void *arg, const char *step, int term)
+{
+	size_t n = strlen(steps);
+
+	(void) arg;
+	(void) snprintf(steps + n, sizeof (steps) - n, "%c %s\n",
+	    term ? 'h' : 's', step);
+}
+
 /* shtetl ARGV sent with FDS, three descriptors, as from a terminal. */
 static int
 shtfd(int argc, char **argv, const int *fds)
 {
+	struct sh_person pe = { { fds[0], fds[1], fds[2] }, NULL, NULL, 0 };
 	FILE *o, *e;
 	int r;
 
 	free(obuf);
 	free(ebuf);
 	obuf = ebuf = NULL;
+	steps[0] = '\0';
+	pe.pe_step = deaf ? NULL : heard;
 	CHECK((o = open_memstream(&obuf, &olen)) != NULL);
 	CHECK((e = open_memstream(&ebuf, &elen)) != NULL);
-	r = sh_command(sockp, argc, argv, fds, o, e);
+	r = sh_command(sockp, argc, argv, &pe, o, e);
 	(void) fclose(o);
 	(void) fclose(e);
+	sig = pe.pe_sig;
 	return (r);
 }
 
@@ -292,6 +316,49 @@ drain(int fd, struct sh_buf *b)
 	while ((n = read(fd, buf, sizeof (buf))) > 0)
 		sh_buf_add(b, buf, (size_t)n);
 	(void) close(fd);
+}
+
+/*
+ * shtetl ARGV sent by hand with FDS, three descriptors, as from a
+ * terminal, and what the daemon sends read until it hangs up, into B,
+ * in 10 s: 0; -1 where it holds the connection on.
+ */
+static int
+rawfd(int argc, char **argv, const int *fds, struct sh_buf *b)
+{
+	char cbuf[CMSG_SPACE(3 * sizeof (int))], buf[4096];
+	struct sh_buf args = { NULL, 0, 0 }, io = { NULL, 0, 0 };
+	struct timeval tv = { 10, 0 };
+	struct cmsghdr *cm;
+	struct msghdr m;
+	struct iovec iov;
+	ssize_t n;
+	int fd = raw(), i;
+
+	for (i = 0; i < argc; i++)
+		sh_buf_add(&args, argv[i], strlen(argv[i]) + 1);
+	sh_wire_put(&io, SH_WIRE_ARGS, args.b_data, args.b_len);
+	(void) memset(&m, 0, sizeof (m));
+	(void) memset(cbuf, 0, sizeof (cbuf));
+	iov.iov_base = io.b_data;
+	iov.iov_len = io.b_len;
+	m.msg_iov = &iov;
+	m.msg_iovlen = 1;
+	m.msg_control = cbuf;
+	m.msg_controllen = sizeof (cbuf);
+	cm = CMSG_FIRSTHDR(&m);
+	cm->cmsg_level = SOL_SOCKET;
+	cm->cmsg_type = SCM_RIGHTS;
+	cm->cmsg_len = CMSG_LEN(3 * sizeof (int));
+	(void) memcpy(CMSG_DATA(cm), fds, 3 * sizeof (int));
+	CHECK(sendmsg(fd, &m, 0) == (ssize_t)io.b_len);
+	CHECK(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof (tv)) == 0);
+	while ((n = read(fd, buf, sizeof (buf))) > 0)
+		sh_buf_add(b, buf, (size_t)n);
+	(void) close(fd);
+	free(args.b_data);
+	free(io.b_data);
+	return (n == 0 ? 0 : -1);
 }
 
 static int
@@ -1105,8 +1172,18 @@ main(void)
 		};
 		const char *const s1[] = { "fast/run/foundations/af@s1" };
 		const char *const s2[] = { "fast/run/foundations/af@s2" };
+		static const struct sh_zprop sa[] = {
+			{ "shtetl:house", "sa" }, { "canmount", "noauto" }
+		};
+		static const struct sh_zprop dsa[] = {
+			{ "shtetl:house", "sa" }, { "canmount", "off" }
+		};
 		const char *const c1[] = { "fast/run/containers/v1-app@c" };
+		const char *const c2[] = { "fast/run/systems/v1-sa@c" };
 		char *rollapp[] = { "roll", "app" };
+		char *rollsa[] = { "roll", "sa" };
+		struct sh_buf b = { NULL, 0, 0 };
+		size_t n;
 		char *stat1[] = { "status" };
 		char *statapp[] = { "status", "app" };
 		char said[1200];
@@ -1207,6 +1284,12 @@ main(void)
 		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(obuf, "") == 0 &&
 		    strcmp(ebuf, "shtetl: app: stalled save: zfake: snapshot "
 		    "failed as asked\n") == 0);
+		/*
+		 * HO1: its steps heard as each began, the roll's and then its
+		 * undoing's, the reply after them
+		 */
+		CHECK(strcmp(steps, "s jail\ns save\ns stall\ns trim\n"
+		    "s block\ns jail\ns undo\n") == 0);
 		CHECK(let_go(w, fds));
 		CHECK(status() == 0 && strstr(obuf, "house app stalled save: "
 		    "zfake: snapshot failed as asked\n") != NULL);
@@ -1214,21 +1297,26 @@ main(void)
 		/*
 		 * Q15: the command's SIGINT while its roll goes, the jail's
 		 * stop held: it half-closes and waits on, and is told the
-		 * roll's end, the stall lifted and set again
+		 * roll's end, the stall lifted and set again; HO3: with no
+		 * listener, as the shtetl command sends, the steps dropped
+		 * and the reply alone; HO4: the signal that half-closed it
+		 * said to its caller
 		 */
 		(void) scratch_write("fake.log.hold", "");
 		zfake_fail("snapshot");
 		w = term(fds);
+		deaf = 1;
 		CHECK((kid = fork()) >= 0);
 		if (kid == 0) {
 			int r = shtfd(2, rollapp, fds);
 
 			if ((f = fopen(scratch_path("q15"), "w")) != NULL) {
-				(void) fprintf(f, "%d %s", r, ebuf);
+				(void) fprintf(f, "%d %d %s", r, sig, ebuf);
 				(void) fclose(f);
 			}
 			_exit(0);
 		}
+		deaf = 0;
 		CHECK(until_status("house app rolling "));
 		CHECK(kill(kid, SIGINT) == 0);
 		CHECK(waitpid(kid, NULL, 0) == kid);
@@ -1236,13 +1324,15 @@ main(void)
 		CHECK((f = fopen(scratch_path("q15"), "r")) != NULL &&
 		    fgets(buf, sizeof (buf), f) != NULL);
 		(void) fclose(f);
-		CHECK(strcmp(buf, "1 shtetl: app: stalled save: zfake: "
-		    "snapshot failed as asked\n") == 0);
+		(void) snprintf(said, sizeof (said), "1 %d shtetl: app: "
+		    "stalled save: zfake: snapshot failed as asked\n", SIGINT);
+		CHECK(strcmp(buf, said) == 0);
 		CHECK(let_go(w, fds));
 
 		/*
-		 * Q16: the command killed while its roll goes: the reply
-		 * dropped, the roll ended and stalled, the daemon answering
+		 * Q16, HO6: the command killed while its roll goes, its steps
+		 * told to a closed socket: the reply dropped, the roll ended
+		 * and stalled, the daemon answering
 		 */
 		(void) scratch_write("fake.log.hold", "");
 		zfake_fail("snapshot");
@@ -1260,7 +1350,7 @@ main(void)
 		(void) close(w);
 		(void) close(fds[0]);
 
-		/* Q17: from no terminal: the reply at once, the roll after */
+		/* Q17, HO7: from no terminal: the reply at once, no steps */
 		zfake_fail("snapshot");
 		CHECK(sht(2, rollapp) == 0 && strcmp(ebuf, "") == 0);
 		CHECK(until_status("house app stalled save: "));
@@ -1288,6 +1378,8 @@ main(void)
 		CHECK(write(w, "keep\n", 5) == 5);
 		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf,
 		    "shtetl: app: stalled picker: exited 1\n") == 0);
+		/* HO2: the picker heard as on the terminal, then the undoing */
+		CHECK(strstr(steps, "s replay\nh picker\ns stall\n") != NULL);
 		CHECK(!let_go(w, fds));
 		/* its save a second on: same-second names collide (ruled) */
 		(void) sleep(1);
@@ -1298,10 +1390,51 @@ main(void)
 		    "resolv.conf: %s: No such file or directory\n",
 		    scratch_path("conts2/s2-app/etc/resolv.conf"));
 		CHECK(shtfd(2, rollapp, fds) == 1 && strcmp(ebuf, said) == 0);
+		/* HO2: and the step after the picker heard as any other */
+		CHECK(strstr(steps, "s replay\nh picker\ns place\n") != NULL);
 		CHECK(let_go(w, fds));
 		CHECK(down() == 0);
 		CHECK(unsetenv("TERM") == 0);
 		rbfake_reset();
+
+		/*
+		 * HO5: an attended roll that ends before its request is
+		 * answered: a system's, sa, a clone of af at s1, its save
+		 * refused, and its undoing all calls: its steps, its reply
+		 * once, and the connection closed
+		 */
+		CHECK(sh_zfs_set(z, "fast/run/systems", "mountpoint",
+		    scratch_path("syss2"), &c.c_err) == 0);
+		CHECK(sh_zfs_clone(z, s1[0], "fast/run/systems/v1-sa", sa, 2,
+		    &c.c_err) == 0);
+		CHECK(sh_zfs_snapshot(z, c2, 1, &created, 1, &c.c_err) == 0);
+		CHECK(sh_zfs_create(z, "fast/run/data/sa", dsa, 2,
+		    &c.c_err) == 0);
+		(void) scratch_write("syss2/sa/.zfs/snapshot/c/var/db/shtetl/"
+		    "house.conf", "src_branch = \"releng/15.1\";\n");
+		(void) scratch_write("zconfig/systems/sa.conf",
+		    "pkg = [ \"x\" ];\n");
+		CHECK(sh_zfs_set(z, "fast/run/systems/v1-sa", "shtetl:stall",
+		    "frozen", &c.c_err) == 0);
+		up();
+		CHECK(until_status("house sa stalled frozen\n"));
+		w = term(fds);
+		zfake_fail("snapshot");
+		CHECK(rawfd(2, rollsa, fds, &b) == 0);
+		(void) close(w);
+		(void) close(fds[0]);
+		for (n = 0; sh_wire_get(&b, &kind, &p, &len); n++) {
+			said[n] = (char)kind;
+			if (kind == SH_WIRE_ERR)
+				(void) snprintf(buf, sizeof (buf), "%.*s",
+				    (int)len, p);
+		}
+		said[n] = '\0';
+		CHECK(strcmp(said, "sssssoex") == 0 && strcmp(buf, "shtetl: "
+		    "sa: stalled save: zfake: snapshot failed as asked\n") ==
+		    0);
+		free(b.b_data);
+		CHECK(down() == 0);
 	}
 
 	/*

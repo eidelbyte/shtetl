@@ -1845,18 +1845,20 @@ schedule shown as written without the word cron.
 | TV36 | ages of 0 and 59 seconds, 59 minutes, an hour, 23 hours, a day, 99 and 100 days, 99 and 100 weeks | 0m, 0m, 59m, 1h, 23h, 1d, 99d, 14w, 99w, 1y, each with ago; - where there is no time (TV5) | tests/check_tui.c |
 | TV37 | page 1 on the box's terminal, in a UTF-8 locale and in the C locale; enter and a lone esc; the marks and the bar with colors and without | the blocks, lines and marks drawn as UTF-8, and as # . \| \` * in the C locale; the pane opened and closed, esc answered within 60 milliseconds; the marks and the bar in their colors, bold where there are none | the box under tmux, by hand in t-houses' worklog; scripted in t-box |
 
-## Family TA: shtetl-tui's acts (sprint 2, t-houses)
+## Family TA: shtetl-tui's acts (sprint 2, t-houses, t-handoff)
 
 Sprint 2's plan 4: an act is the request the shtetl command sends,
 with the same words, asked first as a yes-or-no question in the key
-bar, and its reply said there. Dimensions: the key (s, f, a, r, any
-other at a question); where the band is (a house, a foundation, the
-details pane and the version chosen in it); the answer; the reply
+bar, and its reply said there. Dimensions: the key (u, s, f, a, r,
+any other at a question); where the band is (a house, the system the
+host runs, a foundation, the details pane and the version chosen in
+it); the answer; the steps of a roll told before its reply; the reply
 (its exit status, and what it said on standard output and error);
 the bar's width against the question; and the facts changing between
 the question and its answer. The page asks the daemon nothing: it
 sets the request and says to send it, and main sends it with
-sh_command and asks for the facts right after. The mac tests the
+sh_command from the person's terminal, as the shtetl command sends
+it from one, and asks for the facts right after. The mac tests the
 page, tests/check_tui.c; the requests sent are the box's. The TUI
 checks nothing in advance: an act the daemon refuses, a save of a
 foundation or an activate of a container, is asked, sent and its
@@ -1874,3 +1876,31 @@ refusal said.
 | TA8 | a question longer than the bar | cut so that its y/n is seen | tests/check_tui.c |
 | TA9 | on the box: a save, a freeze, a refusal; activate and restore of a system | the request sent as the shtetl command sends it, its reply in the bar, the facts asked right after; outer space entered, the session ending | the box under tmux: a save and a refusal by hand in t-houses' worklog; a freeze, which only a roll lifts, and outer space's activate and restore in t-box, with a container of its own |
 | TA10 | the facts changing between the question and its answer | the request keeps the words asked | tests/check_tui.c |
+| TA11 | u on a house, then y | the question update H?, then the request roll H | tests/check_tui.c |
+| TA12 | a step of the roll told, then another, then the reply | shtetl roll H: STEP in the bar for each as it begins; the reply after them, as TA7 | tests/check_tui.c |
+| TA13 | u on the system the host runs | the warning first: update S through outer space? this session ends; a conflict stalls it | tests/check_tui.c |
+| TA14 | u on a foundation; u in a house's pane | nothing asked, a foundation's roll being another act; asked in the pane as outside it | tests/check_tui.c |
+| TA15 | on the box: u on a house whose replay stops at its conflicts | the steps drawn live; the picker on the terminal alone, nothing drawn or read meanwhile; the screen taken back at the next record and drawn whole; the reply in the bar; at the TUI's end, the terminal as it was found | the box, in t-box, with a container of its own (plan 5) |
+
+## Family HO: an attended roll's steps (sprint 2, t-handoff)
+
+Sprint 2's plan 5 (Q-T3): on an attended roll's connection the daemon
+sends a record as each step of the roll begins, with its name, its
+kind saying whether the step runs on the person's terminal
+(SH_WIRE_STEP, SH_WIRE_HAND), and the reply after them. Dimensions:
+the step (the roll's own or its undoing's; the daemon's, or the
+picker on the person's terminal); the listener (the TUI's, or none,
+as the shtetl command has); how the roll ends against its request
+(after it is answered, or inside it, as a system's whose undoing is
+all calls); and the person (there, signalled, gone). Only a roll with
+a person tells its steps: the job's listener is set for no other.
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| HO1 | an attended roll refused at its save, a container's | its steps told as each begins, the roll's (jail, save) and then its undoing's (stall, trim, block, jail, undo); the reply after them | tests/check_daemon.c |
+| HO2 | an attended roll whose replay stops at its conflicts, the picker refusing, and then the picker answering | the picker told as on the terminal; the step after it, the undoing's or the roll's, as any other | tests/check_daemon.c |
+| HO3 | the shtetl command, which has no listener | the steps dropped; its output the reply alone | tests/check_daemon.c (Q15's command; Q13 and D28 compare the command's output whole) |
+| HO4 | the command's signal during an attended roll | the signal that half-closed it said to its caller; the TUI raises it again once the reply is in, and ends as it would have | tests/check_daemon.c (said to the caller); the TUI's end: the box, in t-box |
+| HO5 | an attended roll that ends before its request is answered: a system's, its save refused, its undoing all calls | its steps, its reply once, and the connection closed | tests/check_daemon.c (read by hand to the close) |
+| HO6 | the person gone while the roll tells its steps | the writes refused let go, the connection held to the roll's end, the roll ended and stalled | tests/check_daemon.c (Q16) |
+| HO7 | an unattended roll | no step told, the reply at once | by construction: the job's listener is set only for a roll with a person; tests/check_daemon.c (Q17) |

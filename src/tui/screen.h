@@ -19,6 +19,13 @@
 int tv_screen_start(int *ascii, char *err, size_t len);
 /* curses ended and the terminal put back as it was found. */
 void tv_screen_end(void);
+/*
+ * The terminal taken back from a program that had it, the picker,
+ * which leaves it on the normal screen: curses left as for a shell,
+ * and the alternate screen taken again where the TUI took it by hand,
+ * so that the next show comes back as from a shell and draws it whole.
+ */
+void tv_screen_back(void);
 /* The window's size now. */
 void tv_screen_size(int *w, int *h);
 /* G drawn on the screen. */

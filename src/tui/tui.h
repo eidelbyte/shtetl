@@ -189,6 +189,8 @@ void tv_draw(struct tv *v, struct tv_grid *g);
  * V_REQ, as the shtetl command would; any other key lets it go.
  */
 int tv_key(struct tv *v, int key);
+/* STEP of V's roll under way begun, said in the key bar (t-handoff). */
+void tv_step(struct tv *v, const char *step);
 /*
  * The reply to V's request taken: its exit status RC, and what it sent
  * on standard output and on standard error; said in the key bar until

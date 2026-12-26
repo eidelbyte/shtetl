@@ -121,9 +121,10 @@ static const char town[] =
 
 static const char bar[] = " 1-3 pages  q quit";
 static const char hbar[] =
-	" s save  f freeze  a activate  enter details  1-3 pages  q quit";
+	" u update  s save  f freeze  a activate  enter details  1-3 pages"
+	"  q quit";
 static const char dbar[] =
-	" up/dn version  s save  f freeze  r restore  a activate  esc back"
+	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 
 static struct tv v;
@@ -665,6 +666,58 @@ test_acts(void)
 	(void) tv_key(&v, 'y');
 	CHECK(v.v_go && is(v.v_req[0], "freeze") && is(v.v_req[1], "lean"));
 	tv_done(&v, 0, "", "");
+
+	/*
+	 * TA11: u on the band's house: its update, its roll, asked; y: the
+	 * request roll H; TA12: each step the daemon tells as it begins
+	 * said in the bar, until the reply
+	 */
+	fresh(town);
+	(void) tv_key(&v, TV_K_DOWN);
+	CHECK(tv_key(&v, 'u') == 0 && !v.v_go);
+	draw(80, 24);
+	CHECK(is(row(23), "update apache?  y/n"));
+	(void) tv_key(&v, 'y');
+	CHECK(v.v_go && v.v_nreq == 2 && is(v.v_req[0], "roll") &&
+	    is(v.v_req[1], "apache"));
+	tv_step(&v, "jail");
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl roll apache: jail"));
+	tv_step(&v, "replay");
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl roll apache: replay") &&
+	    at(23, 79) == TV_A_BAR && v.v_go);
+	tv_done(&v, 1, "", "shtetl: apache: stalled picker: exited 1\n");
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl: apache: stalled picker: exited 1"));
+
+	/*
+	 * TA13: u on the system the host runs: the warning first, outer
+	 * space ending the session, and nobody there to answer a conflict
+	 */
+	for (i = 0; i < 4; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	(void) tv_key(&v, 'u');
+	draw(80, 24);
+	CHECK(is(row(23), "update s2sys through outer space? this session "
+	    "ends; a conflict stalls it  y/n"));
+	(void) tv_key(&v, 'y');
+	CHECK(v.v_go && is(v.v_req[0], "roll") && is(v.v_req[1], "s2sys"));
+	tv_done(&v, 0, "", "");
+
+	/*
+	 * TA14: u on a foundation, whose roll is another act: nothing
+	 * asked; in a house's pane, asked as outside it
+	 */
+	v.v_sel = 0;
+	CHECK(tv_key(&v, 'u') == 0 && v.v_ask[0] == '\0' && v.v_nreq == 0);
+	(void) tv_key(&v, TV_K_DOWN);
+	(void) tv_key(&v, TV_K_ENTER);
+	(void) tv_key(&v, 'u');
+	draw(80, 24);
+	CHECK(is(row(23), "update apache?  y/n"));
+	(void) tv_key(&v, 'n');
+	(void) tv_key(&v, TV_K_ESC);
 }
 
 int

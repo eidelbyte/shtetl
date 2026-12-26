@@ -3,11 +3,12 @@
  * daemon as they are, with its terminal's descriptors and its TERM, the
  * terminal's type, where it has one, and the reply comes back as
  * records, each copied to the stream it names until the exit status. A
- * reply the daemon holds, an attended roll's (m5-queue), is waited for:
- * the command's SIGINT, SIGTERM and SIGHUP meanwhile half-close the
- * socket, which ends the picker and not the roll, and it waits on; its
- * terminal's modes are put back as it ends, whatever the picker left
- * them.
+ * reply the daemon holds, an attended roll's (m5-queue), is waited for,
+ * its steps told to the person's listener as they come, where it has
+ * one (t-handoff): the command's SIGINT, SIGTERM and SIGHUP meanwhile
+ * half-close the socket, which ends the picker and not the roll, and
+ * it waits on; its terminal's modes are put back as it ends, whatever
+ * the picker left them.
  */
 
 #include <sys/types.h>
@@ -31,8 +32,7 @@ static volatile sig_atomic_t sigged;
 static void
 caught(int sig)
 {
-	(void) sig;
-	sigged = 1;
+	sigged = sig;
 }
 
 /* IO's bytes to FD, FDS with the first of them; 0, or -1 said to E. */
@@ -71,8 +71,8 @@ send_all(int fd, struct sh_buf *io, const int *fds, const char *sock,
 }
 
 int
-sh_command(const char *sock, int argc, char *const *argv, const int *fds,
-    FILE *out, FILE *err)
+sh_command(const char *sock, int argc, char *const *argv,
+    struct sh_person *pe, FILE *out, FILE *err)
 {
 	static const int sigs[3] = { SIGINT, SIGTERM, SIGHUP };
 	struct sigaction sa, old[3];
@@ -80,13 +80,15 @@ sh_command(const char *sock, int argc, char *const *argv, const int *fds,
 	struct sh_buf args = { NULL, 0, 0 }, io = { NULL, 0, 0 };
 	struct termios tio;
 	struct sh_err e;
-	char buf[4096];
+	char buf[4096], step[256];
 	const char *p, *type;
+	const int *fds = pe != NULL ? pe->pe_fds : NULL;
 	size_t len;
 	ssize_t n;
 	int fd, kind, i, status = -1, kept = 0, held = 0, half = 0;
 
 	sh_err_init(&e, err, "shtetl: ");
+	sigged = 0;
 	(void) memset(&sun, 0, sizeof (sun));
 	sun.sun_family = AF_UNIX;
 	(void) strlcpy(sun.sun_path, sock, sizeof (sun.sun_path));
@@ -98,7 +100,6 @@ sh_command(const char *sock, int argc, char *const *argv, const int *fds,
 	}
 	if (fds != NULL) {
 		kept = tcgetattr(fds[0], &tio) == 0;
-		sigged = 0;
 		(void) memset(&sa, 0, sizeof (sa));
 		sa.sa_handler = caught;
 		(void) sigemptyset(&sa.sa_mask);
@@ -124,6 +125,13 @@ sh_command(const char *sock, int argc, char *const *argv, const int *fds,
 			else if (kind == SH_WIRE_OUT || kind == SH_WIRE_ERR)
 				(void) fwrite(p, 1, len, kind == SH_WIRE_OUT ?
 				    out : err);
+			else if ((kind == SH_WIRE_STEP ||
+			    kind == SH_WIRE_HAND) && pe->pe_step != NULL) {
+				(void) snprintf(step, sizeof (step), "%.*s",
+				    (int)len, p);
+				pe->pe_step(pe->pe_arg, step,
+				    kind == SH_WIRE_HAND);
+			}
 		}
 		(void) fflush(out);
 		if (status >= 0)
@@ -146,6 +154,8 @@ out:
 		(void) sigaction(sigs[i], &old[i], NULL);
 	if (kept)
 		(void) tcsetattr(fds[0], TCSANOW, &tio);
+	if (pe != NULL)
+		pe->pe_sig = sigged;
 	if (fd >= 0)
 		(void) close(fd);
 	free(args.b_data);

@@ -2520,6 +2520,20 @@ roll_told(struct sh_hroll *r, int status, const char *fmt, const char *s)
 	r->hr_attend->ha_done(r->hr_attend->ha_arg, status, text);
 }
 
+/* R's house's job made ready for END, its person told each step. */
+static void
+roll_job(struct sh_hroll *r, void (*end)(struct sh_job *, const char *,
+    void *))
+{
+	struct sh_house *h = r->hr_h;
+
+	sh_job_init(&h->h_job, h->h_log, end, r);
+	if (r->hr_attend != NULL) {
+		h->h_job.j_begun = r->hr_attend->ha_step;
+		h->h_job.j_barg = r->hr_attend->ha_arg;
+	}
+}
+
 /*
  * A house besides R's on R's copy of the foundation: rolling from it,
  * or starting, a crash's clean-up aborting zfs_rebase runs; or NULL.
@@ -3341,7 +3355,7 @@ roll_end(struct sh_job *j, const char *why, void *arg)
 	}
 	r->hr_why = sh_strdup(why);
 	/* stalled, started, then undone: a refusal undoing it stops nothing */
-	sh_job_init(&h->h_job, h->h_log, undo_end, r);
+	roll_job(r, undo_end);
 	sh_job_call(&h->h_job, "stall", roll_stall, r);
 	start_steps(h);
 	if (r->hr_new != NULL && exists(env->he_z, r->hr_new))
@@ -3419,11 +3433,11 @@ roll_begin(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	h->h_roll = r;
 	r->hr_attend = attend;
 	if (b) {
-		sh_job_init(&h->h_job, h->h_log, outer_end, r);
+		roll_job(r, outer_end);
 		outer(h, "roll", NULL);
 		return (0);
 	}
-	sh_job_init(&h->h_job, h->h_log, roll_end, r);
+	roll_job(r, roll_end);
 	stop_steps(&h->h_job, h);
 	sh_job_call(&h->h_job, "save", roll_save, r);
 	sh_job_call(&h->h_job, "replay", roll_plan, r);

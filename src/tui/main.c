@@ -2,7 +2,11 @@
  * shtetl-tui (sprint 2): the TUI. Like the shtetl command it decides
  * nothing: it asks the daemon for its facts, as shtetl facts does,
  * every two seconds and right after each act, and draws them; an act
- * is the request the shtetl command sends, with the same words.
+ * is the request the shtetl command sends, with the same words, from
+ * the person's terminal, as the command sends it from one. An update,
+ * an attended roll, is drawn step by step as the daemon tells them,
+ * and a step on the person's terminal, the picker, has it alone until
+ * the next record (t-handoff).
  */
 
 #include <sys/param.h>
@@ -21,14 +25,63 @@
 
 #define	ASK_MS	2000		/* between two asks of the facts */
 
+static int ascii;		/* the grid drawn in ASCII */
+static int handed;		/* the terminal a step's, the picker's */
+
 /*
- * The request of ARGC words ARGV sent to the daemon, as the shtetl
- * command sends it, and its reply in *OUT and *ERR, the caller's to
- * free: its exit status.
+ * V drawn, as the window is now: 0; -1 where it is below the floor,
+ * said to ERR, and nothing drawn.
  */
 static int
-request(int argc, char *const *argv, char **out, char **err)
+frame(struct tv *v, char *err, size_t len)
 {
+	struct tv_grid g;
+	int w, h;
+
+	tv_screen_size(&w, &h);
+	if (tv_small(w, h, err, len) != 0)
+		return (-1);
+	tv_grid_init(&g, w, h, ascii);
+	v->v_now = time(NULL);
+	tv_draw(v, &g);
+	tv_screen_show(&g);
+	tv_grid_free(&g);
+	return (0);
+}
+
+/*
+ * A step of V's roll begun: one on the person's terminal has it alone,
+ * nothing drawn until the next record, which takes it back; another is
+ * said in the key bar.
+ */
+static void
+stepped(void *arg, const char *step, int term)
+{
+	struct tv *v = arg;
+	char err[256];
+
+	if (term) {
+		handed = 1;
+		return;
+	}
+	if (handed)
+		tv_screen_back();
+	handed = 0;
+	tv_step(v, step);
+	(void) frame(v, err, sizeof (err));
+}
+
+/*
+ * The request of ARGC words ARGV sent to the daemon from the person's
+ * terminal, as the shtetl command sends it, V's roll drawn as it goes,
+ * and its reply in *OUT and *ERR, the caller's to free: its exit
+ * status. A signal that half-closed it is raised again, to end the TUI
+ * as it would have, once the reply is in.
+ */
+static int
+request(struct tv *v, int argc, char *const *argv, char **out, char **err)
+{
+	struct sh_person pe = { { 0, 1, 2 }, stepped, v, 0 };
 	size_t olen = 0, elen = 0;
 	FILE *o, *e;
 	int rc;
@@ -37,9 +90,14 @@ request(int argc, char *const *argv, char **out, char **err)
 	*err = NULL;
 	o = sh_memstream(out, &olen);
 	e = sh_memstream(err, &elen);
-	rc = sh_command(SH_SOCKET, argc, argv, NULL, o, e);
+	rc = sh_command(SH_SOCKET, argc, argv, &pe, o, e);
 	(void) fclose(o);
 	(void) fclose(e);
+	if (pe.pe_sig != 0)
+		(void) raise(pe.pe_sig);
+	if (handed)
+		tv_screen_back();
+	handed = 0;
 	return (rc);
 }
 
@@ -49,7 +107,7 @@ ask(struct tv *v, struct timespec *at)
 {
 	char *argv[] = { "facts", NULL }, *out, *err;
 
-	(void) request(1, argv, &out, &err);
+	(void) request(v, 1, argv, &out, &err);
 	tv_reply(v, out, err);
 	free(out);
 	free(err);
@@ -64,7 +122,7 @@ act(struct tv *v)
 	char *out, *err;
 	int rc;
 
-	rc = request(v->v_nreq, argv, &out, &err);
+	rc = request(v, v->v_nreq, argv, &out, &err);
 	tv_done(v, rc, out, err);
 	free(out);
 	free(err);
@@ -88,9 +146,8 @@ main(void)
 {
 	char err[256] = "", host[MAXHOSTNAMELEN];
 	struct timespec at;
-	struct tv_grid g;
 	struct tv v;
-	int w, h, k, ascii;
+	int k;
 
 	/* a daemon gone mid-request is a write that fails, said */
 	(void) signal(SIGPIPE, SIG_IGN);
@@ -103,14 +160,8 @@ main(void)
 	v.v_host = host;
 	ask(&v, &at);
 	for (;;) {
-		tv_screen_size(&w, &h);
-		if (tv_small(w, h, err, sizeof (err)) != 0)
+		if (frame(&v, err, sizeof (err)) != 0)
 			break;
-		tv_grid_init(&g, w, h, ascii);
-		v.v_now = time(NULL);
-		tv_draw(&v, &g);
-		tv_screen_show(&g);
-		tv_grid_free(&g);
 		/* the bar says what is sent before it goes */
 		if (v.v_go) {
 			act(&v);

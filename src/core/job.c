@@ -303,8 +303,8 @@ job_call(struct sh_job *j, int (*fn)(struct sh_job *, void *,
 }
 
 /*
- * The steps from the first on: calls made, until a child is begun or
- * the job ends.
+ * The steps from the first on, each told as it begins: calls made,
+ * until a child is begun or the job ends.
  */
 static void
 job_next(struct sh_job *j, int kq)
@@ -313,6 +313,8 @@ job_next(struct sh_job *j, int kq)
 	char why[1024];
 
 	while ((s = j->j_steps) != NULL) {
+		if (j->j_begun != NULL)
+			j->j_begun(j->j_barg, s->sp_name, s->sp_term);
 		if (s->sp_argv != NULL || s->sp_fork) {
 			if (job_spawn(j, kq) == 0)
 				return;

@@ -4,7 +4,9 @@
  * parse. The command sends its arguments as one record, after its
  * terminal's type where it sends its terminal's descriptors; the daemon
  * answers with what the act wrote to its standard output and its
- * standard error, and then the exit status.
+ * standard error, and then the exit status. An attended roll's reply,
+ * held to its end, comes after a record of each of its steps as it
+ * begins (t-handoff).
  */
 
 #ifndef	SH_WIRE_H
@@ -17,6 +19,8 @@
 #define	SH_WIRE_OUT	'o'	/* standard output */
 #define	SH_WIRE_ERR	'e'	/* standard error */
 #define	SH_WIRE_EXIT	'x'	/* the exit status, one byte */
+#define	SH_WIRE_STEP	's'	/* a step begun, its name */
+#define	SH_WIRE_HAND	'h'	/* one begun on the person's terminal */
 
 #define	SH_WIRE_HDR	5	/* the kind, and the length big-endian */
 

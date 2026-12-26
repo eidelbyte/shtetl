@@ -49,13 +49,18 @@ struct sh_job {
 	int		j_fd;		/* its output, or -1 */
 	struct sh_buf	j_line;		/* the line it has not ended yet */
 	char		j_said[1024];	/* the last line it wrote */
+	/* told as each step begins, its name, on a terminal; or NULL */
+	void		(*j_begun)(void *, const char *step, int term);
+	void		*j_barg;
 };
 
 /*
  * J made ready, empty. Each line a child writes goes to LOG, which
  * outlives J. END is called once, when a step fails, with why ("STEP:
  * exited 2"), or when the last has ended well, with NULL; J holds
- * nothing then, and END may drop it or use it again.
+ * nothing then, and END may drop it or use it again. Its j_begun, NULL
+ * from here, may be set: told with j_barg as each step begins, its name
+ * and whether it runs on a person's terminal (sh_job_term).
  */
 void sh_job_init(struct sh_job *j, FILE *log,
     void (*end)(struct sh_job *, const char *, void *), void *arg);

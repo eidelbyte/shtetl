@@ -19,6 +19,12 @@
  *   the first teardown. The handlers are installed before newterm,
  *   which leaves alone a signal it does not find at SIG_DFL.
  * - SIGWINCH is ncurses' own, which getch answers with KEY_RESIZE.
+ * - An attended roll's picker has the terminal while the TUI touches
+ *   nothing (t-handoff). It puts back the modes it found, curses', and
+ *   as it ends it leaves the alternate screen for the normal one.
+ *   curses is taken back as from a shell: endwin, and then the next
+ *   refresh puts back curses' modes and its keypad, enters the
+ *   alternate screen again and repaints it whole.
  * - Nothing is written to standard output or error while curses is
  *   up: the caller says what it has to say after tv_screen_end.
  * - The cells are written as wide characters, in the person's locale;
@@ -214,6 +220,14 @@ tv_screen_end(void)
 	(void) delscreen(sp);
 	if (scrolled)
 		(void) fputc('\n', stderr);
+}
+
+void
+tv_screen_back(void)
+{
+	(void) endwin();
+	if (alt)
+		(void) write(STDOUT_FILENO, ALT_ON, sizeof (ALT_ON) - 1);
 }
 
 void

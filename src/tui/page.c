@@ -1,8 +1,8 @@
 /*
  * The pages drawn into a grid, and the keys answered: the frame of
  * sprints/tui-design.html, its ruled header and its key bar (t-frame),
- * and page 1 whole, its rows, its details and its acts (t-houses).
- * Nothing here knows a terminal or UCL.
+ * and page 1 whole, its rows, its details and its acts (t-houses), and
+ * the update (t-handoff). Nothing here knows a terminal or UCL.
  */
 
 #include <stdio.h>
@@ -15,9 +15,10 @@
 static const char *const pages[] = { "houses", "recipes", "resources" };
 static const char keys[] = " 1-3 pages  q quit";
 static const char hkeys[] =
-	" s save  f freeze  a activate  enter details  1-3 pages  q quit";
+	" u update  s save  f freeze  a activate  enter details  1-3 pages"
+	"  q quit";
 static const char dkeys[] =
-	" up/dn version  s save  f freeze  r restore  a activate  esc back"
+	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 
 /*
@@ -653,7 +654,10 @@ ask(struct tv *v, const char *q, const char *verb, const char *name,
  * nothing else does: y sends the request, any other key lets it go.
  * Else the band, and in the details the version chosen, move here,
  * and the draw keeps each on one there is. The acts are asked of
- * whatever is on the band, the daemon refusing what it refuses.
+ * whatever is on the band, the daemon refusing what it refuses; the
+ * update, a house's roll, of a house, a foundation's roll another act.
+ * A roll of the system the host runs goes through outer space, which
+ * ends the session, and nobody is there to answer a conflict.
  */
 int
 tv_key(struct tv *v, int key)
@@ -704,6 +708,10 @@ tv_key(struct tv *v, int key)
 			;
 	} else if (key == TV_K_ESC)
 		v->v_detail = 0;
+	else if (key == 'u' && h != NULL)
+		ask(v, h->h_booted[0] != '\0' ? "update %s through outer "
+		    "space? this session ends; a conflict stalls it" :
+		    "update %s?", "roll", name, NULL);
 	else if (key == 's')
 		ask(v, "save %s?", "save", name, NULL);
 	else if (key == 'f')
@@ -718,6 +726,13 @@ tv_key(struct tv *v, int key)
 		    h->h_ver[v->v_vsel].vr_name);
 	free(a);
 	return (0);
+}
+
+void
+tv_step(struct tv *v, const char *step)
+{
+	(void) snprintf(v->v_said, sizeof (v->v_said), "shtetl %s %s: %s",
+	    v->v_req[0], v->v_req[1], step);
 }
 
 void

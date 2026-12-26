@@ -47,7 +47,7 @@ struct daemon;
  * One person's command, from its request to the last of its reply: the
  * descriptors that came with it and their terminal's type, and the
  * house whose attended roll holds its reply until the roll ends
- * (m5-queue).
+ * (m5-queue), its steps sent meanwhile (t-handoff).
  */
 struct conn {
 	enum sh_ev	c_ev;		/* SH_EV_CONN, first, for the udata */
@@ -233,9 +233,14 @@ act_facts(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 static void watch(struct daemon *, struct conn *, int, int);
+static void held_step(void *, const char *, int);
 static void held_done(void *, int, const char *);
 
-/* H's roll asked, attended where the request brought a terminal. */
+/*
+ * H's roll asked, attended where the request brought a terminal, its
+ * reply held from before the roll begins, which may end before it
+ * returns, as a system's refused its save does.
+ */
 static int
 house_roll(struct daemon *d, struct sh_house *h, const char *config,
     struct sh_err *e)
@@ -247,11 +252,14 @@ house_roll(struct daemon *d, struct sh_house *h, const char *config,
 		a = sh_calloc(1, sizeof (*a));
 		(void) memcpy(a->ha_fds, c->c_fds, sizeof (a->ha_fds));
 		a->ha_term = c->c_term;
+		a->ha_step = held_step;
 		a->ha_done = held_done;
 		a->ha_arg = c;
+		c->c_held = h;
 	}
 	if (sh_house_roll(&d->d_houses, &d->d_nhouses, h, config, a, e) != 0) {
 		free(a);
+		c->c_held = NULL;
 		return (1);
 	}
 	if (a == NULL)
@@ -259,8 +267,18 @@ house_roll(struct daemon *d, struct sh_house *h, const char *config,
 	/* the descriptors and their type the roll's now */
 	c->c_nfds = 0;
 	c->c_term = NULL;
-	c->c_held = h;
 	return (-1);
+}
+
+/* A step of an attended roll begun: its record sent on at once. */
+static void
+held_step(void *arg, const char *step, int term)
+{
+	struct conn *c = arg;
+
+	sh_wire_put(&c->c_out, term ? SH_WIRE_HAND : SH_WIRE_STEP, step,
+	    strlen(step));
+	watch(c->c_d, c, EVFILT_WRITE, EV_ADD);
 }
 
 /*
@@ -561,7 +579,7 @@ act(struct daemon *d, struct conn *c, const char *args, size_t len)
 	char **argv, *a, *obuf = NULL, *ebuf = NULL;
 	size_t olen = 0, elen = 0, i;
 	FILE *out, *err;
-	int argc = 0, st;
+	int argc = 0, st = 0;
 	char status;
 
 	/* ended by a NUL each, and the last by one of our own */
@@ -591,8 +609,8 @@ act(struct daemon *d, struct conn *c, const char *args, size_t len)
 	}
 	(void) fclose(out);
 	(void) fclose(err);
-	/* held: an attended roll frames it at its end (held_done) */
-	if (c->c_held != NULL) {
+	/* -1: an attended roll's, framed at its end (held_done) */
+	if (st < 0) {
 		free(obuf);
 		free(ebuf);
 		free(argv);
@@ -963,7 +981,11 @@ readable(struct daemon *d, struct conn *c)
 	watch(d, c, EVFILT_WRITE, EV_ADD);
 }
 
-/* As much of C's reply as the socket takes; all of it, and C is done. */
+/*
+ * As much of C's reply as the socket takes; all of it, and C is done.
+ * A held reply's steps, written or refused, are let go, and C waits on
+ * the roll's end (held_done).
+ */
 static void
 writable(struct daemon *d, struct conn *c)
 {
@@ -975,8 +997,14 @@ writable(struct daemon *d, struct conn *c)
 		return;
 	if (n > 0)
 		c->c_out.b_off += (size_t)n;
-	if (n < 0 || c->c_out.b_off == c->c_out.b_len)
+	if (n >= 0 && c->c_out.b_off < c->c_out.b_len)
+		return;
+	if (c->c_held == NULL) {
 		hang_up(d, c);
+		return;
+	}
+	c->c_out.b_len = c->c_out.b_off = 0;
+	watch(d, c, EVFILT_WRITE, EV_DELETE);
 }
 
 int
