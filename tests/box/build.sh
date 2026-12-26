@@ -35,10 +35,12 @@
 # requires s2app's www and places its own php in it, which s2app's
 # running jail is given at once (NS26); s2app's revert to a snapshot
 # from before its directory is refused, then held s2php when asked with
-# --stop-nested (NS34). Its
-# rolls but those two are asked from no terminal, so none waits on a
-# person. The first build takes hours; nothing here asks anything, so
-# start it and leave it.
+# --stop-nested (NS34). Last, shtetl-tui driven in a tmux window
+# (t-box, tests/box/tui.sh): its terminal, its acts, s2app updated
+# through the picker from it, and s2tui created from page 2. Its
+# rolls but those two and the TUI's are asked from no terminal, so
+# none waits on a person. The first build takes hours; nothing here
+# asks anything, so start it and leave it.
 #
 #   make freebsd && sudo sh tests/box/build.sh
 #   sudo sh tests/box/build.sh --clean      the pool and its file gone
@@ -46,8 +48,8 @@
 # What a run keeps for the next: the pool's file in IMGDIR, the pool
 # exported between runs, holding zbuild's checkout and box's obj cache,
 # so later builds are incremental. Each run destroys what the last
-# made, box, its copy, the stand-ins, s2web, s2app and s2php and their
-# own data, and writes zconfig anew. The daemon runs from
+# made, box, its copy, the stand-ins, s2web, s2app, s2php and s2tui and
+# their own data, and writes zconfig anew. The daemon runs from
 # /usr/local/sbin, put there by make install, and by service(8), as rc
 # runs it. The jails and their blocks
 # in /etc/jail.conf.d are taken away before the pool is exported: the
@@ -85,6 +87,7 @@ J=s2web
 JC=/etc/jail.conf.d/$J.conf
 J2=s2app
 J3=s2php
+J4=s2tui
 DA=$P/run/data
 LDA=$P/lake/data
 
@@ -101,7 +104,7 @@ daemon_down() {
 # are not ZFS under the pool, a jail's devfs among them.
 pool_export() {
 	tm kill-server >/dev/null 2>&1
-	for _j in $J $J2 $J3; do
+	for _j in $J $J2 $J3 $J4; do
 		if jls -j $_j >/dev/null 2>&1; then
 			jail -f "/etc/jail.conf.d/$_j.conf" -r $_j >/dev/null \
 			    2>&1 || jail -R $_j
@@ -1315,6 +1318,8 @@ conflicts() {
 	cell E10 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
 }
 
+. "$BD/tui.sh"
+
 mkdir -p "$BD/results" || exit 2
 OUT=$BD/results/build-$(date -u +%Y%m%dT%H%M%SZ).log
 LOGFROM=$(($(cat /var/log/daemon.log 2>/dev/null | wc -l) + 1))
@@ -1334,6 +1339,7 @@ trap 'pool_down; exit 130' INT TERM
 		hroll
 		revert
 		conflicts
+		tui
 	else
 		echo "FAIL setup: make install, the pool, the daemon"
 	fi
