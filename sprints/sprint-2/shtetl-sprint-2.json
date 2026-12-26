@@ -341,7 +341,7 @@
     ],
     "provides": "One program drawing on the person's terminal at a time: the picker; everything zfs_rebase says in the house log, and a stall said in zfs_rebase's last words.",
     "estimated_size": "small",
-    "completed": "testing",
-    "note": "2026-12-26 built (testing): mac checks pass; the box run owed."
+    "completed": "tested",
+    "note": "2026-12-26 built (testing): mac checks pass; the box run owed. 2026-12-26, tested: make check passes; tests/box/build.sh passed on shtetl-dev at f455fbe, 243 ok and 0 failed (tests/box/results/build-20261226T180049Z.log): no zfs_rebase line on the terminal after an attended roll from the shell (W19) or the TUI (TA15, HO4); its words at the picker in s2app's log; a stopped picker's stall zfs_rebase's last line."
   }
 }

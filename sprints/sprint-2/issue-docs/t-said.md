@@ -80,7 +80,27 @@ by hand.
 - Mutations: the terminal step's error left off the pipe fails J19
   (the line not logged) and D28; the why said by status again fails
   J19 (the program's failure).
-- The box: owed, below.
+- The box: tests/box/build.sh passed on shtetl-dev at f455fbe, 243
+  ok and 0 failed (tests/box/results/build-20261226T180049Z.log); the
+  three checks past t-box's 240 are the new ones reading the house
+  log. W19: E10's attended roll from the shell leaves none of
+  zfs_rebase's lines on the terminal, and s2app's log holds its words
+  at the picker, the rebased tree among them, none of them advice.
+  TA15: the shell's screen after the TUI is the shell's own lines
+  alone, and the log holds the picker's words. HO4: after Ctrl-C the
+  shell's screen is the same, nothing stepped; the stall is
+  zfs_rebase's last line, "picker: zfs_rebase: the resolution
+  /var/db/zfs_rebase/.../resolution stands at the conflicts gate",
+  and the log holds "zfs_rebase: stopped by SIGTERM while the editor
+  ran" above it. The log is ASCII.
+- Not run: the same on shtetl-sys, whose terminal half ran for t-box;
+  the change is to the job runner, which the box run drives whole.
+
+## Commits
+
+- f455fbe t-said: the picker step's words the house log's
+- this worklog's verification, the run's log and the tracker, in the
+  commit after it
 
 ## Gotchas
 

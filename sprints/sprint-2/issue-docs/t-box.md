@@ -223,6 +223,16 @@ Left out, each recorded in tests/MATRIX.md:
   not ZFS unmounted, and zpool export s2box. build.sh --clean would
   also destroy the pool's file and the build cache in it.
 
+## After t-said
+
+t-said (f455fbe) sends the picker step's standard error to the house
+log, so zfs_rebase leaves no lines on the normal screen, and the
+stall says its last one. 4e033a6's entry of the alternate screen
+before endwin, which kept the cursor below those lines, is undone
+there; its raise of the signal after the take-back stays. TA15's and
+HO4's checks of the shell's screen expect none of zfs_rebase's lines,
+and the step Q-T9 allowed for has nothing left to step.
+
 ## Commits
 
 - 4e033a6 tui: the screen taken back below the picker's last lines
