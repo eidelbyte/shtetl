@@ -174,8 +174,11 @@ enum tv_page { TV_P_HOUSES, TV_P_RECIPES, TV_P_RESOURCES };
 enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_ENTER, TV_K_ESC, TV_K_BACK,
 	TV_K_NONE };
 
-/* Page 2's boxes: none, the repository's to add, the house's to create. */
-enum tv_box { TV_B_NONE, TV_B_ADD, TV_B_CREATE };
+/*
+ * Page 2's boxes: none, the repository's to add, the house's to create,
+ * the recipe builder's.
+ */
+enum tv_box { TV_B_NONE, TV_B_ADD, TV_B_CREATE, TV_B_BUILD };
 
 /* The TUI's state. */
 struct tv {

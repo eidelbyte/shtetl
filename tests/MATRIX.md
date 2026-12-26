@@ -1820,17 +1820,18 @@ unit; and the terminal's UTF-8. Page 1's columns are laid out for the
 floor's 80, where the design's were drawn at 100: a name of 12, and a
 schedule shown as written without the word cron.
 
-t-recipes draws page 2, TV38 to TV49, and adds dimensions: a
-repository cloned or not, its recipes counted, its name and remote
-against their room; a recipe's kind and place (zconfig's top or a
-repository), and what is made from it, the foundation or the house of
-its kind and name, in each state page 1 draws, or none (AVAILABLE); the
-same recipe in two places; the lists against the window, both longer,
-and none; the text shtetl show sends, its tabs, a line wider than the
-window, more lines than it holds; and the boxes, the add box's fields
-against their room, the create box's foundations against its own.
-The design's MADE AS column is left out: what is made from a recipe
-has the recipe's name, so the column said the name again.
+t-recipes draws page 2, TV38 to TV49, and t-builder its builder's box,
+TV50. They add dimensions: a repository cloned or not, its recipes
+counted, its name and remote against their room; a recipe's kind and
+place (zconfig's top or a repository), and what is made from it, the
+foundation or the house of its kind and name, in each state page 1
+draws, or none (AVAILABLE); the same recipe in two places; the lists
+against the window, both longer, and none; the text shtetl show sends,
+its tabs, a line wider than the window, more lines than it holds; and
+the boxes, the add box's fields against their room, the create box's
+foundations against its own. The design's MADE AS column is left out:
+what is made from a recipe has the recipe's name, so the column said the
+name again.
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
@@ -1883,6 +1884,7 @@ has the recipe's name, so the column said the name again.
 | TV47 | the add box drawn: empty, typed into, a remote longer than its field | a ruled box from column 10, the remote's field then the name's, the one the keys go to on the band; a field longer than its room showing its end; what shtetl repo does; its key bar | tests/check_tui.c |
 | TV48 | the create box drawn: two foundations, none, more than it holds | a ruled box titled with the house, a foundation to a line, the band on the one chosen, inside the box alone; none: the box's two rules; more: scrolled to keep the band in sight; its key bar | tests/check_tui.c |
 | TV49 | page 2 on the box's terminal: backspace as the terminal sends it (the backspace key's code, C-h, DEL); a paste into the add box | each taken as backspace; the paste typed as its characters | the box under tmux, by hand in t-recipes' worklog; scripted in t-box |
+| TV50 | b on page 2, then any key: x, q, a page's digit, esc, enter (t-builder) | the recipe builder's box, saying it is not plumbed and what it is to be, its bar any key back; the key closes it and does nothing else, the list and page 2's bar back | tests/check_tui.c |
 
 ## Family TA: the TUI's acts (sprint 2, t-houses, t-handoff, t-recipes)
 

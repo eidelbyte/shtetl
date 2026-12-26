@@ -172,7 +172,7 @@ static const char dbar[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 static const char rbar[] =
-	" enter show  c create  a add repository  1-3 pages  q quit";
+	" enter show  c create  a add repository  b builder  1-3 pages  q quit";
 static const char tbar[] = " up/dn  esc back  1-3 pages  q quit";
 static const char abar[] = " enter add  tab next field  esc cancel";
 static const char cbar[] = " up/dn  enter create  esc cancel";
@@ -1003,6 +1003,7 @@ test_shelf(void)
 	    "\techo\ta\n"
 	    "EOD;\n"
 	    "}\n";
+	static const int keys[] = { 'x', 'q', '1', TV_K_ESC, TV_K_ENTER };
 	char doc[8192], text[4096], *t;
 	size_t k;
 	int i;
@@ -1248,6 +1249,35 @@ test_shelf(void)
 	CHECK(tv_key(&v, TV_K_ENTER) == 0 && !v.v_go &&
 	    v.v_box == TV_B_CREATE);
 	(void) tv_key(&v, TV_K_ESC);
+
+	/*
+	 * TV50: b: the recipe builder's box, saying it is not plumbed, its
+	 * bar; any key takes the list back, q and a page's digit doing
+	 * nothing else
+	 */
+	fresh(shelf);
+	(void) tv_key(&v, '2');
+	for (i = 0; i < (int)(sizeof (keys) / sizeof (keys[0])); i++) {
+		CHECK(tv_key(&v, 'b') == 0 && v.v_box == TV_B_BUILD);
+		draw(80, 24);
+		CHECK(is(row(3), "") && is(row(4), "          +-- recipe "
+		    "builder ----------------------------------------+"));
+		CHECK(is(row(5), "          | Not plumbed yet. This is "
+		    "where a recipe will be put      |"));
+		CHECK(is(row(6), "          | together by asking: its kind, "
+		    "its foundation, its        |"));
+		CHECK(is(row(7), "          | packages, its data, and what "
+		    "it requires. How that       |"));
+		CHECK(is(row(8), "          | works is still to be decided."
+		    "                            |"));
+		CHECK(is(row(9), "          +-------------------------------"
+		    "---------------------------+") && is(row(10), "") &&
+		    is(row(23), " any key back"));
+		CHECK(tv_key(&v, keys[i]) == 0 && v.v_box == TV_B_NONE &&
+		    v.v_page == TV_P_RECIPES && !v.v_go && v.v_text == NULL);
+		draw(80, 24);
+		CHECK(is(row(7), chead) && is(row(23), rbar));
+	}
 
 	/*
 	 * TV48: more foundations than the box holds, 25 for 17: the band

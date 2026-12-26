@@ -3,7 +3,8 @@
  * sprints/tui-design.html, its ruled header and its key bar (t-frame),
  * and page 1 whole, its rows, its details and its acts (t-houses), and
  * the update (t-handoff); page 2's recipes, its boxes and the text of
- * one (t-recipes). Nothing here knows a terminal or UCL.
+ * one (t-recipes), and the builder's box (t-builder). Nothing here knows
+ * a terminal or UCL.
  */
 
 #include <stdio.h>
@@ -22,10 +23,11 @@ static const char dkeys[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 static const char rkeys[] =
-	" enter show  c create  a add repository  1-3 pages  q quit";
+	" enter show  c create  a add repository  b builder  1-3 pages  q quit";
 static const char tkeys[] = " up/dn  esc back  1-3 pages  q quit";
 static const char akeys[] = " enter add  tab next field  esc cancel";
 static const char ckeys[] = " up/dn  enter create  esc cancel";
+static const char bkeys[] = " any key back";
 
 /*
  * Page 1's columns, laid out for the floor's 80: a name of 12, and
@@ -702,6 +704,27 @@ creating(struct tv *v, struct tv_grid *g)
 }
 
 /*
+ * The recipe builder's box (t-builder; plan 1): not plumbed, saying so.
+ * Its keys.
+ */
+static const char *
+building(struct tv_grid *g)
+{
+	static const char *const said[] = {
+		"Not plumbed yet. This is where a recipe will be put",
+		"together by asking: its kind, its foundation, its",
+		"packages, its data, and what it requires. How that",
+		"works is still to be decided."
+	};
+	int i;
+
+	ruled(g, 4, 9, 10, g->g_w - 11, "recipe builder");
+	for (i = 0; i < 4; i++)
+		(void) tv_put(g, 5 + i, 12, TV_A_TEXT, said[i]);
+	return (bkeys);
+}
+
+/*
  * Page 2 (t-recipes): from row 3, the recipe repositories, each its
  * name, whether it is cloned, the count of its recipes and its remote,
  * cut at the edge; then every recipe, by the name shtetl show takes,
@@ -724,6 +747,8 @@ recipes(struct tv *v, struct tv_grid *g)
 		return (adding(v, g));
 	if (v->v_box == TV_B_CREATE)
 		return (creating(v, g));
+	if (v->v_box == TV_B_BUILD)
+		return (building(g));
 	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "REPOSITORY");
 	(void) tv_put(g, 3, C_CLONED, TV_A_TEXT, "CLONED");
 	(void) tv_put(g, 3, C_COUNT, TV_A_TEXT, "RECIPES");
@@ -963,7 +988,7 @@ hkey(struct tv *v, int key)
  * enter sends show for the band's recipe, at once, since it changes
  * nothing; c opens the box to create the house of a container's or a
  * system's recipe, a foundation being made by its own first roll; a
- * opens the box to add a repository.
+ * opens the box to add a repository; b the builder's.
  */
 static void
 rkey(struct tv *v, int key)
@@ -1004,7 +1029,8 @@ rkey(struct tv *v, int key)
 		words(v, 3, w);
 		v->v_box = TV_B_ADD;
 		v->v_field = 2;
-	}
+	} else if (key == 'b')
+		v->v_box = TV_B_BUILD;
 }
 
 /*
@@ -1053,7 +1079,8 @@ typed(struct tv *v, int key)
 /*
  * A question in the key bar takes the next key as its answer, and
  * nothing else does: y sends the request, any other key lets it go.
- * A box takes every key, q too, esc closing it with nothing sent.
+ * A box takes every key, q too, esc closing it with nothing sent, and
+ * any key the builder's.
  */
 int
 tv_key(struct tv *v, int key)
@@ -1070,7 +1097,7 @@ tv_key(struct tv *v, int key)
 			v->v_nreq = 0;
 		return (0);
 	}
-	if (b != TV_B_NONE && key == TV_K_ESC) {
+	if (b != TV_B_NONE && (key == TV_K_ESC || b == TV_B_BUILD)) {
 		v->v_box = TV_B_NONE;
 		v->v_nreq = 0;
 	} else if (b == TV_B_CREATE)
