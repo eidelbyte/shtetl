@@ -12,6 +12,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <time.h>
@@ -66,15 +67,13 @@ static int deaf;		/* no listener, as the shtetl command has */
 
 /*
  * A failed CHECK exits: the daemon goes with it, or it would hold the
- * test's output open and make check would wait on it for ever; and a
- * clone it left waiting on the hold (test_repo) is let go.
+ * test's output open and make check would wait on it for ever.
  */
 static void
 reap(void)
 {
 	if (pid > 0)
 		(void) kill(pid, SIGKILL);
-	(void) unlink(scratch_path("hold"));
 }
 
 /*
@@ -385,72 +384,6 @@ until_file(const char *path, const char *text)
 	return (0);
 }
 
-/*
- * shtetl ARGV sent by hand, with no descriptors: its connection, whose
- * reply is read in 10 s.
- */
-static int
-ask(int argc, char **argv)
-{
-	struct sh_buf args = { NULL, 0, 0 }, io = { NULL, 0, 0 };
-	struct timeval tv = { 10, 0 };
-	int fd = raw(), i;
-
-	for (i = 0; i < argc; i++)
-		sh_buf_add(&args, argv[i], strlen(argv[i]) + 1);
-	sh_wire_put(&io, SH_WIRE_ARGS, args.b_data, args.b_len);
-	CHECK(write(fd, io.b_data, io.b_len) == (ssize_t)io.b_len);
-	CHECK(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof (tv)) == 0);
-	free(args.b_data);
-	free(io.b_data);
-	return (fd);
-}
-
-/*
- * The reply on FD, read until the daemon hangs up: nothing written, its
- * words in ebuf, its exit status returned; -1 for any other reply, or
- * none in time.
- */
-static int
-answer(int fd)
-{
-	struct sh_buf b = { NULL, 0, 0 };
-	const char *p;
-	size_t len;
-	int kind, r = -1;
-
-	drain(fd, &b);
-	free(ebuf);
-	ebuf = NULL;
-	if (sh_wire_get(&b, &kind, &p, &len) && kind == SH_WIRE_OUT &&
-	    len == 0 && sh_wire_get(&b, &kind, &p, &len) &&
-	    kind == SH_WIRE_ERR) {
-		ebuf = sh_calloc(1, len + 1);
-		(void) memcpy(ebuf, p, len);
-		if (sh_wire_get(&b, &kind, &p, &len) &&
-		    kind == SH_WIRE_EXIT && len == 1 &&
-		    !sh_wire_get(&b, &kind, &p, &len))
-			r = p[0];
-	}
-	free(b.b_data);
-	return (r);
-}
-
-/* Until the scratch file NAME is there, or THERE 0, gone: in 10 s. */
-static int
-until_there(const char *name, int there)
-{
-	struct stat st;
-	int i;
-
-	for (i = 0; i < 100; i++) {
-		if ((stat(scratch_path(name), &st) == 0) == there)
-			return (1);
-		(void) usleep(100000);
-	}
-	return (0);
-}
-
 #define	BOX	"fast/run/systems/v1-box"
 #define	SYS2	"fast/run/systems/v1-sys2"
 #define	COPY	"shtetl-outer/root"
@@ -629,10 +562,7 @@ there(const char *name)
 
 /*
  * Family RP (t-repo): shtetl repo NAME REMOTE, over the daemon main has
- * up, zconfig the scratch's. The remote is a repository made here,
- * up-rw, holding containers/x.conf, reached as a file:// URL; git is
- * main's wrapper, which waits while the file hold is there, so that a
- * clone is caught under way. Last, the daemon stopped and started.
+ * up, zconfig the scratch's: the setting written, nothing cloned.
  */
 static void
 test_repo(void)
@@ -649,101 +579,7 @@ test_repo(void)
 	    "allow.raw_sockets;\n"
 	    "allow.mlock;\n"
 	    "EOD\n";
-	static const char cf[] = "zconfig/shtetl.conf";
-	static const char nf[] = "zconfig/shtetl.conf.new";
-	char *repo0[] = { "repo" };
-	char *repo1[] = { "repo", "rw" };
-	char *repo3[] = { "repo", "rw", "x", "y" };
-	char *badname[] = { "repo", "r.w", "file:///x" };
-	char *baddir[] = { "repo", "rw", "/x" };
-	char *facts[] = { "facts" };
-	char urw[1100], unope[1100], want[4096], cmd[4096], was[4096];
-	char *addrw[] = { "repo", "rw", urw };
-	char *addrn[] = { "repo", "rn", urw };
-	char *addr2[] = { "repo", "r2", urw };
-	char *addr3[] = { "repo", "r3", urw };
-	char *addr4[] = { "repo", "r4", urw };
-	char *addnope[] = { "repo", "nope", unope };
-	int fd, fds[3], w;
-
-	(void) snprintf(cmd, sizeof (cmd), "cd %s && "
-	    "git -c init.defaultBranch=main init -q up-rw && "
-	    "mkdir up-rw/containers && "
-	    "echo 'pkg = [ \"x\" ];' > up-rw/containers/x.conf && "
-	    "git -C up-rw add -A && "
-	    "git -C up-rw -c user.name=t -c user.email=t@example.org "
-	    "commit -q -m r", scratch_path(""));
-	CHECK(system(cmd) == 0);
-	(void) snprintf(urw, sizeof (urw), "file://%s", scratch_path("up-rw"));
-	(void) snprintf(unope, sizeof (unope), "file://%s",
-	    scratch_path("nope"));
-	(void) scratch_write(cf, conf);
-
-	/* RP1: the words: none, one, three */
-	CHECK(sht(1, repo0) == 2 && strcmp(ebuf, usage) == 0);
-	CHECK(sht(2, repo1) == 2 && strcmp(ebuf, usage) == 0);
-	CHECK(sht(4, repo3) == 2 && strcmp(ebuf, usage) == 0 &&
-	    strcmp(obuf, "") == 0);
-	/*
-	 * RP3: a name, a remote, shtetl.conf's check refuses: said as it
-	 * says it; nothing cloned, the file as it was, no new one
-	 */
-	CHECK(sht(3, badname) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "remotes.recipes.\"r.w\": invalid name: only letters, digits, - "
-	    "and _ allowed\n") == 0);
-	CHECK(sht(3, baddir) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "remotes.recipes.rw: invalid remote: absolute path\n") == 0);
-	CHECK(is(slurp(scratch_path(cf)), conf) && !there(nf) &&
-	    !there("zconfig/rw"));
-	/*
-	 * RP4: shtetl.conf refused as it is: its refusal, nothing cloned;
-	 * a remotes not an object refused, not written over
-	 */
-	(void) scratch_write(cf, "run { keep = x; }\n");
-	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "run.keep: must be an integer\n") == 0 && !there(nf) &&
-	    !there("zconfig/rw"));
-	(void) scratch_write(cf, "remotes = \"x\";\n");
-	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "remotes: must be an object\n") == 0 && !there(nf) &&
-	    is(slurp(scratch_path(cf)), "remotes = \"x\";\n"));
-	(void) scratch_write(cf, conf);
-	/* RP12: the new file not written: said, nothing cloned */
-	CHECK(mkdir(scratch_path(nf), 0755) == 0);
-	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf.new: "
-	    "Is a directory\n") == 0 && !there("zconfig/rw") &&
-	    is(slurp(scratch_path(cf)), conf));
-	CHECK(rmdir(scratch_path(nf)) == 0);
-	/* RP14: its log not opened: said, nothing written */
-	CHECK(unlink(scratch_path("logs/repos.log")) == 0);
-	CHECK(mkdir(scratch_path("logs/repos.log"), 0755) == 0);
-	(void) snprintf(want, sizeof (want), "shtetl: %s: Is a directory\n",
-	    scratch_path("logs/repos.log"));
-	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, want) == 0 && !there(nf) &&
-	    !there("zconfig/rw"));
-	CHECK(rmdir(scratch_path("logs/repos.log")) == 0);
-	/*
-	 * RP8: a remote git cannot clone: said, the step and its status,
-	 * git's words in its log; the file as it was, no new one, nothing
-	 */
-	CHECK(sht(3, addnope) == 1 && strcmp(ebuf, "shtetl: nope: clone: "
-	    "exited 128\n") == 0 && is(slurp(scratch_path(cf)), conf) &&
-	    !there(nf) && !there("zconfig/nope"));
-	CHECK(strstr(slurp(scratch_path("logs/repos.log")), "# nope: clone\n")
-	    != NULL);
-	/*
-	 * RP5: added, from a terminal: its steps told, the reply 0 and
-	 * empty; cloned; shtetl.conf whole again, its own settings in their
-	 * order, no comment, the repository under a new remotes, last; no
-	 * new file; the facts saying it
-	 */
-	w = term(fds);
-	CHECK(shtfd(3, addrw, fds) == 0 && strcmp(obuf, "") == 0 &&
-	    strcmp(ebuf, "") == 0 &&
-	    strcmp(steps, "s rw: clone\ns shtetl.conf\n") == 0);
-	(void) close(w);
-	(void) close(fds[0]);
-	(void) snprintf(want, sizeof (want),
+	static const char wrote[] =
 	    "run {\n"
 	    "    keep = 3;\n"
 	    "}\n"
@@ -765,98 +601,96 @@ test_repo(void)
 	    "EOD\n"
 	    "remotes {\n"
 	    "    recipes {\n"
-	    "        rw = \"%s\";\n"
+	    "        rw = \"https://example.org/rw.git\";\n"
 	    "    }\n"
-	    "}\n", urw);
-	CHECK(is(slurp(scratch_path(cf)), want) && !there(nf) &&
-	    there("zconfig/rw/containers/x.conf"));
+	    "}\n";
+	static const char cf[] = "zconfig/shtetl.conf";
+	static const char nf[] = "zconfig/shtetl.conf.new";
+	char *repo0[] = { "repo" };
+	char *repo1[] = { "repo", "rw" };
+	char *repo3[] = { "repo", "rw", "x", "y" };
+	char *badname[] = { "repo", "r.w", "https://example.org/x.git" };
+	char *kind[] = { "repo", "systems", "https://example.org/x.git" };
+	char *baddir[] = { "repo", "rw", "/x" };
+	char *addrw[] = { "repo", "rw", "https://example.org/rw.git" };
+	char *addrn[] = { "repo", "rn", "github.com/x/rn" };
+	char *facts[] = { "facts" };
+
+	(void) scratch_write(cf, conf);
+	/* RP1: the words: none, one, three */
+	CHECK(sht(1, repo0) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(2, repo1) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(sht(4, repo3) == 2 && strcmp(ebuf, usage) == 0 &&
+	    strcmp(obuf, "") == 0);
+	/*
+	 * RP3: a name, a kind's directory, a remote, shtetl.conf's check
+	 * refuses: said as it says it; the file as it was, no new one
+	 */
+	CHECK(sht(3, badname) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+	    "remotes.recipes.\"r.w\": invalid name: only letters, digits, - "
+	    "and _ allowed\n") == 0);
+	CHECK(sht(3, kind) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+	    "remotes.recipes.systems: invalid name: reserved\n") == 0);
+	CHECK(sht(3, baddir) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+	    "remotes.recipes.rw: invalid remote: absolute path\n") == 0);
+	CHECK(is(slurp(scratch_path(cf)), conf) && !there(nf));
+	/*
+	 * RP4: shtetl.conf refused as it is: its refusal; a remotes not an
+	 * object refused, not written over
+	 */
+	(void) scratch_write(cf, "run { keep = x; }\n");
+	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+	    "run.keep: must be an integer\n") == 0 && !there(nf));
+	(void) scratch_write(cf, "remotes = \"x\";\n");
+	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+	    "remotes: must be an object\n") == 0 && !there(nf) &&
+	    is(slurp(scratch_path(cf)), "remotes = \"x\";\n"));
+	/* RP12: the new file not written: said, the file as it was */
+	(void) scratch_write(cf, conf);
+	CHECK(mkdir(scratch_path(nf), 0755) == 0);
+	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf.new: "
+	    "Is a directory\n") == 0 && is(slurp(scratch_path(cf)), conf));
+	CHECK(rmdir(scratch_path(nf)) == 0);
+	/*
+	 * RP11: the rename refused, shtetl.conf immutable: said, the new
+	 * file dropped, the file as it was. ZFS on FreeBSD takes the flag
+	 * from root alone: from anyone else, the cell is passed over
+	 */
+	if (chflags(scratch_path(cf), UF_IMMUTABLE) == 0) {
+		CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
+		    "Operation not permitted\n") == 0 && !there(nf) &&
+		    is(slurp(scratch_path(cf)), conf));
+		CHECK(chflags(scratch_path(cf), 0) == 0);
+	} else
+		CHECK(errno == EOPNOTSUPP);
+	/*
+	 * RP5: added: the reply at once, 0 and empty; shtetl.conf whole
+	 * again, its own settings in their order, no comment, the
+	 * repository under a new remotes, last; no new file; nothing
+	 * cloned, the facts saying it named and not cloned
+	 */
+	CHECK(sht(3, addrw) == 0 && strcmp(obuf, "") == 0 &&
+	    strcmp(ebuf, "") == 0);
+	CHECK(is(slurp(scratch_path(cf)), wrote) && !there(nf) &&
+	    !there("zconfig/rw"));
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    is(fact(obuf, "repositories.0.name"), "rw") &&
-	    is(fact(obuf, "repositories.0.cloned"), "true") &&
-	    is(fact(obuf, "recipes.2.name"), "x") &&
-	    is(fact(obuf, "recipes.2.in"), "rw"));
+	    is(fact(obuf, "repositories.0.remote"),
+	    "https://example.org/rw.git") &&
+	    fact(obuf, "repositories.0.cloned") == NULL);
 	/*
-	 * RP7: rw's directory there: git refuses it, its words in the
-	 * log; shtetl.conf as it was, no new file
+	 * RP6: rn named before rw, its remote another: its remote the new
+	 * one, in its place, rw's as it was; RP15: a host and a path,
+	 * written as given
 	 */
-	(void) snprintf(was, sizeof (was), "%s", slurp(scratch_path(cf)));
-	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: rw: clone: exited "
-	    "128\n") == 0 && is(slurp(scratch_path(cf)), was) && !there(nf));
-	CHECK(strstr(slurp(scratch_path("logs/repos.log")), "already exists")
-	    != NULL);
-	/*
-	 * RP6: rn named and not cloned, its remote another: cloned, and its
-	 * remote the new one, in its place; rw's left as it was
-	 */
-	(void) snprintf(want, sizeof (want), "remotes {\n    recipes {\n"
-	    "        rn = \"file:///elsewhere\";\n        rw = \"%s\";\n"
-	    "    }\n}\n", urw);
-	(void) scratch_write(cf, want);
-	(void) snprintf(want, sizeof (want), "remotes {\n    recipes {\n"
-	    "        rn = \"%s\";\n        rw = \"%s\";\n    }\n}\n", urw, urw);
+	(void) scratch_write(cf, "remotes { recipes { rn = "
+	    "\"https://example.org/old.git\"; rw = "
+	    "\"https://example.org/rw.git\"; } }\n");
 	CHECK(sht(3, addrn) == 0 && strcmp(ebuf, "") == 0 &&
-	    strcmp(obuf, "") == 0 && is(slurp(scratch_path(cf)), want) &&
-	    there("zconfig/rn/containers/x.conf"));
-	/*
-	 * RP9: one at a time: another asked while r2's clone waits, the
-	 * reply held: said, 1; r2's then ends well
-	 */
-	(void) scratch_write("hold", "");
-	fd = ask(3, addr2);
-	CHECK(until_there(nf, 1));
-	CHECK(answer(ask(3, addr3)) == 1 &&
-	    strcmp(ebuf, "shtetl: r2: adding\n") == 0);
-	CHECK(unlink(scratch_path("hold")) == 0);
-	CHECK(answer(fd) == 0 && strcmp(ebuf, "") == 0 && !there(nf) &&
-	    there("zconfig/r2/containers/x.conf") &&
-	    strstr(slurp(scratch_path(cf)), "        r2 = ") != NULL);
-	/*
-	 * RP10: the person gone while r3's clone waits: the clone stopped,
-	 * the new file dropped, shtetl.conf as it was; the daemon answers
-	 */
-	(void) snprintf(was, sizeof (was), "%s", slurp(scratch_path(cf)));
-	(void) scratch_write("hold", "");
-	fd = ask(3, addr3);
-	CHECK(until_there(nf, 1));
-	(void) close(fd);
-	CHECK(until_there(nf, 0));
-	CHECK(is(slurp(scratch_path(cf)), was) && !there("zconfig/r3"));
-	CHECK(unlink(scratch_path("hold")) == 0);
-	CHECK(status() == 0);
-	/*
-	 * RP11: the switch refused, shtetl.conf a directory by then: said,
-	 * 1, the new file dropped; the clone left
-	 */
-	(void) scratch_write("hold", "");
-	fd = ask(3, addr3);
-	CHECK(until_there(nf, 1));
-	(void) snprintf(want, sizeof (want), "%s.aside", scratch_path(cf));
-	CHECK(rename(scratch_path(cf), want) == 0);
-	CHECK(mkdir(scratch_path(cf), 0755) == 0);
-	CHECK(unlink(scratch_path("hold")) == 0);
-	CHECK(answer(fd) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: Is a "
-	    "directory\n") == 0 && !there(nf) &&
-	    there("zconfig/r3/containers/x.conf"));
-	CHECK(rmdir(scratch_path(cf)) == 0);
-	CHECK(rename(want, scratch_path(cf)) == 0);
-	/*
-	 * RP13: the daemon stopped while r4's clone waits: the new file
-	 * dropped, shtetl.conf as it was, no reply
-	 */
-	(void) scratch_write("hold", "");
-	fd = ask(3, addr4);
-	CHECK(until_there(nf, 1));
-	CHECK(down() == 0);
-	CHECK(!there(nf) && is(slurp(scratch_path(cf)), was) &&
-	    !there("zconfig/r4") && answer(fd) == -1);
-	CHECK(unlink(scratch_path("hold")) == 0);
-	(void) snprintf(cmd, sizeof (cmd), "rm -rf %s/zconfig/rw "
-	    "%s/zconfig/rn %s/zconfig/r2 %s/zconfig/r3", scratch_path(""),
-	    scratch_path(""), scratch_path(""), scratch_path(""));
-	CHECK(system(cmd) == 0);
+	    is(slurp(scratch_path(cf)), "remotes {\n    recipes {\n"
+	    "        rn = \"github.com/x/rn\";\n"
+	    "        rw = \"https://example.org/rw.git\";\n    }\n}\n"));
 	(void) scratch_write(cf, "run { keep = 3; }\n");
-	up();
-	CHECK(settled() == 0);
 }
 
 int
@@ -975,23 +809,7 @@ main(void)
 	/* jail(8) the fake's, which logs its words, never the host's */
 	(void) snprintf(path, sizeof (path), "%s/tests/bin:%s",
 	    getcwd(cwd, sizeof (cwd)), getenv("PATH"));
-	/*
-	 * git, a wrapper that waits while the file hold is there, so that a
-	 * repository's clone can be caught under way (family RP), then the
-	 * one the PATH has; its own configuration none of the person's
-	 */
-	{
-		char w[8192];
-
-		(void) snprintf(w, sizeof (w), "#!/bin/sh\n"
-		    "while [ -e %s ]; do sleep 0.1; done\n"
-		    "PATH='%s' exec git \"$@\"\n", scratch_path("hold"), path);
-		CHECK(chmod(scratch_write("gitw/git", w), 0755) == 0);
-		(void) snprintf(w, sizeof (w), "%s:%s", scratch_path("gitw"),
-		    path);
-		CHECK(setenv("PATH", w, 1) == 0);
-		CHECK(setenv("HOME", scratch_path(""), 1) == 0);
-	}
+	CHECK(setenv("PATH", path, 1) == 0);
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
 	rbfake_runs(scratch_path("zfs_rebase"));
 	/* zconfig, the files show reads, where the fake mounts it */

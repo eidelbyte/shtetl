@@ -183,6 +183,13 @@ test_remotes(void)
 	    "and _ allowed");
 	bad("remotes { recipes { site = \"site\"; } }", "remotes.recipes.site: "
 	    "invalid remote: a URL, or a host and a path");
+	/* a kind's directory of zconfig no repository's name */
+	bad("remotes { recipes { foundations = \"github.com/x/y\"; } }",
+	    "remotes.recipes.foundations: invalid name: reserved");
+	bad("remotes { recipes { containers = \"github.com/x/y\"; } }",
+	    "remotes.recipes.containers: invalid name: reserved");
+	bad("remotes { recipes { systems = \"github.com/x/y\"; } }",
+	    "remotes.recipes.systems: invalid name: reserved");
 	bad("remotes { recipes = [ \"github.com/x/y\" ]; }",
 	    "remotes.recipes: must be an object");
 	bad("remotes { lake = \"ssh://lake\"; }", "remotes.lake: invalid key");

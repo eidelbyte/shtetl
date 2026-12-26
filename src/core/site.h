@@ -37,13 +37,14 @@ void sh_site_free(struct sh_site *s);
 /*
  * shtetl.conf of the configuration root ROOT with the recipe repository
  * NAME under remotes.recipes, its remote REMOTE, in its place if it is
- * named there, else last: shtetl.conf's own settings, its comments and
- * layout not kept (Q-T7), written whole by show's writer to TO, a new
- * file of ROOT. The file is checked as it is and then as it would be.
- * 0, or -1 with the reasons reported to E and TO not left.
+ * named there, else last (t-repo): checked as it is and as it would
+ * be, written whole by show's writer, shtetl.conf's own settings with
+ * its comments and layout not kept (Q-T7), to shtetl.conf.new, which is
+ * renamed over it. 0, or -1 with the reasons reported to E and
+ * shtetl.conf as it was.
  */
 int sh_site_add(const char *root, const char *name, const char *remote,
-    const char *to, struct sh_err *e);
+    struct sh_err *e);
 
 /*
  * The recipe repositories remotes.recipes names, each a directory of

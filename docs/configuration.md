@@ -97,17 +97,16 @@ The top holds the site's own recipes. Each recipe repository
 `remotes.recipes` names (section 3) is a directory of zconfig named for
 its remote, laid out as the top is; shtetl clones one that is missing,
 with the foundations' builds, and never updates one, so a recipe changes
-when the person changes it. `shtetl repo NAME REMOTE` adds one: it
-clones REMOTE into the directory NAME, and only then writes shtetl.conf
-again with NAME under `remotes.recipes`, or with its remote changed
-where NAME is named and not cloned. The file is written whole from the
-settings shtetl reads in it, so its values and their order are kept and
-its comments and layout are not. A clone that fails, or is stopped,
-leaves shtetl.conf as it was. A recipe is looked for at the top and in
-each repository, and is found in one: the same recipe in two places is
-refused, as a redefinition is (section 5). Its imports, and the paths it
-gives (a kernel config, a patches directory), are read in the place it
-is in; shtetl.conf's, at the top.
+when the person changes it. `shtetl repo NAME REMOTE` adds one, or
+changes the remote of one named already: it writes shtetl.conf again
+with NAME under `remotes.recipes`, and the next foundation build clones
+it. The file is written whole from the settings shtetl reads in it, so
+its values and their order are kept and its comments and layout are not.
+A recipe is looked for at the top and in each repository, and is found
+in one: the same recipe in two places is refused, as a redefinition is
+(section 5). Its imports, and the paths it gives (a kernel config, a
+patches directory), are read in the place it is in; shtetl.conf's, at
+the top.
 
 `shtetl show RECIPE` prints a recipe with its files merged, each
 value with the file it came from. `shtetl show`, with no recipe,
@@ -276,7 +275,7 @@ one, key by key.
 | `run.keep` | a count, 1 or more, less than `lake.keep` | `2` | the versions of each house zrun keeps, the active one counted (plan 8.2) |
 | `lake.keep` | a count, 1 or more | `5` | the versions of each house zlake keeps (plan 8.2), each one `shtetl restore HOUSE VERSION` can make active again, VERSION as `shtetl status` names a version, the house's newer versions then destroyed in both spaces and the house frozen (plan 8.1) |
 | `remotes.src` | a remote | `"https://git.freebsd.org/src.git"` | the FreeBSD src repository foundations are built from |
-| `remotes.recipes` | names, each a remote | none | the recipe repositories, each cloned into the directory of zconfig of its name (section 1); `shtetl repo NAME REMOTE` adds one |
+| `remotes.recipes` | names, each a remote | none | the recipe repositories, each cloned into the directory of zconfig of its name (section 1), a name other than foundations, containers and systems; `shtetl repo NAME REMOTE` adds one |
 | `notify.program` | a program | none | run at each stall (plan 7.4) with one line on its standard input, the stalled foundation's or house's line as `shtetl status` shows it: `foundation F stalled WHY` or `house H stalled WHY` |
 | `outer.wait` | a wait | `3600` | how long shtetl waits in outer space, where it cannot start there, before it reboots the machine onto the version it booted (plan 7.3) |
 

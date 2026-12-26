@@ -147,6 +147,27 @@ ck_type(struct ck *x, const char *what)
 static void
 ck_value(struct ck *x, const struct skey *k, const struct sh_node *v);
 
+/*
+ * Whether NAME is a directory of zconfig's own recipes, a kind's
+ * (foundations, containers, systems): no repository's name.
+ */
+static int
+kind_dir(const char *name)
+{
+	static const enum sh_kind kinds[] = { SH_FOUNDATION, SH_CONTAINER,
+		SH_SYSTEM };
+	char dir[32];
+	size_t i;
+
+	for (i = 0; i < sizeof (kinds) / sizeof (kinds[0]); i++) {
+		(void) snprintf(dir, sizeof (dir), "%ss",
+		    sh_kind_name(kinds[i]));
+		if (strcmp(dir, name) == 0)
+			return (1);
+	}
+	return (0);
+}
+
 /* A remote: a URL, or a host and a path, as a patch's location is. */
 static void
 ck_remote(struct ck *x, const struct sh_node *v)
@@ -259,7 +280,10 @@ ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
 		for (i = 0; i < v->sn_obj.ob_n; i++) {
 			pr = &v->sn_obj.ob_v[i];
 			was = sh_path_push(&x->ck_path, pr->pr_key);
-			if ((why = sh_syn_name(pr->pr_key)) != NULL)
+			if ((why = sh_syn_name(pr->pr_key)) == NULL &&
+			    kind_dir(pr->pr_key))
+				why = "reserved";
+			if (why != NULL)
 				sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
 				    "invalid name: %s", why);
 			else
@@ -440,11 +464,11 @@ sh_site_load(const char *root, struct sh_site *s, struct sh_err *e)
 
 int
 sh_site_add(const char *root, const char *name, const char *remote,
-    const char *to, struct sh_err *e)
+    struct sh_err *e)
 {
 	const char *at[] = { "remotes", "recipes", name };
 	struct sh_node *conf, *add, *o;
-	char *path = NULL;
+	char *path, *to;
 	FILE *f;
 	int missing, k, r = -1;
 
@@ -460,25 +484,27 @@ sh_site_add(const char *root, const char *name, const char *remote,
 		sh_obj_set(o, at[k - 1], add, sh_site_conf);
 		add = o;
 	}
+	path = sh_root_path(root, sh_site_conf);
+	to = sh_root_path(root, "shtetl.conf.new");
 	/* the file as it is, then with the repository */
 	if (sh_site_check(conf, sh_site_conf, e) != 0)
 		goto out;
 	site_merge(conf, add, 0);
 	if (sh_site_check(conf, sh_site_conf, e) != 0)
 		goto out;
-	path = sh_root_path(root, to);
-	if ((f = fopen(path, "w")) == NULL) {
-		sh_errf(e, "%s: %s", to, strerror(errno));
+	if ((f = fopen(to, "w")) == NULL) {
+		sh_errf(e, "shtetl.conf.new: %s", strerror(errno));
 		goto out;
 	}
 	sh_show_conf(f, conf);
-	if (fclose(f) != 0) {
-		sh_errf(e, "%s: %s", to, strerror(errno));
-		(void) unlink(path);
+	if (fclose(f) != 0 || rename(to, path) != 0) {
+		sh_errf(e, "%s: %s", sh_site_conf, strerror(errno));
+		(void) unlink(to);
 		goto out;
 	}
 	r = 0;
 out:
+	free(to);
 	free(path);
 	sh_node_free(add);
 	sh_node_free(conf);
