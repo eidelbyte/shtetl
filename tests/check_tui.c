@@ -1382,7 +1382,7 @@ test_estate(void)
 	static const char shead[] =
 	    "  SPACE     ROOT                          POOL";
 	static const char dhead[] =
-	    "  DATASET                  USED  REFER AVAIL OWNER      SEEN BY";
+	    "  DATASET                        USED  REFER OWNER      SEEN BY";
 	int i;
 
 	/*
@@ -1426,17 +1426,17 @@ test_estate(void)
 	/*
 	 * TV54: the datasets: each by its space's name and the rest of it
 	 * below the space's root, a root by its space's name; its middle
-	 * cut out where it is longer than its column; used, referenced and
-	 * available in 1024s, a decimal below 10; its owner, or -; the
-	 * houses but its owner that see it, read-only after one that sees
-	 * it so; none where no other does
+	 * cut out where it is longer than its column; used and referenced
+	 * in 1024s, a decimal below 10, no AVAIL at the floor; its owner,
+	 * or -; the houses but its owner that see it, read-only after one
+	 * that sees it so; none where no other does
 	 */
 	CHECK(is(row(13), "") && is(row(14), dhead) &&
-	    is(row(15), "  lake                     2.4G  104K  16G   -") &&
-	    is(row(17), "  config                   136K  136K  65G   -") &&
-	    is(row(18), "  run                      4.8G  96K   65G   -") &&
-	    is(row(20), "  run/contai...6_23Z-nginx 1.2G  880M  65G   nginx") &&
-	    is(row(22), "  run/data/nginx           3.1G  96K   65G   nginx") &&
+	    is(row(15), "  lake                           2.4G  104K  -") &&
+	    is(row(17), "  config                         136K  136K  -") &&
+	    is(row(18), "  run                            4.8G  96K   -") &&
+	    is(row(20), "  run/container...6_16_23Z-nginx 1.2G  880M  nginx") &&
+	    is(row(22), "  run/data/nginx                 3.1G  96K   nginx") &&
 	    is(row(23), pbar));
 	/*
 	 * TV56: down shows the next dataset, the heads kept; held where
@@ -1445,30 +1445,38 @@ test_estate(void)
 	CHECK(tv_key(&v, TV_K_DOWN) == 0);
 	draw(80, 24);
 	CHECK(is(row(14), dhead) &&
-	    is(row(15), "  lake/containers          96K   96K   16G   -"));
+	    is(row(15), "  lake/containers                96K   96K   -"));
 	for (i = 0; i < 9; i++)
 		CHECK(tv_key(&v, TV_K_DOWN) == 0);
 	draw(80, 24);
-	CHECK(is(row(15), "  run/containers           1.2G  96K   65G   -") &&
-	    is(row(19), "  run/data/nginx/www       3.1G  3.1G  65G   "
+	CHECK(is(row(15), "  run/containers                 1.2G  96K   -") &&
+	    is(row(19), "  run/data/nginx/www             3.1G  3.1G  "
 	    "nginx      apache read-only, php") &&
-	    is(row(20), "  run/data/apache          420M  96K   65G   "
+	    is(row(20), "  run/data/apache                420M  96K   "
 	    "apache") &&
-	    is(row(21), "  run/data/apache/apache   420M  420M  65G   "
+	    is(row(21), "  run/data/apache/apache         420M  420M  "
 	    "apache     nginx read-only") &&
-	    is(row(22), "  elsewhere/x              512B  512B  1.0K  -"));
+	    is(row(22), "  elsewhere/x                    512B  512B  -"));
 	CHECK(tv_key(&v, TV_K_UP) == 0);
 	draw(80, 24);
-	CHECK(is(row(15), "  run                      4.8G  96K   65G   -"));
+	CHECK(is(row(15), "  run                            4.8G  96K   -"));
 	for (i = 0; i < 9; i++)
 		CHECK(tv_key(&v, TV_K_UP) == 0);
 	draw(80, 24);
-	CHECK(is(row(15), "  lake                     2.4G  104K  16G   -"));
+	CHECK(is(row(15), "  lake                           2.4G  104K  -"));
 	/*
 	 * TV55: wider than the floor: the datasets' names take the width
-	 * beyond it, the rest of each row after them; a pool's disks
-	 * whole; every dataset in sight
+	 * beyond it, the rest of each row after them, AVAIL drawn from six
+	 * columns beyond it; a pool's disks whole; every dataset in sight
 	 */
+	draw(85, 24);
+	CHECK(is(row(14), "  DATASET                             USED  REFER "
+	    "OWNER      SEEN BY"));
+	draw(86, 24);
+	CHECK(is(row(14), "  DATASET                        USED  REFER AVAIL "
+	    "OWNER      SEEN BY") &&
+	    is(row(15), "  lake                           2.4G  104K  16G   "
+	    "-"));
 	draw(100, 30);
 	CHECK(is(row(4) + strlen(row(4)) - 32,
 	    "mirror: /dev/ada0p3, /dev/ada1p3") &&

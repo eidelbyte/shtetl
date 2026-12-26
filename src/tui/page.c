@@ -43,11 +43,11 @@ enum { C_CLONED = 15, C_COUNT = 23, C_REMOTE = 32, C_FROM = 40 };
 
 /*
  * Page 3's columns: a pool's, then a space's. A dataset's are set from
- * the right edge, D_USED from it, so that its name takes what a wider
+ * the right edge, D_OWNER from it, so that its name takes what a wider
  * window has beyond the floor's 80.
  */
 enum { C_HEALTH = 12, C_BAR = 22, C_PCT = 35, C_FULL = 40, C_SIZE = 47,
-	C_DISKS = 62, C_ROOT = 12, C_POOL = 42, D_USED = 53 };
+	C_DISKS = 62, C_ROOT = 12, C_POOL = 42, D_OWNER = 35 };
 
 /* The lines of a details pane: at most 9, its versions besides. */
 #define	DLINES	9
@@ -919,15 +919,19 @@ seers(char *w, size_t len, const struct tv_facts *f,
  * Page 3 (t-resources; plan 1, 2): from row 3, the pools the spaces are
  * on; the spaces, each its root and its pool; then the datasets of the
  * spaces, each its name, its sizes, its owner and the houses but its
- * owner that see it. The datasets scroll below their heads, the window
- * kept full. Its keys.
+ * owner that see it. AVAIL, which is its pool's free space for a
+ * dataset without a quota, is drawn where the window has its six
+ * columns beyond the floor; at the floor the name has them (ruled
+ * 2026-12-26). The datasets scroll below their heads, the window kept
+ * full. Its keys.
  */
 static const char *
 resources(struct tv *v, struct tv_grid *g)
 {
 	const struct tv_facts *f = &v->v_f;
 	const struct tv_dataset *d;
-	int u = g->g_w - D_USED, row = 4;
+	int o = g->g_w - D_OWNER, a = g->g_w >= TV_MIN_W + 6 ? 6 : 0;
+	int u = o - 12 - a, row = 4;
 	char w[512], b[16];
 	size_t i;
 
@@ -949,9 +953,10 @@ resources(struct tv *v, struct tv_grid *g)
 	(void) tv_put(g, ++row, C_NAME, TV_A_TEXT, "DATASET");
 	(void) tv_put(g, row, u, TV_A_TEXT, "USED");
 	(void) tv_put(g, row, u + 6, TV_A_TEXT, "REFER");
-	(void) tv_put(g, row, u + 12, TV_A_TEXT, "AVAIL");
-	(void) tv_put(g, row, u + 18, TV_A_TEXT, "OWNER");
-	(void) tv_put(g, row++, u + 29, TV_A_TEXT, "SEEN BY");
+	if (a > 0)
+		(void) tv_put(g, row, u + 12, TV_A_TEXT, "AVAIL");
+	(void) tv_put(g, row, o, TV_A_TEXT, "OWNER");
+	(void) tv_put(g, row++, o + 11, TV_A_TEXT, "SEEN BY");
 	sight(&v->v_dtop, v->v_dtop, v->v_dtop, f->t_ndataset,
 	    (size_t)(g->g_h - 1 - row));
 	for (i = v->v_dtop; i < f->t_ndataset && row < g->g_h - 1; i++, row++) {
@@ -962,11 +967,12 @@ resources(struct tv *v, struct tv_grid *g)
 		    d->ds_used));
 		(void) tv_put(g, row, u + 6, TV_A_TEXT, bytes(b, sizeof (b),
 		    d->ds_refer));
-		(void) tv_put(g, row, u + 12, TV_A_TEXT, bytes(b, sizeof (b),
-		    d->ds_avail));
-		field(g, row, u + 18, u + 28, d->ds_house[0] != '\0' ?
+		if (a > 0)
+			(void) tv_put(g, row, u + 12, TV_A_TEXT, bytes(b,
+			    sizeof (b), d->ds_avail));
+		field(g, row, o, o + 10, d->ds_house[0] != '\0' ?
 		    d->ds_house : "-");
-		(void) tv_put(g, row, u + 29, TV_A_TEXT, seers(w, sizeof (w), f,
+		(void) tv_put(g, row, o + 11, TV_A_TEXT, seers(w, sizeof (w), f,
 		    d));
 	}
 	return (pkeys);
