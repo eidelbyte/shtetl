@@ -154,8 +154,8 @@
     ],
     "provides": "An update from the TUI that passes the terminal to zfs_rebase and back.",
     "estimated_size": "medium",
-    "completed": "not-started",
-    "note": "2026-12-26, from t-houses: u belongs in page.c's two key bars (hkeys, dkeys) and asks in the bar as s, f, a and r do (ask(), v_req, v_go). main.c's act() sends with sh_command's FDS NULL; the attended roll needs the terminal's three descriptors instead, with curses ended (tv_screen_end) before the send and started again after, so that the picker has the terminal."
+    "completed": "tested",
+    "note": "2026-12-26, from t-houses: u belongs in page.c's two key bars (hkeys, dkeys) and asks in the bar as s, f, a and r do (ask(), v_req, v_go). main.c's act() sends with sh_command's FDS NULL; the attended roll needs the terminal's three descriptors instead, with curses ended (tv_screen_end) before the send and started again after, so that the picker has the terminal. 2026-12-26: built and tested at bfc24ee (worklog sprints/sprint-2/issue-docs/t-handoff.md). The note above from t-houses is superseded: following plan 5, the TUI keeps curses through the roll, touches nothing while the picker has the terminal, and takes the screen back with endwin and the next refresh. make check on the mac (HO1 - HO7, TA11 - TA14) and check-freebsd on shtetl-sys pass; u's questions, a save sent with the terminal and Ctrl-C's end were seen live there. TA15, the picker on a real terminal, and HO4's TUI side are t-box's, with a container of its own."
   },
   "t-facts-recipes": {
     "description": "The facts page 2 shows (plan 3): the repositories, each with its remote and whether it is cloned; every recipe, its kind and where it is found; what is made from each, the houses by their recipe and the foundations by theirs. Verify: make check (family FA).",
@@ -305,6 +305,6 @@
     "provides": "The TUI verified where it runs.",
     "estimated_size": "medium",
     "completed": "not-started",
-    "note": ""
+    "note": "2026-12-26, from t-handoff: TA15 and HO4's TUI side are this issue's. Make a container with a version waiting whose replay stops at a conflict, press u in the TUI under a real terminal, and see the steps in the key bar, the picker alone on the screen, the screen taken back whole after it, the reply in the bar, and the terminal as found when the TUI ends; then Ctrl-C during the picker, which should end the picker, stall the roll, and end the TUI after the reply. Also look at where the picker's after-endwin lines and the cursor land on the normal screen."
   }
 }
