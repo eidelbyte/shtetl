@@ -299,6 +299,10 @@ tv_screen_key(int ms)
 		return (TV_K_ENTER);
 	case '\033':
 		return (TV_K_ESC);
+	case KEY_BACKSPACE:
+	case '\b':
+	case 0x7f:
+		return (TV_K_BACK);
 	}
 	return (k);
 }

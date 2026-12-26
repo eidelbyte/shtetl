@@ -1792,7 +1792,7 @@ a kind's directory (there, not there, unreadable); and shtetl.conf
 | FA33 | a kind's directory that cannot be read | said, its path in zconfig and why; the other recipes written; 1 | tests/check_daemon.c |
 | FA34 | shtetl.conf refused, no house with a queue to say it; no config space | said once, "recipes: why"; no repositories, no recipes, the houses written; 1. With no config space: neither key (FA1) | tests/check_daemon.c |
 
-## Family TV: shtetl-tui's views (sprint 2, t-frame, t-houses)
+## Family TV: the TUI's views (sprint 2, t-frame, t-houses, t-recipes)
 
 Sprint 2's plan 2 and 6: shtetl-tui asks the daemon for its facts
 every two seconds and draws them, a page being a function from the
@@ -1820,6 +1820,18 @@ unit; and the terminal's UTF-8. Page 1's columns are laid out for the
 floor's 80, where the design's were drawn at 100: a name of 12, and a
 schedule shown as written without the word cron.
 
+t-recipes draws page 2, TV38 to TV49, and adds dimensions: a
+repository cloned or not, its recipes counted, its name and remote
+against their room; a recipe's kind and place (zconfig's top or a
+repository), and what is made from it, the foundation or the house of
+its kind and name, in each state page 1 draws, or none (AVAILABLE); the
+same recipe in two places; the lists against the window, both longer,
+and none; the text shtetl show sends, its tabs, a line wider than the
+window, more lines than it holds; and the boxes, the add box's fields
+against their room, the create box's foundations against its own.
+The design's MADE AS column is left out: what is made from a recipe
+has the recipe's name, so the column said the name again.
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | TV1 | the window drawn before the daemon first answers | daemon down, no beam, no counts but 0, the column heads and no row | tests/check_tui.c |
@@ -1831,7 +1843,7 @@ schedule shown as written without the word cron.
 | TV7 | the band, and down and up | on the first row at the start, the row on bright black, a badge its own color; moved by one, stopped at either end | tests/check_tui.c |
 | TV8 | more rows than the window holds | the band past the last row shown scrolls them by one, its row kept in sight, both ways | tests/check_tui.c |
 | TV9 | facts that shrink under the band, scrolled to the end of a longer list | the band on the last row there is, the rows shown from the first where the window has room for them all | tests/check_tui.c |
-| TV10 | 2, 3, 1 | the page's tab bracketed, pages 2 and 3 empty until their issues, the band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
+| TV10 | 2, 3, 1 | the page's tab bracketed, page 1's rows not drawn, page 2 its own (TV39) and page 3 empty until its issue, page 1's band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
 | TV11 | a key with no use | nothing | tests/check_tui.c |
 | TV12 | a document and an error, as FA6 gives | the facts taken, the error's first line in the key bar until the next key | tests/check_tui.c |
 | TV13 | no reply: the daemon down | daemon down, why in the key bar, the last facts kept | tests/check_tui.c |
@@ -1859,8 +1871,20 @@ schedule shown as written without the word cron.
 | TV35 | the town without UTF-8 | # for a full cell of the bar, . for a part of one or none, \| and \` for the tree's lines, * for a mark | tests/check_tui.c |
 | TV36 | ages of 0 and 59 seconds, 59 minutes, an hour, 23 hours, a day, 99 and 100 days, 99 and 100 weeks | 0m, 0m, 59m, 1h, 23h, 1d, 99d, 14w, 99w, 1y, each with ago; - where there is no time (TV5) | tests/check_tui.c |
 | TV37 | page 1 on the box's terminal, in a UTF-8 locale and in the C locale; enter and a lone esc; the marks and the bar with colors and without | the blocks, lines and marks drawn as UTF-8, and as # . \| \` * in the C locale; the pane opened and closed, esc answered within 60 milliseconds; the marks and the bar in their colors, bold where there are none | the box under tmux, by hand in t-houses' worklog; scripted in t-box |
+| TV38 | the facts' repositories and recipes; a document of another version: a list missing, an element that is no object | read, a recipe in zconfig's top with no repository; none for the list missing, blanks for the element | tests/check_tui.c |
+| TV39 | page 2 at 80 by 24: a repository cloned and one not, recipes of each kind at the top and in a repository, what is made from them in each state | REPOSITORY, CLONED, RECIPES, REMOTE; each repository's name cut at 12, yes or no, the count of its recipes, its remote cut at the edge; a blank line; RECIPE, FROM, STATE; each recipe in the facts' order, as shtetl show takes it, top or its repository, and the badges page 1 draws of what is made from it (CURRENT, BUILDING step, FROZEN, UPDATE n, BOOTED), AVAILABLE in slate where nothing is; page 2's key bar | tests/check_tui.c |
+| TV40 | what is made from a recipe: a foundation's recipe named as a container is; a container's named as a system is; the same recipe at the top and in a repository | the foundation or the house of its kind and name: AVAILABLE for the first two; the house's badges on both rows of the third | tests/check_tui.c |
+| TV41 | page 2's band, and down and up; the pages | on the first recipe at the start, on bright black, a badge its own color, the repositories never on it; moved by one, stopped at either end; page 1's band and page 2's each kept across the pages | tests/check_tui.c |
+| TV42 | more recipes than the window holds; then facts that shrink under the band | the band past the last shown scrolls them by one, the heads and the repositories kept, its row in sight both ways; on the last recipe there is, shown from the first | tests/check_tui.c |
+| TV43 | more repositories than the window holds | cut so that the recipes' heads are seen, no recipe drawn and nothing over the key bar; the band's keys harmless | tests/check_tui.c |
+| TV44 | no lists: the daemon down, a refused shtetl.conf (FA34) | the heads alone, why in the key bar; enter and c nothing | tests/check_tui.c |
+| TV45 | page 2 wider than the floor | the remote drawn further, to the edge | tests/check_tui.c |
+| TV46 | shtetl show's text taken (TA16); a text with tabs, a line wider than the window, more lines than it holds; down, up, esc, the pages, q | from row 3 to the key bar, a line to a row from column 2, tabs to the next eighth column, a wide line cut at the edge; down scrolls by one and stops with the last line on the last row, up stops at the first; esc the list back, the band where it was; page 1, and page 2 with the text still shown; q ends the TUI; its key bar | tests/check_tui.c |
+| TV47 | the add box drawn: empty, typed into, a remote longer than its field | a ruled box from column 10, the remote's field then the name's, the one the keys go to on the band; a field longer than its room showing its end; what shtetl repo does; its key bar | tests/check_tui.c |
+| TV48 | the create box drawn: two foundations, none, more than it holds | a ruled box titled with the house, a foundation to a line, the band on the one chosen, inside the box alone; none: the box's two rules; more: scrolled to keep the band in sight; its key bar | tests/check_tui.c |
+| TV49 | page 2 on the box's terminal: backspace as the terminal sends it (the backspace key's code, C-h, DEL); a paste into the add box | each taken as backspace; the paste typed as its characters | the box under tmux, by hand in t-recipes' worklog; scripted in t-box |
 
-## Family TA: shtetl-tui's acts (sprint 2, t-houses, t-handoff)
+## Family TA: the TUI's acts (sprint 2, t-houses, t-handoff, t-recipes)
 
 Sprint 2's plan 4: an act is the request the shtetl command sends,
 with the same words, asked first as a yes-or-no question in the key
@@ -1879,6 +1903,14 @@ checks nothing in advance: an act the daemon refuses, a save of a
 foundation or an activate of a container, is asked, sent and its
 refusal said.
 
+t-recipes adds page 2's acts, TA16 to TA22: show, which changes
+nothing and is sent at once; a repository added, typed into the add
+box; and a house created from a container's or a system's recipe, its
+foundation chosen in the create box. A box is the question: enter
+sends its request, esc lets it go, and it takes every other key. c on
+a foundation's recipe does nothing: a foundation is made by its first
+roll, which the TUI does not send (TA14).
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | TA1 | s on a house, then y | save H? in the bar, y/n after it, nothing to send; on y the request save H, to be sent once, the bar saying shtetl save H until the reply | tests/check_tui.c |
@@ -1896,6 +1928,13 @@ refusal said.
 | TA13 | u on the system the host runs | the warning first: update S through outer space? this session ends; a conflict stalls it | tests/check_tui.c |
 | TA14 | u on a foundation; u in a house's pane | nothing asked, a foundation's roll being another act; asked in the pane as outside it | tests/check_tui.c |
 | TA15 | on the box: u on a house whose replay stops at its conflicts | the steps drawn live; the picker on the terminal alone, nothing drawn or read meanwhile; the screen taken back at the next record and drawn whole; the reply in the bar; at the TUI's end, the terminal as it was found | the box, in t-box, with a container of its own (plan 5) |
+| TA16 | enter on a recipe; the reply, its text, a refusal; enter with no recipe (TV44) | no question: the request show RECIPE to be sent at once, the bar saying it; the text shown (TV46), nothing in the bar; a refusal's first line in the bar, nothing shown | tests/check_tui.c |
+| TA17 | a, the remote typed, backspace, tab, the name typed, enter; the reply | the add box (TV47); the keys to the field on the band; the request repo NAME REMOTE, the box closed, the bar saying shtetl repo NAME REMOTE until the reply, said as TA7 | tests/check_tui.c |
+| TA18 | in the add box: q, a page's digit, y and the band's letters; up and down; a field at its room; esc | typed, nothing else done; nothing; no more taken; the box closed, nothing sent, page 2's bar back | tests/check_tui.c |
+| TA19 | enter in the add box, its fields empty | sent as typed, the daemon's refusal said | tests/check_tui.c |
+| TA20 | c on a container's recipe, down, up, q, enter; c on a system's, esc; c on a foundation's | the create box (TV48); the foundation chosen moved, stopped at either end; q nothing; the request create H --on F, the box closed, the bar saying it; the reply as TA7; the box, closed with nothing sent; nothing | tests/check_tui.c |
+| TA21 | the facts changing under the create box: fewer foundations, none | the band on the last there is, the request keeping its house; the box empty, enter nothing | tests/check_tui.c |
+| TA22 | on the box: show, a repository added and one refused, a house created | the request sent as the shtetl command sends it, its reply taken, the facts asked right after: the text shown; shtetl.conf written and the repository listed not cloned; the refusal in the bar; the create, which builds a house | the box under tmux: show and the repositories by hand in t-recipes' worklog, zconfig snapshotted and rolled back; the create in t-box, with a container of its own |
 
 ## Family HO: an attended roll's steps (sprint 2, t-handoff)
 

@@ -2,7 +2,8 @@
  * The pages drawn into a grid, and the keys answered: the frame of
  * sprints/tui-design.html, its ruled header and its key bar (t-frame),
  * and page 1 whole, its rows, its details and its acts (t-houses), and
- * the update (t-handoff). Nothing here knows a terminal or UCL.
+ * the update (t-handoff); page 2's recipes, its boxes and the text of
+ * one (t-recipes). Nothing here knows a terminal or UCL.
  */
 
 #include <stdio.h>
@@ -20,6 +21,11 @@ static const char hkeys[] =
 static const char dkeys[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
+static const char rkeys[] =
+	" enter show  c create  a add repository  1-3 pages  q quit";
+static const char tkeys[] = " up/dn  esc back  1-3 pages  q quit";
+static const char akeys[] = " enter add  tab next field  esc cancel";
+static const char ckeys[] = " up/dn  enter create  esc cancel";
 
 /*
  * Page 1's columns, laid out for the floor's 80: a name of 12, and
@@ -28,6 +34,9 @@ static const char dkeys[] =
  */
 enum { C_NAME = 2, C_KIND = 15, C_MADE = 26, C_SCHED = 34, C_BEAM = 48,
 	C_STATE = 60, C_STALL = 18 };
+
+/* Page 2's columns: a repository's, then a recipe's. */
+enum { C_CLONED = 15, C_COUNT = 23, C_REMOTE = 32, C_FROM = 40 };
 
 /* The lines of a details pane: at most 9, its versions besides. */
 #define	DLINES	9
@@ -43,6 +52,30 @@ static int
 is(const char *a, const char *b)
 {
 	return (strcmp(a, b) == 0);
+}
+
+/*
+ * *TOP, the first of N lines a window of VIS shows, moved so that the
+ * lines AT to END are seen, the window kept full where the lines allow.
+ */
+static void
+sight(size_t *top, size_t at, size_t end, size_t n, size_t vis)
+{
+	if (*top + vis > n)
+		*top = n > vis ? n - vis : 0;
+	if (end >= *top + vis)
+		*top = end - vis + 1;
+	if (at < *top)
+		*top = at;
+}
+
+/* *SEL kept on one of the N there are: whether there is one. */
+static int
+on(size_t *sel, size_t n)
+{
+	if (*sel >= n)
+		*sel = n > 0 ? n - 1 : 0;
+	return (n > 0);
 }
 
 /*
@@ -431,6 +464,28 @@ details(const struct tv *v, const struct actor *a, struct dlines *l,
 	return (l->d_n + (int)a->a_h->h_nver);
 }
 
+/* A ruled box from row TOP to BOT and column L to R, T in its top rule. */
+static void
+ruled(struct tv_grid *g, int top, int bot, int l, int r, const char *t)
+{
+	char w[600];
+	int i;
+
+	for (i = l + 1; i < r; i++) {
+		(void) tv_put(g, top, i, TV_A_TEXT, "-");
+		(void) tv_put(g, bot, i, TV_A_TEXT, "-");
+	}
+	for (i = top + 1; i < bot; i++) {
+		(void) tv_put(g, i, l, TV_A_TEXT, "|");
+		(void) tv_put(g, i, r, TV_A_TEXT, "|");
+	}
+	(void) snprintf(w, sizeof (w), "+-- %s ", t);
+	field(g, top, l, r, w);
+	(void) tv_put(g, top, r, TV_A_TEXT, "+");
+	(void) tv_put(g, bot, l, TV_A_TEXT, "+");
+	(void) tv_put(g, bot, r, TV_A_TEXT, "+");
+}
+
 /*
  * A's details pane from row TOP to the key bar: a ruled box with A's
  * title, its lines, and a house's versions, * before the active one,
@@ -444,23 +499,13 @@ pane(const struct tv *v, struct tv_grid *g, const struct actor *a, int top)
 	const struct tv_ver *r;
 	struct dlines l;
 	char t[512], w[1024], m[32];
-	int row, i, col, room, k, first;
+	int row, i, room, k, first;
 
 	(void) details(v, a, &l, t, sizeof (t));
 	room = g->g_h - 3 - top - l.d_n;
 	first = (int)v->v_vsel >= room ? (int)v->v_vsel - room + 1 : 0;
-	for (col = 1; col < g->g_w - 1; col++) {
-		(void) tv_put(g, top, col, TV_A_TEXT, "-");
-		(void) tv_put(g, g->g_h - 2, col, TV_A_TEXT, "-");
-	}
-	(void) snprintf(w, sizeof (w), "+-- %s ", t);
-	field(g, top, 0, g->g_w - 1, w);
-	(void) tv_put(g, top, g->g_w - 1, TV_A_TEXT, "+");
-	(void) tv_put(g, g->g_h - 2, 0, TV_A_TEXT, "+");
-	(void) tv_put(g, g->g_h - 2, g->g_w - 1, TV_A_TEXT, "+");
+	ruled(g, top, g->g_h - 2, 0, g->g_w - 1, t);
 	for (row = top + 1, i = 0; row < g->g_h - 2; row++, i++) {
-		(void) tv_put(g, row, 0, TV_A_TEXT, "|");
-		(void) tv_put(g, row, g->g_w - 1, TV_A_TEXT, "|");
 		if (i < l.d_n) {
 			field(g, row, 2, g->g_w - 2, l.d_l[i]);
 			continue;
@@ -485,9 +530,9 @@ pane(const struct tv *v, struct tv_grid *g, const struct actor *a, int top)
  * Page 1: the column heads on row 3, then a row for each actor, a stall
  * on the line below its row, and the band's details pane at the
  * bottom where it is open, the list above it; the band's row kept in
- * sight, and the window kept full where the lines allow.
+ * sight, and the window kept full where the lines allow. Its keys.
  */
-static void
+static const char *
 houses(struct tv *v, struct tv_grid *g)
 {
 	struct dlines l;
@@ -506,12 +551,7 @@ houses(struct tv *v, struct tv_grid *g)
 		ln += stall(&a[i]) != NULL ? 2 : 1;
 	}
 	end = n > 0 && stall(&a[v->v_sel]) != NULL ? at + 1 : at;
-	if (v->v_top + (size_t)vis > ln)
-		v->v_top = ln > (size_t)vis ? ln - (size_t)vis : 0;
-	if (end >= v->v_top + (size_t)vis)
-		v->v_top = end - (size_t)vis + 1;
-	if (at < v->v_top)
-		v->v_top = at;
+	sight(&v->v_top, at, end, ln, (size_t)vis);
 	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "NAME");
 	(void) tv_put(g, 3, C_KIND, TV_A_TEXT, "KIND");
 	(void) tv_put(g, 3, C_MADE, TV_A_TEXT, "MADE");
@@ -532,6 +572,189 @@ houses(struct tv *v, struct tv_grid *g)
 	if (p > 0)
 		pane(v, g, &a[v->v_sel], g->g_h - 1 - p);
 	free(a);
+	return (v->v_detail ? dkeys : hkeys);
+}
+
+/*
+ * At ROW, the badges of the foundation or the house made from R, as
+ * page 1 draws them, or AVAILABLE where none is.
+ */
+static void
+made(struct tv_grid *g, int row, const struct tv_facts *f,
+    const struct tv_recipe *r)
+{
+	size_t i;
+
+	for (i = 0; i < f->t_nfound; i++) {
+		if (is(r->rc_kind, "foundation") &&
+		    is(f->t_found[i].f_name, r->rc_name)) {
+			fbadge(g, row, &f->t_found[i]);
+			return;
+		}
+	}
+	for (i = 0; i < f->t_nhouse; i++) {
+		if (is(f->t_house[i].h_kind, r->rc_kind) &&
+		    is(f->t_house[i].h_name, r->rc_name)) {
+			hbadges(g, row, &f->t_house[i]);
+			return;
+		}
+	}
+	(void) badge(g, row, C_STATE, TV_A_SLATE, "AVAILABLE");
+}
+
+/*
+ * The line of text at P into B, cut to fit, its tabs taken to the next
+ * eighth column: the next line's start.
+ */
+static const char *
+line(const char *p, char *b, size_t len)
+{
+	size_t k = 0;
+
+	for (; *p != '\0' && *p != '\n' && k + 8 < len; p++) {
+		b[k++] = *p != '\t' ? *p : ' ';
+		while (*p == '\t' && k % 8 != 0)
+			b[k++] = ' ';
+	}
+	b[k] = '\0';
+	p += strcspn(p, "\n");
+	return (*p == '\n' ? p + 1 : p);
+}
+
+/*
+ * shtetl show's text, from row 3 to the key bar: a line to a row from
+ * the first shown, cut at the edge, the window kept full where the
+ * lines allow. Its keys.
+ */
+static const char *
+shown(struct tv *v, struct tv_grid *g)
+{
+	const char *p;
+	char b[1024];
+	size_t n, i;
+	int row;
+
+	for (p = v->v_text, n = 0; *p != '\0'; n++)
+		p = line(p, b, sizeof (b));
+	sight(&v->v_ttop, v->v_ttop, v->v_ttop, n, (size_t)(g->g_h - 4));
+	for (p = v->v_text, i = 0; i < v->v_ttop; i++)
+		p = line(p, b, sizeof (b));
+	for (row = 3; row < g->g_h - 1 && *p != '\0'; row++) {
+		p = line(p, b, sizeof (b));
+		(void) tv_put(g, row, C_NAME, TV_A_TEXT, b);
+	}
+	return (tkeys);
+}
+
+/*
+ * The add box: the remote, then the name, as typed, the field the keys
+ * go to on the band, each showing its end where it is longer; and
+ * what shtetl repo does. Its keys.
+ */
+static const char *
+adding(const struct tv *v, struct tv_grid *g)
+{
+	int l = 10, r = g->g_w - 11, fw = r - 21, i;
+	const char *s;
+	char b[300];
+
+	ruled(g, 4, 10, l, r, "add a recipe repository");
+	for (i = 2; i > 0; i--) {
+		s = v->v_req[i];
+		s += strlen(s) > (size_t)fw ? strlen(s) - (size_t)fw : 0;
+		(void) snprintf(b, sizeof (b), "%-*s", fw, s);
+		(void) tv_put(g, 7 - i, l + 2, TV_A_TEXT, i == 2 ? "remote" :
+		    "name");
+		(void) tv_put(g, 7 - i, l + 10, i == v->v_field ? TV_A_BAND :
+		    TV_A_TEXT, b);
+	}
+	(void) tv_put(g, 8, l + 2, TV_A_TEXT,
+	    "shtetl writes it to remotes.recipes in shtetl.conf;");
+	(void) tv_put(g, 9, l + 2, TV_A_TEXT,
+	    "the next foundation build clones it.");
+	return (akeys);
+}
+
+/*
+ * The create box: the foundations to put the house on, the band on the
+ * one chosen, which the list scrolls to keep in sight. Its keys.
+ */
+static const char *
+creating(struct tv *v, struct tv_grid *g)
+{
+	const struct tv_facts *f = &v->v_f;
+	size_t room = (size_t)(g->g_h - 7), top = 0, i, n;
+	int l = 10, r = g->g_w - 11, row;
+	char t[300], b[300];
+
+	n = f->t_nfound < room ? f->t_nfound : room;
+	(void) snprintf(t, sizeof (t), "create %s on", v->v_req[1]);
+	ruled(g, 4, 5 + (int)n, l, r, t);
+	(void) on(&v->v_fsel, f->t_nfound);
+	sight(&top, v->v_fsel, v->v_fsel, f->t_nfound, room);
+	for (i = top, row = 5; i < top + n; i++, row++) {
+		(void) snprintf(b, sizeof (b), " %-*.*s", r - l - 2, r - l - 2,
+		    f->t_found[i].f_name);
+		(void) tv_put(g, row, l + 1, i == v->v_fsel ? TV_A_BAND :
+		    TV_A_TEXT, b);
+	}
+	return (ckeys);
+}
+
+/*
+ * Page 2 (t-recipes): from row 3, the recipe repositories, each its
+ * name, whether it is cloned, the count of its recipes and its remote,
+ * cut at the edge; then every recipe, by the name shtetl show takes,
+ * the repository it is in or top, and the state of what is made from
+ * it. The recipes scroll below their heads, the band's kept in sight.
+ * A box open, or show's text, is drawn instead. Its keys.
+ */
+static const char *
+recipes(struct tv *v, struct tv_grid *g)
+{
+	const struct tv_facts *f = &v->v_f;
+	const struct tv_recipe *r;
+	size_t i, k, n;
+	char w[32];
+	int row;
+
+	if (v->v_text != NULL)
+		return (shown(v, g));
+	if (v->v_box == TV_B_ADD)
+		return (adding(v, g));
+	if (v->v_box == TV_B_CREATE)
+		return (creating(v, g));
+	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "REPOSITORY");
+	(void) tv_put(g, 3, C_CLONED, TV_A_TEXT, "CLONED");
+	(void) tv_put(g, 3, C_COUNT, TV_A_TEXT, "RECIPES");
+	(void) tv_put(g, 3, C_REMOTE, TV_A_TEXT, "REMOTE");
+	for (i = 0, row = 4; i < f->t_nrepo && row < g->g_h - 3; i++, row++) {
+		for (k = 0, n = 0; k < f->t_nrecipe; k++)
+			n += is(f->t_recipe[k].rc_in, f->t_repo[i].rp_name);
+		(void) snprintf(w, sizeof (w), "%zu", n);
+		field(g, row, C_NAME, C_CLONED - 1, f->t_repo[i].rp_name);
+		(void) tv_put(g, row, C_CLONED, TV_A_TEXT,
+		    f->t_repo[i].rp_cloned ? "yes" : "no");
+		(void) tv_put(g, row, C_COUNT, TV_A_TEXT, w);
+		(void) tv_put(g, row, C_REMOTE, TV_A_TEXT,
+		    f->t_repo[i].rp_remote);
+	}
+	(void) tv_put(g, ++row, C_NAME, TV_A_TEXT, "RECIPE");
+	(void) tv_put(g, row, C_FROM, TV_A_TEXT, "FROM");
+	(void) tv_put(g, row++, C_STATE, TV_A_TEXT, "STATE");
+	(void) on(&v->v_rsel, f->t_nrecipe);
+	sight(&v->v_rtop, v->v_rsel, v->v_rsel, f->t_nrecipe,
+	    (size_t)(g->g_h - 1 - row));
+	for (i = v->v_rtop; i < f->t_nrecipe && row < g->g_h - 1; i++, row++) {
+		r = &f->t_recipe[i];
+		field(g, row, C_NAME, C_FROM - 1, r->rc_recipe);
+		field(g, row, C_FROM, C_STATE - 1, r->rc_in[0] != '\0' ?
+		    r->rc_in : "top");
+		made(g, row, f, r);
+		if (i == v->v_rsel)
+			tv_row_at(g, row, TV_A_BAND);
+	}
+	return (rkeys);
 }
 
 /*
@@ -615,13 +838,14 @@ tv_small(int w, int h, char *err, size_t len)
 void
 tv_draw(struct tv *v, struct tv_grid *g)
 {
-	const char *b = v->v_page != TV_P_HOUSES ? keys : v->v_detail ?
-	    dkeys : hkeys;
+	const char *b = keys;
 	char q[sizeof (v->v_ask) + 8];
 
 	header(v, g);
 	if (v->v_page == TV_P_HOUSES)
-		houses(v, g);
+		b = houses(v, g);
+	else if (v->v_page == TV_P_RECIPES)
+		b = recipes(v, g);
 	(void) snprintf(q, sizeof (q), "%.*s  y/n", g->g_w - 6, v->v_ask);
 	if (v->v_ask[0] != '\0')
 		b = q;
@@ -633,6 +857,17 @@ tv_draw(struct tv *v, struct tv_grid *g)
 	tv_row_at(g, g->g_h - 1, TV_A_BAR);
 }
 
+/* The request of the N words W kept, to be asked or sent. */
+static void
+words(struct tv *v, int n, const char *const *w)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+		(void) snprintf(v->v_req[i], sizeof (v->v_req[i]), "%s", w[i]);
+	v->v_nreq = n;
+}
+
 /*
  * The request VERB NAME, and ARG where it is not NULL, kept, and asked
  * in the key bar: the question Q, which names NAME and then ARG.
@@ -641,53 +876,48 @@ static void
 ask(struct tv *v, const char *q, const char *verb, const char *name,
     const char *arg)
 {
-	(void) snprintf(v->v_req[0], sizeof (v->v_req[0]), "%s", verb);
-	(void) snprintf(v->v_req[1], sizeof (v->v_req[1]), "%s", name);
-	(void) snprintf(v->v_req[2], sizeof (v->v_req[2]), "%s",
-	    arg != NULL ? arg : "");
-	v->v_nreq = arg != NULL ? 3 : 2;
+	const char *w[] = { verb, name, arg };
+
+	words(v, arg != NULL ? 3 : 2, w);
 	(void) snprintf(v->v_ask, sizeof (v->v_ask), q, name, arg);
 }
 
 /*
- * A question in the key bar takes the next key as its answer, and
- * nothing else does: y sends the request, any other key lets it go.
- * Else the band, and in the details the version chosen, move here,
- * and the draw keeps each on one there is. The acts are asked of
+ * V's request to be sent, its box closed, and the bar saying it until
+ * the reply.
+ */
+static void
+send(struct tv *v)
+{
+	size_t k;
+	int i;
+
+	v->v_box = TV_B_NONE;
+	v->v_go = 1;
+	k = (size_t)snprintf(v->v_said, sizeof (v->v_said), "shtetl");
+	for (i = 0; i < v->v_nreq && k < sizeof (v->v_said); i++)
+		k += (size_t)snprintf(v->v_said + k, sizeof (v->v_said) - k,
+		    " %s", v->v_req[i]);
+}
+
+/*
+ * Page 1's keys: the band, and in the details the version chosen, move
+ * here, and the draw keeps each on one there is. The acts are asked of
  * whatever is on the band, the daemon refusing what it refuses; the
  * update, a house's roll, of a house, a foundation's roll another act.
  * A roll of the system the host runs goes through outer space, which
  * ends the session, and nobody is there to answer a conflict.
  */
-int
-tv_key(struct tv *v, int key)
+static void
+hkey(struct tv *v, int key)
 {
 	const struct tv_house *h;
 	struct actor *a;
 	const char *name;
-	size_t n;
 
-	v->v_bar[0] = '\0';
-	v->v_said[0] = '\0';
-	if (v->v_ask[0] != '\0') {
-		v->v_ask[0] = '\0';
-		if (key != 'y') {
-			v->v_nreq = 0;
-			return (0);
-		}
-		v->v_go = 1;
-		(void) snprintf(v->v_said, sizeof (v->v_said),
-		    "shtetl %s %s%s%s", v->v_req[0], v->v_req[1],
-		    v->v_nreq > 2 ? " " : "", v->v_req[2]);
-		return (0);
-	}
-	if (key >= '1' && key <= '3')
-		v->v_page = (enum tv_page)(key - '1');
-	if (key == 'q' || v->v_page != TV_P_HOUSES)
-		return (key == 'q');
-	if ((n = actors(v, &a)) == 0) {
+	if (actors(v, &a) == 0) {
 		free(a);
-		return (0);
+		return;
 	}
 	h = a[v->v_sel].a_h;
 	name = h != NULL ? h->h_name : a[v->v_sel].a_f->f_name;
@@ -725,6 +955,138 @@ tv_key(struct tv *v, int key)
 		    "and it is frozen", "restore", name,
 		    h->h_ver[v->v_vsel].vr_name);
 	free(a);
+}
+
+/*
+ * Page 2's keys: in show's text, up and down scroll it and esc closes
+ * it. Else the band moves, and the draw keeps it on a recipe there is;
+ * enter sends show for the band's recipe, at once, since it changes
+ * nothing; c opens the box to create the house of a container's or a
+ * system's recipe, a foundation being made by its own first roll; a
+ * opens the box to add a repository.
+ */
+static void
+rkey(struct tv *v, int key)
+{
+	const struct tv_recipe *r = NULL;
+
+	if (v->v_text != NULL) {
+		if (key == TV_K_UP)
+			v->v_ttop -= v->v_ttop > 0;
+		else if (key == TV_K_DOWN)
+			v->v_ttop++;
+		else if (key == TV_K_ESC) {
+			free(v->v_text);
+			v->v_text = NULL;
+		}
+		return;
+	}
+	if (on(&v->v_rsel, v->v_f.t_nrecipe))
+		r = &v->v_f.t_recipe[v->v_rsel];
+	if (key == TV_K_UP)
+		v->v_rsel -= v->v_rsel > 0;
+	else if (key == TV_K_DOWN)
+		v->v_rsel++;
+	else if (key == TV_K_ENTER && r != NULL) {
+		const char *w[] = { "show", r->rc_recipe };
+
+		words(v, 2, w);
+		send(v);
+	} else if (key == 'c' && r != NULL && !is(r->rc_kind, "foundation")) {
+		const char *w[] = { "create", r->rc_name, "--on", "" };
+
+		words(v, 4, w);
+		v->v_box = TV_B_CREATE;
+		v->v_fsel = 0;
+	} else if (key == 'a') {
+		const char *w[] = { "repo", "", "" };
+
+		words(v, 3, w);
+		v->v_box = TV_B_ADD;
+		v->v_field = 2;
+	}
+}
+
+/*
+ * The create box's keys: up and down choose the foundation, and the
+ * draw keeps it on one there is; enter sends create H --on F, where
+ * there is one.
+ */
+static void
+pick(struct tv *v, int key)
+{
+	if (key == TV_K_UP)
+		v->v_fsel -= v->v_fsel > 0;
+	else if (key == TV_K_DOWN)
+		v->v_fsel++;
+	else if (key == TV_K_ENTER && on(&v->v_fsel, v->v_f.t_nfound)) {
+		(void) snprintf(v->v_req[3], sizeof (v->v_req[3]), "%s",
+		    v->v_f.t_found[v->v_fsel].f_name);
+		send(v);
+	}
+}
+
+/*
+ * The add box's keys: a key typed, printable ASCII, goes to the end of
+ * the field, backspace takes the last from it, tab moves to the other
+ * field, and enter sends repo NAME REMOTE as typed, the daemon refusing
+ * what it refuses.
+ */
+static void
+typed(struct tv *v, int key)
+{
+	char *s = v->v_req[v->v_field];
+	size_t n = strlen(s);
+
+	if (key == TV_K_ENTER)
+		send(v);
+	else if (key == '\t')
+		v->v_field = 3 - v->v_field;
+	else if (key == TV_K_BACK && n > 0)
+		s[n - 1] = '\0';
+	else if (key >= ' ' && key <= '~' && n + 1 < sizeof (v->v_req[0])) {
+		s[n] = (char)key;
+		s[n + 1] = '\0';
+	}
+}
+
+/*
+ * A question in the key bar takes the next key as its answer, and
+ * nothing else does: y sends the request, any other key lets it go.
+ * A box takes every key, q too, esc closing it with nothing sent.
+ */
+int
+tv_key(struct tv *v, int key)
+{
+	enum tv_box b = v->v_box;
+
+	v->v_bar[0] = '\0';
+	v->v_said[0] = '\0';
+	if (v->v_ask[0] != '\0') {
+		v->v_ask[0] = '\0';
+		if (key == 'y')
+			send(v);
+		else
+			v->v_nreq = 0;
+		return (0);
+	}
+	if (b != TV_B_NONE && key == TV_K_ESC) {
+		v->v_box = TV_B_NONE;
+		v->v_nreq = 0;
+	} else if (b == TV_B_CREATE)
+		pick(v, key);
+	else if (b == TV_B_ADD)
+		typed(v, key);
+	if (b != TV_B_NONE)
+		return (0);
+	if (key >= '1' && key <= '3')
+		v->v_page = (enum tv_page)(key - '1');
+	if (key == 'q')
+		return (1);
+	if (v->v_page == TV_P_HOUSES)
+		hkey(v, key);
+	else if (v->v_page == TV_P_RECIPES)
+		rkey(v, key);
 	return (0);
 }
 
@@ -740,7 +1102,11 @@ tv_done(struct tv *v, int rc, const char *out, const char *err)
 {
 	const char *s = rc == 0 ? out : err;
 
-	if (s[0] != '\0')
+	if (rc == 0 && is(v->v_req[0], "show")) {
+		v->v_text = sh_strdup(out);
+		v->v_ttop = 0;
+		v->v_said[0] = '\0';
+	} else if (s[0] != '\0')
 		(void) snprintf(v->v_said, sizeof (v->v_said), "%.*s",
 		    (int)strcspn(s, "\n"), s);
 	else

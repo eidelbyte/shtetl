@@ -4,7 +4,7 @@
  * taken, each page drawn at the floor's size and wider, the keys
  * answered, and the acts asked and their replies said. The terminal
  * itself, and the requests sent, are the box's (TV19 to TV25, TV37,
- * TA9).
+ * TV49, TA9, TA22).
  */
 
 #include <stdio.h>
@@ -119,6 +119,51 @@ static const char town[] =
 	"    made = 1799740800; },\n"
 	"]\n";
 
+/*
+ * Page 2's facts: foundations and houses, two repositories, one not
+ * cloned, and recipes of each kind, at the top and in web, as the
+ * facts list them: a recipe in two places, a foundation's recipe named
+ * as a container is, a container's named as a system is.
+ */
+static const char shelf[] =
+	"foundations [\n"
+	"  { name = box; state = idle; version = v2; },\n"
+	"  { name = lean; state = rolling; version = v1; step = build; },\n"
+	"]\n"
+	"houses [\n"
+	"  { name = apache; kind = container; state = active;\n"
+	"    version = v1-apache; queued = [ v2 ]; },\n"
+	"  { name = db; kind = container; state = stalled; version = v1-db;\n"
+	"    stall = frozen; frozen = true; },\n"
+	"  { name = s2sys; kind = system; state = active; version = v2-s2sys;\n"
+	"    booted = v2-s2sys; },\n"
+	"  { name = edge; kind = container; state = active;\n"
+	"    version = v1-edge; },\n"
+	"]\n"
+	"repositories [\n"
+	"  { name = web; remote = \"github.com/example/shtetl-web\";\n"
+	"    cloned = true; },\n"
+	"  { name = kiosk-of-the-east;\n"
+	"    remote = \"https://git.example.org/a-remote-longer-than-its-"
+	"column.git\"; },\n"
+	"]\n"
+	"recipes [\n"
+	"  { name = box; kind = foundation; recipe = foundations/box; },\n"
+	"  { name = edge; kind = foundation; recipe = foundations/edge; },\n"
+	"  { name = lean; kind = foundation; recipe = foundations/lean;\n"
+	"    in = web; },\n"
+	"  { name = db; kind = container; recipe = containers/db; },\n"
+	"  { name = apache; kind = container; recipe = containers/apache;\n"
+	"    in = web; },\n"
+	"  { name = db; kind = container; recipe = containers/db;\n"
+	"    in = web; },\n"
+	"  { name = redis; kind = container; recipe = containers/redis;\n"
+	"    in = web; },\n"
+	"  { name = s2sys; kind = container; recipe = containers/s2sys;\n"
+	"    in = web; },\n"
+	"  { name = s2sys; kind = system; recipe = systems/s2sys; },\n"
+	"]\n";
+
 static const char bar[] = " 1-3 pages  q quit";
 static const char hbar[] =
 	" u update  s save  f freeze  a activate  enter details  1-3 pages"
@@ -126,6 +171,14 @@ static const char hbar[] =
 static const char dbar[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
+static const char rbar[] =
+	" enter show  c create  a add repository  1-3 pages  q quit";
+static const char tbar[] = " up/dn  esc back  1-3 pages  q quit";
+static const char abar[] = " enter add  tab next field  esc cancel";
+static const char cbar[] = " up/dn  enter create  esc cancel";
+static const char rhead[] = "  REPOSITORY   CLONED  RECIPES  REMOTE";
+static const char chead[] =
+	"  RECIPE                                FROM                STATE";
 
 static struct tv v;
 static struct tv_grid g;
@@ -196,6 +249,7 @@ static void
 fresh(const char *doc)
 {
 	tv_facts_free(&v.v_f);
+	free(v.v_text);
 	(void) memset(&v, 0, sizeof (v));
 	v.v_host = "kidon";
 	v.v_now = NOW;
@@ -720,6 +774,503 @@ test_acts(void)
 	(void) tv_key(&v, TV_K_ESC);
 }
 
+/* Each character of S pressed, as a paste types it. */
+static void
+typed(const char *s)
+{
+	for (; *s != '\0'; s++)
+		CHECK(tv_key(&v, (unsigned char)*s) == 0);
+}
+
+/*
+ * N things named PFX00 on, as the facts list them under KEY, each with
+ * the fields MORE, into B, of LEN: page 2's lists longer than the
+ * window.
+ */
+static void
+many(char *b, size_t len, const char *key, const char *pfx,
+    const char *more, int n)
+{
+	size_t k;
+	int i;
+
+	k = (size_t)snprintf(b, len, "%s [\n", key);
+	for (i = 0; i < n; i++)
+		k += (size_t)snprintf(b + k, len - k,
+		    "{ name = %s%02d; %s },\n", pfx, i, more);
+	(void) snprintf(b + k, len - k, "]\n");
+}
+
+/*
+ * Page 2 (t-recipes): the repositories and the recipes, each recipe's
+ * state; the band; lists longer than the window; none; the text show
+ * sends; the boxes.
+ */
+static void
+test_recipes(void)
+{
+	char doc[8192], more[4096];
+	int i;
+
+	/*
+	 * TV38: the repositories and the recipes read; a daemon of another
+	 * version: none where a list is missing, blanks for an element
+	 * that is no object
+	 */
+	fresh(shelf);
+	CHECK(v.v_f.t_nrepo == 2 && is(v.v_f.t_repo[0].rp_name, "web") &&
+	    v.v_f.t_repo[0].rp_cloned && !v.v_f.t_repo[1].rp_cloned &&
+	    v.v_f.t_nrecipe == 9 &&
+	    is(v.v_f.t_recipe[2].rc_recipe, "foundations/lean") &&
+	    is(v.v_f.t_recipe[2].rc_in, "web") &&
+	    is(v.v_f.t_recipe[3].rc_in, "") &&
+	    is(v.v_f.t_recipe[8].rc_kind, "system"));
+	facts("repositories [ 7 ]\nrecipes = 1;\n");
+	CHECK(v.v_f.t_nrepo == 1 && is(v.v_f.t_repo[0].rp_name, "") &&
+	    is(v.v_f.t_repo[0].rp_remote, "") && v.v_f.t_nrecipe == 0);
+	facts("houses [ ]\n");
+	CHECK(v.v_f.t_nrepo == 0 && v.v_f.t_nrecipe == 0);
+
+	/*
+	 * TV39: page 2 at the floor: each repository, its name cut at 12,
+	 * cloned or not, its recipes counted, its remote cut at the edge;
+	 * a blank line; each recipe as the facts list it, by the name
+	 * shtetl show takes, top or its repository, and the badges of
+	 * what is made from it, page 1's, AVAILABLE in slate where
+	 * nothing is; page 2's key bar. TV40: what is made from a recipe
+	 * is the foundation or the house of its kind and its name: a
+	 * foundation's recipe named as a container is, and a container's
+	 * named as a system is, AVAILABLE; a recipe in two places, both
+	 * with its house's badges
+	 */
+	fresh(shelf);
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(is(row(0), "+-- shtetl ------------------------------ "
+	    " 1 houses [2 recipes]  3 resources --+"));
+	CHECK(is(row(3), rhead));
+	CHECK(is(row(4), "  web          yes     5        "
+	    "github.com/example/shtetl-web"));
+	CHECK(is(row(5), "  kiosk-of-the no      0        "
+	    "https://git.example.org/a-remote-longer-than-its"));
+	CHECK(is(row(6), "") && is(row(7), chead));
+	CHECK(is(row(8), "  foundations/box                       top"
+	    "                  CURRENT"));
+	CHECK(is(row(9), "  foundations/edge                      top"
+	    "                  AVAILABLE"));
+	CHECK(is(row(10), "  foundations/lean                      web"
+	    "                  BUILDING build"));
+	CHECK(is(row(11), "  containers/db                         top"
+	    "                  FROZEN"));
+	CHECK(is(row(12), "  containers/apache                     web"
+	    "                  UPDATE 1"));
+	CHECK(is(row(13), "  containers/db                         web"
+	    "                  FROZEN"));
+	CHECK(is(row(14), "  containers/redis                      web"
+	    "                  AVAILABLE"));
+	CHECK(is(row(15), "  containers/s2sys                      web"
+	    "                  AVAILABLE"));
+	CHECK(is(row(16), "  systems/s2sys                         top"
+	    "                  BOOTED"));
+	CHECK(is(row(17), "") && is(row(23), rbar));
+	CHECK(at(8, 61) == TV_A_GREEN && at(9, 61) == TV_A_SLATE &&
+	    at(9, 70) == TV_A_SLATE && at(9, 71) != TV_A_SLATE &&
+	    at(10, 61) == TV_A_CYAN && at(11, 61) == TV_A_WHITE &&
+	    at(12, 61) == TV_A_BLUE && at(13, 61) == TV_A_WHITE &&
+	    at(14, 61) == TV_A_SLATE && at(15, 61) == TV_A_SLATE &&
+	    at(16, 61) == TV_A_MAGENTA);
+
+	/* TV40: a container's recipe named as a foundation is: AVAILABLE */
+	facts("foundations [ { name = box; state = idle; } ]\n"
+	    "recipes [ { name = box; kind = container; "
+	    "recipe = containers/box; } ]\n");
+	draw(80, 24);
+	CHECK(is(row(6), "  containers/box                        top"
+	    "                  AVAILABLE"));
+	facts(shelf);
+
+	/* TV45: wider, the remote drawn further, to its end */
+	draw(100, 24);
+	CHECK(is(row(5), "  kiosk-of-the no      0        "
+	    "https://git.example.org/a-remote-longer-than-its-column.git"));
+
+	/*
+	 * TV41: the band on the first recipe at the start, the row on
+	 * bright black, its badge its own color; down and up move it and
+	 * stop at either end; page 1's band and page 2's each kept across
+	 * the pages
+	 */
+	draw(80, 24);
+	CHECK(at(8, 0) == TV_A_BAND && at(8, 79) == TV_A_BAND &&
+	    at(8, 61) == TV_A_GREEN && at(4, 0) == TV_A_TEXT &&
+	    at(9, 0) == TV_A_TEXT);
+	CHECK(tv_key(&v, TV_K_UP) == 0 && v.v_rsel == 0);
+	for (i = 0; i < 12; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_rsel == 8 && at(16, 0) == TV_A_BAND &&
+	    at(16, 61) == TV_A_MAGENTA && at(15, 0) == TV_A_TEXT);
+	(void) tv_key(&v, TV_K_UP);
+	(void) tv_key(&v, '1');
+	(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_sel == 1 && v.v_rsel == 7 && is(row(23), hbar));
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(at(15, 0) == TV_A_BAND && v.v_sel == 1);
+
+	/*
+	 * TV42: more recipes than the window holds, 25 for 17: the band
+	 * moved past the last shown scrolls them, the heads kept, the
+	 * band's row in sight both ways; then facts that shrink under the
+	 * band: on the last there is, the recipes shown from the first
+	 */
+	many(doc, sizeof (doc), "recipes", "c",
+	    "kind = container; recipe = containers/x;", 25);
+	fresh(doc);
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(is(row(3), rhead) && is(row(4), "") && is(row(5), chead) &&
+	    at(6, 0) == TV_A_BAND && is(row(23), rbar));
+	for (i = 0; i < 20; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_rsel == 20 && v.v_rtop == 4 && is(row(5), chead) &&
+	    at(22, 0) == TV_A_BAND && is(row(23), rbar));
+	for (i = 0; i < 19; i++)
+		(void) tv_key(&v, TV_K_UP);
+	draw(80, 24);
+	CHECK(v.v_rsel == 1 && v.v_rtop == 1 && at(6, 0) == TV_A_BAND);
+	(void) tv_key(&v, TV_K_UP);
+	draw(80, 24);
+	CHECK(v.v_rtop == 0 && at(6, 0) == TV_A_BAND);
+	for (i = 0; i < 20; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	facts(shelf);
+	draw(80, 24);
+	CHECK(v.v_rsel == 8 && v.v_rtop == 0 && at(16, 0) == TV_A_BAND &&
+	    starts(row(8), "  foundations/box "));
+
+	/*
+	 * TV43: more repositories than the window holds, 20: cut so that
+	 * the recipes' heads are seen, no recipe and nothing over the key
+	 * bar; the band's keys nothing to fear
+	 */
+	many(doc, sizeof (doc), "repositories", "r", "remote = x;", 20);
+	many(more, sizeof (more), "recipes", "c",
+	    "kind = container; recipe = containers/x;", 3);
+	(void) snprintf(doc + strlen(doc), sizeof (doc) - strlen(doc), "%s",
+	    more);
+	fresh(doc);
+	(void) tv_key(&v, '2');
+	(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(starts(row(4), "  r00 ") && starts(row(20), "  r16 ") &&
+	    is(row(21), "") && is(row(22), chead) && is(row(23), rbar));
+
+	/*
+	 * TV44: no lists, as where the daemon is down or shtetl.conf is
+	 * refused: the heads alone, why in the bar (TV12); enter and c
+	 * nothing
+	 */
+	fresh(site);
+	tv_reply(&v, site, "shtetl: recipes: shtetl.conf: x: invalid key\n");
+	(void) tv_key(&v, '2');
+	tv_reply(&v, site, "shtetl: recipes: shtetl.conf: x: invalid key\n");
+	draw(80, 24);
+	CHECK(is(row(3), rhead) && is(row(4), "") && is(row(5), chead) &&
+	    is(row(6), "") &&
+	    is(row(23), "shtetl: recipes: shtetl.conf: x: invalid key"));
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && !v.v_go && v.v_nreq == 0);
+	CHECK(tv_key(&v, 'c') == 0 && v.v_box == TV_B_NONE);
+}
+
+/*
+ * Page 2's acts (t-recipes): show's text, the add box and the create
+ * box, each the request the shtetl command sends.
+ */
+static void
+test_shelf(void)
+{
+	static const char shown[] =
+	    "# containers/apache.conf: a container's recipe, its layers "
+	    "merged\n"
+	    "# layers, nearest last: shtetl.conf, web/containers/apache.conf"
+	    "\n"
+	    "commands {\n"
+	    "    up = <<EOD\n"
+	    "\techo\ta\n"
+	    "EOD;\n"
+	    "}\n";
+	char doc[8192], text[4096], *t;
+	size_t k;
+	int i;
+
+	/*
+	 * TA16: enter on a recipe: no question, the request show RECIPE
+	 * to be sent at once, the bar saying it; TV46: its text, from row
+	 * 3 to the key bar, a line to a row, its tabs to the next eighth
+	 * column; esc: the list back, the band where it was
+	 */
+	fresh(shelf);
+	(void) tv_key(&v, '2');
+	for (i = 0; i < 4; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_ask[0] == '\0' && v.v_go &&
+	    v.v_nreq == 2 && is(v.v_req[0], "show") &&
+	    is(v.v_req[1], "containers/apache"));
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl show containers/apache") &&
+	    is(row(12), "  containers/apache                     web"
+	    "                  UPDATE 1"));
+	tv_done(&v, 0, shown, "");
+	CHECK(!v.v_go && v.v_nreq == 0 && v.v_text != NULL);
+	draw(80, 24);
+	CHECK(is(row(3), "  # containers/apache.conf: a container's recipe, "
+	    "its layers merged"));
+	CHECK(is(row(4), "  # layers, nearest last: shtetl.conf, "
+	    "web/containers/apache.conf"));
+	CHECK(is(row(5), "  commands {") && is(row(6), "      up = <<EOD") &&
+	    is(row(7), "          echo    a") && is(row(8), "  EOD;") &&
+	    is(row(9), "  }") && is(row(10), "") && is(row(23), tbar));
+	CHECK(tv_key(&v, TV_K_ESC) == 0 && v.v_text == NULL);
+	draw(80, 24);
+	CHECK(is(row(7), chead) && at(12, 0) == TV_A_BAND &&
+	    is(row(23), rbar));
+
+	/*
+	 * TV46: a text longer than the window, a line wider: cut at the
+	 * edge; down scrolls it a line at a time and stops with the last
+	 * line on the last row, up stops at the first; the pages while it
+	 * is shown: page 1, and page 2 with the text still on it; q ends
+	 * the TUI
+	 */
+	k = (size_t)snprintf(text, sizeof (text), "%0100d\n", 0);
+	for (i = 0; i < 30; i++)
+		k += (size_t)snprintf(text + k, sizeof (text) - k, "l%02d\n",
+		    i);
+	(void) tv_key(&v, TV_K_ENTER);
+	tv_done(&v, 0, text, "");
+	draw(80, 24);
+	CHECK(strlen(row(3)) == 80 && is(row(4), "  l00") &&
+	    is(row(22), "  l18"));
+	for (i = 0; i < 30; i++) {
+		(void) tv_key(&v, TV_K_DOWN);
+		draw(80, 24);
+	}
+	CHECK(v.v_ttop == 11 && is(row(3), "  l10") && is(row(22), "  l29"));
+	for (i = 0; i < 30; i++)
+		(void) tv_key(&v, TV_K_UP);
+	draw(80, 24);
+	CHECK(v.v_ttop == 0 && strlen(row(3)) == 80);
+	(void) tv_key(&v, '1');
+	draw(80, 24);
+	CHECK(is(row(23), hbar));
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(is(row(4), "  l00") && is(row(23), tbar));
+	CHECK(tv_key(&v, 'q') == 1);
+	(void) tv_key(&v, TV_K_ESC);
+
+	/*
+	 * TA16: show refused: the refusal's first line in the bar, no text
+	 * shown
+	 */
+	(void) tv_key(&v, TV_K_ENTER);
+	tv_done(&v, 1, "", "shtetl: containers/apache: x: invalid key\nmore\n");
+	draw(80, 24);
+	CHECK(v.v_text == NULL && is(row(7), chead) &&
+	    is(row(23), "shtetl: containers/apache: x: invalid key"));
+
+	/*
+	 * TA17, TV47: a: the add box, the remote's field first, on the
+	 * band, the box's keys in the bar; what is typed goes to the end
+	 * of the field, tab moves to the other, backspace takes the last;
+	 * enter: the request repo NAME REMOTE, the box closed, the bar
+	 * saying it until the reply, which is said as TA7's
+	 */
+	CHECK(tv_key(&v, 'a') == 0 && v.v_box == TV_B_ADD && !v.v_go);
+	draw(80, 24);
+	CHECK(is(row(3), "") && is(row(4), "          +-- add a recipe "
+	    "repository -------------------------------+"));
+	CHECK(is(row(5), "          | remote                           "
+	    "                        |"));
+	CHECK(at(5, 20) == TV_A_BAND && at(5, 67) == TV_A_BAND &&
+	    at(5, 68) == TV_A_TEXT && at(6, 20) == TV_A_TEXT);
+	CHECK(is(row(7), "          |                                  "
+	    "                        |"));
+	CHECK(is(row(8), "          | shtetl writes it to remotes.recipes in "
+	    "shtetl.conf;      |"));
+	CHECK(is(row(9), "          | the next foundation build clones it.   "
+	    "                  |"));
+	CHECK(is(row(10), "          +---------------------------------------"
+	    "-------------------+"));
+	CHECK(is(row(11), "") && is(row(23), abar));
+	typed("github.com/example/shtetl-mailx");
+	(void) tv_key(&v, TV_K_BACK);
+	typed("\tmail");
+	draw(80, 24);
+	CHECK(is(row(5), "          | remote  github.com/example/shtetl-mail   "
+	    "                |"));
+	CHECK(is(row(6), "          | name    mail                             "
+	    "                |"));
+	CHECK(at(5, 20) == TV_A_TEXT && at(6, 20) == TV_A_BAND);
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_go && v.v_nreq == 3 &&
+	    v.v_box == TV_B_NONE && is(v.v_req[0], "repo") &&
+	    is(v.v_req[1], "mail") &&
+	    is(v.v_req[2], "github.com/example/shtetl-mail"));
+	draw(80, 24);
+	CHECK(is(row(7), chead) &&
+	    is(row(23), "shtetl repo mail github.com/example/shtetl-mail"));
+	tv_done(&v, 0, "", "");
+	draw(80, 24);
+	CHECK(is(row(23), "repo mail: done"));
+
+	/*
+	 * TA18: the add box takes every key: q, the pages' digits, y and
+	 * the band's letters typed; keys with no text nothing; a field at
+	 * its room takes no more; a field longer than its room shows its
+	 * end; esc closes it, nothing sent, the page's bar back
+	 */
+	(void) tv_key(&v, 'a');
+	CHECK(tv_key(&v, 'q') == 0 && tv_key(&v, '2') == 0 &&
+	    tv_key(&v, TV_K_UP) == 0 && tv_key(&v, TV_K_DOWN) == 0);
+	typed("ycas");
+	(void) tv_key(&v, '\t');
+	(void) tv_key(&v, TV_K_BACK);
+	CHECK(is(v.v_req[2], "q2ycas") && is(v.v_req[1], "") &&
+	    v.v_box == TV_B_ADD && v.v_page == TV_P_RECIPES && !v.v_go);
+	(void) tv_key(&v, '\t');
+	typed("https://git.example.org/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+	draw(80, 24);
+	CHECK(is(row(5), "          | remote  example.org/xxxxxxxxxxxxxxxxxxxx"
+	    "xxxxxxxxxxxxxxxx |"));
+	for (i = 0; i < 300; i++)
+		(void) tv_key(&v, 'x');
+	CHECK(strlen(v.v_req[2]) == 255);
+	CHECK(tv_key(&v, TV_K_ESC) == 0 && v.v_box == TV_B_NONE &&
+	    v.v_nreq == 0 && !v.v_go);
+	draw(80, 24);
+	CHECK(is(row(7), chead) && is(row(23), rbar));
+
+	/*
+	 * TA19: enter with the fields empty: sent as typed, the daemon
+	 * refusing what it refuses, its refusal said
+	 */
+	(void) tv_key(&v, 'a');
+	(void) tv_key(&v, TV_K_ENTER);
+	CHECK(v.v_go && v.v_nreq == 3 && is(v.v_req[1], "") &&
+	    is(v.v_req[2], ""));
+	tv_done(&v, 1, "", "shtetl: shtetl.conf: remotes.recipes.\"\": "
+	    "invalid name: empty\n");
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl: shtetl.conf: remotes.recipes.\"\": "
+	    "invalid name: empty"));
+
+	/*
+	 * TA20, TV48: c on a container's recipe: the create box, the
+	 * foundations in it, the band on the first; down and up move it
+	 * and stop at either end; q nothing; enter: the request create H
+	 * --on F, the box closed, the bar saying it
+	 */
+	for (i = 0; i < 2; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	CHECK(v.v_rsel == 6 && tv_key(&v, 'c') == 0 &&
+	    v.v_box == TV_B_CREATE && !v.v_go);
+	draw(80, 24);
+	CHECK(is(row(4), "          +-- create redis on -----------------------"
+	    "----------------+"));
+	CHECK(is(row(5), "          | box                                    "
+	    "                  |"));
+	CHECK(is(row(6), "          | lean                                   "
+	    "                  |"));
+	CHECK(is(row(7), "          +---------------------------------------"
+	    "-------------------+"));
+	CHECK(at(5, 11) == TV_A_BAND && at(5, 68) == TV_A_BAND &&
+	    at(5, 69) == TV_A_TEXT && at(6, 11) == TV_A_TEXT &&
+	    is(row(23), cbar));
+	CHECK(tv_key(&v, TV_K_UP) == 0 && v.v_fsel == 0);
+	for (i = 0; i < 3; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_fsel == 1 && at(6, 11) == TV_A_BAND &&
+	    tv_key(&v, 'q') == 0 && v.v_box == TV_B_CREATE);
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_go && v.v_nreq == 4 &&
+	    v.v_box == TV_B_NONE && is(v.v_req[0], "create") &&
+	    is(v.v_req[1], "redis") && is(v.v_req[2], "--on") &&
+	    is(v.v_req[3], "lean"));
+	draw(80, 24);
+	CHECK(is(row(23), "shtetl create redis --on lean"));
+	tv_done(&v, 0, "", "");
+	draw(80, 24);
+	CHECK(is(row(23), "create redis: done"));
+
+	/*
+	 * TA20: c on a system's recipe: the box, esc closing it with
+	 * nothing sent; on a foundation's: nothing, a foundation being
+	 * made by its first roll
+	 */
+	for (i = 0; i < 2; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	(void) tv_key(&v, 'c');
+	draw(80, 24);
+	CHECK(v.v_box == TV_B_CREATE && is(v.v_req[1], "s2sys") &&
+	    v.v_fsel == 0 && at(5, 11) == TV_A_BAND);
+	CHECK(tv_key(&v, TV_K_ESC) == 0 && v.v_box == TV_B_NONE &&
+	    v.v_nreq == 0 && !v.v_go);
+	v.v_rsel = 0;
+	CHECK(tv_key(&v, 'c') == 0 && v.v_box == TV_B_NONE &&
+	    v.v_nreq == 0);
+
+	/*
+	 * TA21: the facts changing under the create box: the band on the
+	 * last foundation there is, the request keeping its house; none
+	 * left: the box empty, enter nothing, esc closing it
+	 */
+	v.v_rsel = 6;
+	(void) tv_key(&v, 'c');
+	(void) tv_key(&v, TV_K_DOWN);
+	facts("foundations [ { name = box; state = idle; } ]\n"
+	    "recipes [ { name = x; kind = container; recipe = "
+	    "containers/x; } ]\n");
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_go &&
+	    is(v.v_req[1], "redis") && is(v.v_req[3], "box"));
+	tv_done(&v, 0, "", "");
+	(void) tv_key(&v, 'c');
+	facts("recipes [ { name = x; kind = container; recipe = "
+	    "containers/x; } ]\n");
+	draw(80, 24);
+	CHECK(is(row(4), "          +-- create x on ---------------------------"
+	    "----------------+"));
+	CHECK(is(row(5), "          +---------------------------------------"
+	    "-------------------+") && is(row(6), ""));
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && !v.v_go &&
+	    v.v_box == TV_B_CREATE);
+	(void) tv_key(&v, TV_K_ESC);
+
+	/*
+	 * TV48: more foundations than the box holds, 25 for 17: the band
+	 * moved past the last shown scrolls them, its row in sight
+	 */
+	many(doc, sizeof (doc), "foundations", "f", "state = idle;", 25);
+	t = doc + strlen(doc);
+	(void) snprintf(t, sizeof (doc) - (size_t)(t - doc), "recipes [ { "
+	    "name = x; kind = container; recipe = containers/x; } ]\n");
+	facts(doc);
+	(void) tv_key(&v, 'c');
+	draw(80, 24);
+	CHECK(is(row(5), "          | f00                                    "
+	    "                  |") && starts(row(21), "          | f16 ") &&
+	    starts(row(22), "          +---") && is(row(23), cbar));
+	for (i = 0; i < 20; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_fsel == 20 && starts(row(5), "          | f04 ") &&
+	    starts(row(21), "          | f20 ") && at(21, 11) == TV_A_BAND);
+	(void) tv_key(&v, TV_K_ESC);
+}
+
 int
 main(void)
 {
@@ -908,13 +1459,14 @@ main(void)
 	CHECK(tv_key(&v, '2') == 0 && v.v_page == TV_P_RECIPES);
 	draw(80, 24);
 	CHECK(is(row(0), "+-- shtetl ------------------------------ "
-	    " 1 houses [2 recipes]  3 resources --+") && is(row(3), "") &&
-	    is(row(23), bar));
+	    " 1 houses [2 recipes]  3 resources --+") &&
+	    !starts(row(4), "  box ") && is(row(23), rbar));
 	CHECK(tv_key(&v, TV_K_UP) == 0 && v.v_sel == 12);
 	CHECK(tv_key(&v, '3') == 0 && v.v_page == TV_P_RESOURCES);
 	draw(80, 24);
 	CHECK(is(row(0), "+-- shtetl ------------------------------ "
-	    " 1 houses  2 recipes [3 resources] --+") && is(row(4), ""));
+	    " 1 houses  2 recipes [3 resources] --+") && is(row(4), "") &&
+	    is(row(23), bar));
 	CHECK(tv_key(&v, '1') == 0 && v.v_page == TV_P_HOUSES);
 	draw(80, 24);
 	CHECK(at(18, 0) == TV_A_BAND && is(row(23), hbar));
@@ -1014,7 +1566,10 @@ main(void)
 	test_page();
 	test_pane();
 	test_acts();
+	test_recipes();
+	test_shelf();
 	tv_facts_free(&v.v_f);
+	free(v.v_text);
 	tv_grid_free(&g);
 	free(text);
 	return (0);

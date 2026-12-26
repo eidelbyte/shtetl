@@ -118,7 +118,8 @@ ask(struct tv *v, struct timespec *at)
 static void
 act(struct tv *v)
 {
-	char *argv[] = { v->v_req[0], v->v_req[1], v->v_req[2], NULL };
+	char *argv[] = { v->v_req[0], v->v_req[1], v->v_req[2], v->v_req[3],
+	    NULL };
 	char *out, *err;
 	int rc;
 
@@ -176,6 +177,7 @@ main(void)
 	}
 	tv_screen_end();
 	tv_facts_free(&v.v_f);
+	free(v.v_text);
 	if (err[0] != '\0') {
 		/* the window went below the floor: said as at the start */
 		(void) fprintf(stderr, "shtetl-tui: %s\n", err);

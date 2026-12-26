@@ -171,6 +171,25 @@ tv_read(const char *doc, struct tv_facts *f, char *err, size_t errlen)
 		kept(o, &f->t_house[i]);
 	}
 	f->t_nhouse = n;
+	a = array(top, "repositories", &n);
+	f->t_repo = sh_calloc(n + 1, sizeof (*f->t_repo));
+	for (i = 0; i < n; i++) {
+		o = ucl_array_find_index(a, (unsigned int)i);
+		f->t_repo[i].rp_name = str(o, "name");
+		f->t_repo[i].rp_remote = str(o, "remote");
+		f->t_repo[i].rp_cloned = flag(o, "cloned");
+	}
+	f->t_nrepo = n;
+	a = array(top, "recipes", &n);
+	f->t_recipe = sh_calloc(n + 1, sizeof (*f->t_recipe));
+	for (i = 0; i < n; i++) {
+		o = ucl_array_find_index(a, (unsigned int)i);
+		f->t_recipe[i].rc_name = str(o, "name");
+		f->t_recipe[i].rc_kind = str(o, "kind");
+		f->t_recipe[i].rc_recipe = str(o, "recipe");
+		f->t_recipe[i].rc_in = str(o, "in");
+	}
+	f->t_nrecipe = n;
 	f->t_outer = flag(top, "outer");
 	b = ucl_object_tostring(ucl_object_lookup_path(top, "beam.state"));
 	(void) snprintf(f->t_beam, sizeof (f->t_beam), "%s",
@@ -222,7 +241,19 @@ tv_facts_free(struct tv_facts *f)
 		}
 		free(h->h_sees);
 	}
+	for (i = 0; i < f->t_nrepo; i++) {
+		free(f->t_repo[i].rp_name);
+		free(f->t_repo[i].rp_remote);
+	}
+	for (i = 0; i < f->t_nrecipe; i++) {
+		free(f->t_recipe[i].rc_name);
+		free(f->t_recipe[i].rc_kind);
+		free(f->t_recipe[i].rc_recipe);
+		free(f->t_recipe[i].rc_in);
+	}
 	free(f->t_found);
 	free(f->t_house);
+	free(f->t_repo);
+	free(f->t_recipe);
 	(void) memset(f, 0, sizeof (*f));
 }

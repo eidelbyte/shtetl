@@ -70,13 +70,32 @@ struct tv_house {
 	size_t		h_nlayers;
 };
 
+/* A recipe repository, as remotes.recipes names it. */
+struct tv_repo {
+	char	*rp_name;
+	char	*rp_remote;
+	int	rp_cloned;
+};
+
+/* A recipe of zconfig. */
+struct tv_recipe {
+	char	*rc_name;
+	char	*rc_kind;
+	char	*rc_recipe;	/* as shtetl show takes it */
+	char	*rc_in;		/* its repository; "" for zconfig's top */
+};
+
 struct tv_facts {
-	struct tv_found	*t_found;
-	size_t		t_nfound;
-	struct tv_house	*t_house;
-	size_t		t_nhouse;
-	char		t_beam[16];	/* its state: "", no beam */
-	int		t_outer;	/* the host in outer space */
+	struct tv_found		*t_found;
+	size_t			t_nfound;
+	struct tv_house		*t_house;
+	size_t			t_nhouse;
+	struct tv_repo		*t_repo;
+	size_t			t_nrepo;
+	struct tv_recipe	*t_recipe;
+	size_t			t_nrecipe;
+	char			t_beam[16];	/* its state: "", no beam */
+	int			t_outer;	/* the host in outer space */
 };
 
 /*
@@ -152,7 +171,11 @@ char *tv_grid_text(const struct tv_grid *g);
 
 /* The pages, and the keys the TUI answers beside ASCII. */
 enum tv_page { TV_P_HOUSES, TV_P_RECIPES, TV_P_RESOURCES };
-enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_ENTER, TV_K_ESC, TV_K_NONE };
+enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_ENTER, TV_K_ESC, TV_K_BACK,
+	TV_K_NONE };
+
+/* Page 2's boxes: none, the repository's to add, the house's to create. */
+enum tv_box { TV_B_NONE, TV_B_ADD, TV_B_CREATE };
 
 /* The TUI's state. */
 struct tv {
@@ -165,10 +188,17 @@ struct tv {
 	size_t		v_top;		/* page 1's first line shown */
 	int		v_detail;	/* the details pane open */
 	size_t		v_vsel;		/* the version chosen in it */
+	size_t		v_rsel;		/* page 2's band: its recipe */
+	size_t		v_rtop;		/* page 2's first recipe shown */
+	enum tv_box	v_box;		/* page 2's box open */
+	int		v_field;	/* the add box's: v_req's 2 or 1 */
+	size_t		v_fsel;		/* the create box's foundation */
+	char		*v_text;	/* show's reply shown, or NULL */
+	size_t		v_ttop;		/* its first line shown */
 	char		v_bar[256];	/* what the facts' reply said, or "" */
 	char		v_said[256];	/* what an act's reply said, or "" */
 	char		v_ask[512];	/* the question in the key bar, or "" */
-	char		v_req[3][256];	/* the request asked, then sent */
+	char		v_req[4][256];	/* the request asked, then sent */
 	int		v_nreq;		/* its words, 0 for none */
 	int		v_go;		/* answered yes: main sends it */
 };
@@ -185,8 +215,9 @@ void tv_reply(struct tv *v, const char *out, const char *err);
 void tv_draw(struct tv *v, struct tv_grid *g);
 /*
  * KEY, one the person pressed, answered: 1 where the TUI quits. An act
- * is asked in the key bar first; y answers it, and V_GO says to send
- * V_REQ, as the shtetl command would; any other key lets it go.
+ * is asked in the key bar first, or in a box of page 2; y answers it,
+ * or enter there, and V_GO says to send V_REQ, as the shtetl command
+ * would; any other key lets it go, esc there.
  */
 int tv_key(struct tv *v, int key);
 /* STEP of V's roll under way begun, said in the key bar (t-handoff). */
@@ -195,7 +226,8 @@ void tv_step(struct tv *v, const char *step);
  * The reply to V's request taken: its exit status RC, and what it sent
  * on standard output and on standard error; said in the key bar until
  * the next key: the first line it sent, or that it was done or
- * refused where it sent none.
+ * refused where it sent none. shtetl show's text, where it sent one,
+ * is shown on page 2 instead, until esc.
  */
 void tv_done(struct tv *v, int rc, const char *out, const char *err);
 
