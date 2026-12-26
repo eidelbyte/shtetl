@@ -1,10 +1,10 @@
 /*
  * check_tui: shtetl-tui's pages, through their grids (sprint 2, families
  * TV and TA in tests/MATRIX.md): the facts read, the daemon's reply
- * taken, each page drawn at the floor's size and wider, the keys
- * answered, and the acts asked and their replies said. The terminal
- * itself, and the requests sent, are the box's (TV19 to TV25, TV37,
- * TV49, TA9, TA22).
+ * taken, each page drawn at the floor's size and wider, and as a graph,
+ * the keys answered, and the acts asked and their replies said. The
+ * terminal itself, and the requests sent, are the box's (TV19 to TV25,
+ * TV37, TV49, TA9, TA22).
  */
 
 #include <stdio.h>
@@ -20,6 +20,10 @@
 #define	FULL	"\xe2\x96\x88"
 #define	SHADE	"\xe2\x96\x91"
 #define	DIAMOND	"\xe2\x97\x86"
+#define	LINE	"\xe2\x94\x80"
+#define	BAR	"\xe2\x94\x82"
+#define	ARROW	"\xe2\x86\x92"
+#define	OWNS	LINE LINE " owns " LINE LINE ARROW
 
 /*
  * The facts of a site in every state page 1 badges, as UCL, no house on
@@ -231,15 +235,106 @@ static const char estate[] =
 	"    available = 1024; referenced = 512; },\n"
 	"]\n";
 
-static const char pbar[] = " up/dn  1-3 pages  q quit";
+/*
+ * The facts of the graphs (t-graph): two foundations, houses on each
+ * and one on none, each seeing what another owns or its own, one what
+ * a house not listed owns; recipes whose layers begin alike, one whose
+ * file another imports, one refused; four spaces, one on no pool
+ * listed, and the datasets the houses see, one that none sees.
+ */
+static const char web[] =
+	"spaces { run = zroot/run; build = zroot/build; lake = tank/lake;\n"
+	"  cold = cold/x; }\n"
+	"pools [\n"
+	"  { name = zroot; health = ONLINE; spaces = [ run, build ]; },\n"
+	"  { name = tank; health = ONLINE; spaces = [ lake ]; },\n"
+	"]\n"
+	"foundations [\n"
+	"  { name = box; state = idle; version = v2; },\n"
+	"  { name = lean; state = idle; version = v1; },\n"
+	"]\n"
+	"houses [\n"
+	"  { name = nginx; kind = container; state = active;\n"
+	"    foundation = box; jail = true; sees = [\n"
+	"    { dataset = zroot/run/data/nginx/www; house = nginx; data = www;\n"
+	"      at = /usr/local/www; } ]; },\n"
+	"  { name = apache; kind = container; state = active;\n"
+	"    foundation = box; jail = true; sees = [\n"
+	"    { dataset = zroot/run/data/nginx/www; house = nginx; data = www;\n"
+	"      at = /usr/local/www; ro = true; },\n"
+	"    { dataset = zroot/run/data/db/pgdata; house = db; data = pgdata;\n"
+	"      at = /var/db/pg; ro = true; },\n"
+	"    { dataset = zroot/run/data/apache/apache; house = apache;\n"
+	"      data = apache; at = /usr/local/www/apache; in = nginx; } ]; },\n"
+	"  { name = php; kind = container; state = active; foundation = box;\n"
+	"    sees = [ { dataset = zroot/run/data/nginx/www; house = nginx;\n"
+	"      data = www; at = /srv; },\n"
+	"    { dataset = \"zroot/run/data/nginx/www/a-dataset-longer-than-"
+	"its-column\";\n      house = nginx;\n"
+	"      data = \"www/a-dataset-longer-than-its-column\";\n"
+	"      at = /srv/long; ro = true; } ]; },\n"
+	"  { name = db; kind = container; state = active; foundation = lean;\n"
+	"    jail = true; sees = [ { dataset = zroot/run/data/db/pgdata;\n"
+	"    house = db; data = pgdata; at = /var/db/pg; } ]; },\n"
+	"  { name = s2sys; kind = system; state = active; foundation = lean;\n"
+	"    booted = v1-s2sys; },\n"
+	"  { name = stray-of-the-east; kind = container; state = active;\n"
+	"    sees = [\n"
+	"    { dataset = zroot/run/data/gone/x; house = gone; data = x;\n"
+	"      at = /x; ro = true; } ]; },\n"
+	"]\n"
+	"recipes [\n"
+	"  { name = box; kind = foundation; recipe = foundations/box;\n"
+	"    layers = [ shtetl.conf, foundations/box.conf ]; },\n"
+	"  { name = lean; kind = foundation; recipe = foundations/lean;\n"
+	"    in = web; layers = [ shtetl.conf, web/common/base.conf,\n"
+	"    web/foundations/lean.conf ]; },\n"
+	"  { name = apache; kind = container; recipe = containers/apache;\n"
+	"    in = web; layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    web/common/tls.conf, web/containers/apache.conf ]; },\n"
+	"  { name = nginx; kind = container; recipe = containers/nginx;\n"
+	"    in = web; layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    web/common/tls.conf, web/containers/nginx.conf ]; },\n"
+	"  { name = php; kind = container; recipe = containers/php; in = web;\n"
+	"    layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    web/common/tls.conf, web/containers/php.conf ]; },\n"
+	"  { name = redis; kind = container; recipe = containers/redis;\n"
+	"    in = web; layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    web/common/tls.conf, web/containers/redis.conf ]; },\n"
+	"  { name = app; kind = container; recipe = containers/app;\n"
+	"    layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    containers/base.conf, containers/app.conf ]; },\n"
+	"  { name = base; kind = container; recipe = containers/base;\n"
+	"    layers = [ shtetl.conf, \"container in shtetl.conf\",\n"
+	"    containers/base.conf ]; },\n"
+	"  { name = broken; kind = container; recipe = containers/broken; },\n"
+	"  { name = s2sys; kind = system; recipe = systems/s2sys;\n"
+	"    layers = [ shtetl.conf, systems/s2sys.conf ]; },\n"
+	"]\n"
+	"datasets [\n"
+	"  { name = zroot/run; space = run; },\n"
+	"  { name = zroot/run/data/nginx/www; space = run; house = nginx; },\n"
+	"  { name = \"zroot/run/data/nginx/www/a-dataset-longer-than-its-"
+	"column\";\n    space = run; house = nginx; },\n"
+	"  { name = zroot/run/data/apache/apache; space = run;\n"
+	"    house = apache; },\n"
+	"  { name = zroot/run/data/db/pgdata; space = run; house = db; },\n"
+	"  { name = zroot/run/data/plain; space = run; },\n"
+	"  { name = zroot/build; space = build; },\n"
+	"  { name = tank/lake; space = lake; },\n"
+	"]\n";
+
+static const char pbar[] = " up/dn  g graph  1-3 pages  q quit";
+static const char gbar[] = " up/dn  g list  1-3 pages  q quit";
 static const char hbar[] =
-	" u update  s save  f freeze  a activate  enter details  1-3 pages"
+	" u update  s save  f freeze  a activate  enter details  g graph"
 	"  q quit";
 static const char dbar[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 static const char rbar[] =
-	" enter show  c create  a add repository  b builder  1-3 pages  q quit";
+	" enter show  c create  a add repository  b builder  g graph"
+	"  1-3 pages  q quit";
 static const char tbar[] = " up/dn  esc back  1-3 pages  q quit";
 static const char abar[] = " enter add  tab next field  esc cancel";
 static const char cbar[] = " up/dn  enter create  esc cancel";
@@ -1528,6 +1623,223 @@ test_estate(void)
 	    v.v_f.t_ndataset == 0);
 }
 
+/*
+ * The graphs (t-graph): g on page 1, then pages 2 and 3, the toggle
+ * held; each graph's lines at the floor, and page 3's wider; the keys
+ * a graph takes and those it does not; its lines scrolled; the same
+ * without UTF-8; and the graphs of no facts.
+ */
+static void
+test_graph(void)
+{
+	char many[4096];
+	size_t n;
+	int i;
+
+	/*
+	 * TV58: page 1 as a graph: the foundations and the houses on them
+	 * as the list has them, their marks and their tree's lines, no
+	 * band; from each house an edge for each dataset of its own
+	 * another house's jail sees, read-only or not, a line to each,
+	 * cut at the window's edge; a house's own data none, and what a
+	 * house not listed owns none; a name longer than its column cut
+	 * before the edges
+	 */
+	fresh(web);
+	CHECK(tv_key(&v, 'g') == 0 && v.v_graph);
+	draw(80, 24);
+	CHECK(is(row(3), "  BUILT ON     OWNS AND REQUIRES") &&
+	    is(row(4), "  box") && at(4, 2) == TV_A_TEXT);
+	CHECK(is(row(5), DIAMOND " " TEE " nginx      " OWNS " nginx:www "
+	    LINE LINE " read-only at /usr/local/www " LINE LINE ARROW
+	    " apache") && at(5, 0) == TV_A_FG_GREEN);
+	CHECK(is(row(6), "               " OWNS " nginx:www " LINE LINE
+	    " at /srv " LINE LINE ARROW " php"));
+	CHECK(is(row(7), "               " OWNS " nginx:www/a-dataset-"
+	    "longer-than-its-column " LINE LINE " read-on"));
+	CHECK(is(row(8), DIAMOND " " TEE " apache") &&
+	    is(row(9), "  " ELBOW " php") && is(row(10), "  lean"));
+	CHECK(is(row(11), DIAMOND " " TEE " db         " OWNS " db:pgdata "
+	    LINE LINE " read-only at /var/db/pg " LINE LINE ARROW
+	    " apache"));
+	CHECK(is(row(12), DIAMOND " " ELBOW " s2sys") &&
+	    at(12, 0) == TV_A_FG_MAGENTA && is(row(13), "  stray-of-the") &&
+	    is(row(14), "") && is(row(23), gbar));
+
+	/*
+	 * TV59, TV61: the toggle held on page 2, its graph: the recipes'
+	 * layers as a tree, nearest last, those they begin with alike
+	 * drawn once, a recipe's own file another imports with the other
+	 * below it; below a layer that is the last of its siblings, no
+	 * line passing, whether one recipe or four run below it; at each
+	 * recipe's own file the state of what is made from it, as the
+	 * list draws it; the recipe refused left out
+	 */
+	CHECK(tv_key(&v, '2') == 0 && v.v_graph);
+	draw(80, 24);
+	CHECK(is(row(3), "  LAYERS, NEAREST LAST                         "
+	    "             STATE") && is(row(4), "  shtetl.conf") &&
+	    is(row(5), "  " TEE LINE " container in shtetl.conf"));
+	CHECK(is(row(6), "  " BAR "  " TEE LINE " containers/base.conf     "
+	    "                            AVAILABLE") && at(6, 61) ==
+	    TV_A_SLATE);
+	CHECK(is(row(7), "  " BAR "  " BAR "  " ELBOW LINE " containers/"
+	    "app.conf                               AVAILABLE"));
+	CHECK(is(row(8), "  " BAR "  " ELBOW LINE " web/common/tls.conf"));
+	CHECK(is(row(9), "  " BAR "     " TEE LINE " web/containers/"
+	    "apache.conf                        CURRENT") && at(9, 61) ==
+	    TV_A_GREEN);
+	CHECK(is(row(10), "  " BAR "     " TEE LINE " web/containers/"
+	    "nginx.conf                         CURRENT"));
+	CHECK(is(row(11), "  " BAR "     " TEE LINE " web/containers/"
+	    "php.conf                           CURRENT"));
+	CHECK(is(row(12), "  " BAR "     " ELBOW LINE " web/containers/"
+	    "redis.conf                         AVAILABLE"));
+	CHECK(is(row(13), "  " TEE LINE " foundations/box.conf               "
+	    "                     CURRENT"));
+	CHECK(is(row(14), "  " TEE LINE " systems/s2sys.conf                 "
+	    "                     BOOTED") && at(14, 61) == TV_A_MAGENTA);
+	CHECK(is(row(15), "  " ELBOW LINE " web/common/base.conf") &&
+	    is(row(16), "     " ELBOW LINE " web/foundations/lean.conf      "
+	    "                      CURRENT") && is(row(17), "") &&
+	    is(row(23), gbar));
+
+	/*
+	 * TV60, TV61: on page 3, its graph: each space after its pool, a
+	 * space on no pool listed after none; below a space the datasets
+	 * of it a house's jail sees, each its name as the list has it, a
+	 * long one cut in the middle, its owner and every house that sees
+	 * it, read-only where it does so; a dataset none sees left out;
+	 * wider, the names take the width
+	 */
+	CHECK(tv_key(&v, '3') == 0 && v.v_graph);
+	draw(80, 24);
+	CHECK(is(row(3), "  POOL       SPACE, DATASET             OWNER      "
+	    "MOUNTED IN") && is(row(4), "  zroot   " LINE LINE " run"));
+	CHECK(is(row(5), "             " TEE LINE " run/data/nginx/www      "
+	    "nginx      nginx, apache read-only, php"));
+	CHECK(is(row(6), "             " TEE LINE " run/data/n...its-column "
+	    "nginx      php read-only"));
+	CHECK(is(row(7), "             " TEE LINE " run/data/apache/apache  "
+	    "apache     apache"));
+	CHECK(is(row(8), "             " ELBOW LINE " run/data/db/pgdata      "
+	    "db         apache read-only, db"));
+	CHECK(is(row(9), "  zroot   " LINE LINE " build") &&
+	    is(row(10), "  tank    " LINE LINE " lake") &&
+	    is(row(11), "          " LINE LINE " cold") && is(row(12), "") &&
+	    is(row(23), gbar));
+	draw(120, 30);
+	CHECK(is(row(3), "  POOL       SPACE, DATASET                        "
+	    "                             OWNER      MOUNTED IN"));
+	CHECK(is(row(6), "             " TEE LINE " run/data/nginx/www/a-"
+	    "dataset-longer-than-its-column             nginx      php "
+	    "read-only"));
+
+	/*
+	 * TV61: g again, the list, each page's key bar naming g; with
+	 * page 1's details open, the graph, and g again the details
+	 */
+	CHECK(tv_key(&v, 'g') == 0 && !v.v_graph);
+	draw(80, 24);
+	CHECK(starts(row(3), "  POOL      HEALTH") && is(row(23), pbar));
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(is(row(23), rbar));
+	(void) tv_key(&v, '1');
+	draw(80, 24);
+	CHECK(is(row(23), hbar));
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_detail &&
+	    tv_key(&v, 'g') == 0);
+	draw(80, 24);
+	CHECK(is(row(4), "  box") && is(row(23), gbar));
+	(void) tv_key(&v, 'g');
+	draw(80, 24);
+	CHECK(v.v_detail && is(row(23), dbar));
+	(void) tv_key(&v, TV_K_ESC);
+
+	/*
+	 * TV62: a graph takes no act's key: u and enter on page 1; enter,
+	 * c, a and b on page 2: nothing asked, opened or sent; q quits
+	 */
+	(void) tv_key(&v, 'g');
+	CHECK(tv_key(&v, 'u') == 0 && is(v.v_ask, "") &&
+	    tv_key(&v, TV_K_ENTER) == 0 && !v.v_detail);
+	CHECK(tv_key(&v, '2') == 0 && tv_key(&v, TV_K_ENTER) == 0 &&
+	    v.v_nreq == 0 && tv_key(&v, 'c') == 0 && tv_key(&v, 'a') == 0 &&
+	    tv_key(&v, 'b') == 0 && v.v_box == TV_B_NONE && v.v_graph);
+	CHECK(tv_key(&v, 'q') == 1);
+
+	/*
+	 * TV63: more lines than the window holds, 31 for 19: down
+	 * scrolls them, the heads kept, held at the last; up back, held
+	 * at the first; a page's digit starts its graph at its top
+	 */
+	n = (size_t)snprintf(many, sizeof (many), "foundations [ { name = "
+	    "f; state = idle; } ]\nhouses [\n");
+	for (i = 0; i < 30; i++)
+		n += (size_t)snprintf(many + n, sizeof (many) - n,
+		    "{ name = h%02d; kind = container; state = active; "
+		    "foundation = f; },\n", i);
+	(void) snprintf(many + n, sizeof (many) - n, "]\n");
+	facts(many);
+	(void) tv_key(&v, '1');
+	draw(80, 24);
+	CHECK(is(row(4), "  f") && is(row(22), "  " TEE " h17"));
+	for (i = 0; i < 15; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_gtop == 12 &&
+	    is(row(3), "  BUILT ON     OWNS AND REQUIRES") &&
+	    is(row(4), "  " TEE " h11") && is(row(22), "  " ELBOW " h29"));
+	(void) tv_key(&v, TV_K_UP);
+	draw(80, 24);
+	CHECK(v.v_gtop == 11 && is(row(4), "  " TEE " h10"));
+	for (i = 0; i < 20; i++)
+		(void) tv_key(&v, TV_K_UP);
+	draw(80, 24);
+	CHECK(v.v_gtop == 0 && is(row(4), "  f"));
+	for (i = 0; i < 5; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	CHECK(tv_key(&v, '2') == 0 && v.v_gtop == 0);
+
+	/* TV64: without UTF-8: the lines as -, | and `, the heads as > */
+	ascii = 1;
+	fresh(web);
+	(void) tv_key(&v, 'g');
+	draw(80, 24);
+	CHECK(is(row(5), "* | nginx      -- owns --> nginx:www -- read-only "
+	    "at /usr/local/www --> apache") && is(row(9), "  ` php"));
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(is(row(7), "  |  |  `- containers/app.conf                    "
+	    "           AVAILABLE"));
+	(void) tv_key(&v, '3');
+	draw(80, 24);
+	CHECK(is(row(8), "             `- run/data/db/pgdata      db         "
+	    "apache read-only, db"));
+	ascii = 0;
+
+	/*
+	 * TV65: the graphs of no facts, and of a document from a daemon
+	 * older than t-graph or of another type, a recipe with no layers
+	 * or layers that are no list: the heads, no line
+	 */
+	fresh("beam { state = converged; }\n");
+	(void) tv_key(&v, 'g');
+	for (i = '1'; i <= '3'; i++) {
+		(void) tv_key(&v, i);
+		draw(80, 24);
+		CHECK(!is(row(3), "") && is(row(4), "") && is(row(23), gbar));
+	}
+	facts("recipes [ { name = a; kind = container; recipe = "
+	    "containers/a; }, { name = b; kind = container; recipe = "
+	    "containers/b; layers = x; } ]\n");
+	(void) tv_key(&v, '2');
+	draw(80, 24);
+	CHECK(v.v_f.t_nrecipe == 2 && v.v_f.t_recipe[1].rc_nlayers == 0 &&
+	    is(row(4), ""));
+}
+
 int
 main(void)
 {
@@ -1826,6 +2138,7 @@ main(void)
 	test_recipes();
 	test_shelf();
 	test_estate();
+	test_graph();
 	tv_facts_free(&v.v_f);
 	free(v.v_text);
 	tv_grid_free(&g);

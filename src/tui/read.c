@@ -253,6 +253,8 @@ tv_read(const char *doc, struct tv_facts *f, char *err, size_t errlen)
 		f->t_recipe[i].rc_kind = str(o, "kind");
 		f->t_recipe[i].rc_recipe = str(o, "recipe");
 		f->t_recipe[i].rc_in = str(o, "in");
+		f->t_recipe[i].rc_layers = strs(o, "layers",
+		    &f->t_recipe[i].rc_nlayers);
 	}
 	f->t_nrecipe = n;
 	pools(top, f);
@@ -318,6 +320,7 @@ tv_facts_free(struct tv_facts *f)
 		free(f->t_recipe[i].rc_kind);
 		free(f->t_recipe[i].rc_recipe);
 		free(f->t_recipe[i].rc_in);
+		strs_free(f->t_recipe[i].rc_layers, f->t_recipe[i].rc_nlayers);
 	}
 	for (i = 0; i < f->t_nspace; i++) {
 		free(f->t_space[i].sp_name);

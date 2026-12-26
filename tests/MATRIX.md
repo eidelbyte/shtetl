@@ -1764,6 +1764,10 @@ one on another); a pool's disks (none, a mirror, a disk alone) and
 health; a dataset (a space's root, one below it, owned by a house or
 by none); a pool or a dataset ZFS will not give.
 
+t-graph adds each recipe's layers, which page 2's graph draws, as a
+house's are resolved. Further dimension: the recipe (resolved, from
+zconfig's top or a repository; refused; found in two places).
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | FA1 | shtetl facts, a lake alone: no foundation, house or beam | the document as libucl writes JSON: spaces.lake, foundations and houses empty, the lake's pool, the lake's root and the five it keeps, no beam key; 0 | tests/check_daemon.c |
@@ -1804,6 +1808,7 @@ by none); a pool or a dataset ZFS will not give.
 | FA36 | a pool that cannot be read | said once; the other pools written, and the datasets; 1 | tests/check_daemon.c |
 | FA37 | the datasets of the spaces: a space's root, a filesystem below it, one owned by a house; another space | each filesystem of each space, in the spaces' order, each before those below it: name, space, used (it and all below), available, referenced, house where shtetl:house says one, none where nothing does | tests/check_daemon.c |
 | FA38 | a dataset that cannot be read | said once; its space's walk ends there, the datasets before it and the other spaces' written, and the pools; 1 | tests/check_daemon.c |
+| FA39 | each recipe's layers: one at zconfig's top, one of a repository, one refused, one at the top and in a repository both | the layers, nearest last, as a house's are, the default's first and the repository's named in it; none for one refused, and none for either of the two, nothing said, 0 | tests/check_daemon.c |
 
 ## Family TV: the TUI's views (sprint 2, t-frame and each page)
 
@@ -1854,6 +1859,21 @@ listed, a name longer than its column), its owner (a house, none) and
 the houses that see it (its owner alone, another read-only, two
 others); the datasets against the window; the window's width; and a
 document from a daemon older than page 3.
+
+t-graph draws each page as a graph, TV58 to TV65, toggled by g and
+held across the pages. It adds dimensions: on page 1, an edge (a
+dataset another house's jail sees, read-only or not; one house seeing
+two of one owner's; a house's own data; what a house not listed owns)
+and a name against its column; on page 2, the recipes' layers as a
+tree (layers recipes begin with alike, a recipe's file another
+imports, a last layer with one recipe or several below it, a recipe
+refused, a document's layers of another type); on page 3, a space
+(on a pool listed, on none) and a dataset (seen by its owner, by
+others read-only, by none, a name longer than its column); the lines
+against the window; the keys a graph takes and does not; the
+terminal's UTF-8. The design's enter on an edge, and its line under
+page 1's graph on rolling back a dataset another house requires, are
+left out: no issue needs them.
 
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
@@ -1912,8 +1932,16 @@ document from a daemon older than page 3.
 | TV53 | the spaces, four on three pools | a blank line, the heads, a space to a row in the facts' order: its name, its root, the pool that lists it | tests/check_tui.c |
 | TV54 | the datasets at the floor: roots, ones below them, one of a space not listed, a name longer than its column; owned by a house and by none; seen by its owner alone, by another read-only, by two others | a blank line, the heads, a dataset to a row: its space's name and the rest of its name below the space's root, a root its space's name alone, one of a space not listed its whole name; a name longer than its column its middle cut out; used and referenced in 1024s, a decimal below 10, available left out at the floor (ruled 2026-12-26); its owner or -; the houses but its owner that see it, read-only after one that sees it so | tests/check_tui.c |
 | TV55 | page 3 wider than the floor: 85, 86 and 100 columns | the datasets' names take the width beyond 80, the rest of each row after them; AVAIL, available in 1024s, drawn from 86 columns, where the window has its six beyond the floor; a pool's disks whole; every dataset in sight | tests/check_tui.c |
-| TV56 | down and up on page 3: more datasets than the window holds | down shows the next, the heads kept, held where the last is in sight; up back, held at the first; the key bar up/dn, the pages and q | tests/check_tui.c |
+| TV56 | down and up on page 3: more datasets than the window holds | down shows the next, the heads kept, held where the last is in sight; up back, held at the first; the key bar up/dn, g graph, the pages and q (amended by t-graph) | tests/check_tui.c |
 | TV57 | page 3 from a daemon older than it: no pools, no datasets; spaces, pools and datasets of another type; a pool that is no object | the heads, each space with no pool, nothing else; none of each, and a pool of blanks | tests/check_tui.c |
+| TV58 | g on page 1 at the floor: two foundations, houses on each and one on none, with marks; one owner's dataset seen read-only by one house and read-write by another, a second of its datasets seen by the second; a house's own data; a dataset of a house not listed; a name longer than its column | heads BUILT ON and OWNS AND REQUIRES; the foundations and houses as the list has them, their marks, tree lines and names cut before the edges, no band; from each owner an edge for each house that sees one of its datasets, first on its own row and the rest below it, owns, the dataset as OWNER:DATA, read-only or not and where, an arrow to the house; cut at the window's edge; no edge for a house's own data, or for what a house not listed owns; the graph's key bar | tests/check_tui.c |
+| TV59 | page 2 as a graph: recipes whose layers begin alike, a recipe's file another imports, a layer that is the last of its siblings with one recipe below it and with four, a recipe refused | heads LAYERS, NEAREST LAST and STATE; the layers as a tree, each below the one before it, sorted at each level, those recipes begin with alike drawn once; the importing recipe below the imported one; no line passing below a last sibling; at each recipe's own file the state of what is made from it as the list draws it, AVAILABLE where none is; the refused recipe not drawn | tests/check_tui.c |
+| TV60 | page 3 as a graph at 80 and 120 columns: spaces on two pools and one on none; a dataset seen by its owner and others, one by another read-only, one by none, a name longer than its column | heads POOL, SPACE, DATASET, OWNER, MOUNTED IN; each space after its pool and two lines, none before one on no pool listed; below it the datasets of it a house's jail sees, each with its tree's line, its name as the list has it cut in the middle at 80 and whole at 120, its owner, and every house that sees it, read-only where it does; none for the dataset no house sees | tests/check_tui.c |
+| TV61 | g on page 1, then 2 and 3, then g again on each page; g with page 1's details open | each page's graph, the toggle held, the key bar up/dn, g list, the pages and q; g again each page's list, its key bar naming g graph (page 1's without the pages, which do not fit beside it at 80); the details still open behind the graph | tests/check_tui.c |
+| TV62 | a graph's keys: u and enter on page 1; enter, c, a and b on page 2; q | nothing asked, opened or sent, the graph kept; q quits | tests/check_tui.c |
+| TV63 | down and up in a graph of more lines than the window holds, 31 for 19; a page's digit after scrolling | down shows the next, the heads kept, held where the last is in sight; up back, held at the first; the next page's graph from its top | tests/check_tui.c |
+| TV64 | the graphs on a terminal without UTF-8 | the lines as - and |, the last as `, the arrows' heads as > | tests/check_tui.c |
+| TV65 | the graphs of no facts; a document from a daemon older than t-graph, a recipe with no layers, layers that are no list | the heads alone on each page; no layers, page 2's graph empty | tests/check_tui.c |
 
 ## Family TA: the TUI's acts (sprint 2, t-houses, t-handoff, t-recipes)
 

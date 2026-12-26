@@ -1050,7 +1050,9 @@ main(void)
 	CHECK(rename(other, path) == 0);
 	/*
 	 * FA31, FA32: the recipes of zconfig's top, by name: broken, made
-	 * into nothing, and web, made; FA30: no repository named, none
+	 * into nothing, and web, made; FA30: no repository named, none;
+	 * FA39: web's layers, the site's then its own, broken's refused,
+	 * none
 	 */
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    fact(obuf, "repositories") == NULL &&
@@ -1060,8 +1062,12 @@ main(void)
 	    is(fact(obuf, "recipes.0.recipe"), "containers/broken") &&
 	    fact(obuf, "recipes.0.in") == NULL &&
 	    fact(obuf, "recipes.0.made") == NULL &&
+	    fact(obuf, "recipes.0.layers") == NULL &&
 	    is(fact(obuf, "recipes.1.name"), "web") &&
-	    is(fact(obuf, "recipes.1.made"), "true"));
+	    is(fact(obuf, "recipes.1.made"), "true") &&
+	    is(fact(obuf, "recipes.1.layers"), "[2]") &&
+	    is(fact(obuf, "recipes.1.layers.0"), "shtetl.conf") &&
+	    is(fact(obuf, "recipes.1.layers.1"), "containers/web.conf"));
 	/*
 	 * FA30: two repositories, rw cloned and rn not; FA31: by kind,
 	 * the top's then rw's, each by name, a file not N.conf and a
@@ -1107,7 +1113,21 @@ main(void)
 	    is(fact(obuf, "recipes.6.name"), "box") &&
 	    is(fact(obuf, "recipes.6.kind"), "system") &&
 	    is(fact(obuf, "recipes.6.in"), "rw") &&
-	    is(fact(obuf, "recipes.6.made"), "true"));
+	    is(fact(obuf, "recipes.6.made"), "true") &&
+	    is(fact(obuf, "recipes.4.layers.1"), "rw/containers/x.conf"));
+	/*
+	 * FA39: x at zconfig's top as well as in rw: both listed, neither
+	 * resolved, so no layers for either, nothing said
+	 */
+	(void) scratch_write("zconfig/containers/x.conf", "");
+	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+	    is(fact(obuf, "recipes"), "[8]") &&
+	    is(fact(obuf, "recipes.4.name"), "x") &&
+	    fact(obuf, "recipes.4.layers") == NULL &&
+	    is(fact(obuf, "recipes.5.name"), "x") &&
+	    fact(obuf, "recipes.5.layers") == NULL &&
+	    is(fact(obuf, "recipes.3.layers"), "[2]"));
+	CHECK(unlink(scratch_path("zconfig/containers/x.conf")) == 0);
 	/* FA33: a kind's directory that cannot be read: said, the rest */
 	(void) scratch_write("zconfig/rw/foundations", "");
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: rw/foundations: "

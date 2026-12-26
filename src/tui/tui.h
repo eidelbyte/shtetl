@@ -84,6 +84,8 @@ struct tv_recipe {
 	char	*rc_kind;
 	char	*rc_recipe;	/* as shtetl show takes it */
 	char	*rc_in;		/* its repository; "" for zconfig's top */
+	char	**rc_layers;	/* its files, nearest last; none, refused */
+	size_t	rc_nlayers;
 };
 
 /* A space, and its root. */
@@ -185,16 +187,21 @@ struct tv_grid {
  * The characters beyond ASCII the pages draw (plan 2), as code points,
  * so that the source stays ASCII; on a terminal without UTF-8 the grid
  * draws them as ASCII: #, a cell of the bar full; ., a part of one or
- * none; |, `, *.
+ * none; -, |, |, `, >, *.
  */
+#define	TV_CH_LINE	0x2500		/* the graph's lines, - */
+#define	TV_CH_BAR	0x2502		/* a tree's line passing, | */
 #define	TV_CH_TEE	0x251c		/* a house on its foundation */
 #define	TV_CH_ELBOW	0x2514		/* the last house on it */
+#define	TV_CH_ARROW	0x2192		/* an edge's head, > */
 #define	TV_CH_EIGHTHS(k) (0x2590 - (k))	/* K eighths of a cell, 1 to 8 */
 #define	TV_CH_SHADE	0x2591		/* a cell of the bar empty */
 #define	TV_CH_DIAMOND	0x25c6		/* a mark */
 
 /* G, W by H, every cell a blank; ASCII where the terminal has no UTF-8. */
 void tv_grid_init(struct tv_grid *g, int w, int h, int ascii);
+/* A row of blanks added below G's last: its number. */
+int tv_grid_row(struct tv_grid *g);
 void tv_grid_free(struct tv_grid *g);
 /*
  * S at ROW and COL in AT, cut at the edge, each byte that is not
@@ -242,6 +249,8 @@ struct tv {
 	char		*v_text;	/* show's reply shown, or NULL */
 	size_t		v_ttop;		/* its first line shown */
 	size_t		v_dtop;		/* page 3's first dataset shown */
+	int		v_graph;	/* the pages drawn as graphs */
+	size_t		v_gtop;		/* the graph's first line shown */
 	char		v_bar[256];	/* what the facts' reply said, or "" */
 	char		v_said[256];	/* what an act's reply said, or "" */
 	char		v_ask[512];	/* the question in the key bar, or "" */
@@ -264,7 +273,8 @@ void tv_draw(struct tv *v, struct tv_grid *g);
  * KEY, one the person pressed, answered: 1 where the TUI quits. An act
  * is asked in the key bar first, or in a box of page 2; y answers it,
  * or enter there, and V_GO says to send V_REQ, as the shtetl command
- * would; any other key lets it go, esc there.
+ * would; any other key lets it go, esc there. g draws the pages as
+ * graphs, and again as lists (t-graph).
  */
 int tv_key(struct tv *v, int key);
 /* STEP of V's roll under way begun, said in the key bar (t-handoff). */

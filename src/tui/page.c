@@ -4,8 +4,8 @@
  * and page 1 whole, its rows, its details and its acts (t-houses), and
  * the update (t-handoff); page 2's recipes, its boxes and the text of
  * one (t-recipes), and the builder's box (t-builder); page 3's pools,
- * spaces and datasets (t-resources). Nothing here knows a terminal or
- * UCL.
+ * spaces and datasets (t-resources); and each page as a graph
+ * (t-graph). Nothing here knows a terminal or UCL.
  */
 
 #include <stdio.h>
@@ -17,18 +17,20 @@
 
 static const char *const pages[] = { "houses", "recipes", "resources" };
 static const char hkeys[] =
-	" u update  s save  f freeze  a activate  enter details  1-3 pages"
+	" u update  s save  f freeze  a activate  enter details  g graph"
 	"  q quit";
 static const char dkeys[] =
 	" up/dn  u update  s save  f freeze  r restore  a activate  esc back"
 	"  q quit";
 static const char rkeys[] =
-	" enter show  c create  a add repository  b builder  1-3 pages  q quit";
+	" enter show  c create  a add repository  b builder  g graph"
+	"  1-3 pages  q quit";
 static const char tkeys[] = " up/dn  esc back  1-3 pages  q quit";
 static const char akeys[] = " enter add  tab next field  esc cancel";
 static const char ckeys[] = " up/dn  enter create  esc cancel";
 static const char bkeys[] = " any key back";
-static const char pkeys[] = " up/dn  1-3 pages  q quit";
+static const char pkeys[] = " up/dn  g graph  1-3 pages  q quit";
+static const char gkeys[] = " up/dn  g list  1-3 pages  q quit";
 
 /*
  * Page 1's columns, laid out for the floor's 80: a name of 12, and
@@ -48,6 +50,13 @@ enum { C_CLONED = 15, C_COUNT = 23, C_REMOTE = 32, C_FROM = 40 };
  */
 enum { C_HEALTH = 12, C_BAR = 22, C_PCT = 35, C_FULL = 40, C_SIZE = 47,
 	C_DISKS = 62, C_ROOT = 12, C_POOL = 42, D_OWNER = 35 };
+
+/*
+ * The graphs' columns: page 1's edges; page 3's spaces after their
+ * pools' lines, the datasets below them, and from the right edge their
+ * owners and the houses that mount them.
+ */
+enum { G_EDGE = 15, G_RULE = 10, G_SPACE = 13, G_OWNER = 40, G_IN = 29 };
 
 /* The lines of a details pane: at most 9, its versions besides. */
 #define	DLINES	9
@@ -78,6 +87,16 @@ sight(size_t *top, size_t at, size_t end, size_t n, size_t vis)
 		*top = end - vis + 1;
 	if (at < *top)
 		*top = at;
+}
+
+/* *TOP a line up or down, where KEY is up or down. */
+static void
+scroll(size_t *top, int key)
+{
+	if (key == TV_K_UP)
+		*top -= *top > 0;
+	else if (key == TV_K_DOWN)
+		(*top)++;
 }
 
 /* *SEL kept on one of the N there are: whether there is one. */
@@ -309,7 +328,25 @@ joined(char *w, size_t len, char *const *s, size_t n, const char *sep)
 	return (w);
 }
 
-/* A's row at ROW: its mark, its tree's line, and its columns. */
+/* A's mark, its tree's line and its name at ROW, cut before END. */
+static void
+named(struct tv_grid *g, int row, const struct actor *a, int end)
+{
+	const struct tv_house *h = a->a_h;
+
+	if (a->a_f != NULL) {
+		field(g, row, C_NAME, end, a->a_f->f_name);
+		return;
+	}
+	if (h->h_booted[0] != '\0' || h->h_jail)
+		tv_putc(g, row, 0, h->h_booted[0] != '\0' ? TV_A_FG_MAGENTA :
+		    TV_A_FG_GREEN, TV_CH_DIAMOND);
+	if (a->a_tree != 0)
+		tv_putc(g, row, C_NAME, TV_A_TEXT, a->a_tree);
+	field(g, row, a->a_tree != 0 ? C_NAME + 2 : C_NAME, end, h->h_name);
+}
+
+/* A's row at ROW: its name as named draws it, and its columns. */
 static void
 arow(const struct tv *v, struct tv_grid *g, int row, const struct actor *a)
 {
@@ -317,8 +354,8 @@ arow(const struct tv *v, struct tv_grid *g, int row, const struct actor *a)
 	const struct tv_house *h = a->a_h;
 	char w[512], t[32];
 
+	named(g, row, a, C_KIND - 1);
 	if (f != NULL) {
-		field(g, row, C_NAME, C_KIND - 1, f->f_name);
 		(void) tv_put(g, row, C_KIND, TV_A_TEXT, "foundation");
 		field(g, row, C_MADE, C_SCHED - 1,
 		    age(t, sizeof (t), v->v_now, f->f_made));
@@ -331,13 +368,6 @@ arow(const struct tv *v, struct tv_grid *g, int row, const struct actor *a)
 		fbadge(g, row, f);
 		return;
 	}
-	if (h->h_booted[0] != '\0' || h->h_jail)
-		tv_putc(g, row, 0, h->h_booted[0] != '\0' ? TV_A_FG_MAGENTA :
-		    TV_A_FG_GREEN, TV_CH_DIAMOND);
-	if (a->a_tree != 0)
-		tv_putc(g, row, C_NAME, TV_A_TEXT, a->a_tree);
-	field(g, row, a->a_tree != 0 ? C_NAME + 2 : C_NAME, C_KIND - 1,
-	    h->h_name);
 	field(g, row, C_KIND, C_MADE - 1, h->h_kind);
 	field(g, row, C_MADE, C_SCHED - 1,
 	    age(t, sizeof (t), v->v_now, h->h_made));
@@ -890,12 +920,12 @@ dname(char *w, size_t len, const struct tv_facts *f,
 }
 
 /*
- * The houses but D's owner that see D, each read-only after it where it
- * sees D so, into W.
+ * The houses but BUT that see D, each read-only after it where it sees
+ * D so, into W.
  */
 static const char *
 seers(char *w, size_t len, const struct tv_facts *f,
-    const struct tv_dataset *d)
+    const struct tv_dataset *d, const char *but)
 {
 	const struct tv_house *h;
 	size_t i, k, n = 0;
@@ -903,7 +933,7 @@ seers(char *w, size_t len, const struct tv_facts *f,
 	w[0] = '\0';
 	for (i = 0; i < f->t_nhouse; i++) {
 		h = &f->t_house[i];
-		if (is(h->h_name, d->ds_house))
+		if (is(h->h_name, but))
 			continue;
 		for (k = 0; k < h->h_nsees; k++) {
 			if (is(h->h_sees[k].se_ds, d->ds_name) && n < len)
@@ -973,9 +1003,242 @@ resources(struct tv *v, struct tv_grid *g)
 		field(g, row, o, o + 10, d->ds_house[0] != '\0' ?
 		    d->ds_house : "-");
 		(void) tv_put(g, row, o + 11, TV_A_TEXT, seers(w, sizeof (w), f,
-		    d));
+		    d, d->ds_house));
 	}
 	return (pkeys);
+}
+
+/*
+ * Two of the graphs' lines at ROW and COL, an arrow's head after them
+ * where HEAD: the column after.
+ */
+static int
+rule(struct tv_grid *g, int row, int col, int head)
+{
+	tv_putc(g, row, col++, TV_A_TEXT, TV_CH_LINE);
+	tv_putc(g, row, col++, TV_A_TEXT, TV_CH_LINE);
+	if (head)
+		tv_putc(g, row, col++, TV_A_TEXT, TV_CH_ARROW);
+	return (col);
+}
+
+/*
+ * At ROW from G_EDGE, the edge from the owner of S, a dataset the house
+ * B's jail sees, through it to B: how and where B sees it.
+ */
+static void
+edge(struct tv_grid *g, int row, const struct tv_seen *s,
+    const struct tv_house *b)
+{
+	char w[512];
+	int col;
+
+	col = tv_put(g, row, rule(g, row, G_EDGE, 0), TV_A_TEXT, " owns ");
+	(void) snprintf(w, sizeof (w), " %s:%s ", s->se_house, s->se_data);
+	col = tv_put(g, row, rule(g, row, col, 1), TV_A_TEXT, w);
+	(void) snprintf(w, sizeof (w), " %sat %s ", s->se_ro ?
+	    "read-only " : "", s->se_at);
+	col = tv_put(g, row, rule(g, row, col, 0), TV_A_TEXT, w);
+	(void) snprintf(w, sizeof (w), " %s", b->h_name);
+	(void) tv_put(g, row, rule(g, row, col, 1), TV_A_TEXT, w);
+}
+
+/*
+ * Page 1 as a graph (t-graph; plan 1), its heads into G and its lines
+ * into C: the actors as the list has them, each foundation and the
+ * houses on it, and after each house an edge for each dataset of its
+ * own another house's jail sees, a line to each.
+ */
+static void
+hgraph(struct tv *v, struct tv_grid *g, struct tv_grid *c)
+{
+	const struct tv_facts *f = &v->v_f;
+	const struct tv_house *h, *b;
+	struct actor *a;
+	size_t n = actors(v, &a), i, k, j, e;
+	int row;
+
+	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "BUILT ON");
+	(void) tv_put(g, 3, G_EDGE, TV_A_TEXT, "OWNS AND REQUIRES");
+	for (i = 0; i < n; i++) {
+		row = tv_grid_row(c);
+		named(c, row, &a[i], G_EDGE - 1);
+		h = a[i].a_h;
+		for (k = 0, e = 0; h != NULL && k < f->t_nhouse; k++) {
+			b = &f->t_house[k];
+			for (j = 0; b != h && j < b->h_nsees; j++) {
+				if (!is(b->h_sees[j].se_house, h->h_name))
+					continue;
+				if (e++ > 0)
+					row = tv_grid_row(c);
+				edge(c, row, &b->h_sees[j], b);
+			}
+		}
+	}
+	free(a);
+}
+
+/* The layers the recipes A and B begin with alike: their count. */
+static size_t
+shared(const struct tv_recipe *a, const struct tv_recipe *b)
+{
+	size_t n = 0;
+
+	while (n < a->rc_nlayers && n < b->rc_nlayers &&
+	    is(a->rc_layers[n], b->rc_layers[n]))
+		n++;
+	return (n);
+}
+
+/* qsort(3)'s order of two recipes, by their layers, nearest last. */
+static int
+bylayers(const void *x, const void *y)
+{
+	const struct tv_recipe *a = *(const struct tv_recipe *const *)x;
+	const struct tv_recipe *b = *(const struct tv_recipe *const *)y;
+	size_t n = shared(a, b);
+
+	if (n < a->rc_nlayers && n < b->rc_nlayers)
+		return (strcmp(a->rc_layers[n], b->rc_layers[n]));
+	return ((a->rc_nlayers > b->rc_nlayers) -
+	    (a->rc_nlayers < b->rc_nlayers));
+}
+
+/*
+ * Whether the layer at depth D of the recipe I, of the N in S sorted by
+ * their layers, has another after it below the same layer: a recipe
+ * after I that begins with I's first D layers and not with its D + 1.
+ */
+static int
+later(const struct tv_recipe *const *s, size_t n, size_t i, size_t d)
+{
+	size_t j;
+
+	for (j = i + 1; j < n; j++) {
+		if (shared(s[i], s[j]) == d)
+			return (1);
+	}
+	return (0);
+}
+
+/*
+ * Page 2 as a graph (t-graph; plan 1), its heads into G and its lines
+ * into C: the recipes' layers as a tree, each below the one before it,
+ * nearest last, those that recipes begin with alike drawn once; at each
+ * recipe's own file, the state of what is made from it, as the list
+ * draws it. A recipe refused has no layers, and is the list's alone.
+ */
+static void
+rgraph(struct tv *v, struct tv_grid *g, struct tv_grid *c)
+{
+	const struct tv_facts *f = &v->v_f;
+	const struct tv_recipe **s;
+	size_t n = 0, i, d, k;
+	int row = 0, col;
+
+	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "LAYERS, NEAREST LAST");
+	(void) tv_put(g, 3, C_STATE, TV_A_TEXT, "STATE");
+	s = sh_calloc(f->t_nrecipe + 1, sizeof (*s));
+	for (i = 0; i < f->t_nrecipe; i++) {
+		if (f->t_recipe[i].rc_nlayers > 0)
+			s[n++] = &f->t_recipe[i];
+	}
+	qsort(s, n, sizeof (*s), bylayers);
+	for (i = 0; i < n; i++) {
+		for (d = i > 0 ? shared(s[i - 1], s[i]) : 0;
+		    d < s[i]->rc_nlayers; d++) {
+			row = tv_grid_row(c);
+			for (k = 1, col = C_NAME; k < d; k++, col += 3) {
+				if (later(s, n, i, k))
+					tv_putc(c, row, col, TV_A_TEXT,
+					    TV_CH_BAR);
+			}
+			if (d > 0) {
+				tv_putc(c, row, col, TV_A_TEXT, later(s, n, i,
+				    d) ? TV_CH_TEE : TV_CH_ELBOW);
+				tv_putc(c, row, col + 1, TV_A_TEXT, TV_CH_LINE);
+				col += 3;
+			}
+			field(c, row, col, C_STATE - 1, s[i]->rc_layers[d]);
+		}
+		made(c, row, f, s[i]);
+	}
+	free(s);
+}
+
+/*
+ * Page 3 as a graph (t-graph; plan 1), its heads into G and its lines
+ * into C: each space after its pool, and below it those of its datasets
+ * a house's jail sees, each its name as the list has it, its owner, and
+ * every house that sees it.
+ */
+static void
+pgraph(struct tv *v, struct tv_grid *g, struct tv_grid *c)
+{
+	const struct tv_facts *f = &v->v_f;
+	const struct tv_dataset **d;
+	int o = g->g_w - G_OWNER, m = g->g_w - G_IN, row;
+	size_t i, k, n;
+	char w[512];
+
+	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "POOL");
+	(void) tv_put(g, 3, G_SPACE, TV_A_TEXT, "SPACE, DATASET");
+	(void) tv_put(g, 3, o, TV_A_TEXT, "OWNER");
+	(void) tv_put(g, 3, m, TV_A_TEXT, "MOUNTED IN");
+	d = sh_calloc(f->t_ndataset + 1, sizeof (*d));
+	for (i = 0; i < f->t_nspace; i++) {
+		row = tv_grid_row(c);
+		field(c, row, C_NAME, G_RULE - 1, pooled(f,
+		    f->t_space[i].sp_name));
+		(void) rule(c, row, G_RULE, 0);
+		(void) tv_put(c, row, G_SPACE, TV_A_TEXT,
+		    f->t_space[i].sp_name);
+		for (k = 0, n = 0; k < f->t_ndataset; k++) {
+			if (is(f->t_dataset[k].ds_space,
+			    f->t_space[i].sp_name) && seers(w, sizeof (w), f,
+			    &f->t_dataset[k], "")[0] != '\0')
+				d[n++] = &f->t_dataset[k];
+		}
+		for (k = 0; k < n; k++) {
+			row = tv_grid_row(c);
+			tv_putc(c, row, G_SPACE, TV_A_TEXT, k + 1 < n ?
+			    TV_CH_TEE : TV_CH_ELBOW);
+			tv_putc(c, row, G_SPACE + 1, TV_A_TEXT, TV_CH_LINE);
+			(void) tv_put(c, row, G_SPACE + 3, TV_A_TEXT, dname(w,
+			    sizeof (w), f, d[k], o - G_SPACE - 4));
+			field(c, row, o, m - 1, d[k]->ds_house[0] != '\0' ?
+			    d[k]->ds_house : "-");
+			(void) tv_put(c, row, m, TV_A_TEXT, seers(w,
+			    sizeof (w), f, d[k], ""));
+		}
+	}
+	free(d);
+}
+
+/*
+ * The page V is on as a graph (t-graph), its heads on row 3 and its
+ * lines drawn into a grid of their own, as many as it has, of which the
+ * window shows those from V_GTOP, kept full where the lines allow. Its
+ * keys.
+ */
+static const char *
+graph(struct tv *v, struct tv_grid *g)
+{
+	struct tv_grid c = { .g_w = g->g_w, .g_ascii = g->g_ascii };
+	size_t vis = (size_t)(g->g_h - 5), w = (size_t)g->g_w, i;
+
+	if (v->v_page == TV_P_HOUSES)
+		hgraph(v, g, &c);
+	else if (v->v_page == TV_P_RECIPES)
+		rgraph(v, g, &c);
+	else
+		pgraph(v, g, &c);
+	sight(&v->v_gtop, v->v_gtop, v->v_gtop, (size_t)c.g_h, vis);
+	for (i = 0; i < vis && v->v_gtop + i < (size_t)c.g_h; i++)
+		(void) memcpy(&g->g_c[(4 + i) * w], &c.g_c[(v->v_gtop + i) *
+		    w], w * sizeof (*c.g_c));
+	tv_grid_free(&c);
+	return (gkeys);
 }
 
 /*
@@ -1063,7 +1326,9 @@ tv_draw(struct tv *v, struct tv_grid *g)
 	char q[sizeof (v->v_ask) + 8];
 
 	header(v, g);
-	if (v->v_page == TV_P_HOUSES)
+	if (v->v_graph)
+		b = graph(v, g);
+	else if (v->v_page == TV_P_HOUSES)
 		b = houses(v, g);
 	else if (v->v_page == TV_P_RECIPES)
 		b = recipes(v, g);
@@ -1278,7 +1543,9 @@ typed(struct tv *v, int key)
  * A question in the key bar takes the next key as its answer, and
  * nothing else does: y sends the request, any other key lets it go.
  * A box takes every key, q too, esc closing it with nothing sent, and
- * any key the builder's.
+ * any key the builder's. g turns every page into its graph and back,
+ * and a graph takes no key but up and down, which scroll it, and the
+ * pages' and q.
  */
 int
 tv_key(struct tv *v, int key)
@@ -1304,18 +1571,22 @@ tv_key(struct tv *v, int key)
 		typed(v, key);
 	if (b != TV_B_NONE)
 		return (0);
-	if (key >= '1' && key <= '3')
+	if (key >= '1' && key <= '3') {
 		v->v_page = (enum tv_page)(key - '1');
+		v->v_gtop = 0;
+	}
 	if (key == 'q')
 		return (1);
-	if (v->v_page == TV_P_HOUSES)
+	if (key == 'g')
+		v->v_graph = !v->v_graph;
+	else if (v->v_graph)
+		scroll(&v->v_gtop, key);
+	else if (v->v_page == TV_P_HOUSES)
 		hkey(v, key);
 	else if (v->v_page == TV_P_RECIPES)
 		rkey(v, key);
-	else if (key == TV_K_UP)
-		v->v_dtop -= v->v_dtop > 0;
-	else if (key == TV_K_DOWN)
-		v->v_dtop++;
+	else
+		scroll(&v->v_dtop, key);
 	return (0);
 }
 

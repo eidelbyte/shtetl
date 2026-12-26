@@ -52,8 +52,10 @@
  *	recipes		each recipe file of CONFIG, by kind, the top's
  *			first and then each repository's, by name: name,
  *			kind, recipe as shtetl show takes it, in, the
- *			repository it is in, and made, true where the
- *			house or foundation of its name and kind is listed
+ *			repository it is in, made, true where the house
+ *			or foundation of its name and kind is listed, and
+ *			layers, as a house's are, none where it is
+ *			refused, as a recipe in two places is (t-graph)
  *	pools		the pools the spaces are on, each once, in the
  *			order of the first space on it: name, health,
  *			size, allocated and free, in bytes, spaces, the

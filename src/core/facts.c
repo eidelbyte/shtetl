@@ -184,25 +184,24 @@ sees(ucl_object_t *o, struct sh_house *h, struct sh_err *e)
 }
 
 /*
- * The layers of H's recipe, nearest last, as shtetl show names them,
- * resolved from CONFIG and REPOS as it is now, into O; none where it
- * is refused, which H's queue says, as status says it.
+ * The layers of the recipe TARGET, nearest last, as shtetl show names
+ * them, resolved from CONFIG and REPOS as it is now, into O; none where
+ * it is refused, which a house's queue says, as status says it, and
+ * page 2 shows (t-recipes).
  */
 static void
-layers(ucl_object_t *o, const struct sh_house *h, const char *config,
+layers(ucl_object_t *o, const char *target, const char *config,
     const char **repos)
 {
 	struct sh_recipe r;
 	ucl_object_t *a;
-	char target[300], *buf = NULL;
 	struct sh_err q;
+	char *buf = NULL;
 	size_t i, len = 0;
 	FILE *f;
 
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");
-	(void) snprintf(target, sizeof (target), "%ss/%s",
-	    sh_kind_name(h->h_kind), h->h_name);
 	if (sh_recipe_resolve(config, repos, target, NULL, &r, &q,
 	    NULL) == 0) {
 		a = ucl_object_typed_new(UCL_ARRAY);
@@ -227,7 +226,7 @@ house(struct sh_house *h, const char *config, const char **repos,
     int *rc, struct sh_err *e)
 {
 	ucl_object_t *o = ucl_object_typed_new(UCL_OBJECT), *q;
-	char pfx[300], fd[256], v[256], root[1024];
+	char pfx[300], fd[256], v[256], root[1024], target[300];
 	struct sh_err he;
 	const char *step;
 	char **qv;
@@ -276,8 +275,10 @@ house(struct sh_house *h, const char *config, const char **repos,
 	s = sees(o, h, &he);
 	if (on < 0 || b < 0 || k != 0 || s != 0)
 		*rc = 1;
+	(void) snprintf(target, sizeof (target), "%ss/%s",
+	    sh_kind_name(h->h_kind), h->h_name);
 	if (repos != NULL)
-		layers(o, h, config, repos);
+		layers(o, target, config, repos);
 	return (o);
 }
 
@@ -320,14 +321,16 @@ conf(const struct dirent *d)
  * The recipes of KIND in PLACE, a recipe repository of zconfig CONFIG
  * or "" for its top, appended to A by name: each a regular file N.conf
  * of the kind's directory there, with its name N, its kind, the recipe
- * as shtetl show takes it, the repository it is in, and made where a
- * foundation of F or a house of H made from it is listed. A kind with
- * no directory there has none; a directory refused is said to E: *RC 1.
+ * as shtetl show takes it, the repository it is in, made where a
+ * foundation of F or a house of H made from it is listed, and its
+ * layers, resolved with REPOS (t-graph). A kind with no directory there
+ * has none; a directory refused is said to E: *RC 1.
  */
 static void
-listed(ucl_object_t *a, const char *config, const char *place,
-    enum sh_kind kind, struct sh_foundation *const *f, size_t nf,
-    struct sh_house *const *h, size_t nh, int *rc, struct sh_err *e)
+listed(ucl_object_t *a, const char *config, const char **repos,
+    const char *place, enum sh_kind kind, struct sh_foundation *const *f,
+    size_t nf, struct sh_house *const *h, size_t nh, int *rc,
+    struct sh_err *e)
 {
 	struct dirent **names;
 	ucl_object_t *x;
@@ -362,6 +365,7 @@ listed(ucl_object_t *a, const char *config, const char *place,
 			if (place[0] != '\0')
 				put(x, "in", place);
 			yes(x, "made", m);
+			layers(x, recipe, config, repos);
 			(void) ucl_array_append(a, x);
 		}
 		free(names[i]);
@@ -385,10 +389,10 @@ recipes(ucl_object_t *top, const char *config, const char **repos,
 	size_t k, i;
 
 	for (k = 0; k < sizeof (kinds) / sizeof (kinds[0]); k++) {
-		listed(a, config, "", kinds[k], f, nf, h, nh, rc, e);
+		listed(a, config, repos, "", kinds[k], f, nf, h, nh, rc, e);
 		for (i = 0; repos[i] != NULL; i++)
-			listed(a, config, repos[i], kinds[k], f, nf, h, nh,
-			    rc, e);
+			listed(a, config, repos, repos[i], kinds[k], f, nf, h,
+			    nh, rc, e);
 	}
 	list(top, "recipes", a);
 }
