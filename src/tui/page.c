@@ -3,8 +3,9 @@
  * sprints/tui-design.html, its ruled header and its key bar (t-frame),
  * and page 1 whole, its rows, its details and its acts (t-houses), and
  * the update (t-handoff); page 2's recipes, its boxes and the text of
- * one (t-recipes), and the builder's box (t-builder). Nothing here knows
- * a terminal or UCL.
+ * one (t-recipes), and the builder's box (t-builder); page 3's pools,
+ * spaces and datasets (t-resources). Nothing here knows a terminal or
+ * UCL.
  */
 
 #include <stdio.h>
@@ -15,7 +16,6 @@
 #include "tui/tui.h"
 
 static const char *const pages[] = { "houses", "recipes", "resources" };
-static const char keys[] = " 1-3 pages  q quit";
 static const char hkeys[] =
 	" u update  s save  f freeze  a activate  enter details  1-3 pages"
 	"  q quit";
@@ -28,6 +28,7 @@ static const char tkeys[] = " up/dn  esc back  1-3 pages  q quit";
 static const char akeys[] = " enter add  tab next field  esc cancel";
 static const char ckeys[] = " up/dn  enter create  esc cancel";
 static const char bkeys[] = " any key back";
+static const char pkeys[] = " up/dn  1-3 pages  q quit";
 
 /*
  * Page 1's columns, laid out for the floor's 80: a name of 12, and
@@ -39,6 +40,14 @@ enum { C_NAME = 2, C_KIND = 15, C_MADE = 26, C_SCHED = 34, C_BEAM = 48,
 
 /* Page 2's columns: a repository's, then a recipe's. */
 enum { C_CLONED = 15, C_COUNT = 23, C_REMOTE = 32, C_FROM = 40 };
+
+/*
+ * Page 3's columns: a pool's, then a space's. A dataset's are set from
+ * the right edge, D_USED from it, so that its name takes what a wider
+ * window has beyond the floor's 80.
+ */
+enum { C_HEALTH = 12, C_BAR = 22, C_PCT = 35, C_FULL = 40, C_SIZE = 47,
+	C_DISKS = 62, C_ROOT = 12, C_POOL = 42, D_USED = 53 };
 
 /* The lines of a details pane: at most 9, its versions besides. */
 #define	DLINES	9
@@ -782,6 +791,187 @@ recipes(struct tv *v, struct tv_grid *g)
 	return (rkeys);
 }
 
+/* N bytes as zfs list says them, into W: in 1024s, a decimal below 10. */
+static const char *
+bytes(char *w, size_t len, int64_t n)
+{
+	double d = (double)n;
+	int i;
+
+	for (i = 0; d >= 1024 && i < 6; i++)
+		d /= 1024;
+	(void) snprintf(w, len, i > 0 && d < 10 ? "%.1f%c" : "%.0f%c", d,
+	    "BKMGTPE"[i]);
+	return (w);
+}
+
+/*
+ * P's row at ROW: its name and health; the share allocated, a bar of 12
+ * cells in eighths in the terminal's own color, and its percent, the
+ * bar yellow with a FULL badge above 80 percent; allocated of its size;
+ * and its vdevs, each its type but a lone disk's and its disks' paths,
+ * cut at the edge.
+ */
+static void
+prow(struct tv_grid *g, int row, const struct tv_pool *p)
+{
+	int64_t e = p->pl_size > 0 ? p->pl_alloc * 96 / p->pl_size : 0;
+	int full = p->pl_alloc * 100 > p->pl_size * 80, col;
+	char w[512], a[16], b[16];
+	size_t i;
+
+	field(g, row, C_NAME, C_HEALTH - 1, p->pl_name);
+	field(g, row, C_HEALTH, C_BAR - 1, p->pl_health);
+	for (col = C_BAR; col < C_BAR + 12; col++, e -= 8) {
+		if (e > 0)
+			tv_putc(g, row, col, full ? TV_A_FG_YELLOW : TV_A_TEXT,
+			    (uint32_t)TV_CH_EIGHTHS(e < 8 ? e : 8));
+		else
+			tv_putc(g, row, col, TV_A_TEXT, TV_CH_SHADE);
+	}
+	(void) snprintf(w, sizeof (w), "%3lld%%", (long long)(p->pl_size > 0 ?
+	    p->pl_alloc * 100 / p->pl_size : 0));
+	(void) tv_put(g, row, C_PCT, TV_A_TEXT, w);
+	if (full)
+		(void) badge(g, row, C_FULL, TV_A_YELLOW, "FULL");
+	(void) snprintf(w, sizeof (w), "%s of %s", bytes(a, sizeof (a),
+	    p->pl_alloc), bytes(b, sizeof (b), p->pl_size));
+	field(g, row, C_SIZE, C_DISKS - 1, w);
+	for (i = 0, col = C_DISKS; i < p->pl_nvdev; i++) {
+		if (i > 0)
+			col = tv_put(g, row, col, TV_A_TEXT, "; ");
+		(void) snprintf(w, sizeof (w), "%s: ", p->pl_vdev[i].vd_type);
+		if (!is(p->pl_vdev[i].vd_type, "disk"))
+			col = tv_put(g, row, col, TV_A_TEXT, w);
+		col = tv_put(g, row, col, TV_A_TEXT, joined(w, sizeof (w),
+		    p->pl_vdev[i].vd_disks, p->pl_vdev[i].vd_ndisks, ", "));
+	}
+}
+
+/* The pool the space SP is on, or "". */
+static const char *
+pooled(const struct tv_facts *f, const char *sp)
+{
+	size_t i, k;
+
+	for (i = 0; i < f->t_npool; i++) {
+		for (k = 0; k < f->t_pool[i].pl_nspaces; k++) {
+			if (is(f->t_pool[i].pl_spaces[k], sp))
+				return (f->t_pool[i].pl_name);
+		}
+	}
+	return ("");
+}
+
+/*
+ * D's name as page 3 shows it, into W: its space's name, then the rest
+ * of it below the space's root, or the whole name where the space is
+ * not listed; its middle cut out where it is longer than N.
+ */
+static const char *
+dname(char *w, size_t len, const struct tv_facts *f,
+    const struct tv_dataset *d, int n)
+{
+	char b[1024];
+	size_t i, k, h = (size_t)(n - 3) / 2;
+
+	(void) snprintf(b, sizeof (b), "%s", d->ds_name);
+	for (i = 0; i < f->t_nspace; i++) {
+		if (is(f->t_space[i].sp_name, d->ds_space))
+			(void) snprintf(b, sizeof (b), "%s%s", d->ds_space,
+			    d->ds_name + strlen(f->t_space[i].sp_root));
+	}
+	if ((k = strlen(b)) <= (size_t)n)
+		(void) snprintf(w, len, "%s", b);
+	else
+		(void) snprintf(w, len, "%.*s...%s", (int)h, b,
+		    b + k - ((size_t)n - 3 - h));
+	return (w);
+}
+
+/*
+ * The houses but D's owner that see D, each read-only after it where it
+ * sees D so, into W.
+ */
+static const char *
+seers(char *w, size_t len, const struct tv_facts *f,
+    const struct tv_dataset *d)
+{
+	const struct tv_house *h;
+	size_t i, k, n = 0;
+
+	w[0] = '\0';
+	for (i = 0; i < f->t_nhouse; i++) {
+		h = &f->t_house[i];
+		if (is(h->h_name, d->ds_house))
+			continue;
+		for (k = 0; k < h->h_nsees; k++) {
+			if (is(h->h_sees[k].se_ds, d->ds_name) && n < len)
+				n += (size_t)snprintf(w + n, len - n, "%s%s%s",
+				    n > 0 ? ", " : "", h->h_name,
+				    h->h_sees[k].se_ro ? " read-only" : "");
+		}
+	}
+	return (w);
+}
+
+/*
+ * Page 3 (t-resources; plan 1, 2): from row 3, the pools the spaces are
+ * on; the spaces, each its root and its pool; then the datasets of the
+ * spaces, each its name, its sizes, its owner and the houses but its
+ * owner that see it. The datasets scroll below their heads, the window
+ * kept full. Its keys.
+ */
+static const char *
+resources(struct tv *v, struct tv_grid *g)
+{
+	const struct tv_facts *f = &v->v_f;
+	const struct tv_dataset *d;
+	int u = g->g_w - D_USED, row = 4;
+	char w[512], b[16];
+	size_t i;
+
+	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "POOL");
+	(void) tv_put(g, 3, C_HEALTH, TV_A_TEXT, "HEALTH");
+	(void) tv_put(g, 3, C_BAR, TV_A_TEXT, "USED");
+	(void) tv_put(g, 3, C_DISKS, TV_A_TEXT, "DISKS");
+	for (i = 0; i < f->t_npool; i++)
+		prow(g, row++, &f->t_pool[i]);
+	(void) tv_put(g, ++row, C_NAME, TV_A_TEXT, "SPACE");
+	(void) tv_put(g, row, C_ROOT, TV_A_TEXT, "ROOT");
+	(void) tv_put(g, row++, C_POOL, TV_A_TEXT, "POOL");
+	for (i = 0; i < f->t_nspace; i++, row++) {
+		field(g, row, C_NAME, C_ROOT - 1, f->t_space[i].sp_name);
+		field(g, row, C_ROOT, C_POOL - 1, f->t_space[i].sp_root);
+		(void) tv_put(g, row, C_POOL, TV_A_TEXT, pooled(f,
+		    f->t_space[i].sp_name));
+	}
+	(void) tv_put(g, ++row, C_NAME, TV_A_TEXT, "DATASET");
+	(void) tv_put(g, row, u, TV_A_TEXT, "USED");
+	(void) tv_put(g, row, u + 6, TV_A_TEXT, "REFER");
+	(void) tv_put(g, row, u + 12, TV_A_TEXT, "AVAIL");
+	(void) tv_put(g, row, u + 18, TV_A_TEXT, "OWNER");
+	(void) tv_put(g, row++, u + 29, TV_A_TEXT, "SEEN BY");
+	sight(&v->v_dtop, v->v_dtop, v->v_dtop, f->t_ndataset,
+	    (size_t)(g->g_h - 1 - row));
+	for (i = v->v_dtop; i < f->t_ndataset && row < g->g_h - 1; i++, row++) {
+		d = &f->t_dataset[i];
+		(void) tv_put(g, row, C_NAME, TV_A_TEXT, dname(w, sizeof (w), f,
+		    d, u - 3));
+		(void) tv_put(g, row, u, TV_A_TEXT, bytes(b, sizeof (b),
+		    d->ds_used));
+		(void) tv_put(g, row, u + 6, TV_A_TEXT, bytes(b, sizeof (b),
+		    d->ds_refer));
+		(void) tv_put(g, row, u + 12, TV_A_TEXT, bytes(b, sizeof (b),
+		    d->ds_avail));
+		field(g, row, u + 18, u + 28, d->ds_house[0] != '\0' ?
+		    d->ds_house : "-");
+		(void) tv_put(g, row, u + 29, TV_A_TEXT, seers(w, sizeof (w), f,
+		    d));
+	}
+	return (pkeys);
+}
+
 /*
  * The ruled box on rows 0 to 2: the tabs, then the machine's line, the
  * system the host runs and outer space in it, cut at the box's edge
@@ -863,7 +1053,7 @@ tv_small(int w, int h, char *err, size_t len)
 void
 tv_draw(struct tv *v, struct tv_grid *g)
 {
-	const char *b = keys;
+	const char *b;
 	char q[sizeof (v->v_ask) + 8];
 
 	header(v, g);
@@ -871,6 +1061,8 @@ tv_draw(struct tv *v, struct tv_grid *g)
 		b = houses(v, g);
 	else if (v->v_page == TV_P_RECIPES)
 		b = recipes(v, g);
+	else
+		b = resources(v, g);
 	(void) snprintf(q, sizeof (q), "%.*s  y/n", g->g_w - 6, v->v_ask);
 	if (v->v_ask[0] != '\0')
 		b = q;
@@ -1114,6 +1306,10 @@ tv_key(struct tv *v, int key)
 		hkey(v, key);
 	else if (v->v_page == TV_P_RECIPES)
 		rkey(v, key);
+	else if (key == TV_K_UP)
+		v->v_dtop -= v->v_dtop > 0;
+	else if (key == TV_K_DOWN)
+		v->v_dtop++;
 	return (0);
 }
 

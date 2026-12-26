@@ -38,6 +38,7 @@ struct tv_ver {
 
 /* A dataset a house's jail sees. */
 struct tv_seen {
+	char	*se_ds;		/* its name */
 	char	*se_house;
 	char	*se_data;
 	char	*se_at;
@@ -85,6 +86,41 @@ struct tv_recipe {
 	char	*rc_in;		/* its repository; "" for zconfig's top */
 };
 
+/* A space, and its root. */
+struct tv_space {
+	char	*sp_name;
+	char	*sp_root;
+};
+
+/* A top-level vdev of a pool: its type, and its disks' paths. */
+struct tv_vdev {
+	char	*vd_type;
+	char	**vd_disks;
+	size_t	vd_ndisks;
+};
+
+/* A pool a space is on, its sizes in bytes. */
+struct tv_pool {
+	char		*pl_name;
+	char		*pl_health;
+	int64_t		pl_size;
+	int64_t		pl_alloc;
+	char		**pl_spaces;	/* the names of those on it */
+	size_t		pl_nspaces;
+	struct tv_vdev	*pl_vdev;
+	size_t		pl_nvdev;
+};
+
+/* A dataset of a space, its sizes in bytes. */
+struct tv_dataset {
+	char	*ds_name;
+	char	*ds_space;
+	char	*ds_house;	/* its owner, or "" */
+	int64_t	ds_used;
+	int64_t	ds_avail;
+	int64_t	ds_refer;
+};
+
 struct tv_facts {
 	struct tv_found		*t_found;
 	size_t			t_nfound;
@@ -94,6 +130,12 @@ struct tv_facts {
 	size_t			t_nrepo;
 	struct tv_recipe	*t_recipe;
 	size_t			t_nrecipe;
+	struct tv_space		*t_space;
+	size_t			t_nspace;
+	struct tv_pool		*t_pool;
+	size_t			t_npool;
+	struct tv_dataset	*t_dataset;
+	size_t			t_ndataset;
 	char			t_beam[16];	/* its state: "", no beam */
 	int			t_outer;	/* the host in outer space */
 };
@@ -121,6 +163,7 @@ enum tv_at {
 	TV_A_FG_GREEN,		/* the marks and the bar: the color on */
 	TV_A_FG_MAGENTA,	/* the terminal's own background */
 	TV_A_FG_BLUE,
+	TV_A_FG_YELLOW,		/* a pool's bar above 80 percent */
 	TV_A_N
 };
 
@@ -198,6 +241,7 @@ struct tv {
 	size_t		v_fsel;		/* the create box's foundation */
 	char		*v_text;	/* show's reply shown, or NULL */
 	size_t		v_ttop;		/* its first line shown */
+	size_t		v_dtop;		/* page 3's first dataset shown */
 	char		v_bar[256];	/* what the facts' reply said, or "" */
 	char		v_said[256];	/* what an act's reply said, or "" */
 	char		v_ask[512];	/* the question in the key bar, or "" */

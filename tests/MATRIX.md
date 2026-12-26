@@ -1805,7 +1805,7 @@ by none); a pool or a dataset ZFS will not give.
 | FA37 | the datasets of the spaces: a space's root, a filesystem below it, one owned by a house; another space | each filesystem of each space, in the spaces' order, each before those below it: name, space, used (it and all below), available, referenced, house where shtetl:house says one, none where nothing does | tests/check_daemon.c |
 | FA38 | a dataset that cannot be read | said once; its space's walk ends there, the datasets before it and the other spaces' written, and the pools; 1 | tests/check_daemon.c |
 
-## Family TV: the TUI's views (sprint 2, t-frame, t-houses, t-recipes)
+## Family TV: the TUI's views (sprint 2, t-frame and each page)
 
 Sprint 2's plan 2 and 6: shtetl-tui asks the daemon for its facts
 every two seconds and draws them, a page being a function from the
@@ -1846,6 +1846,15 @@ foundations against its own. The design's MADE AS column is left out:
 what is made from a recipe has the recipe's name, so the column said the
 name again.
 
+t-resources draws page 3, TV51 to TV57. It adds dimensions: a pool's
+share allocated (under 80 percent, 80 itself, above, no size said),
+its vdevs (a mirror, lone disks, none) against their room; a space's
+pool; a dataset (a space's root, one below it, one of a space not
+listed, a name longer than its column), its owner (a house, none) and
+the houses that see it (its owner alone, another read-only, two
+others); the datasets against the window; the window's width; and a
+document from a daemon older than page 3.
+
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | TV1 | the window drawn before the daemon first answers | daemon down, no beam, no counts but 0, the column heads and no row | tests/check_tui.c |
@@ -1857,7 +1866,7 @@ name again.
 | TV7 | the band, and down and up | on the first row at the start, the row on bright black, a badge its own color; moved by one, stopped at either end | tests/check_tui.c |
 | TV8 | more rows than the window holds | the band past the last row shown scrolls them by one, its row kept in sight, both ways | tests/check_tui.c |
 | TV9 | facts that shrink under the band, scrolled to the end of a longer list | the band on the last row there is, the rows shown from the first where the window has room for them all | tests/check_tui.c |
-| TV10 | 2, 3, 1 | the page's tab bracketed, page 1's rows not drawn, page 2 its own (TV39) and page 3 empty until its issue, page 1's band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
+| TV10 | 2, 3, 1 | the page's tab bracketed, page 1's rows not drawn, page 2 its own (TV39) and page 3 its own (TV51), page 1's band's keys nothing there, page 1 back with the band where it was | tests/check_tui.c |
 | TV11 | a key with no use | nothing | tests/check_tui.c |
 | TV12 | a document and an error, as FA6 gives | the facts taken, the error's first line in the key bar until the next key | tests/check_tui.c |
 | TV13 | no reply: the daemon down | daemon down, why in the key bar, the last facts kept | tests/check_tui.c |
@@ -1898,6 +1907,13 @@ name again.
 | TV48 | the create box drawn: two foundations, none, more than it holds | a ruled box titled with the house, a foundation to a line, the band on the one chosen, inside the box alone; none: the box's two rules; more: scrolled to keep the band in sight; its key bar | tests/check_tui.c |
 | TV49 | page 2 on the box's terminal: backspace as the terminal sends it (the backspace key's code, C-h, DEL); a paste into the add box | each taken as backspace; the paste typed as its characters | the box under tmux, by hand in t-recipes' worklog; scripted in t-box |
 | TV50 | b on page 2, then any key: x, q, a page's digit, esc, enter (t-builder) | the recipe builder's box, saying it is not plumbed and what it is to be, its bar any key back; the key closes it and does nothing else, the list and page 2's bar back | tests/check_tui.c |
+| TV51 | page 3 at the floor: three pools, a mirror under half full, two lone disks above 80 percent, one that says no size; and without UTF-8 | from row 3, a pool to a row in the facts' order: name, health, the share allocated as a bar of 12 cells in eighths, its percent, allocated of its size in 1024s; its vdevs, a mirror's type before its disks, a lone disk its path alone, "; " between, cut at the edge; no size: 0 percent, the bar empty; # and . for the bar's cells without UTF-8 | tests/check_tui.c |
+| TV52 | a pool's share: under 80 percent, 80, 81, 84 | the bar in the terminal's own color to 80 itself; above it, yellow, and a FULL badge in yellow after the percent | tests/check_tui.c |
+| TV53 | the spaces, four on three pools | a blank line, the heads, a space to a row in the facts' order: its name, its root, the pool that lists it | tests/check_tui.c |
+| TV54 | the datasets at the floor: roots, ones below them, one of a space not listed, a name longer than its column; owned by a house and by none; seen by its owner alone, by another read-only, by two others | a blank line, the heads, a dataset to a row: its space's name and the rest of its name below the space's root, a root its space's name alone, one of a space not listed its whole name; a name longer than its column its middle cut out; used, referenced and available in 1024s, a decimal below 10; its owner or -; the houses but its owner that see it, read-only after one that sees it so | tests/check_tui.c |
+| TV55 | page 3 wider than the floor | the datasets' names take the width beyond 80, the rest of each row after them; a pool's disks whole; every dataset in sight | tests/check_tui.c |
+| TV56 | down and up on page 3: more datasets than the window holds | down shows the next, the heads kept, held where the last is in sight; up back, held at the first; the key bar up/dn, the pages and q | tests/check_tui.c |
+| TV57 | page 3 from a daemon older than it: no pools, no datasets; spaces, pools and datasets of another type; a pool that is no object | the heads, each space with no pool, nothing else; none of each, and a pool of blanks | tests/check_tui.c |
 
 ## Family TA: the TUI's acts (sprint 2, t-houses, t-handoff, t-recipes)
 

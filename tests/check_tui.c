@@ -164,7 +164,74 @@ static const char shelf[] =
 	"  { name = s2sys; kind = system; recipe = systems/s2sys; },\n"
 	"]\n";
 
-static const char bar[] = " 1-3 pages  q quit";
+/*
+ * The facts of page 3: the spaces on three pools, a mirror under half
+ * full, two disks above 80 percent, one unavailable that says no size;
+ * a dozen datasets, one of a space not listed; three houses, each
+ * seeing nginx's www, nginx apache's own data read-only.
+ */
+static const char estate[] =
+	"spaces { lake = tank/shtetl/lake; config = zroot/shtetl/config;\n"
+	"  build = cold/build; run = zroot/shtetl/run; }\n"
+	"pools [\n"
+	"  { name = zroot; health = ONLINE; size = 128849018880;\n"
+	"    allocated = 59055800320; spaces = [ config, run ];\n"
+	"    vdevs = [ { type = mirror; disks = [ /dev/ada0p3, /dev/ada1p3 ]; }"
+	" ]; },\n"
+	"  { name = tank; health = DEGRADED; size = 107374182400;\n"
+	"    allocated = 90194313216; spaces = [ lake ];\n"
+	"    vdevs = [ { type = disk; disks = [ /dev/da0 ]; },\n"
+	"      { type = disk; disks = [ /dev/da1 ]; } ]; },\n"
+	"  { name = cold; health = UNAVAIL; spaces = [ build ]; },\n"
+	"]\n"
+	"houses [\n"
+	"  { name = nginx; kind = container; state = active; sees = [\n"
+	"    { dataset = zroot/shtetl/run/data/nginx/www; house = nginx; },\n"
+	"    { dataset = zroot/shtetl/run/data/apache/apache; house = apache;"
+	"\n      ro = true; } ]; },\n"
+	"  { name = apache; kind = container; state = active; sees = [\n"
+	"    { dataset = zroot/shtetl/run/data/nginx/www; house = nginx;\n"
+	"      ro = true; },\n"
+	"    { dataset = zroot/shtetl/run/data/apache/apache; house = apache;"
+	" } ]; },\n"
+	"  { name = php; kind = container; state = active; sees = [\n"
+	"    { dataset = zroot/shtetl/run/data/nginx/www; house = nginx; } ];"
+	" },\n"
+	"]\n"
+	"datasets [\n"
+	"  { name = tank/shtetl/lake; space = lake; used = 2607239168;\n"
+	"    available = 17179869184; referenced = 106496; },\n"
+	"  { name = tank/shtetl/lake/containers; space = lake; used = 98304;\n"
+	"    available = 17179869184; referenced = 98304; },\n"
+	"  { name = zroot/shtetl/config; space = config; used = 139264;\n"
+	"    available = 69793218560; referenced = 139264; },\n"
+	"  { name = zroot/shtetl/run; space = run; used = 5153960755;\n"
+	"    available = 69793218560; referenced = 98304; },\n"
+	"  { name = zroot/shtetl/run/containers; space = run;\n"
+	"    used = 1288490188; available = 69793218560;\n"
+	"    referenced = 98304; },\n"
+	"  { name = \"zroot/shtetl/run/containers/15.1-releng-2026-12-25T06_"
+	"16_23Z-nginx\";\n    space = run; house = nginx; used = 1288490188;\n"
+	"    available = 69793218560; referenced = 922746880; },\n"
+	"  { name = zroot/shtetl/run/data; space = run; used = 3768254464;\n"
+	"    available = 69793218560; referenced = 98304; },\n"
+	"  { name = zroot/shtetl/run/data/nginx; space = run; house = nginx;\n"
+	"    used = 3328599654; available = 69793218560;\n"
+	"    referenced = 98304; },\n"
+	"  { name = zroot/shtetl/run/data/nginx/www; space = run;\n"
+	"    house = nginx; used = 3328599654; available = 69793218560;\n"
+	"    referenced = 3328599654; },\n"
+	"  { name = zroot/shtetl/run/data/apache; space = run;\n"
+	"    house = apache; used = 440401920; available = 69793218560;\n"
+	"    referenced = 98304; },\n"
+	"  { name = zroot/shtetl/run/data/apache/apache; space = run;\n"
+	"    house = apache; used = 440401920; available = 69793218560;\n"
+	"    referenced = 440401920; },\n"
+	"  { name = elsewhere/x; space = gone; used = 512;\n"
+	"    available = 1024; referenced = 512; },\n"
+	"]\n";
+
+static const char pbar[] = " up/dn  1-3 pages  q quit";
 static const char hbar[] =
 	" u update  s save  f freeze  a activate  enter details  1-3 pages"
 	"  q quit";
@@ -1301,6 +1368,158 @@ test_shelf(void)
 	(void) tv_key(&v, TV_K_ESC);
 }
 
+/*
+ * Page 3 (t-resources): the pools, their bars, FULL and disks; the
+ * spaces and their pools; the datasets, their names, sizes, owners and
+ * the houses that see them; a wider window; the datasets scrolled; and
+ * the facts of a daemon older than page 3.
+ */
+static void
+test_estate(void)
+{
+	static const char phead[] = "  POOL      HEALTH    USED"
+	    "                                    DISKS";
+	static const char shead[] =
+	    "  SPACE     ROOT                          POOL";
+	static const char dhead[] =
+	    "  DATASET                  USED  REFER AVAIL OWNER      SEEN BY";
+	int i;
+
+	/*
+	 * TV51: the pools at the floor, in the facts' order: name, health,
+	 * the share allocated as a bar of 12 cells in eighths, its percent,
+	 * allocated of its size; a mirror's type and its disks, two lone
+	 * disks each its path, cut at the edge; a pool that says no size,
+	 * 0 percent and its bar empty
+	 */
+	fresh(estate);
+	CHECK(tv_key(&v, '3') == 0 && v.v_page == TV_P_RESOURCES);
+	draw(80, 24);
+	CHECK(is(row(3), phead));
+	CHECK(is(row(4), "  zroot     ONLINE    " FULL FULL FULL FULL FULL
+	    "\xe2\x96\x8c" SHADE SHADE SHADE SHADE SHADE SHADE
+	    "  45%        55G of 120G    mirror: /dev/ada0p"));
+	CHECK(is(row(5), "  tank      DEGRADED  " FULL FULL FULL FULL FULL
+	    FULL FULL FULL FULL FULL SHADE SHADE
+	    "  84%  FULL  84G of 100G    /dev/da0; /dev/da1"));
+	CHECK(is(row(6), "  cold      UNAVAIL   " SHADE SHADE SHADE SHADE
+	    SHADE SHADE SHADE SHADE SHADE SHADE SHADE SHADE
+	    "   0%        0B of 0B"));
+	/*
+	 * TV52: above 80 percent the bar yellow and a FULL badge in yellow;
+	 * under, the bar in the terminal's own color; 80 percent itself
+	 * not above, and 81 above
+	 */
+	CHECK(at(4, 22) == TV_A_TEXT && at(4, 27) == TV_A_TEXT &&
+	    at(5, 22) == TV_A_FG_YELLOW && at(5, 31) == TV_A_FG_YELLOW &&
+	    at(5, 32) == TV_A_TEXT && at(5, 40) == TV_A_YELLOW &&
+	    at(5, 45) == TV_A_YELLOW && at(5, 46) == TV_A_TEXT);
+	/*
+	 * TV53: the spaces, in the facts' order, each its root and the
+	 * pool that lists it
+	 */
+	CHECK(is(row(7), "") && is(row(8), shead) &&
+	    is(row(9), "  lake      tank/shtetl/lake              tank") &&
+	    is(row(10), "  config    zroot/shtetl/config           zroot") &&
+	    is(row(11), "  build     cold/build                    cold") &&
+	    is(row(12), "  run       zroot/shtetl/run              zroot"));
+	/*
+	 * TV54: the datasets: each by its space's name and the rest of it
+	 * below the space's root, a root by its space's name; its middle
+	 * cut out where it is longer than its column; used, referenced and
+	 * available in 1024s, a decimal below 10; its owner, or -; the
+	 * houses but its owner that see it, read-only after one that sees
+	 * it so; none where no other does
+	 */
+	CHECK(is(row(13), "") && is(row(14), dhead) &&
+	    is(row(15), "  lake                     2.4G  104K  16G   -") &&
+	    is(row(17), "  config                   136K  136K  65G   -") &&
+	    is(row(18), "  run                      4.8G  96K   65G   -") &&
+	    is(row(20), "  run/contai...6_23Z-nginx 1.2G  880M  65G   nginx") &&
+	    is(row(22), "  run/data/nginx           3.1G  96K   65G   nginx") &&
+	    is(row(23), pbar));
+	/*
+	 * TV56: down shows the next dataset, the heads kept; held where
+	 * the last is in sight; up back, held at the first
+	 */
+	CHECK(tv_key(&v, TV_K_DOWN) == 0);
+	draw(80, 24);
+	CHECK(is(row(14), dhead) &&
+	    is(row(15), "  lake/containers          96K   96K   16G   -"));
+	for (i = 0; i < 9; i++)
+		CHECK(tv_key(&v, TV_K_DOWN) == 0);
+	draw(80, 24);
+	CHECK(is(row(15), "  run/containers           1.2G  96K   65G   -") &&
+	    is(row(19), "  run/data/nginx/www       3.1G  3.1G  65G   "
+	    "nginx      apache read-only, php") &&
+	    is(row(20), "  run/data/apache          420M  96K   65G   "
+	    "apache") &&
+	    is(row(21), "  run/data/apache/apache   420M  420M  65G   "
+	    "apache     nginx read-only") &&
+	    is(row(22), "  elsewhere/x              512B  512B  1.0K  -"));
+	CHECK(tv_key(&v, TV_K_UP) == 0);
+	draw(80, 24);
+	CHECK(is(row(15), "  run                      4.8G  96K   65G   -"));
+	for (i = 0; i < 9; i++)
+		CHECK(tv_key(&v, TV_K_UP) == 0);
+	draw(80, 24);
+	CHECK(is(row(15), "  lake                     2.4G  104K  16G   -"));
+	/*
+	 * TV55: wider than the floor: the datasets' names take the width
+	 * beyond it, the rest of each row after them; a pool's disks
+	 * whole; every dataset in sight
+	 */
+	draw(100, 30);
+	CHECK(is(row(4) + strlen(row(4)) - 32,
+	    "mirror: /dev/ada0p3, /dev/ada1p3") &&
+	    is(row(14), "  DATASET                                      USED  "
+	    "REFER AVAIL OWNER      SEEN BY") &&
+	    is(row(20), "  run/containers/15.1-...12-25T06_16_23Z-nginx 1.2G  "
+	    "880M  65G   nginx") &&
+	    is(row(23), "  run/data/nginx/www                           3.1G  "
+	    "3.1G  65G   nginx      apache read-only, php") &&
+	    is(row(26), "  elsewhere/x                                  512B  "
+	    "512B  1.0K  -") && is(row(27), "") && is(row(29), pbar));
+	/* TV52: 80 percent, then 81 */
+	fresh("pools [ { name = p; health = ONLINE; size = 100;\n"
+	    "allocated = 80; } ]\n");
+	v.v_page = TV_P_RESOURCES;
+	draw(80, 24);
+	CHECK(is(row(4), "  p         ONLINE    " FULL FULL FULL FULL FULL
+	    FULL FULL FULL FULL "\xe2\x96\x8c" SHADE SHADE
+	    "  80%        80B of 100B") && at(4, 22) == TV_A_TEXT);
+	fresh("pools [ { name = p; health = ONLINE; size = 100;\n"
+	    "allocated = 81; } ]\n");
+	v.v_page = TV_P_RESOURCES;
+	draw(80, 24);
+	CHECK(strstr(row(4), "  81%  FULL  81B of 100B") != NULL &&
+	    at(4, 22) == TV_A_FG_YELLOW && at(4, 40) == TV_A_YELLOW);
+	/* TV51: without UTF-8, # for a full cell of the bar, . for others */
+	ascii = 1;
+	fresh(estate);
+	v.v_page = TV_P_RESOURCES;
+	draw(80, 24);
+	CHECK(starts(row(4), "  zroot     ONLINE    #####.......  45%"));
+	ascii = 0;
+	/*
+	 * TV57: a daemon older than page 3: no pools, no datasets: the
+	 * heads, and each space with no pool; spaces, pools and datasets
+	 * of another type, none, and an element that is no object a row of
+	 * blanks
+	 */
+	fresh(site);
+	v.v_page = TV_P_RESOURCES;
+	draw(80, 24);
+	CHECK(is(row(3), phead) && is(row(4), "") && is(row(5), shead) &&
+	    is(row(6), "  lake      tank/lake") &&
+	    is(row(7), "  run       fast/run") && is(row(8), "") &&
+	    starts(row(9), "  DATASET ") && is(row(10), ""));
+	fresh("spaces = 1; pools = [ 7 ]; datasets = { x = 1; };\n");
+	CHECK(v.v_f.t_nspace == 0 && v.v_f.t_npool == 1 &&
+	    is(v.v_f.t_pool[0].pl_name, "") && v.v_f.t_pool[0].pl_nvdev == 0 &&
+	    v.v_f.t_ndataset == 0);
+}
+
 int
 main(void)
 {
@@ -1495,8 +1714,8 @@ main(void)
 	CHECK(tv_key(&v, '3') == 0 && v.v_page == TV_P_RESOURCES);
 	draw(80, 24);
 	CHECK(is(row(0), "+-- shtetl ------------------------------ "
-	    " 1 houses  2 recipes [3 resources] --+") && is(row(4), "") &&
-	    is(row(23), bar));
+	    " 1 houses  2 recipes [3 resources] --+") &&
+	    starts(row(3), "  POOL") && is(row(4), "") && is(row(23), pbar));
 	CHECK(tv_key(&v, '1') == 0 && v.v_page == TV_P_HOUSES);
 	draw(80, 24);
 	CHECK(at(18, 0) == TV_A_BAND && is(row(23), hbar));
@@ -1598,6 +1817,7 @@ main(void)
 	test_acts();
 	test_recipes();
 	test_shelf();
+	test_estate();
 	tv_facts_free(&v.v_f);
 	free(v.v_text);
 	tv_grid_free(&g);
