@@ -1,0 +1,36 @@
+== t-loader on shtetl-sys, by hand, 2026-12-27, from 3ae192a with the two fixes of the commit this log is in: -lgeom, and the partition found by its guid
+== excerpts of what each step showed (efibootmgr, LoaderPath, sha256 of each loader, shtetl status); bhyve with BHYVE_UEFI_CODE.fd and a variables file of its own; s2sys not touched
+== make check-freebsd at 3ae192a: 26 programs ok
+== the image: BootOrder 0000, 0001; started \EFI\BOOT\BOOTX64.EFI
+   c1280e14b7f4 /boot/loader.efi, /boot/efi/EFI/BOOT/bootx64.efi
+
+== 1. s2ld, systems/s2ld.conf s2sys.conf's commands-external alone, made on box; activate from the image's root, 3ae192a's own esp lookup
+shtetl: outer space: PciRoot(0x0)/Pci(0x3,0x0)/HD(2,GPT,DABC0BD2-6654-11F1-1D08-61407E6AF4DA)/\EFI\BOOT\BOOTX64.EFI: No such file or directory
+   up on s2ld all the same (LD8, LD10): started \EFI\BOOT\BOOTX64.EFI, BootOrder 0000, 0001
+   the fault: LoaderDev's text leaves out the partition's start and size, by which libefivar matches it. Fixed: looked up by its guid in GEOM.
+
+== 2. LD9, LD3, LD11: 04:05:25Z the fixed shtetl, on s2ld
+   status, before: loader not the running system's
+   shtetl activate s2ld: 0, no reboot
+   BootNext 0002; BootOrder 0000, 0001, 0002; Boot0002* shtetl a HD(2,GPT,dabc0bd2-...,0x17d,0x10418)/File(\EFI\shtetl\a.efi)
+   a561f6f4c85a /boot/loader.efi, /boot/efi/EFI/shtetl/a.efi; c1280e14b7f4 /boot/efi/EFI/BOOT/bootx64.efi
+   the daemon's descriptors on /dev/efi: 0
+
+== 3. LD6: shutdown -r, up after 35 s
+   started \EFI\shtetl\a.efi; BootCurrent 0002; BootOrder 0002, 0000, 0001; status without a loader line
+
+== 4. LD4, LD7: s2ld's /boot/loader.efi made to jump to itself at its entry (dd09f974464c), activate
+   BootNext 0003 (shtetl b); BootOrder 0002, 0000, 0001, 0003
+   shutdown -r; nobody touched the VM; up after 338 s, the firmware's watchdog having reset it
+   started \EFI\shtetl\a.efi; BootOrder 0002, 0000, 0001, 0003; status: loader not the running system's
+
+== 5. LD2 in outer space: s2ld's loader a.efi's bytes; from the image's root, activate s2ld
+   up on s2ld: started \EFI\shtetl\a.efi, b.efi and the variables as they were
+
+== 6. LD10, LD4: s2ld's loader another (544f814ac3b8, 8 bytes after its end); from the image's root, activate s2ld, through outer space
+   up on s2ld: started \EFI\shtetl\b.efi; BootOrder 0003, 0002, 0000, 0001; a.efi untouched; nothing in syslog
+
+== 7. LD14: /boot/efi unmounted by hand, shtetl restarted, another loader (2d46630851ef), activate
+   0; msdosfs mounts after it: 0; a.efi it, BootNext 0002; b.efi, the one started from, untouched
+
+== taken down: bootfs zroot/ROOT/default, the two entries and EFI/shtetl removed, rebooted, s2ld's 8 filesystems destroyed; BootOrder 0000, 0001, started \EFI\BOOT\BOOTX64.EFI, status as before the run

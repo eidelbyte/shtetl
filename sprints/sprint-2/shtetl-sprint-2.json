@@ -397,11 +397,13 @@
       "tests/box/devvm.sh",
       "tests/MATRIX.md",
       "docs/configuration.md",
-      "sprints/sprint-2/implementation-plan.md"
+      "sprints/sprint-2/implementation-plan.md",
+      "tests/vm/results/loader-20261227T040328Z.log",
+      "sprints/sprint-2/issue-docs/t-loader.md"
     ],
     "provides": "A system's roll, restore and activation that bring its own loader to the firmware, tried once and undone by a reset.",
     "estimated_size": "medium",
-    "completed": "testing",
-    "note": ""
+    "completed": "tested",
+    "note": "2026-12-26 built (3ae192a), the mac's checks passing. 2026-12-27, tested on shtetl-sys with a throwaway system: staged by activate and through outer space, both slots, made the default after a boot, and a loader hung at its first instruction, from which the firmware's watchdog brought the machine back in 338 s on the loader before it (tests/vm/results/loader-20261227T040328Z.log). Two faults found there and fixed: -lgeom missing from the link, and LoaderDev's short text not matched by libefivar. s2ld taken down, s2sys untouched."
   }
 }

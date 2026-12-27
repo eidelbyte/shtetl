@@ -20,7 +20,8 @@ for h in stdint.h stdatomic.h stdbool.h; do
 done
 # libjail's, before the kernel's sys/jail.h that $F/sys/sys would give
 ln -s "$F/lib/libjail/jail.h" "$T/jail.h"
-ln -s "$F/lib/libefivar/efivar.h" "$F/lib/libefivar/efivar-dp.h" "$T/"
+ln -s "$F/lib/libefivar/efivar.h" "$F/lib/libefivar/efivar-dp.h" \
+    "$F/lib/libgeom/libgeom.h" "$T/"
 printf '#define __FreeBSD_version 1501000\n' > "$T/osreldate.h"
 R=$(cc -print-resource-dir)/include
 ZT=$F/sys/contrib/openzfs

@@ -19,10 +19,12 @@
 #include <fcntl.h>
 #include <jail.h>
 #include <kenv.h>
+#include <libgeom.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "core/err.h"
@@ -190,6 +192,47 @@ loader_text(const char *name, char *text, size_t size, struct sh_err *e)
 	return (0);
 }
 
+/*
+ * DEV, a device path as LoaderDev has it, ending in its partition's
+ * node, "HD(2,GPT,<guid>)": that node into BUF as GEOM has it and
+ * libefivar matches it, its start and size after the guid, which the
+ * loader's text leaves out. 0, or -1.
+ */
+static int
+esp_node(const char *dev, char *buf, size_t size, struct sh_err *e)
+{
+	const char *hd = strstr(dev, "HD(");
+	struct gprovider *pp;
+	struct gconfig *gc;
+	struct gclass *cl;
+	struct gmesh mesh;
+	struct ggeom *gp;
+	int r;
+
+	if ((r = geom_gettree(&mesh)) != 0) {
+		sh_errf(e, "GEOM: %s", strerror(r));
+		return (-1);
+	}
+	r = -1;
+	LIST_FOREACH(cl, &mesh.lg_class, lg_class)
+		LIST_FOREACH(gp, &cl->lg_geom, lg_geom)
+			LIST_FOREACH(pp, &gp->lg_provider, lg_provider)
+				LIST_FOREACH(gc, &pp->lg_config, lg_config) {
+					if (hd == NULL || strcmp(gc->lg_name,
+					    "efimedia") != 0 ||
+					    strncasecmp(gc->lg_val, hd,
+					    strcspn(hd, ")")) != 0)
+						continue;
+					(void) snprintf(buf, size, "%s",
+					    gc->lg_val);
+					r = 0;
+				}
+	geom_deletetree(&mesh);
+	if (r != 0)
+		sh_errf(e, "%s: no such partition", dev);
+	return (r);
+}
+
 /* P's partition mounted at ESP_AT. */
 static int
 esp_mount(struct sh_esp *p, struct sh_err *e)
@@ -220,7 +263,8 @@ esp_mount(struct sh_esp *p, struct sh_err *e)
 int
 sh_host_esp(struct sh_esp *p, struct sh_err *e)
 {
-	char text[2 * SH_EFI_MAX], *dev = NULL, *rel = NULL, *at = NULL;
+	char from[SH_EFI_MAX], text[2 * SH_EFI_MAX];
+	char *dev = NULL, *rel = NULL, *at = NULL;
 	efidp_data dp[SH_EFI_MAX / sizeof (efidp_data)];
 	size_t n;
 	int r;
@@ -229,8 +273,10 @@ sh_host_esp(struct sh_esp *p, struct sh_err *e)
 	/* no /dev/efi: not started by UEFI */
 	if (access("/dev/efi", F_OK) != 0)
 		return (1);
-	if ((r = loader_text("LoaderDev", text, sizeof (text) / 2, e)) != 0)
+	if ((r = loader_text("LoaderDev", from, sizeof (from), e)) != 0)
 		return (r);
+	if (esp_node(from, text, sizeof (text) / 2, e) != 0)
+		return (-1);
 	n = strlen(text);
 	text[n++] = '/';
 	if ((r = loader_text("LoaderPath", text + n, sizeof (text) - n, e)) !=

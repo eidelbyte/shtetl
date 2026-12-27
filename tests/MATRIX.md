@@ -1734,18 +1734,18 @@ first); the trial (came up, did not); the step refused; who asks
 |------|--------------|----------|-------------|
 | LD1 | no UEFI; UEFI, but no word of FreeBSD's loader's about where it was started from | nothing done, nothing said, as before t-loader | tests/check_loader.c |
 | LD2 | the system's loader the same bytes as the one the machine was started from | nothing written: no slot, no variable | tests/check_loader.c |
-| LD3 | another, the machine started from its own loader | written to a.efi, on the disk; its entry, active, in the first number free; that number last in BootOrder; BootNext it; the machine's own file and entry untouched | tests/check_loader.c; the box |
-| LD4 | started from a.efi; from b.efi, its case the firmware's | written to the other slot, the one started from untouched | tests/check_loader.c; the box |
+| LD3 | another, the machine started from its own loader | written to a.efi, on the disk; its entry, active, in the first number free; that number last in BootOrder; BootNext it; the machine's own file and entry untouched | tests/check_loader.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
+| LD4 | started from a.efi; from b.efi, its case the firmware's | written to the other slot, the one started from untouched | tests/check_loader.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
 | LD5 | the slot's entry there already, bytes the firmware added after it or none; in the order already | used as it is; neither it nor the order written | tests/check_loader.c |
-| LD6 | the daemon up on a system, the machine started from a slot | that slot's entry the first of BootOrder, the others after it in their order, no order one of it alone; first already, nothing written | tests/check_loader.c; the box |
-| LD7 | the trial did not come up, the machine reset: started from the loader before it | the order as it was; the start says the loader is not the system's (LD11); the next roll or activate stages it again | tests/check_loader.c; the box |
+| LD6 | the daemon up on a system, the machine started from a slot | that slot's entry the first of BootOrder, the others after it in their order, no order one of it alone; first already, nothing written | tests/check_loader.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
+| LD7 | the trial did not come up, the machine reset: started from the loader before it, by a person, or the firmware's watchdog where the loader hangs before it turns that off | the order as it was; the start says the loader is not the system's (LD11); the next roll or activate stages it again | tests/check_loader.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
 | LD8 | a step refused: the partition's mount, the system's loader or the one started not read, a slot not written, no boot entry free, BootOrder, BootNext | said; the partition let go; BootNext not set, so the next boot is as the last | tests/check_loader.c |
-| LD9 | shtetl activate S, the host running S's active version | exit 0; bootfs set to it and its /boot/loader.efi staged, no outer space, no reboot | tests/check_daemon.c, tests/check_hroll.c; the box |
-| LD10 | the end of an act in outer space (OS8); its loader's step refused | S's active version mounted, its loader staged, unmounted, then the reboot asked; refused, "outer space: why" to syslog, bootfs set and the reboot asked all the same | tests/check_daemon.c; the box |
+| LD9 | shtetl activate S, the host running S's active version | exit 0; bootfs set to it and its /boot/loader.efi staged, no outer space, no reboot | tests/check_daemon.c, tests/check_hroll.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
+| LD10 | the end of an act in outer space (OS8); its loader's step refused | S's active version mounted, its loader staged, unmounted, then the reboot asked; refused, "outer space: why" to syslog, bootfs set and the reboot asked all the same | tests/check_daemon.c; the box (tests/vm/results/loader-20261227T040328Z.log) |
 | LD11 | shtetl status, the host on a house's version, the machine started from another loader than that version's; status NAME | "loader not the running system's", the last line; not with a name | tests/check_daemon.c |
 | LD12 | the daemon's start, the host on a root no house owns, or in outer space | the partition not looked at | by reading (loader_up) |
 | LD13 | several EFI partitions, as a mirror's disks have | the one the machine was started from alone is written; another disk's keeps its own loader and entry, and boots by them | by reading; worklog t-loader |
-| LD14 | the FreeBSD calls: the loader's variables read, the partition found, mounted at /boot/efi or where it is, a device path made | as src/core/host.h says | the box, deferred until KIDON's VMs are back |
+| LD14 | the FreeBSD calls: the loader's variables read, the partition found, mounted at /boot/efi or where it is, a device path made | as src/core/host.h says | the box (tests/vm/results/loader-20261227T040328Z.log) |
 
 ## Family FA: shtetl facts (sprint 2, t-facts and each page's facts)
 

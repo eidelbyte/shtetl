@@ -25,8 +25,8 @@ ZFS_CFLAGS = -I$(ZFS_TOP)/lib/libspl/include/os/freebsd \
 	-include $(FREEBSD_SRC)/sys/modules/zfs/zfs_config.h \
 	-DNEED_SOLARIS_BOOLEAN -DHAVE_ISSETUGID -DHAVE_STRLCAT -DHAVE_STRLCPY
 # libjail with them: the layer's host asks it whether a jail runs; and
-# libefivar, UEFI's device paths (t-loader).
-ZFS_LIBS = -lzfs -lzfs_core -lnvpair -ljail -lefivar
+# libefivar and libgeom, UEFI's device paths and partitions (t-loader).
+ZFS_LIBS = -lzfs -lzfs_core -lnvpair -ljail -lefivar -lgeom
 
 # libucl (docs/configuration.md 2). The FreeBSD build links the
 # textproc/libucl port: base's copy is PRIVATELIB. The portable build
@@ -163,9 +163,9 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 	src/core/builder.h \
 	src/core/err.h src/core/facts.h src/core/foundation.h \
 	src/core/host.h src/core/house.h src/core/job.h src/core/loader.h \
-	src/core/mem.h src/core/outer.h src/core/prune.h src/core/roll.h src/core/schema.h \
-	src/core/show.h \
-	src/core/site.h src/core/spaces.h src/core/syntax.h \
+	src/core/mem.h src/core/outer.h src/core/prune.h src/core/roll.h \
+	src/core/schema.h src/core/show.h src/core/site.h \
+	src/core/spaces.h src/core/syntax.h \
 	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/daemon.c
 # The facts (sprint 2, t-facts) are the second module that knows UCL:

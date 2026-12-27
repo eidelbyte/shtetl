@@ -53,17 +53,39 @@ asked for it on 2026-12-26 before KIDON's first system (plan 9, 10).
 ## Verified, and deferred
 
 make check, make gate, and the cross-check against main, releng/15.1
-and releng/15.2. The FreeBSD calls have compiled and not run: LD14,
-and the box halves of LD3, LD4, LD6, LD7, LD9 and LD10, wait for a VM
-under UEFI. The issue is testing until then.
+and releng/15.2; then on shtetl-sys, by hand, with a throwaway system
+s2ld, every box cell (tests/vm/results/loader-20261227T040328Z.log):
+a loader staged by activate and through outer space, both slots, the
+default taken after a boot, and a loader made to hang. Commit 3ae192a,
+and the commit after it for what the box found.
+
+Not shown: a roll's or a restore's end with a new loader, which calls
+what the activation's does. No real machine's firmware yet: KIDON's is
+the first.
+
+## Found on the box
+
+- The link needs -lgeom: libefivar.so names no libgeom of its own.
+- LoaderDev's text is the short one, "HD(2,GPT,<guid>)", without the
+  partition's start and size, and libefivar matches the whole node
+  against GEOM's efimedia. So src/fbsd/host.c finds the partition in
+  GEOM by the text up to its guid, and gives libefivar GEOM's own. The
+  first activation met this: refused, said, and the machine up on the
+  new system by its old loader, as LD8 and LD10 have it.
+- A hung loader came back with nobody there. The firmware sets a
+  watchdog of five minutes before it starts a loader, and bhyve's
+  resets the machine: 338 seconds from shutdown to up. The loader was
+  made to hang at its first instruction. FreeBSD's loader turns the
+  watchdog off once it runs (stand/efi/loader/main.c), so a hang after
+  that is a person's to reset.
 
 ## Gotchas
 
 - A mirror has an EFI partition on each disk. Only the one the machine
   was started from is written (LD13). Another disk's keeps the loader
   it had, so a machine that lost its first disk boots by an older one.
-- A hang in the new loader needs a reset. A loader that starts and
-  finds no kernel stops at its prompt, and needs one too.
+- A loader that starts and then hangs, or finds no kernel and stops at
+  its prompt, needs a reset: the watchdog is off by then.
 - A restore stages the older version's older loader. The pool's
   features are then that version's kernel's affair as well.
 - FreeBSD's loader is not signed: with Secure Boot on, the trial is
