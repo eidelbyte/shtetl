@@ -1700,10 +1700,10 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS2 | shtetl roll S, S booted: no version waiting; S busy; another house rolling on S's copy | "S: up to date", the busy refusal, "S: G is rolling on F", as ever, and nothing made | tests/check_hroll.c |
 | OS3 | shtetl restore S V, S booted | as OS1, "house S restoring outer space", the record's act restore and shtetl:act-version V; V refused before the entry as any restore's is (not S's, the active one) | tests/check_hroll.c |
 | OS4 | shtetl activate S, S a system the host does not run, the host on another system's version R, or on a root no house owns | exit 0 at once; the entry as OS1, "house S starting outer space", of whatever tree is at `/`, its record activate S and shtetl:act-from that root | tests/check_outer.c, tests/check_daemon.c, tests/check_hroll.c; m6-vm |
-| OS5 | shtetl activate S refused | a container, "S: not a system"; the system the host runs, "S: booted"; no such house, whatever the name; a busy system, the busy refusal; the usage for other arguments; nothing made | tests/check_daemon.c, tests/check_hroll.c |
+| OS5 | shtetl activate S refused | a container, "S: not a system"; no such house, whatever the name; a busy system, the busy refusal; the usage for other arguments; nothing made (amended by t-loader: the system the host runs is no longer refused, LD9) | tests/check_daemon.c, tests/check_hroll.c |
 | OS6 | an entry step refused: the root not ZFS's, the snapshot, the memory disk, the pool, a send, the reroot | what the entry made gone, the pool and the memory disk, vfs.root.mountfrom as it was; the snapshot kept on a house's root, the beam's; "house S: outer space: WHY" to syslog; a roll's entry stalled as any roll's failure before its update snapshot is, "outer space: WHY", the notifier told | tests/check_outer.c, tests/check_hroll.c |
 | OS7 | the daemon's start with a dataset at `/` whose shtetl:act is set (outer space) | the spaces, foundations and beam started as ever; the houses found, no container started (no block, no jail, there or at any start in outer space), the systems started as ever, none booted there; once no house is starting, the record's act asked of its system as the person's command asks it, unattended: roll S, restore S V; for activate, a save of the house whose active version is shtetl:act-from, where one is (Q-O3) | tests/check_daemon.c |
-| OS8 | the act in outer space over: done, stalled, or refused when asked, said to syslog, "outer space: why" | bootfs set to S's active version where S has one, the new version after a roll or a restore, the one it was otherwise, S's after an activation; then init asked to reboot; a stall is S's as any is (shtetl:stall), syslog's and the notifier's | tests/check_daemon.c; m6-vm |
+| OS8 | the act in outer space over: done, stalled, or refused when asked, said to syslog, "outer space: why" | bootfs set to S's active version where S has one, the new version after a roll or a restore, the one it was otherwise, S's after an activation, and its loader staged (LD10); then init asked to reboot; a stall is S's as any is (shtetl:stall), syslog's and the notifier's | tests/check_daemon.c; m6-vm |
 | OS9 | the daemon's start in outer space refused (the spaces, the houses' datasets) | said to syslog; then outer.wait seconds waited and init asked to reboot, bootfs untouched, so the machine comes up on the version it booted; 0, at once; -1, never; the daemon stopped while it waits, no reboot (Q-O1) | tests/check_daemon.c |
 | OS10 | an act asked of the daemon in outer space, by a person logged in there | answered as at any time (Q-O2) | tests/check_daemon.c |
 | OS11 | the memory copy's mounts in outer space | the copy's root at `/`; each child mounted by rc.d/zfsbe at its path below `/`, its mountpoint inherited from the pool's top; a placeholder with canmount=off not mounted; the disk pool's own filesystems by zfs mount -a as ever | m6-vm |
@@ -1717,6 +1717,35 @@ space (done, stalled, refused); what else is asked meanwhile.
 | OS19 | the prune at a convergence's end, a house version on the run holding an outerspace snapshot | once the snapshot after it on the version has arrived on the lake: destroyed on every dataset of the lake's copy where it is there, then of the run's version, each said in beam.log; while it is the newest, or the one after it has not arrived, kept; a refusal on the lake keeps the run's | tests/check_prune.c; m6-vm |
 | OS20 | the entry from a root no house owns (no shtetl:house), as at the first activation | its outerspace snapshot destroyed once the copy is made, and when a step fails | tests/check_outer.c; m6-vm |
 | OS21 | the daemon refused before its start in outer space, its lock its own: the lock's or the socket's path refused | as OS9: outer.wait waited, then init asked to reboot, bootfs untouched; not in outer space, nothing; "already running" waits for nothing (D5); ZFS not opened, nothing, since nothing says where it is (ruled 2026-12-25) | tests/check_daemon.c |
+
+## Family LD: the loader a system boots with (sprint 2, t-loader)
+
+Sprint 2's plan 10 (ruled 2026-12-26). The firmware starts FreeBSD's
+loader from a file on an EFI system partition; a system's own is its
+/boot/loader.efi. shtetl's two files there are EFI/shtetl/a.efi and
+b.efi. Dimensions: the machine (no UEFI, another loader, ours); the
+file it was started from (its own, a, b); the new loader against it
+(the same bytes, others); the slot's boot entry (none, there, there
+with bytes the firmware added); its place in BootOrder (none, last,
+first); the trial (came up, did not); the step refused; who asks
+(outer space's end, activate of the booted system, the start).
+
+| cell | what happens | expected | disposition |
+|------|--------------|----------|-------------|
+| LD1 | no UEFI; UEFI, but no word of FreeBSD's loader's about where it was started from | nothing done, nothing said, as before t-loader | tests/check_loader.c |
+| LD2 | the system's loader the same bytes as the one the machine was started from | nothing written: no slot, no variable | tests/check_loader.c |
+| LD3 | another, the machine started from its own loader | written to a.efi, on the disk; its entry, active, in the first number free; that number last in BootOrder; BootNext it; the machine's own file and entry untouched | tests/check_loader.c; the box |
+| LD4 | started from a.efi; from b.efi, its case the firmware's | written to the other slot, the one started from untouched | tests/check_loader.c; the box |
+| LD5 | the slot's entry there already, bytes the firmware added after it or none; in the order already | used as it is; neither it nor the order written | tests/check_loader.c |
+| LD6 | the daemon up on a system, the machine started from a slot | that slot's entry the first of BootOrder, the others after it in their order, no order one of it alone; first already, nothing written | tests/check_loader.c; the box |
+| LD7 | the trial did not come up, the machine reset: started from the loader before it | the order as it was; the start says the loader is not the system's (LD11); the next roll or activate stages it again | tests/check_loader.c; the box |
+| LD8 | a step refused: the partition's mount, the system's loader or the one started not read, a slot not written, no boot entry free, BootOrder, BootNext | said; the partition let go; BootNext not set, so the next boot is as the last | tests/check_loader.c |
+| LD9 | shtetl activate S, the host running S's active version | exit 0; bootfs set to it and its /boot/loader.efi staged, no outer space, no reboot | tests/check_daemon.c, tests/check_hroll.c; the box |
+| LD10 | the end of an act in outer space (OS8); its loader's step refused | S's active version mounted, its loader staged, unmounted, then the reboot asked; refused, "outer space: why" to syslog, bootfs set and the reboot asked all the same | tests/check_daemon.c; the box |
+| LD11 | shtetl status, the host on a house's version, the machine started from another loader than that version's; status NAME | "loader not the running system's", the last line; not with a name | tests/check_daemon.c |
+| LD12 | the daemon's start, the host on a root no house owns, or in outer space | the partition not looked at | by reading (loader_up) |
+| LD13 | several EFI partitions, as a mirror's disks have | the one the machine was started from alone is written; another disk's keeps its own loader and entry, and boots by them | by reading; worklog t-loader |
+| LD14 | the FreeBSD calls: the loader's variables read, the partition found, mounted at /boot/efi or where it is, a device path made | as src/core/host.h says | the box, deferred until KIDON's VMs are back |
 
 ## Family FA: shtetl facts (sprint 2, t-facts and each page's facts)
 
@@ -1985,7 +2014,7 @@ roll, which the TUI does not send (TA14).
 |------|--------------|----------|-------------|
 | TA1 | s on a house, then y | save H? in the bar, y/n after it, nothing to send; on y the request save H, to be sent once, the bar saying shtetl save H until the reply | tests/check_tui.c |
 | TA2 | f on a house, then y | the question freeze H?, then the request freeze H | tests/check_tui.c |
-| TA3 | a on a system, then y | the question activate S through outer space?, then the request activate S | tests/check_tui.c |
+| TA3 | a on a system the host does not run, then y | the question activate S through outer space?, then the request activate S | tests/check_tui.c |
 | TA4 | r in the pane on the version chosen, then y; r outside the pane; r in a foundation's pane | the question restore H?, naming H alone, its warning whole at 80 columns, the version the pane's band, then the request restore H V; nothing asked outside the pane or in a foundation's (amended by t-sys) | tests/check_tui.c |
 | TA5 | any key but y at a question: q, down | the question gone, nothing to send, and the key nothing else: q does not quit, down does not move the band | tests/check_tui.c |
 | TA6 | s on a foundation, then y, and the daemon's refusal | asked and sent as typed; the refusal's first line in the bar | tests/check_tui.c |
@@ -2005,6 +2034,7 @@ roll, which the TUI does not send (TA14).
 | TA20 | c on a container's recipe, down, up, q, enter; c on a system's, esc; c on a foundation's | the create box (TV48); the foundation chosen moved, stopped at either end; q nothing; the request create H --on F, the box closed, the bar saying it; the reply as TA7; the box, closed with nothing sent; nothing | tests/check_tui.c |
 | TA21 | the facts changing under the create box: fewer foundations, none | the band on the last there is, the request keeping its house; the box empty, enter nothing | tests/check_tui.c |
 | TA22 | on the box: show, a repository added and one refused, a house created | the request sent as the shtetl command sends it, its reply taken, the facts asked right after: the text shown; shtetl.conf written and the repository listed not cloned; the refusal in the bar; the create, which builds a house | tests/box/tui.sh; show and the repositories by hand in t-recipes' worklog |
+| TA23 | a on the system the host runs, then y | the question boot S from now on? nothing restarts, then the request activate S (t-loader) | tests/check_tui.c |
 
 ## Family HO: an attended roll's steps (sprint 2, t-handoff)
 

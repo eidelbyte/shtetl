@@ -1649,9 +1649,9 @@ test_outer(void)
 	CHECK(strstr(text, want) != NULL);
 
 	/*
-	 * OS4, OS5: box activated, the host on a root no house owns: the
+	 * OS4, OS5, LD9: box activated, the host on a root no house owns: the
 	 * entry, "house box starting outer space", busy meanwhile; its
-	 * failure said only; refused where the host runs box
+	 * failure said only; where the host runs box, bootfs alone (LD9)
 	 */
 	CHECK(sh_zfs_create(z, "fast/host", NULL, 0, &c.c_err) == 0);
 	zfake_boot("fast/host");
@@ -1677,8 +1677,9 @@ test_outer(void)
 	(void) unsetenv("FAKE_FAIL");
 	zfake_boot(BNEW);
 	cap_reset(&c);
-	CHECK(sh_house_activate(house("box"), &c.c_err) == -1 &&
-	    is(cap_text(&c), "box: booted\n"));
+	CHECK(sh_house_activate(house("box"), &c.c_err) == 0 &&
+	    is(cap_text(&c), "") && is(zfake_bootfs(), BNEW) &&
+	    is(status(), "house box active 15.1-releng-U-box\n"));
 	(void) unsetenv("FAKE_ROOT");
 
 	/*

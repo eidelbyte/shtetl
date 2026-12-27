@@ -179,6 +179,7 @@ built before a page reads it:
 | T3, page 2 | t-facts-recipes, t-repo, t-recipes, t-builder |
 | T4, page 3 and the graph | t-facts-resources, t-resources, t-graph |
 | T5, the box | t-box, t-said, t-sys |
+| T6, a real machine | t-loader |
 
 ## 9. The author's words
 
@@ -322,3 +323,53 @@ Of the original request, the same day as Q-T1:
     for saving... you can dream up a good idea. Maybe make a design
     webpage to go through first before you code up a TUI frontend to
     shtetl
+
+### 2026-12-26 (the loader)
+
+Told that nothing puts a system's new loader on the EFI partition, in
+FreeBSD or in shtetl, the author asked for it before the recipe of
+the machine's first system:
+
+    let's finish tackling the problem of the bootloader not getting
+    updated by shtetl
+
+Offered two slots, the new loader either made the default at once or
+tried once and made the default when the machine comes up:
+
+    I like the try once option. it's the more mature version, and it
+    still doesn't require human intervention
+
+And told that a loader which hangs still needs the machine reset:
+
+    I have a kvm with apci extensions, so that's already fine
+
+## 10. The loader (t-loader)
+
+Outer space's end sets bootfs to the system's new version. On UEFI the
+firmware starts loader.efi from the EFI system partition, and that
+file is nobody's: a system's new one stays in its /boot. So:
+
+1. The loader the machine was started from is a fact: loader.efi puts
+   its device and path in the firmware's variables LoaderDev and
+   LoaderPath, and libefivar gives the partition and the file.
+2. The switch. After bootfs is set and before the reboot, the
+   version's /boot/loader.efi is compared with that file. The same
+   bytes, and nothing is done. Else it is written to the one of
+   EFI/shtetl/a.efi and b.efi the machine was not started from, given
+   a boot entry, last in BootOrder, and named in BootNext, which the
+   firmware takes once.
+3. The daemon's start on a system: started from a slot, that slot's
+   entry becomes the first of BootOrder. Coming up is the proof.
+4. A trial that hangs changes nothing: the next reset starts the
+   loader before it, on the new version, and status says the loader is
+   not the running system's.
+
+The machine's own loader and its entry are never written. Nothing is
+kept: the slot in use and the default are read from the firmware. A
+machine without UEFI is left as it was.
+
+`shtetl activate S` of the system the host runs was refused ("S:
+booted"). It now makes S's active version what the next boot takes,
+bootfs and loader, without outer space. A machine's first system needs
+it: tried once with zfsbootcfg(8), it is running when it is to be made
+the default. It also stages again a loader whose trial failed.

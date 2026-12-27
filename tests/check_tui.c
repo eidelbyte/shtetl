@@ -748,6 +748,7 @@ test_pane(void)
 static void
 test_acts(void)
 {
+	char idle[sizeof (town)], *p;
 	int i;
 
 	/*
@@ -805,9 +806,22 @@ test_acts(void)
 	    is(v.v_req[1], "apache"));
 	tv_done(&v, 0, "", "");
 
-	/* TA3: a: activate H through outer space */
+	/* TA23: a on the system the host runs: nothing restarts */
 	for (i = 0; i < 4; i++)
 		(void) tv_key(&v, TV_K_DOWN);
+	(void) tv_key(&v, 'a');
+	draw(80, 24);
+	CHECK(is(row(23), "boot s2sys from now on? nothing restarts  y/n"));
+	(void) tv_key(&v, 'y');
+	CHECK(v.v_go && v.v_nreq == 2 && is(v.v_req[0], "activate") &&
+	    is(v.v_req[1], "s2sys"));
+	tv_done(&v, 0, "", "");
+
+	/* TA3: a on one it does not: activate H through outer space */
+	(void) snprintf(idle, sizeof (idle), "%s", town);
+	CHECK((p = strstr(idle, "booted")) != NULL);
+	*p = '_';
+	facts(idle);
 	(void) tv_key(&v, 'a');
 	draw(80, 24);
 	CHECK(is(row(23), "activate s2sys through outer space? this session "
@@ -816,6 +830,7 @@ test_acts(void)
 	CHECK(v.v_go && v.v_nreq == 2 && is(v.v_req[0], "activate") &&
 	    is(v.v_req[1], "s2sys"));
 	tv_done(&v, 0, "", "");
+	facts(town);
 
 	/*
 	 * TA4: r: restore H to the version chosen in the pane, and the

@@ -18,6 +18,7 @@
 #define	SH_LOGDIR	"/var/log/shtetl"	/* F.log, beam.log */
 #define	SH_JAILDIR	"/etc/jail.conf.d"	/* a container's block */
 #define	SH_CRONTAB	"/etc/crontab"		/* the schedules */
+#define	SH_LOADER	"/boot/loader.efi"	/* the running system's */
 #define	SH_BEAM_PERIOD	3600000		/* ms between convergences */
 #define	SH_BEAM_RETRY	60000		/* ms after a first failure */
 
@@ -46,23 +47,27 @@ void sh_daemon_refused(struct sh_zfs *z, struct sh_err *e);
  * started, each container's jail with its block in JAILDIR, the beam
  * begun where the lake and the run are both found, its log
  * LOGDIR/beam.log, and the foundations' schedules read from CRONTAB
- * for shtetl facts; then the loop until SIGTERM or SIGINT, every roll
- * and the beam stopped, and the socket removed; the jails are left
- * running. What it has to say goes to E: why it could not start, and
- * a line for each roll or start that fails. -1 when it never started.
+ * for shtetl facts; where the host runs a house's version, the loader
+ * the machine was started from held to LOADER, that version's
+ * (sh_loader_up), status saying where it is not; then the loop until
+ * SIGTERM or SIGINT, every roll and the beam stopped, and the socket
+ * removed; the jails are left running. What it has to say goes to E:
+ * why it could not start, and a line for each roll or start that fails.
+ * -1 when it never started.
  *
  * In outer space (m6-outer-space, sh_outer_find), no container's jail
  * starts and no house takes the next version waiting; once no house is
  * busy, the record's act is asked, said where it is refused, "outer
- * space: why"; when it is over, bootfs is set to the record's system's
- * active version and init asked to reboot. A start refused there waits
+ * space: why"; when it is over, the record's system's active version is
+ * made the one the machine boots (sh_house_boot) and init asked to
+ * reboot. A start refused there waits
  * outer.wait seconds, -1 for ever, and then asks init to reboot,
  * bootfs untouched; SIGTERM or SIGINT while it waits ends it, the
  * machine left in outer space (ruled 2026-12-24, Q-O1).
  */
 int sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
     const char *logdir, const char *jaildir, const char *crontab,
-    struct sh_err *e);
+    const char *loader, struct sh_err *e);
 
 /*
  * A person at a terminal, sending a request (m5-queue): its standard

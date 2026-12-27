@@ -20,6 +20,7 @@ for h in stdint.h stdatomic.h stdbool.h; do
 done
 # libjail's, before the kernel's sys/jail.h that $F/sys/sys would give
 ln -s "$F/lib/libjail/jail.h" "$T/jail.h"
+ln -s "$F/lib/libefivar/efivar.h" "$F/lib/libefivar/efivar-dp.h" "$T/"
 printf '#define __FreeBSD_version 1501000\n' > "$T/osreldate.h"
 R=$(cc -print-resource-dir)/include
 ZT=$F/sys/contrib/openzfs
@@ -38,7 +39,7 @@ for f in src/main.c src/core/*.c src/fbsd/*.c src/tui/*.c tests/zcells.c \
 	case "$f" in
 	# FreeBSD's build makes its curses.h: the box compiles this one
 	src/tui/screen.c) echo "skip $f"; continue ;;
-	src/fbsd/*) extra="$ZFS" ;;
+	src/fbsd/zfs.c) extra="$ZFS" ;;
 	src/core/parse.c|src/core/facts.c|src/tui/read.c) extra="$UCL" ;;
 	esac
 	if cc -fsyntax-only -target x86_64-unknown-freebsd15.0 -nostdinc \

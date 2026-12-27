@@ -1,9 +1,10 @@
 /*
  * What shtetl asks of the host besides ZFS (m6-outer-space, plan 7.3):
  * the dataset it runs at /, a memory disk, init's reroot and reboot,
- * and whether a jail runs. Two things implement it, chosen at the
- * link: src/fbsd/host.c
- * on FreeBSD, and tests/hostfake.c for the tests, which logs each act
+ * whether a jail runs, and the firmware's variables and the partition
+ * it starts loaders from (t-loader). Two things implement it, chosen at
+ * the link: src/fbsd/host.c on FreeBSD, and tests/hostfake.c for the
+ * tests, which logs each act
  * to $FAKE_LOG as the programs of tests/bin log theirs. Every act
  * returns 0, or -1 with the refusal reported to E.
  */
@@ -46,5 +47,43 @@ int sh_host_reboot(struct sh_err *e);
  * t-facts-houses): 1, or 0.
  */
 int sh_host_jail(const char *name);
+
+#define	SH_EFI_MAX	4096	/* a variable's bytes, at most */
+
+/* The EFI system partition the machine was started from. */
+struct sh_esp {
+	char	es_dev[256];	/* its provider, "nda0p1" */
+	char	es_at[1024];	/* where it is mounted */
+	char	es_file[1024];	/* the loader started, "/EFI/x.efi" on it */
+	int	es_ours;	/* mounted by sh_host_esp */
+};
+
+/*
+ * The partition and file FreeBSD's loader says it was started from, into
+ * *P, mounted at /boot/efi where it is mounted nowhere: 0; 1 where no
+ * such loader started the machine, or not under UEFI.
+ */
+int sh_host_esp(struct sh_esp *p, struct sh_err *e);
+
+/* P unmounted where sh_host_esp mounted it. */
+void sh_host_esp_done(const struct sh_esp *p, struct sh_err *e);
+
+/*
+ * The firmware's variable NAME, one of UEFI's own, into BUF, its bytes
+ * into *LEN, BUF's size before: 0; 1 where there is none.
+ */
+int sh_host_efi_get(const char *name, void *buf, size_t *len,
+    struct sh_err *e);
+
+/* The variable NAME set to the LEN bytes of BUF, kept over a reset. */
+int sh_host_efi_set(const char *name, const void *buf, size_t len,
+    struct sh_err *e);
+
+/*
+ * The UEFI device path of the file FILE, "/EFI/x.efi", on P, into BUF,
+ * its bytes into *LEN, BUF's size before.
+ */
+int sh_host_efi_path(const struct sh_esp *p, const char *file, void *buf,
+    size_t *len, struct sh_err *e);
 
 #endif	/* SH_HOST_H */

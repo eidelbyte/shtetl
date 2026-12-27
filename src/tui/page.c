@@ -1437,7 +1437,9 @@ hkey(struct tv *v, int key)
 		ask(v, "freeze %s? no update reaches it until it is rolled",
 		    "freeze", name, NULL);
 	else if (key == 'a')
-		ask(v, "activate %s through outer space? this session ends",
+		ask(v, h != NULL && h->h_booted[0] != '\0' ?
+		    "boot %s from now on? nothing restarts" :
+		    "activate %s through outer space? this session ends",
 		    "activate", name, NULL);
 	else if (key == 'r' && v->v_detail && h != NULL && h->h_nver > 0)
 		ask(v, "restore %s? its newer versions are destroyed, and it "

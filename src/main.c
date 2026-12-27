@@ -56,7 +56,7 @@ main(int argc, char **argv)
 		sh_daemon_refused(z, &e);
 	if (r != 0 ||
 	    sh_daemon_run(sk, SH_SOCKET, z, SH_LOGDIR, SH_JAILDIR, SH_CRONTAB,
-	    &e) != 0)
+	    SH_LOADER, &e) != 0)
 		return (1);
 	return (0);
 }

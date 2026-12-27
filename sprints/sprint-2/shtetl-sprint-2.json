@@ -15,14 +15,16 @@
       "facts",
       "tui",
       "acts",
-      "box"
+      "box",
+      "loader"
     ],
     "milestones": {
       "T1": "the facts and the frame: shtetl facts with what status says, and shtetl-tui showing it on page 1, its pages, keys and terminal handled as the picker handles them",
       "T2": "page 1 whole: its facts, its acts, and the update with its hand-off to the picker",
       "T3": "page 2: the recipes and repositories, shtetl repo, and the builder left unplumbed",
       "T4": "page 3 and the graph toggle on all three pages",
-      "T5": "the box: the TUI on shtetl-dev and shtetl-sys under tmux, an attended roll through the picker among it"
+      "T5": "the box: the TUI on shtetl-dev and shtetl-sys under tmux, an attended roll through the picker among it",
+      "T6": "a real machine: what a machine's first shtetl system needs that the VMs did not show"
     },
     "worklogs": "sprints/sprint-2/issue-docs/<key>.md, written when the code lands. See the Worklogs section of CLAUDE.md."
   },
@@ -366,5 +368,40 @@
     "estimated_size": "small",
     "completed": "tested",
     "note": "2026-12-26 built (testing): run by hand on shtetl-sys; the fix's mac checks pass. 2026-12-26, tested: on shtetl-sys, from the TUI under tmux, s2tv's update while not booted, its activate through outer space, the booted one's activate refused (\"booted\"), and its restore to its first version through outer space, frozen after it (tests/vm/results/tui-20261226T205730Z.log). The first restore, at bb872e9, was refused in outer space, \"outer space: no lake space\", and the machine came back on the version it ran: a start that forks nothing, as every one in outer space, ends inside the daemon's start, and its idle hook asked the act before the beam was started. Fixed in outer space's code (6c1b9db): the act is asked once the start is over; a daemon test asks a restore there (OS7, OS8), which fails on the old code. The restore at 1845cfa, the same tree, passed. make check, make gate and xcheck pass. shtetl-sys left on zroot/ROOT/default, s2tv taken down, s2sys untouched but queued for the new box version as well. 2026-12-26, after the author's yes (plan 9): the restore's question names the house alone, \"restore H? its newer versions are destroyed, and it is frozen\", whole at 80 columns for a name of up to 14 characters, the version chosen the pane's band and named in the request (src/tui/page.c). TA4 and TA8 amended; TA8 shown by a house whose name is 80 characters, its save's question cut so that its y/n is seen, a check that fails with the cut taken out. make check, make gate and xcheck pass."
+  },
+  "t-loader": {
+    "description": "A system's boot loader kept with it (plan 10). At the end of outer space's act, bootfs set, the version's /boot/loader.efi is staged where it is not the bytes the machine was started from: written to the one of EFI/shtetl/a.efi and b.efi not started from, given a boot entry, and tried once by BootNext. The daemon's start on a system that came up from a slot makes it the first of BootOrder; where the loader started is not the system's, shtetl status says so. shtetl activate S of the system the host runs, refused until now, makes it what the next boot takes, bootfs and loader, without outer space. The machine's own loader is never written. The VMs' bhyve keeps its firmware's variables over a reboot. Verify: make check (family LD, TA23), xcheck; the box: LD3, LD4, LD6, LD7, LD9, LD10, LD14 on a VM under UEFI.",
+    "requires": [
+      "t-sys"
+    ],
+    "epic": "loader",
+    "milestone": "T6",
+    "expected_changed_files": [
+      "src/core/loader.c",
+      "src/core/loader.h",
+      "src/core/host.h",
+      "src/fbsd/host.c",
+      "src/core/house.c",
+      "src/core/house.h",
+      "src/core/daemon.c",
+      "src/core/daemon.h",
+      "src/main.c",
+      "src/tui/page.c",
+      "Makefile",
+      "tools/xcheck-freebsd.sh",
+      "tests/hostfake.c",
+      "tests/check_loader.c",
+      "tests/check_daemon.c",
+      "tests/check_hroll.c",
+      "tests/check_tui.c",
+      "tests/box/devvm.sh",
+      "tests/MATRIX.md",
+      "docs/configuration.md",
+      "sprints/sprint-2/implementation-plan.md"
+    ],
+    "provides": "A system's roll, restore and activation that bring its own loader to the firmware, tried once and undone by a reset.",
+    "estimated_size": "medium",
+    "completed": "testing",
+    "note": ""
   }
 }

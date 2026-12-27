@@ -47,6 +47,7 @@
 #include "core/house.h"
 #include "core/jail.h"
 #include "core/job.h"
+#include "core/loader.h"
 #include "core/mem.h"
 #include "core/notify.h"
 #include "core/outer.h"
@@ -3964,11 +3965,30 @@ sh_house_activate(struct sh_house *h, struct sh_err *e)
 	if (busy(h, e) != 0 || (r = booted(h->h_env->he_z, h->h_active,
 	    e)) < 0)
 		return (-1);
-	if (r == 1) {
-		sh_errf(e, "%s: booted", h->h_name);
-		return (-1);
-	}
+	if (r == 1)
+		return (sh_house_boot(h, e));
 	return (enter(h, SH_H_STARTING, "activate", NULL, e));
+}
+
+int
+sh_house_boot(struct sh_house *h, struct sh_err *e)
+{
+	const struct sh_houseenv *env = h->h_env;
+	char at[1024], file[1100];
+	int r;
+
+	if (sh_zpool_bootfs(env->he_z, h->h_active, e) != 0 ||
+	    (r = booted(env->he_z, h->h_active, e)) < 0)
+		return (-1);
+	if (r == 1)
+		return (sh_loader_stage(env->he_loader, e));
+	r = -1;
+	if (sh_zfs_mount(env->he_z, h->h_active, e) == 0 &&
+	    sh_zfs_mounted(env->he_z, h->h_active, at, sizeof (at), e) == 1) {
+		(void) snprintf(file, sizeof (file), "%s/boot/loader.efi", at);
+		r = sh_loader_stage(file, e);
+	}
+	return (tree_unmount(env->he_z, h->h_active, e) != 0 ? -1 : r);
 }
 
 void

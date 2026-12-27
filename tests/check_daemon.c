@@ -48,6 +48,7 @@ static struct sh_zfs *z;
 static struct cap c;
 static char lockp[1024], sockp[1024], logp[1024], jailp[1024];
 static char cronp[1024];
+static char loadp[1024];		/* the running system's loader */
 static const char *errto;	/* the daemon's words, a file's, or stderr */
 static char kindbuf[256];
 static pid_t pid;
@@ -99,7 +100,8 @@ up(void)
 			_exit(1);
 		(void) write(fds[1], "", 1);
 		(void) close(fds[1]);
-		_exit(sh_daemon_run(sk, sockp, z, logp, jailp, cronp, &e) != 0);
+		_exit(sh_daemon_run(sk, sockp, z, logp, jailp, cronp,
+		    loadp, &e) != 0);
 	}
 	(void) close(fds[1]);
 	CHECK(read(fds[0], &ok, 1) == 1);
@@ -411,8 +413,10 @@ test_outer(void)
 	char *activatebox[] = { "activate", "box" };
 	char *activatesys2[] = { "activate", "sys2" };
 	char *facts[] = { "facts" };
+	char *statusbox[] = { "status", "box" };
 	char *activatetwo[] = { "activate", "sys2", "x" };
-	char fake[1024], errs[1024], logs[1024], block[1100];
+	char fake[1024], errs[1024], logs[1024], block[1100], efi[1024];
+	char at[1024], cmd[2200];
 	const char *p, *k;
 	struct stat st;
 	time_t t;
@@ -435,8 +439,6 @@ test_outer(void)
 	    strcmp(ebuf, "shtetl: web: not a system\n") == 0);
 	CHECK(sht(2, activatenope) == 1 &&
 	    strcmp(ebuf, "shtetl: nope: no such house\n") == 0);
-	CHECK(sht(2, activatebox) == 1 &&
-	    strcmp(ebuf, "shtetl: box: booted\n") == 0);
 	CHECK((p = slurp(fake)) == NULL || strstr(p, "host ") == NULL);
 	/* FA19: box booted, the host's root its version; sys2 not */
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
@@ -445,6 +447,37 @@ test_outer(void)
 	    is(fact(obuf, "houses.2.name"), "sys2") &&
 	    fact(obuf, "houses.2.booted") == NULL &&
 	    fact(obuf, "outer") == NULL);
+
+	/*
+	 * LD9: the system the host runs activated: bootfs its version, its
+	 * loader staged, at once and without outer space; status silent of
+	 * a loader the machine, not started by UEFI, does not say
+	 */
+	CHECK(sh_zpool_bootfs(z, SYS2, &c.c_err) == 0);
+	CHECK(down() == 0);
+	(void) scratch_write("efi/esp/EFI/BOOT/BOOTX64.EFI", "old");
+	(void) scratch_write("efi/LoaderPath", "/EFI/BOOT/BOOTX64.EFI");
+	(void) scratch_write("loader", "new");
+	(void) snprintf(efi, sizeof (efi), "%s", scratch_path("efi"));
+	up();
+	CHECK(status() == 0 && strstr(obuf, "loader ") == NULL);
+	CHECK(down() == 0);
+	CHECK(setenv("FAKE_EFI", efi, 1) == 0);
+	up();
+	CHECK(sht(2, activatebox) == 0 && strcmp(ebuf, "") == 0);
+	CHECK(is(zfake_bootfs(), BOX) &&
+	    is(slurp(scratch_path("efi/esp/EFI/shtetl/a.efi")), "new"));
+	CHECK((p = slurp(fake)) != NULL && strstr(p, "host md") == NULL &&
+	    strstr(p, "host BootNext\n") != NULL);
+	/* LD11: the loader started not box's: status alone, not with a name */
+	CHECK(status() == 0 && strstr(obuf,
+	    "loader not the running system's\n") != NULL);
+	CHECK(sht(2, statusbox) == 0 && strstr(obuf, "loader ") == NULL);
+	CHECK(down() == 0);
+	CHECK(unsetenv("FAKE_EFI") == 0);
+	(void) unlink(fake);
+	up();
+	CHECK(settled() == 0);
 
 	/*
 	 * OS4: sys2 activated from box's version: exit 0 at once; the
@@ -470,9 +503,22 @@ test_outer(void)
 	(void) snprintf(block, sizeof (block), "%s/web.conf", jailp);
 	(void) unlink(block);
 	(void) unlink(fake);
+	/*
+	 * LD10: sys2's own loader staged there, its version mounted for it
+	 * and unmounted; the loader of the root at / not looked at
+	 */
+	CHECK(sh_zfs_mount(z, SYS2, &c.c_err) == 0 &&
+	    sh_zfs_mounted(z, SYS2, at, sizeof (at), &c.c_err) == 1);
+	(void) snprintf(cmd, sizeof (cmd), "mkdir -p '%s/boot' && "
+	    "printf sys2 > '%s/boot/loader.efi'", at, at);
+	CHECK(system(cmd) == 0);
+	CHECK(sh_zfs_unmount(z, SYS2, &c.c_err) == 0);
+	CHECK(setenv("FAKE_EFI", efi, 1) == 0);
 	errto = errs;
 	up();
 	CHECK(until_file(fake, "host reboot\n"));
+	CHECK(is(slurp(scratch_path("efi/esp/EFI/shtetl/a.efi")), "sys2") &&
+	    sh_zfs_mounted(z, SYS2, at, sizeof (at), &c.c_err) == 0);
 	CHECK(is(zfake_bootfs(), SYS2) &&
 	    (k = kinds(BOX)) != NULL && strlen(k) > 5 &&
 	    strcmp(k + strlen(k) - 5, "save ") == 0);
@@ -492,10 +538,15 @@ test_outer(void)
 	 */
 	CHECK(sh_zfs_set(z, COPY, "shtetl:act", "roll", &c.c_err) == 0 &&
 	    sh_zfs_set(z, COPY, "shtetl:act-house", "box", &c.c_err) == 0);
+	/* LD10: a loader refused, said; the reboot asked all the same */
+	CHECK(setenv("FAKE_FAIL", "esp", 1) == 0);
 	(void) unlink(fake);
 	up();
 	CHECK(until_file(fake, "host reboot\n") && is(zfake_bootfs(), BOX));
 	CHECK(down() == 0);
+	CHECK((p = slurp(errs)) != NULL && strstr(p, "daemon: outer space: "
+	    "hostfake: esp failed as asked\n") != NULL);
+	CHECK(unsetenv("FAKE_FAIL") == 0 && unsetenv("FAKE_EFI") == 0);
 	CHECK((p = slurp(errs)) != NULL &&
 	    strstr(p, "daemon: outer space: box: up to date\n") != NULL);
 
@@ -819,6 +870,7 @@ main(void)
 	(void) snprintf(jailp, sizeof (jailp), "%s", scratch_path("jails"));
 	CHECK(mkdir(jailp, 0755) == 0);
 	/* the host's crontab, the schedules' (t-facts-houses): none yet */
+	(void) snprintf(loadp, sizeof (loadp), "%s", scratch_path("loader"));
 	(void) snprintf(cronp, sizeof (cronp), "%s",
 	    scratch_write("crontab", ""));
 	/* jail(8) the fake's, which logs its words, never the host's */
@@ -1914,7 +1966,8 @@ main(void)
 	CHECK(sh_zfs_create(z, "fast/lake", &lake, 1, &c.c_err) == 0);
 	cap_reset(&c);
 	CHECK(sh_daemon_listen(lockp, sockp, &lk, &sk, &c.c_err) == 0);
-	CHECK(sh_daemon_run(sk, sockp, z, logp, jailp, cronp, &c.c_err) == -1);
+	CHECK(sh_daemon_run(sk, sockp, z, logp, jailp, cronp, loadp,
+	    &c.c_err) == -1);
 	CHECK(cap_has(&c, "two lake roots: fast/lake and tank/lake"));
 	CHECK(stat(sockp, &st) != 0);
 	(void) close(sk);

@@ -30,6 +30,7 @@
 #include "core/host.h"
 #include "core/house.h"
 #include "core/job.h"
+#include "core/loader.h"
 #include "core/mem.h"
 #include "core/outer.h"
 #include "core/prune.h"
@@ -88,6 +89,7 @@ struct daemon {
 	struct sh_house		**d_houses;
 	size_t			d_nhouses;
 	struct sh_houseenv	d_henv;
+	int			d_behind;	/* the loader is not /'s */
 	struct conn		*d_conns;
 	struct conn		*d_conn;	/* whose request is acted on */
 };
@@ -201,6 +203,8 @@ act_status(struct daemon *d, int argc, char **argv, FILE *out,
 	}
 	if (name == NULL && d->d_beam != NULL)
 		sh_beam_status(d->d_beam, out);
+	if (name == NULL && d->d_behind)
+		(void) fprintf(out, "loader not the running system's\n");
 	if (name != NULL && n == 0) {
 		sh_errf(e, "%s: no such house or foundation", name);
 		r = 1;
@@ -708,10 +712,11 @@ outer_ask(struct daemon *d)
 
 /*
  * Outer space's next step, once no house is busy: its act asked; when
- * that is over, done, stalled or refused, bootfs set to the record's
- * system's active version, where it has one, and init asked to reboot
- * (OS8). A refusal is said; the reboot is asked all the same, the
- * machine then up on the version it booted.
+ * that is over, done, stalled or refused, the record's system's active
+ * version, where it has one, made the one the machine boots, its loader
+ * with it (sh_house_boot), and init asked to reboot (OS8). A refusal is
+ * said; the reboot is asked all the same, the machine then up on the
+ * version it booted, or on the new one by the loader it had.
  */
 static void
 outer_next(struct daemon *d)
@@ -736,8 +741,27 @@ outer_next(struct daemon *d)
 	sh_err_init(&q, d->d_err->se_out, pfx);
 	if ((h = house_named(d, d->d_rec.so_house)) != NULL &&
 	    h->h_active != NULL)
-		(void) sh_zpool_bootfs(d->d_zfs, h->h_active, &q);
+		(void) sh_house_boot(h, &q);
 	(void) sh_host_reboot(&q);
+}
+
+/*
+ * The machine up on a house's version, a system's: the loader it was
+ * started from held to that version's, LOADER (sh_loader_up), and why
+ * it could not be, said. Any other root's loader is not shtetl's.
+ */
+static void
+loader_up(struct daemon *d, const char *loader)
+{
+	char root[1024], v[256], pfx[64];
+	struct sh_err q;
+
+	(void) snprintf(pfx, sizeof (pfx), "%sloader: ", d->d_err->se_prefix);
+	sh_err_init(&q, d->d_err->se_out, pfx);
+	if (sh_host_root(root, sizeof (root), &q) == 0 &&
+	    sh_zfs_user(d->d_zfs, root, "shtetl:house", v, sizeof (v), &q) ==
+	    0)
+		d->d_behind = sh_loader_up(loader, &q) == 1;
 }
 
 /*
@@ -1132,7 +1156,7 @@ sh_daemon_refused(struct sh_zfs *z, struct sh_err *e)
 int
 sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
     const char *logdir, const char *jaildir, const char *crontab,
-    struct sh_err *e)
+    const char *loader, struct sh_err *e)
 {
 	struct daemon d;
 	struct kevent ev[3];
@@ -1200,6 +1224,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_henv.he_lake = d.d_sp.ss_root[SH_SP_LAKE];
 		d.d_henv.he_run = d.d_sp.ss_root[SH_SP_RUN];
 		d.d_henv.he_resolv = "/etc/resolv.conf";
+		d.d_henv.he_loader = loader;
 		d.d_henv.he_logdir = logdir;
 		d.d_henv.he_jails = jaildir;
 		d.d_henv.he_err = e;
@@ -1249,6 +1274,8 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 	if (d.d_outer != OUT_NONE) {
 		d.d_outer = OUT_READY;
 		outer_next(&d);
+	} else {
+		loader_up(&d, loader);
 	}
 	/*
 	 * One event at a time: an event that ends a job or a connection

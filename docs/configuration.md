@@ -325,6 +325,17 @@ The forms:
   the conflict, activate another system, roll the first from a
   terminal there, and activate the first again.
 
+A system's version carries its own boot loader, and a machine started
+by UEFI runs the one on its EFI partition. So before that reboot,
+shtetl copies the version's loader there, where it is not the one the
+machine was started from, and has the firmware try it once. When the
+system comes up from it, shtetl makes it the default. When it does
+not, reset the machine: the firmware starts the loader before it, and
+`shtetl status` says `loader not the running system's`. shtetl writes
+only its own two files, `EFI/shtetl/a.efi` and `b.efi`, never the
+machine's own loader. `shtetl activate` of the system the machine
+already runs does the same for its next boot, and restarts nothing.
+
 The settings are read and checked now, and used by the milestones
 that need them: `make_jobs` by the foundations' builds (M3), the keeps
 and `roll.depth` by the beam, the prune and the roll (M4, M5),

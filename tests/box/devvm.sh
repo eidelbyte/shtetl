@@ -50,7 +50,9 @@ SIZE=${VM_SIZE:-160G}
 REL=${VM_REL:-$(freebsd-version -u | sed 's/-p[0-9]*$//')}
 ARCH=$(uname -m)
 USR=${DEV_USER:-claude}
-FW=/usr/local/share/uefi-firmware/BHYVE_UEFI.fd
+FW=/usr/local/share/uefi-firmware/BHYVE_UEFI_CODE.fd
+# its firmware's variables, kept over its reboots (t-loader)
+VARS=$VMDIR/vars.fd
 # the image's pool, zroot, as this host imports it: s2dev for shtetl-dev
 VPOOL=s2${NAME#shtetl-}
 VALT=$VMDIR/root	# where this host mounts it
@@ -175,7 +177,8 @@ vm_boot() {
 		# -u: its RTC in UTC, as FreeBSD reads it, not local time
 		bhyve -c "$CPUS" -m "$MEM" -u -H -A -P -s 0,hostbridge \
 		    -s 3,virtio-blk,"$DISK" -s 4,virtio-net,"$_tap",mac=$MAC \
-		    -s 31,lpc -l com1,"${CONS}A" -l bootrom,"$FW" "$NAME"
+		    -s 31,lpc -l com1,"${CONS}A" -l bootrom,"$FW","$VARS" \
+		    "$NAME"
 		_rc=$?
 		bhyvectl --destroy --vm="$NAME" >/dev/null 2>&1
 		# bhyve's status: 0 a reboot, 1 off, 2 halted, 3, 4 failed
@@ -194,6 +197,8 @@ vm_start() {
 	running && fail "$NAME is running already: sudo sh $0 console"
 	[ -e "$DISK" ] || fail "no VM: sudo sh $0 make KEY"
 	[ -e "$FW" ] || fail "no UEFI firmware: pkg install bhyve-firmware"
+	[ -e "$VARS" ] || cp "${FW%CODE.fd}VARS.fd" "$VARS" ||
+	    fail "$VARS not made"
 	# its disk must not be open on this host as well
 	zpool list -H -o name "$VPOOL" >/dev/null 2>&1 &&
 	    fail "its pool is imported here as $VPOOL: zpool export $VPOOL"

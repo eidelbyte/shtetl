@@ -98,6 +98,7 @@ struct sh_houseenv {
 	const char	*he_lake;	/* the spaces' roots */
 	const char	*he_run;
 	const char	*he_resolv;	/* the host's resolv.conf */
+	const char	*he_loader;	/* the running system's loader */
 	const char	*he_logdir;	/* each house's log, H.log */
 	const char	*he_jails;	/* the jails' blocks, H.conf */
 	struct sh_err	*he_err;	/* an act's failure, said */
@@ -334,10 +335,19 @@ int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
  * from whatever root the host runs, "house H starting outer space",
  * whose daemon saves the house the host ran and boots H's active
  * version (m6-outer-space). A failure is said to ENV's sink, "house H:
- * outer space: why". Refused, said to E: "H: not a system"; as a save
- * is; "H: booted", the host running H already.
+ * outer space: why". The host running H's active version already, that
+ * version made the one the next boot takes, at once (sh_house_boot,
+ * t-loader). Refused, said to E: "H: not a system"; as a save is.
  */
 int sh_house_activate(struct sh_house *h, struct sh_err *e);
+
+/*
+ * The system H's active version made the one the machine boots next:
+ * bootfs set to it, and its loader staged (loader.h), read from ENV's
+ * he_loader where the host runs it, else from the version, mounted
+ * meanwhile. -1, said to E; a loader refused leaves bootfs set.
+ */
+int sh_house_boot(struct sh_house *h, struct sh_err *e);
 
 /*
  * H's state, the word status gives it: "stalled", active with a
