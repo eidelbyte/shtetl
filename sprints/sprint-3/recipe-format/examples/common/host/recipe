@@ -1,6 +1,7 @@
 # A machine that runs shtetl and little else. Root is its only user.
 
-pkg: pkg
+# shtetl is linked with libucl, and fetches FreeBSD's source with git.
+pkg: pkg libucl git
 
 quiz {
     root_password {
