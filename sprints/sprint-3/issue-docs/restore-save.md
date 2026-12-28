@@ -49,6 +49,10 @@ ruling and the steps.
 ## Verified
 
 On the Mac: make check, the gate and the FreeBSD cross-check. Cells RS1
-to RS18 of tests/MATRIX.md. RS19, on real ZFS, is tests/box/build.sh's.
+to RS18 of tests/MATRIX.md. On shtetl-dev, at f4780ae: RS19, on real
+ZFS, tests/box/results/build-20261228T205341Z.log, "260 ok, 0 failed".
+The run before it, at da9edc9, failed two RS19 checks, which looked for
+a var dataset the version does not have. The code is commit 8e0825f.
+
 A system the machine runs going back to a save is tested against the
 fakes only; it waits for the next run of tests/vm.
