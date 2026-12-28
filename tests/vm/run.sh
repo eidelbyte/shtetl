@@ -3,13 +3,12 @@
 # which tests/box/sysvm.sh makes, its zroot holding shtetl's spaces,
 # since a system's versions must be on the pool the loader boots. A
 # system, s2sys, is made on the foundation box and activated from the
-# image's own root, which no house owns, and the machine comes up on
-# it; s2sys is rolled through outer space onto box's next version, and
-# the machine comes up on that; it is rolled again with a commands
-# piece that fails, and the machine comes back up on the version it
-# had. The cells of tests/MATRIX.md that name m6-vm: SY1 booted, OS1,
-# OS4, OS8, OS11, OS12 and OS14, with SY2, SY12, OS19 and OS20 on a
-# real pool.
+# image's own root, which no house owns, and the machine comes up on it;
+# s2sys is rolled through outer space onto box's next version, and the
+# machine comes up on that; it is rolled again where its packages cannot
+# be had, and the machine comes back up on the version it had. The cells
+# of tests/MATRIX.md that name m6-vm: SY1 booted, OS1, OS4, OS8, OS11,
+# OS12 and OS14, with SY2, SY12, OS19 and OS20 on a real pool.
 #
 # Each act that reboots ends the process that asked it, so the run is
 # five stages, each found from ZFS (s2vm:stage on the spaces' top),
@@ -20,10 +19,9 @@
 #      starts it; box rolled, which takes hours the first time; s2sys
 #      created on it; shtetl activate s2sys
 #   2. on s2sys's first version: the cells of the reboots; a file
-#      written in it; box pkg-rolled; shtetl roll s2sys
-#   3. on its second: the cells again, the file carried over; a piece
-#      that fails given to s2sys's recipe; box pkg-rolled; shtetl roll
-#      s2sys
+#      written in it; box rolled; shtetl roll s2sys
+#   3. on its second: the cells again, the file carried over; its
+#      pkg left with no repository; box rolled; shtetl roll s2sys
 #   4. on its second again: the failure's cells; bootfs set back to the
 #      image's root, as a person would, and a reboot
 #   5. on the image's root: the run's end
@@ -69,6 +67,8 @@ OUTLOG=/var/log/s2vm-outer.log
 NOTLOG=/var/log/shtetl/notify.log
 SYSLOG=/var/log/daemon.log
 MARK=/etc/s2vm.mark
+QUIZ=/etc/s2vm.quiz
+PKGCONF=/usr/local/etc/pkg.conf
 
 cell() {	# CELL WHAT GOT WANT
 	if [ "$3" = "$4" ]; then
@@ -76,6 +76,13 @@ cell() {	# CELL WHAT GOT WANT
 	else
 		echo "FAIL $1 $2: got [$3], wanted [$4]"
 	fi
+}
+
+# The file PATH, its directory made, holding LINES.
+put() {		# PATH LINES...
+	_f=$1
+	shift
+	mkdir -p "$(dirname "$_f")" && printf '%s\n' "$@" >"$_f"
 }
 
 # The run's own record on the top: s2vm:NAME.
@@ -192,10 +199,10 @@ record_cells() {	# CELL N ACT FROM
 	    "$_r record shtetl:act-from $4 "
 }
 
-# box rolled with VERB, beamed to the run, and queued for s2sys.
-next_box() {	# VERB
+# box rolled again, beamed to the run, and queued for s2sys.
+next_box() {
 	_was=$(newest $RF)
-	x "$SH" "$1" $F || return 1
+	x "$SH" roll $F || return 1
 	_l=$(settled foundation $F)
 	echo "$_l"
 	beamed
@@ -321,54 +328,42 @@ spaces() {
 conf() {
 	_c=$(dir $T/config)
 	x rm -rf "$_c/foundations" "$_c/systems" "$_c/shtetl.conf" \
-	    "$_c/s2vm-notify" &&
-	    x mkdir -p "$_c/foundations" "$_c/systems" || return 1
+	    "$_c/s2vm-notify" || return 1
 	# ten minutes to look around where shtetl cannot start in outer
 	# space, before the machine reboots
-	cat >"$_c/shtetl.conf" <<EOF
-remotes { src = "$GITURL"; }
-outer { wait = 600; }
-notify { program = "s2vm-notify"; }
-EOF
-	printf '%s\n' '#!/bin/sh' '# the stalled line, into notify.log' \
-	    'exec cat' >"$_c/s2vm-notify" && chmod 0555 "$_c/s2vm-notify"
-	# the M3 foundation, with the packages every system here needs:
-	# pkg, which shtetl runs for a foundation's packages, since on a
-	# root without it pkg(7) installs it there, a change to pkg's
-	# database that the next roll's replay meets (m6-vm, 2026-12-25);
-	# libucl, which shtetl links; and the user's sudo
-	cat >"$_c/foundations/$F.conf" <<EOF
-src_branch = "$BRANCH";
-buildopts = <<EOD
-WITHOUT_TESTS=yes
-WITHOUT_LIB32=yes
-WITHOUT_DEBUG_FILES=yes
-EOD
-root { "usr/local" {} }
-pkg = [ "tree", "pkg", "libucl", "sudo" ];
-EOF
-	# what this machine needs of a version to boot as itself and to
-	# run shtetl, taken from the root it runs (Q-Y4)
-	cat >"$_c/systems/$S.conf" <<EOF
-commands-external {
-    machine = <<EOD
-cd / || exit 1
-for f in etc/rc.conf boot/loader.conf etc/fstab etc/hostid \\
-    etc/resolv.conf etc/group etc/master.passwd etc/ssh/sshd_config \\
-    etc/ssh/ssh_host_*; do
-	cp -p "/\$f" "\$SHTETL_ROOT/\$f" || exit 1
-done
-pwd_mkdb -p -d "\$SHTETL_ROOT/etc" "\$SHTETL_ROOT/etc/master.passwd" &&
-    cp -Rp /usr/local/etc/sudoers.d "\$SHTETL_ROOT/usr/local/etc/"
-EOD
-    shtetl = <<EOD
-make -C $TOP install DESTDIR="\$SHTETL_ROOT" &&
-    cp -p /usr/local/sbin/zfs_rebase /usr/local/sbin/zfs_rebase-picker \\
-    "\$SHTETL_ROOT/usr/local/sbin/" &&
-    cp -p $HOOK "\$SHTETL_ROOT$HOOK"
-EOD
-}
-EOF
+	put "$_c/shtetl.conf" 'remotes {' "    src: $GITURL" '}' \
+	    'outer {' '    wait: 600' '}' 'notify {' \
+	    '    program: s2vm-notify' '}' &&
+	    put "$_c/s2vm-notify" '#!/bin/sh' \
+	    '# the stalled line, into notify.log' 'exec cat' &&
+	    chmod 0555 "$_c/s2vm-notify" || return 1
+	_d=$_c/foundations/$F
+	put "$_d/recipe" "branch: $BRANCH" 'kernel: GENERIC' 'datasets {' \
+	    '    usr/local' '}' &&
+	    put "$_d/src.conf" WITHOUT_TESTS=yes WITHOUT_LIB32=yes \
+	    WITHOUT_DEBUG_FILES=yes || return 1
+	# the packages this machine needs: pkg itself; libucl, which
+	# shtetl links; the user's sudo. Then what it needs to boot as
+	# itself and to run shtetl, taken from the root it runs (Q-Y4)
+	_d=$_c/systems/$S
+	put "$_d/recipe" 'pkg: pkg libucl sudo' 'quiz {' '    mark {' \
+	    "        ask: A word for s2sys's $QUIZ" '    }' '}' &&
+	    put "$_d/files$QUIZ" '@mark@' &&
+	    put "$_d/setup-host/machine.sh" \
+	    'cd /' \
+	    'for f in etc/rc.conf boot/loader.conf etc/fstab etc/hostid \' \
+	    '    etc/resolv.conf etc/group etc/master.passwd \' \
+	    '    etc/ssh/sshd_config etc/ssh/ssh_host_*; do' \
+	    '	cp -p "/$f" "$SHTETL_ROOT/$f"' \
+	    'done' \
+	    'pwd_mkdb -p -d "$SHTETL_ROOT/etc" "$SHTETL_ROOT/etc/master.passwd"' \
+	    'mkdir -p "$SHTETL_ROOT/usr/local/etc"' \
+	    'cp -Rp /usr/local/etc/sudoers.d "$SHTETL_ROOT/usr/local/etc/"' &&
+	    put "$_d/setup-host/shtetl.sh" \
+	    "make -C $TOP install DESTDIR=\"\$SHTETL_ROOT\"" \
+	    'cp -p /usr/local/sbin/zfs_rebase /usr/local/sbin/zfs_rebase-picker \' \
+	    '    "$SHTETL_ROOT/usr/local/sbin/"' \
+	    "cp -p $HOOK \"\$SHTETL_ROOT$HOOK\""
 }
 
 stage1() {
@@ -399,7 +394,7 @@ stage1() {
 		return 1
 		;;
 	esac
-	x "$SH" create $S --on $F || return 1
+	x "$SH" create $S --on $F mark=s2vm || return 1
 	_l=$(settled house $S)
 	_v=$(active)
 	cell SY2 "made and active" "$(echo "$_l" | cut -d' ' -f1-3)" \
@@ -433,10 +428,13 @@ stage2() {
 	    "$(kinds $IMAGE outerspace)" ""
 	cell OS8 "the activation's end: bootfs s2sys's version" "$(bootfs)" \
 	    "$_v"
+	cell QZ12 "its quiz's answer, given with the create" \
+	    "$(cat $QUIZ 2>&1) $(grep -c 'answer: s2vm$' \
+	    /var/db/shtetl/house/recipe)" "s2vm 1"
 	# a file of the person's, for the roll to carry over
 	echo "$(basename "$LOG" .log)" >$MARK
 	x zfs set s2vm:from="$_v" $T
-	next_box pkg || return 1
+	next_box || return 1
 	x zfs set s2vm:onto="$(newest $RF)" $T
 	since
 	enter OS1 3 roll
@@ -458,18 +456,18 @@ stage3() {
 	    "$(prop shtetl:kind "$(newest "$_from")")" save
 	cell OS1 "the person's file carried over" "$(cat $MARK 2>&1)" \
 	    "$(basename "$LOG" .log)"
+	cell OS1 "what its create set up carried over" "$(cat $QUIZ 2>&1)" s2vm
 	cell OS8 "the roll's end: bootfs the new version" "$(bootfs)" "$_v"
 	cell OS19 "the outerspace snapshot gone from both spaces" \
 	    "$(beamed) $(kinds "$_from" outerspace)$(kinds \
 	    "$LSYS/${_from##*/}" outerspace)" "beam converged "
 	cell OS14 "the new version on the lake" \
 	    "$(prop shtetl:house "$LSYS/${_v##*/}")" $S
-	# the next roll fails at a piece that runs once, at it
-	printf '%s\n' 'commands {' \
-	    '    s2vm-fail = "echo s2vm-fail: as asked; exit 1";' '}' \
-	    >>"$(dir $T/config)/systems/$S.conf"
+	# the next roll's packages fail: the person's pkg.conf, which the
+	# roll carries over, names no repository
+	put $PKGCONF 'REPOS_DIR: [ "/nonexistent" ]'
 	x zfs set s2vm:from="$_v" $T
-	next_box pkg || return 1
+	next_box || return 1
 	x zfs set s2vm:onto="$(newest $RF)" $T
 	since
 	enter OS8 4 roll
@@ -481,9 +479,9 @@ stage4() {
 	beamed
 	record_cells OS8 3 roll "$_from"
 	copy_cells OS8 usr/local
-	cell OS8 "s2sys stalled at the piece" \
-	    "$(settled house $S | cut -d' ' -f1-3) $(settled house $S |
-	    grep -c s2vm-fail)" "house $S stalled 1"
+	cell OS8 "s2sys stalled at its packages" \
+	    "$(settled house $S | sed -E 's/exited [0-9]+/exited N/')" \
+	    "house $S stalled pkg: exited N"
 	cell OS8 "the new version gone" "$(zfs list -H -o name \
 	    "$(made_on "$(rec onto)")" 2>/dev/null)" ""
 	cell OS8 "the notifier told the stall" \

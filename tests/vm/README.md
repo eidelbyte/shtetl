@@ -6,7 +6,7 @@ system's versions must be on the pool the loader boots. The run makes
 a system, s2sys, on the foundation box, and activates it from the
 image's own root, zroot/ROOT/default, which no house owns. It then
 rolls s2sys through outer space onto box's next version, and rolls it
-once more with a commands piece that fails, so that the machine comes
+once more where its packages cannot be had, so that the machine comes
 back up on the version it had. The cells it checks are the ones in
 tests/MATRIX.md whose disposition names m6-vm.
 
@@ -35,10 +35,11 @@ where its log is. Once the machine is up again, run it again.
    box, which takes hours the first time, creates s2sys on it, and asks
    `shtetl activate s2sys`.
 2. On s2sys's first version, it checks the reboots, writes a file in
-   the version, has box pkg-rolled, and asks `shtetl roll s2sys`.
+   the version, has box rolled, and asks `shtetl roll s2sys`.
 3. On the second version, it checks the reboots again and that the
-   file was carried over. It gives s2sys's recipe a piece that fails,
-   has box pkg-rolled, and asks `shtetl roll s2sys` again.
+   file was carried over. It writes a pkg.conf that names no
+   repository, which the roll carries over, has box rolled, and asks
+   `shtetl roll s2sys` again: its packages fail.
 4. Back on the second version, it checks the failure. Then it sets
    bootfs back to the image's root, as a person would, and reboots.
 5. On the image's root, it ends the run.
@@ -53,21 +54,18 @@ failed". Outer space has no stage of its own. An rc script that the
 run installs, s2vmouter, is copied with each root, and in outer space
 it writes the mounts, the record and vfs.root.mountfrom to
 /var/log/s2vm-outer.log, which the next stage reads. shtetl.conf gives
-`outer.wait = 600`, so that where shtetl cannot start in outer space,
+`outer.wait` 600, so that where shtetl cannot start in outer space,
 there are ten minutes to look around over ssh before the machine
 reboots onto the version it had.
 
-The system's recipe, systems/s2sys.conf, gives a version what this
-machine needs to boot as itself and run shtetl, as ruled on
-2026-12-24 (Q-Y4). Its commands-external pieces copy the machine's
-rc.conf, loader.conf, fstab, hostid, resolv.conf, users, ssh keys and
-sudoers from the root it runs, and install shtetl, zfs_rebase and
-s2vmouter. box's recipe is the M3 foundation's, with pkg, libucl and
-sudo among its packages. A system needs pkg because shtetl runs it
-for a foundation's packages. On a root without it, pkg(7) installs it
-onto the running root at the first package step, and the next roll's
-replay meets that change to pkg's database as a conflict, as the run
-of 2026-12-25 found.
+The system's recipe, systems/s2sys, gives a version what this machine
+needs to boot as itself and run shtetl, as ruled on 2026-12-24 (Q-Y4).
+Its setup-host scripts copy the machine's rc.conf, loader.conf, fstab,
+hostid, resolv.conf, users, ssh keys and sudoers from the root it runs,
+and install shtetl, zfs_rebase and s2vmouter. Its packages are pkg,
+libucl and sudo, and its quiz has one question, answered with the
+create. Its packages are brought up to date in outer space, so outer
+space needs the network.
 
 If a version does not come up, the console is on the box, `sudo sh
 tests/box/sysvm.sh console`. Booting zroot/ROOT/default from the

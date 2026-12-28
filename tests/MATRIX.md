@@ -2001,7 +2001,7 @@ file or pipe, a command given the answers, the TUI}.
 | QZ9 | an answer to no question, or empty | "NAME: quiz.Q: why"; nothing made | tests/check_house.c |
 | QZ10 | a create with all | setup-host's and setup's scripts have every answer; a nostore one in no program's words, log or file of the version | tests/check_house.c |
 | QZ11 | shtetl create | the questions asked, the refusal not shown, the request sent again; what the answers make refused is said | tests/check_daemon.c |
-| QZ12 | an answer given with the command; a word that is none | not asked; the usage | tests/check_daemon.c |
+| QZ12 | an answer given with the command; a word that is none | not asked; the usage | tests/check_daemon.c; tests/vm/run.sh |
 | QZ13 | the person stopping; nobody to ask, the TUI until step 9 | 1, nothing made; "NAME: quiz not answered", 1 | tests/check_daemon.c |
 | QZ14 | a real terminal | a nostore answer not shown as it is typed; both reach the script; only the other is stored | box: tests/box/build.sh |
 | QZ15 | answers from a pipe, too few lines | a line each; "quiz.Q: no answer", 1 | box: tests/box/build.sh |
