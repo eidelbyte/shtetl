@@ -1,0 +1,2 @@
+# Nothing here: ZFS mounts its own. Swap, where the machine has any,
+# gets a line.
