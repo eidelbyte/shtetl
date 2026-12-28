@@ -36,7 +36,7 @@ is what also needs a FreeBSD machine.
 | 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command (built) | shtetl-dev |
 | 9 | the form | the quiz in the TUI, when something is made there (built) | shtetl-dev |
 | 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config (built) | shtetl-dev |
-| 11 | a system | common/host and a system made from it, booted | shtetl-sys |
+| 11 | a system | common/host and a system made from it, booted (tested) | shtetl-sys |
 | 12 | the guide | docs/configuration.md written again (done) and recipes.html (not yet); shtetl-recipes in the new format (done) | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
 
