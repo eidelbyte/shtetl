@@ -60,18 +60,25 @@ struct sh_rec {
 	struct sh_rfile		*rc_files;
 	size_t			rc_nfiles;
 	struct sh_node		*rc_merged;
+	const struct sh_node	*rc_given;	/* the quiz's answers */
 };
 
 /*
  * TARGET, containers/nginx, into R. ROOT is zconfig: the recipe is
  * looked for at its top and in each repository of REPOS (NULL-ended),
- * a directory of it, and found in one. An import is a recipe of the
+ * a directory of it, and found in one. GIVEN is the answers to its quiz,
+ * an object of them by name, which outlives R: @NAME@ is NAME's in its
+ * recipe files, jail.options and files/, and one that is stored is kept
+ * in the quiz, as answer. With GIVEN NULL, before they are asked, a
+ * value that waits for one is not checked. An answer not stored that is
+ * used anywhere but in a script is refused. An import is a recipe of the
  * place the one that imports it is in, or, from the top, of a
  * repository, REPO/common/tls. 0, or -1 with every reason reported to
  * E; sh_rec_free cleans up R either way.
  */
 int sh_rec_resolve(const char *root, const char *const *repos,
-    const char *target, struct sh_rec *r, struct sh_err *e);
+    const char *target, const struct sh_node *given, struct sh_rec *r,
+    struct sh_err *e);
 void sh_rec_free(struct sh_rec *r);
 
 /*

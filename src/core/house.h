@@ -176,6 +176,11 @@ void sh_houses_free(struct sh_house **h, size_t n);
  * "house NAME: why". Refused also: "requires.O: O is restoring", a
  * house whose data it requires reverting. ENV outlives the create.
  *
+ * GIVEN, copied, is the answers to its recipe's quiz, an object of them
+ * by name. Before anything is made, each question GIVEN has no answer
+ * to is told to ASK, in turn, and the create refused, "NAME: quiz not
+ * answered". An answer that is none, or to no question, is refused too.
+ *
  * Its recipe is containers/NAME, or a system's, systems/NAME
  * (m6-boot-envs): then its version is below <run>/systems, its own name
  * its mountpoint, unmounted once its create snapshot is taken, with no
@@ -185,7 +190,9 @@ void sh_houses_free(struct sh_house **h, size_t n);
  */
 int sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
     const char *fds, const char *newest, const struct sh_houseenv *env,
-    const char *config, struct sh_err *e);
+    const char *config, const struct sh_node *given,
+    void (*ask)(void *arg, const char *q, const char *words, int nostore),
+    void *arg, struct sh_err *e);
 
 /*
  * H's active version snapshotted at once, every dataset of it,

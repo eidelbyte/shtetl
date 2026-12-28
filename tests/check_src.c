@@ -118,7 +118,7 @@ roll(const char *config, const char *f)
 	cap_reset(&c);
 	CHECK(sh_site_load(root, &site, &c.c_err) == 0);
 	repos = sh_site_repos(&site);
-	CHECK(sh_rec_resolve(root, repos, f, &r, &c.c_err) == 0);
+	CHECK(sh_rec_resolve(root, repos, f, NULL, &r, &c.c_err) == 0);
 	fresh();
 	s.sc_build = build;
 	s.sc_site = &site;

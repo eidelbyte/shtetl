@@ -40,6 +40,8 @@ struct rs {
 	const char *const	*rs_repos;
 	struct sh_rec		*rs_r;
 	struct sh_err		*rs_err;
+	int			rs_waits;	/* the quiz is not asked */
+	int			rs_stored;	/* one stored, with answers */
 	const char		*rs_stack[SH_REC_DEPTH];
 	size_t			rs_depth;
 };
@@ -48,6 +50,7 @@ struct rs {
 struct ck {
 	const char	*ck_file;
 	enum sh_kind	ck_kind;
+	const struct rs	*ck_rs;
 	struct sh_err	*ck_err;
 	struct sh_path	ck_path;
 };
@@ -145,10 +148,73 @@ syn_branch(const char *s)
 	return (sh_syn_branch(s, &b));
 }
 
+/* The answer @NAME@ at S names, its length in *N; or NULL. */
+static char *
+named(const char *s, const char *end, size_t *n)
+{
+	const char *t;
+	char *name;
+
+	if (*s != '@' || (t = memchr(s + 1, '@', (size_t)(end - s - 1))) ==
+	    NULL)
+		return (NULL);
+	*n = (size_t)(t - s) + 1;
+	name = sh_calloc(1, *n - 1);
+	(void) memcpy(name, s + 1, *n - 2);
+	if (sh_syn_var(name) == NULL)
+		return (name);
+	free(name);
+	return (NULL);
+}
+
+/* Whether S waits for an answer. */
+static int
+waits(const char *s)
+{
+	const char *end = s + strlen(s);
+	char *name;
+	size_t n;
+
+	for (; s < end; s++) {
+		if ((name = named(s, end, &n)) != NULL) {
+			free(name);
+			return (1);
+		}
+	}
+	return (0);
+}
+
+/* TEXT, freed, *LEN bytes, with each @NAME@ of GIVEN its answer. */
+static char *
+fill(char *text, size_t *len, const struct sh_node *given)
+{
+	const char *s = text, *end = text + *len;
+	const struct sh_node *a;
+	char *out = NULL, *name;
+	size_t n, olen = 0;
+	FILE *f;
+
+	f = sh_memstream(&out, &olen);
+	while (s < end) {
+		if ((name = named(s, end, &n)) != NULL &&
+		    (a = sh_obj_get(given, name)) != NULL) {
+			(void) fputs(a->sn_str, f);
+			s += n;
+		} else {
+			(void) fputc(*s++, f);
+		}
+		free(name);
+	}
+	(void) fclose(f);
+	free(text);
+	*len = olen;
+	return (out);
+}
+
 static void
 ck_syn(struct ck *x, const char *what, const char *s, const char *why)
 {
-	if (why != NULL)
+	if (why != NULL && !(x->ck_rs->rs_waits && waits(s)))
 		sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
 		    "invalid %s \"%s\": %s", what, s, why);
 }
@@ -255,11 +321,15 @@ ck_fields(struct ck *x, const struct sh_node *v, const char *const *names)
 	return (ok);
 }
 
-/* A question: ask, its words, and nostore, alone, or not there. */
+/*
+ * A question: ask, its words, and nostore, alone, or not there; one
+ * stored, its answer.
+ */
 static void
 ck_quiz(struct ck *x, const struct sh_node *v)
 {
-	static const char *const names[] = { "ask", "nostore", NULL };
+	const char *const names[] = { "ask", "nostore",
+	    x->ck_rs->rs_stored ? "answer" : NULL, NULL };
 	const struct sh_node *f;
 
 	if (v->sn_type != SH_OBJECT) {
@@ -333,13 +403,14 @@ key_named(const char *name)
 }
 
 /*
- * One layer's TREE checked against the keys a recipe of KIND takes, a
+ * One layer's TREE checked against the keys its kind of recipe takes, a
  * list written as words made the block it stands for.
  */
 static void
-ck_layer(struct sh_node *tree, enum sh_kind kind, const char *file,
-    struct sh_err *e)
+ck_layer(const struct rs *rs, struct sh_node *tree, const char *file)
 {
+	const enum sh_kind kind = rs->rs_r->rc_kind;
+	struct sh_err *e = rs->rs_err;
 	struct ck x;
 	const struct key *k;
 	struct sh_pair *pr;
@@ -350,6 +421,7 @@ ck_layer(struct sh_node *tree, enum sh_kind kind, const char *file,
 
 	x.ck_file = file;
 	x.ck_kind = kind;
+	x.ck_rs = rs;
 	x.ck_err = e;
 	for (i = 0; i < tree->sn_obj.ob_n; i++) {
 		pr = &tree->sn_obj.ob_v[i];
@@ -530,6 +602,31 @@ is_recipe(const char *root, const char *dir)
 	return (k == 'f');
 }
 
+/*
+ * The file NAME of ROOT, allocated, a NUL after its *LEN bytes, and in
+ * *RUNS the bits of its mode that let it run; or NULL, said to E.
+ */
+static char *
+text_of(const char *root, const char *name, size_t *len, mode_t *runs,
+    struct sh_err *e)
+{
+	char *path = sh_root_path(root, name), *text = NULL;
+	struct stat st;
+	int fd;
+
+	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0 ||
+	    fstat(fd, &st) != 0) {
+		sh_errf(e, "%s: %s", name, strerror(errno));
+		if (fd >= 0)
+			(void) close(fd);
+	} else {
+		*runs = st.st_mode & 0111;
+		text = sh_lines_read(fd, name, len, e);
+	}
+	free(path);
+	return (text);
+}
+
 static void load(struct rs *x, const char *place, const char *rel);
 
 /* What the layer FILE of PLACE, whose tree is TREE, imports. */
@@ -587,7 +684,8 @@ load(struct rs *x, const char *place, const char *rel)
 	struct sh_rec *r = x->rs_r;
 	struct sh_rlayer l;
 	size_t i, n;
-	char *path;
+	mode_t runs;
+	char *text;
 
 	l.rl_dir = in_place(place, rel);
 	for (i = 0; i < r->rc_nlayers; i++) {
@@ -602,11 +700,16 @@ load(struct rs *x, const char *place, const char *rel)
 			place = x->rs_repos[i];
 	}
 	l.rl_file = sh_root_path(l.rl_dir, "recipe");
-	path = sh_root_path(x->rs_root, l.rl_file);
-	l.rl_tree = sh_lines_file(path, l.rl_file, x->rs_err);
-	free(path);
+	l.rl_tree = NULL;
+	if ((text = text_of(x->rs_root, l.rl_file, &n, &runs,
+	    x->rs_err)) != NULL) {
+		if (r->rc_given != NULL)
+			text = fill(text, &n, r->rc_given);
+		l.rl_tree = sh_lines_parse(text, n, l.rl_file, x->rs_err);
+		free(text);
+	}
 	if (l.rl_tree != NULL) {
-		ck_layer(l.rl_tree, r->rc_kind, l.rl_file, x->rs_err);
+		ck_layer(x, l.rl_tree, l.rl_file);
 		x->rs_stack[x->rs_depth++] = l.rl_dir;
 		imports(x, place, l.rl_file, l.rl_tree);
 		x->rs_depth--;
@@ -685,6 +788,9 @@ ck_ver(const struct sh_rec *r, struct sh_err *e)
 		if ((ver = sh_obj_get(r->rc_layers[i].rl_tree, "ver")) == NULL)
 			continue;
 		for (s = ver->sn_str; (w = word(&s)) != NULL; free(w)) {
+			/* a word that waits for its answer allows any */
+			if (waits(w))
+				continue;
 			sh_ver_range(w, &lo, &hi);
 			if (lo > maxlo) {
 				maxlo = lo;
@@ -891,9 +997,81 @@ resolve(struct rs *x, const char *place, const char *rel)
 	return (x->rs_err->se_count == before ? 0 : -1);
 }
 
+/* Whether the answers are filled in in the files of PART. */
+static int
+filled(const char *part)
+{
+	return (strcmp(part, "files") == 0 ||
+	    strcmp(part, "jail.options") == 0);
+}
+
+/* The quiz's answers that are not stored, looked for in TEXT, NAME's. */
+static void
+ck_text(const struct rs *x, const char *text, size_t len, const char *name)
+{
+	const struct sh_node *q = sh_obj_get(x->rs_r->rc_merged, "quiz"), *a;
+	const char *s, *end = text + len;
+	char *at;
+	size_t n;
+
+	for (s = text; q != NULL && s < end; s++) {
+		if ((at = named(s, end, &n)) == NULL)
+			continue;
+		if ((a = sh_obj_get(q, at)) != NULL &&
+		    sh_obj_get(a, "nostore") != NULL)
+			sh_errf(x->rs_err, "%s: @%s@ is nostore: only setup "
+			    "scripts take it", name, at);
+		free(at);
+	}
+}
+
+/*
+ * The quiz of the merged recipe: before it is asked, no answer that is
+ * not stored used where it would be; after, each other kept with its
+ * question.
+ */
+static void
+quiz(const struct rs *x)
+{
+	const struct sh_rec *r = x->rs_r;
+	const struct sh_node *q = sh_obj_get(r->rc_merged, "quiz"), *a;
+	const struct sh_rfile *f;
+	const struct sh_pair *pr;
+	char name[1024], *text;
+	size_t i, len;
+	mode_t runs;
+
+	for (i = 0; q != NULL && !x->rs_waits && i < q->sn_obj.ob_n; i++) {
+		pr = &q->sn_obj.ob_v[i];
+		if (sh_obj_get(pr->pr_val, "nostore") == NULL &&
+		    (a = sh_obj_get(r->rc_given, pr->pr_key)) != NULL)
+			sh_obj_set(pr->pr_val, "answer", sh_node_copy(a),
+			    pr->pr_from);
+	}
+	if (q == NULL || !x->rs_waits)
+		return;
+	for (i = 0; i < r->rc_nlayers; i++) {
+		if ((text = text_of(r->rc_root, r->rc_layers[i].rl_file, &len,
+		    &runs, x->rs_err)) != NULL)
+			ck_text(x, text, len, r->rc_layers[i].rl_file);
+		free(text);
+	}
+	for (i = 0; i < r->rc_nfiles; i++) {
+		f = &r->rc_files[i];
+		if (!filled(f->rf_part) || (text = sh_rec_text(r, f, &len,
+		    &runs, x->rs_err)) == NULL)
+			continue;
+		(void) snprintf(name, sizeof (name), "%s/%s%s%s", f->rf_dir,
+		    f->rf_part, f->rf_rel[0] != '\0' ? "/" : "", f->rf_rel);
+		ck_text(x, text, len, name);
+		free(text);
+	}
+}
+
 int
 sh_rec_resolve(const char *root, const char *const *repos,
-    const char *target, struct sh_rec *r, struct sh_err *e)
+    const char *target, const struct sh_node *given, struct sh_rec *r,
+    struct sh_err *e)
 {
 	const unsigned before = e->se_count;
 	const char *place;
@@ -902,14 +1080,18 @@ sh_rec_resolve(const char *root, const char *const *repos,
 	(void) memset(r, 0, sizeof (*r));
 	(void) memset(&x, 0, sizeof (x));
 	r->rc_root = sh_strdup(root);
+	r->rc_given = given;
 	x.rs_root = root;
 	x.rs_repos = repos;
 	x.rs_r = r;
 	x.rs_err = e;
-	if ((place = target_place(&x, target)) == NULL ||
-	    resolve(&x, place, target) != 0)
+	if ((place = target_place(&x, target)) == NULL)
+		return (-1);
+	x.rs_waits = given == NULL && r->rc_kind != SH_FOUNDATION;
+	if (resolve(&x, place, target) != 0)
 		return (-1);
 	ck_merged(&x);
+	quiz(&x);
 	return (e->se_count == before ? 0 : -1);
 }
 
@@ -931,6 +1113,7 @@ sh_rec_stored(const char *dir, const char *snap, const char *rel,
 	r->rc_root = sh_strdup(at);
 	x.rs_root = r->rc_root;
 	x.rs_repos = none;
+	x.rs_stored = 1;
 	x.rs_r = r;
 	x.rs_err = e;
 	if (sh_shaken_isdir(at, rel, e) != 0)
@@ -942,24 +1125,14 @@ char *
 sh_rec_text(const struct sh_rec *r, const struct sh_rfile *f, size_t *len,
     mode_t *runs, struct sh_err *e)
 {
-	struct stat st;
 	char name[1024];
-	char *path, *text = NULL;
-	int fd;
+	char *text;
 
 	(void) snprintf(name, sizeof (name), "%s/%s%s%s", f->rf_dir,
 	    f->rf_part, f->rf_rel[0] != '\0' ? "/" : "", f->rf_rel);
-	path = sh_root_path(r->rc_root, name);
-	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0 ||
-	    fstat(fd, &st) != 0) {
-		sh_errf(e, "%s: %s", name, strerror(errno));
-		if (fd >= 0)
-			(void) close(fd);
-	} else {
-		*runs = st.st_mode & 0111;
-		text = sh_lines_read(fd, name, len, e);
-	}
-	free(path);
+	text = text_of(r->rc_root, name, len, runs, e);
+	if (text != NULL && r->rc_given != NULL && filled(f->rf_part))
+		text = fill(text, len, r->rc_given);
 	return (text);
 }
 

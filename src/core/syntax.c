@@ -178,6 +178,22 @@ sh_syn_var(const char *s)
 }
 
 const char *
+sh_syn_answer(const char *s)
+{
+	size_t i, n = strlen(s);
+
+	if (n == 0)
+		return ("empty");
+	if (strchr(" \t", s[0]) != NULL || strchr(" \t", s[n - 1]) != NULL)
+		return ("begins or ends with a blank");
+	for (i = 0; i < n; i++) {
+		if ((unsigned char)s[i] < ' ' || s[i] == 0x7f)
+			return ("control character");
+	}
+	return (NULL);
+}
+
+const char *
 sh_syn_prop(const char *s)
 {
 	const char *p;

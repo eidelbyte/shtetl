@@ -1973,3 +1973,35 @@ refused).
 | RP13 | retired 2026-12-26: the daemon stopped while the clone was under way | - | - |
 | RP14 | retired 2026-12-26: repos.log, the clone's log | - | - |
 | RP15 | a remote given as a host and a path | written to shtetl.conf as given; the build clones it over https (family G, sh_src_url) | tests/check_daemon.c |
+
+## Family QZ: the quiz (sprint 3, step 8)
+
+A create's recipe is read twice: with no answers, for its questions,
+and with them. The daemon refuses a create that lacks an answer and
+sends the questions with the refusal; the command asks them and sends
+its arguments again with the answers.
+
+Dimensions: a place in a recipe {a value, a name in a block, a word of
+ver, jail.options, files/, a script, a comment}; what is there {a
+question's name, twice, another name, a lone @}; the answer {stored,
+nostore; valid where it lands or not; none; to no question}; the quiz
+{not asked yet, answered in part, whole}; who is there {a terminal, a
+file or pipe, a command given the answers, the TUI}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| QZ1 | answered: the recipe file, jail.options, files/ | each @NAME@ the answer, once, an answer holding @NAME@ left as it is | tests/check_recipe.c |
+| QZ2 | a script; @no@, @Name@, a@b.c, a lone @ | left alone | tests/check_recipe.c |
+| QZ3 | a value or a word of ver that waits for its answer | taken before the quiz, with shtetl show; checked once it is filled in, as is a name the quiz has not | tests/check_recipe.c |
+| QZ4 | a nostore answer in a recipe file, its import's files/, jail.options | each refused before anything is asked; in a script, taken | tests/check_recipe.c |
+| QZ5 | the flattened recipe | each answer with its question but the nostore ones; read back; answer in a recipe that is not stored refused | tests/check_recipe.c |
+| QZ6 | an answer: empty, a control character, a blank at an end | refused | tests/check_recipe.c, tests/check_house.c |
+| QZ7 | a step's environment | the step's alone; not among its words, which ps shows | tests/check_job.c |
+| QZ8 | a create with none, some of its answers | each question left told in order, nostore said; "NAME: quiz not answered"; nothing made or pulled | tests/check_house.c |
+| QZ9 | an answer to no question, or empty | "NAME: quiz.Q: why"; nothing made | tests/check_house.c |
+| QZ10 | a create with all | setup-host's and setup's scripts have every answer; a nostore one in no program's words, log or file of the version | tests/check_house.c |
+| QZ11 | shtetl create | the questions asked, the refusal not shown, the request sent again; what the answers make refused is said | tests/check_daemon.c |
+| QZ12 | an answer given with the command; a word that is none | not asked; the usage | tests/check_daemon.c |
+| QZ13 | the person stopping; nobody to ask, the TUI until step 9 | 1, nothing made; "NAME: quiz not answered", 1 | tests/check_daemon.c |
+| QZ14 | a real terminal | a nostore answer not shown as it is typed; both reach the script; only the other is stored | box: tests/box/build.sh |
+| QZ15 | answers from a pipe, too few lines | a line each; "quiz.Q: no answer", 1 | box: tests/box/build.sh |

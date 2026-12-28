@@ -70,10 +70,13 @@ int sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
     const char *loader, struct sh_err *e);
 
 /*
- * A person at a terminal, sending a request (m5-queue): its standard
- * input and output, which go with it; STEP, where not NULL,
+ * A person sending a request (m5-queue): their terminal's standard
+ * input and output, which go with it, or -1 at none; STEP, where not NULL,
  * told with ARG each step of an attended roll as it begins, its name
- * and whether it runs on the terminal (t-handoff); and SIG, the signal
+ * and whether it runs on the terminal (t-handoff); ASK, where not NULL,
+ * asked with ARG each question of a create's quiz, its name, its words
+ * and whether the answer is not to be shown, for an answer allocated, or
+ * NULL to ask no more; and SIG, the signal
  * that half-closed the request, or 0.
  */
 struct sh_person {
@@ -81,14 +84,17 @@ struct sh_person {
 	void	(*pe_step)(void *arg, const char *step, int term);
 	void	*pe_arg;
 	int	pe_sig;
+	char	*(*pe_ask)(void *arg, const char *q, const char *words,
+		    int nostore);
 };
 
 /*
  * The command: its ARGC arguments sent to the daemon at SOCK, from PE,
  * or from no terminal where it is NULL; the reply written to OUT and
- * ERR as it comes. The exit status. With PE, SIGINT, SIGTERM and
- * SIGHUP while it waits half-close the socket and it waits on, and the
- * modes of PE's terminal are put back as it ends.
+ * ERR as it comes, but for a create's refused for its quiz, sent again
+ * with the answers PE gives. The exit status. With PE's terminal,
+ * SIGINT, SIGTERM and SIGHUP while it waits half-close the socket and it
+ * waits on, and the modes of the terminal are put back as it ends.
  */
 int sh_command(const char *sock, int argc, char *const *argv,
     struct sh_person *pe, FILE *out, FILE *err);

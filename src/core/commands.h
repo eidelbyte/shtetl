@@ -6,8 +6,9 @@
  * each by sh -e with the head's path in SHTETL_ROOT, the name in
  * SHTETL_NAME and the kind in SHTETL_KIND; the packages; files/ copied
  * into the head; then the scripts of setup in a chroot of the head,
- * each by /bin/sh -e. Afterwards, the packages alone, installed where
- * missing and brought up to date.
+ * each by /bin/sh -e. The scripts of both have the quiz's answers,
+ * CM_GIVEN, by their names, in their environment. Afterwards, the
+ * packages alone, installed where missing and brought up to date.
  *
  * The packages, files and setup see devfs mounted on the head's dev and
  * the house's own data through CM_VIEWS (sh_commands_views), and pkg
@@ -32,6 +33,7 @@ struct sh_commands {
 	const struct sh_rec	*cm_recipe;
 	const char		*cm_resolv;	/* the host's resolv.conf */
 	int			cm_make;	/* it is being made */
+	const struct sh_node	*cm_given;	/* the quiz's answers */
 	int			cm_lent;	/* resolv.conf lent */
 	const struct sh_view	*cm_views;	/* a house's own data, */
 	size_t			cm_nviews;	/* seen in the chroot */

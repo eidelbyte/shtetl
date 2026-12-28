@@ -98,7 +98,7 @@ struct daemon {
 static const char usage[] =
 	"usage: shtetl daemon\n"
 	"       shtetl activate SYSTEM\n"
-	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl create HOUSE --on FOUNDATION [QUESTION=ANSWER ...]\n"
 	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE\n"
@@ -364,23 +364,42 @@ act_roll(struct daemon *d, int argc, char **argv, FILE *out,
 	return (sh_roll_ask(f, &d->d_env, config, build, e) != 0);
 }
 
+/* A question of a create's quiz, sent with its refusal. */
+static void
+asked(void *arg, const char *q, const char *words, int nostore)
+{
+	struct conn *c = arg;
+	size_t n = strlen(q) + strlen(words) + 3;
+	char *rec = sh_calloc(1, n);
+
+	rec[0] = nostore ? '1' : '0';
+	(void) snprintf(rec + 1, n - 1, "%s%c%s", q, '\0', words);
+	sh_wire_put(&c->c_out, SH_WIRE_ASK, rec, n);
+	free(rec);
+}
+
 /*
- * shtetl create HOUSE --on FOUNDATION: the house asked for, on the
- * foundation's newest version, the reply at once; the create is the
- * daemon's, and status shows it. The person picks the foundation, and
- * the container's requirements are checked against it, its ver for now
- * (ruled 2026-11-03; sprints/future-work.md).
+ * shtetl create HOUSE --on FOUNDATION [QUESTION=ANSWER ...]: the house
+ * asked for, on the foundation's newest version, the reply at once; the
+ * create is the daemon's, and status shows it. The person picks the
+ * foundation, and the container's requirements are checked against it,
+ * its ver for now (ruled 2026-11-03; sprints/future-work.md). The
+ * questions of its quiz that are not answered go back with the refusal.
  */
 static int
 act_create(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
 {
 	const struct sh_foundation *f;
-	char config[1024];
+	struct sh_node *given;
+	char config[1024], *v;
 	const char *why;
+	int i, r;
 
 	(void) out;
-	if (argc != 4 || strcmp(argv[2], "--on") != 0) {
+	for (i = 4; i < argc && strchr(argv[i], '=') != NULL; i++)
+		;
+	if (argc < 4 || i < argc || strcmp(argv[2], "--on") != 0) {
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
@@ -405,8 +424,17 @@ act_create(struct daemon *d, int argc, char **argv, FILE *out,
 		    "no such foundation" : "no version");
 		return (1);
 	}
-	return (sh_house_create(&d->d_houses, &d->d_nhouses, argv[1],
-	    f->f_ds, f->f_newest, &d->d_henv, config, e) != 0);
+	given = sh_node_new(SH_OBJECT, argv[1]);
+	for (i = 4; i < argc; i++) {
+		v = strchr(argv[i], '=');
+		*v++ = '\0';
+		sh_obj_set(given, argv[i], sh_node_str(v, strlen(v), argv[1]),
+		    argv[1]);
+	}
+	r = sh_house_create(&d->d_houses, &d->d_nhouses, argv[1], f->f_ds,
+	    f->f_newest, &d->d_henv, config, given, asked, d->d_conn, e);
+	sh_node_free(given);
+	return (r != 0);
 }
 
 /*
@@ -556,7 +584,8 @@ act_show(struct daemon *d, int argc, char **argv, FILE *out,
 		sh_lines_write(out, site.ss_merged, 1);
 	} else {
 		repos = sh_site_repos(&site);
-		if ((r = sh_rec_resolve(root, repos, argv[1], &rec, e)) == 0)
+		if ((r = sh_rec_resolve(root, repos, argv[1], NULL, &rec,
+		    e)) == 0)
 			sh_rec_show(out, &rec);
 		sh_rec_free(&rec);
 		free(repos);

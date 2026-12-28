@@ -17,6 +17,9 @@
 static struct cap c;
 static const char *repos[] = { "web", NULL };
 
+/* The answers the next recipe is resolved with; NULL before the quiz. */
+static const struct sh_node *given;
+
 /* An empty zconfig, and FILE of it holding TEXT. */
 static void
 fresh(void)
@@ -49,7 +52,7 @@ shown(const char *target, const char *want)
 
 	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
 	cap_reset(&c);
-	rc = sh_rec_resolve(root, repos, target, &r, &c.c_err);
+	rc = sh_rec_resolve(root, repos, target, given, &r, &c.c_err);
 	if (rc != 0)
 		printf("%s: %s", target, cap_text(&c));
 	CHECK(rc == 0 && c.c_err.se_count == 0);
@@ -73,7 +76,7 @@ refused(const char *target, const char *want)
 
 	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
 	cap_reset(&c);
-	rc = sh_rec_resolve(root, repos, target, &r, &c.c_err);
+	rc = sh_rec_resolve(root, repos, target, given, &r, &c.c_err);
 	if (rc != -1 || strcmp(cap_text(&c), want) != 0)
 		printf("%s: wanted:\n%sgot:\n%s", target, want, cap_text(&c));
 	CHECK(rc == -1 && strcmp(cap_text(&c), want) == 0);
@@ -429,7 +432,8 @@ test_stored(void)
 	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
 	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("one"));
 	cap_reset(&c);
-	CHECK(sh_rec_resolve(root, repos, "containers/a", &r, &c.c_err) == 0);
+	CHECK(sh_rec_resolve(root, repos, "containers/a", NULL, &r,
+	    &c.c_err) == 0);
 	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", NULL,
 	    0, &c.c_err) == 0);
 	sh_rec_free(&r);
@@ -478,6 +482,98 @@ test_stored(void)
 	sh_rec_free(&r);
 }
 
+/* Family QZ: the quiz's answers in a recipe. */
+static void
+test_quiz(void)
+{
+	struct sh_node *a = sh_node_new(SH_OBJECT, "t");
+	struct sh_rec r;
+	char dir[1024], root[1024];
+
+	sh_obj_set(a, "host", sh_node_str("x@name@y", 8, "t"), "t");
+	sh_obj_set(a, "name", sh_node_str("tmux", 4, "t"), "t");
+	sh_obj_set(a, "pw", sh_node_str("se cret", 7, "t"), "t");
+	/* QZ3: before it is asked, a value that waits is not refused */
+	fresh();
+	(void) sh("rm -rf one && mkdir one");
+	w("containers/a/recipe", "pkg: @name@ git\n"
+	    "datasets {\nd: /srv/@name@\n}\nquiz {\nhost {\nask: Host\n}\n"
+	    "name {\nask: Name\n}\npw {\nask: Pass\nnostore\n}\n}\n");
+	w("containers/a/jail.options", "h = \"@host@\"; m = \"a@b.c @no@\";\n");
+	w("containers/a/files/etc/x", "@name@@name@ @@name@ @Name@ @");
+	w("containers/a/setup/a.sh", "echo @name@ $pw");
+	shown("containers/a", "# a: a container's recipe, its imports merged\n"
+	    "pkg {\n    # containers/a/recipe\n    @name@\n    git\n}\n"
+	    "datasets {\n    d: /srv/@name@\n}\nquiz {\n    host {\n"
+	    "        ask: Host\n    }\n    name {\n        ask: Name\n"
+	    "    }\n    pw {\n        ask: Pass\n        nostore\n    }\n"
+	    "}\n# files/etc/x from containers/a\n"
+	    "# jail.options from containers/a\n"
+	    "# setup/a.sh from containers/a\n");
+	/*
+	 * QZ1, QZ2, QZ5: filled in, once; other text and scripts left
+	 * alone; each answer stored but the nostore one
+	 */
+	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
+	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("one"));
+	cap_reset(&c);
+	CHECK(sh_rec_resolve(root, repos, "containers/a", a, &r,
+	    &c.c_err) == 0);
+	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", NULL,
+	    0, &c.c_err) == 0);
+	sh_rec_free(&r);
+	CHECK(stored("one", 0, &r) == 0);
+	CHECK(sh_obj_get(sh_obj_get(r.rc_merged, "pkg"), "tmux") != NULL &&
+	    strcmp(sh_obj_get(sh_obj_get(r.rc_merged, "datasets"),
+	    "d")->sn_str, "/srv/tmux") == 0);
+	sh_rec_free(&r);
+	CHECK(sh("cd one/var/db/shtetl/house && "
+	    "test \"`cat jail.options`\" = "
+	    "'h = \"x@name@y\"; m = \"a@b.c @no@\";' && "
+	    "test \"`cat files/etc/x`\" = 'tmuxtmux @tmux @Name@ @' && "
+	    "grep -q 'echo @name@' setup/a.sh && "
+	    "test `grep -c answer: recipe` = 2 && "
+	    "grep -q 'answer: x@name@y' recipe && ! grep -rq cret .") == 0);
+	/* QZ3: once it is, what an answer makes is checked */
+	given = a;
+	w("containers/a/recipe", "ver: @host@\nquiz {\nhost {\nask: H\n}\n}\n");
+	refused("containers/a", "containers/a/recipe: ver: invalid version "
+	    "constraint \"x@name@y\": must begin with >=, <=, >, < or =\n");
+	/* QZ3: a name the quiz has not */
+	bad("ver: @other@\n", "containers/a/recipe: ver: invalid version "
+	    "constraint \"@other@\": must begin with >=, <=, >, < or =\n");
+	given = NULL;
+	fresh();
+	w("containers/a/recipe", "ver: >=15.1 @host@\nquiz {\nhost {\n"
+	    "ask: H\n}\n}\n");
+	shown("containers/a", "# a: a container's recipe, its imports merged\n"
+	    "# containers/a/recipe\nver: >=15.1 @host@\nquiz {\n    host {\n"
+	    "        ask: H\n    }\n}\n");
+	/* QZ4: a nostore answer anywhere but in a script */
+	fresh();
+	w("common/b/recipe", "quiz {\npw {\nask: P\nnostore\n}\n}\n");
+	w("common/b/files/etc/x", "a @pw@");
+	w("containers/a/recipe", "import: common/b\npkg: @pw@\n");
+	w("containers/a/jail.options", "@pw@");
+	w("containers/a/setup/a.sh", "@pw@");
+	refused("containers/a",
+	    "containers/a/recipe: @pw@ is nostore: only setup scripts take it\n"
+	    "common/b/files/etc/x: @pw@ is nostore: only setup scripts take "
+	    "it\n"
+	    "containers/a/jail.options: @pw@ is nostore: only setup scripts "
+	    "take it\n");
+	/* QZ5: an answer in a recipe that is not stored */
+	bad("quiz {\nq {\nask: Q\nanswer: x\n}\n}\n",
+	    "containers/a/recipe: quiz.q.answer: invalid key\n");
+	/* QZ6: what an answer may be */
+	CHECK(sh_syn_answer("a b # { \"") == NULL &&
+	    strcmp(sh_syn_answer(""), "empty") == 0 &&
+	    strcmp(sh_syn_answer("a\nb"), "control character") == 0 &&
+	    strcmp(sh_syn_answer("a "), "begins or ends with a blank") == 0 &&
+	    strcmp(sh_syn_answer("\ta"), "begins or ends with a blank") == 0);
+	sh_node_free(a);
+}
+
 int
 main(void)
 {
@@ -489,6 +585,7 @@ main(void)
 	test_parts();
 	test_merged();
 	test_stored();
+	test_quiz();
 	cap_close(&c);
 	scratch_clean();
 	printf("check_recipe: %d checks\n", checks);

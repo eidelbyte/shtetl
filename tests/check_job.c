@@ -520,6 +520,15 @@ main(void)
 	(void) close(kq);
 	CHECK(strcmp(why, "sleep: killed by signal 15") == 0);
 
+	/* QZ7: an environment, the step's alone and not among its words */
+	fresh();
+	child("one", "echo \"$k and $other\"");
+	sh_job_env(&job, "k", "a b");
+	sh_job_env(&job, "other", "c");
+	child("two", "echo \"none:$k$other\"");
+	CHECK(strcmp(run(), "(well)") == 0 && strcmp(logbuf,
+	    "# one\na b and c\n# two\nnone:\n") == 0);
+
 	/* T1, T2, T3: one turn at a time, in the order asked */
 	sh_builder_init(&b);
 	sh_builder_ask(&b, turn, (void *)1);

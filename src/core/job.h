@@ -87,6 +87,13 @@ void sh_job_fork(struct sh_job *j, const char *step,
     int (*fn)(struct sh_job *, void *, struct sh_err *), void *arg);
 
 /*
+ * NAME=VALUE, copied, in the environment of the step added last, a
+ * child's: what other users of the host cannot read, as they can its
+ * arguments.
+ */
+void sh_job_env(struct sh_job *j, const char *name, const char *value);
+
+/*
  * The step added last, a child's, run on a person's terminal (m5-queue,
  * the attended roll): the descriptors FDS, copied, its standard input
  * and output, and TYPE, copied, its TERM, the terminal's type; TYPE

@@ -70,19 +70,40 @@ send_all(int fd, struct sh_buf *io, const int *fds, const char *sock,
 	return (0);
 }
 
-int
-sh_command(const char *sock, int argc, char *const *argv,
-    struct sh_person *pe, FILE *out, FILE *err)
+/* The question the record P asks of PE, its answer added to ARGS. */
+static int
+ask(const struct sh_person *pe, const char *p, struct sh_buf *args)
+{
+	const char *q = p + 1;
+	char *a;
+
+	if ((a = pe->pe_ask(pe->pe_arg, q, q + strlen(q) + 1, *p == '1')) ==
+	    NULL)
+		return (-1);
+	sh_buf_add(args, q, strlen(q));
+	sh_buf_add(args, "=", 1);
+	sh_buf_add(args, a, strlen(a) + 1);
+	free(a);
+	return (0);
+}
+
+/*
+ * ARGS sent and the reply taken: the exit status. The questions it asks,
+ * where PE answers them, into ASKS, and nothing of what the refusal says.
+ */
+static int
+request(const char *sock, const struct sh_buf *args, struct sh_person *pe,
+    struct sh_buf *asks, FILE *out, FILE *err)
 {
 	static const int sigs[3] = { SIGINT, SIGTERM, SIGHUP };
 	struct sigaction sa, old[3];
 	struct sockaddr_un sun;
-	struct sh_buf args = { NULL, 0, 0 }, io = { NULL, 0, 0 };
+	struct sh_buf io = { NULL, 0, 0 };
 	struct termios tio;
 	struct sh_err e;
 	char buf[4096], step[256];
 	const char *p, *type;
-	const int *fds = pe != NULL ? pe->pe_fds : NULL;
+	const int *fds = pe != NULL && pe->pe_fds[0] >= 0 ? pe->pe_fds : NULL;
 	size_t len;
 	ssize_t n;
 	int fd, kind, i, status = -1, kept = 0, held = 0, half = 0;
@@ -108,11 +129,9 @@ sh_command(const char *sock, int argc, char *const *argv,
 			(void) sigaction(sigs[i], &sa, &old[i]);
 		held = 1;
 	}
-	for (i = 0; i < argc; i++)
-		sh_buf_add(&args, argv[i], strlen(argv[i]) + 1);
 	if (fds != NULL && (type = getenv("TERM")) != NULL)
 		sh_wire_put(&io, SH_WIRE_TERM, type, strlen(type));
-	sh_wire_put(&io, SH_WIRE_ARGS, args.b_data, args.b_len);
+	sh_wire_put(&io, SH_WIRE_ARGS, args->b_data, args->b_len);
 	if (send_all(fd, &io, fds, sock, &e) != 0) {
 		status = 1;
 		goto out;
@@ -122,7 +141,11 @@ sh_command(const char *sock, int argc, char *const *argv,
 		while (status < 0 && sh_wire_get(&io, &kind, &p, &len)) {
 			if (kind == SH_WIRE_EXIT && len == 1)
 				status = (unsigned char)p[0];
-			else if (kind == SH_WIRE_OUT || kind == SH_WIRE_ERR)
+			else if (kind == SH_WIRE_ASK && pe != NULL &&
+			    pe->pe_ask != NULL)
+				sh_buf_add(asks, p, len);
+			else if ((kind == SH_WIRE_OUT ||
+			    kind == SH_WIRE_ERR) && asks->b_len == 0)
 				(void) fwrite(p, 1, len, kind == SH_WIRE_OUT ?
 				    out : err);
 			else if ((kind == SH_WIRE_STEP ||
@@ -158,7 +181,30 @@ out:
 		pe->pe_sig = sigged;
 	if (fd >= 0)
 		(void) close(fd);
-	free(args.b_data);
 	free(io.b_data);
+	return (status);
+}
+
+int
+sh_command(const char *sock, int argc, char *const *argv,
+    struct sh_person *pe, FILE *out, FILE *err)
+{
+	struct sh_buf args = { NULL, 0, 0 }, asks = { NULL, 0, 0 };
+	const char *p;
+	int i, r = 0, status;
+
+	for (i = 0; i < argc; i++)
+		sh_buf_add(&args, argv[i], strlen(argv[i]) + 1);
+	status = request(sock, &args, pe, &asks, out, err);
+	if (asks.b_len > 0) {
+		for (p = asks.b_data; r == 0 && p < asks.b_data + asks.b_len;
+		    p += strlen(p) + 1, p += strlen(p) + 1)
+			r = ask(pe, p, &args);
+		asks.b_len = 0;
+		if (r == 0)
+			status = request(sock, &args, pe, &asks, out, err);
+	}
+	free(args.b_data);
+	free(asks.b_data);
 	return (status);
 }

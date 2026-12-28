@@ -6,7 +6,9 @@
  * answers with what the act wrote to its standard output and its
  * standard error, and then the exit status. An attended roll's reply,
  * held to its end, comes after a record of each of its steps as it
- * begins (t-handoff).
+ * begins (t-handoff). A create whose recipe's quiz is not answered is
+ * refused with a record of each question; the command asks them and
+ * sends its arguments again, each answer one more, NAME=ANSWER.
  */
 
 #ifndef	SH_WIRE_H
@@ -21,6 +23,7 @@
 #define	SH_WIRE_EXIT	'x'	/* the exit status, one byte */
 #define	SH_WIRE_STEP	's'	/* a step begun, its name */
 #define	SH_WIRE_HAND	'h'	/* one begun on the person's terminal */
+#define	SH_WIRE_ASK	'q'	/* a question: 1 hidden, name, words */
 
 #define	SH_WIRE_HDR	5	/* the kind, and the length big-endian */
 

@@ -99,6 +99,7 @@ struct sh_hmake {
 	char			*hm_head;	/* where it is */
 	struct sh_rec		hm_base;	/* the foundation's */
 	struct sh_rec		hm_recipe;	/* the ask's; then stored */
+	struct sh_node		*hm_given;	/* the quiz's answers */
 	struct sh_commands	hm_cm;
 	struct views		*hm_views;	/* the commands' */
 	int			hm_data;	/* data/H made */
@@ -1688,6 +1689,7 @@ make_free(struct sh_hmake *m)
 	free(m->hm_head);
 	sh_rec_free(&m->hm_base);
 	sh_rec_free(&m->hm_recipe);
+	sh_node_free(m->hm_given);
 	views_free(m->hm_views);
 	free(m);
 }
@@ -1908,6 +1910,7 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	m->hm_cm.cm_name = m->hm_h->h_name;
 	m->hm_cm.cm_recipe = &m->hm_recipe;
 	m->hm_cm.cm_make = 1;
+	m->hm_cm.cm_given = m->hm_given;
 	m->hm_cm.cm_resolv = env->he_resolv;
 	m->hm_cm.cm_views = m->hm_views->vw_v;
 	m->hm_cm.cm_nviews = m->hm_views->vw_n;
@@ -2231,10 +2234,49 @@ restoring(struct sh_house **hs, size_t n, const struct sh_rec *rec,
 	return (0);
 }
 
+/*
+ * GIVEN held to the quiz of NAME's recipe REC, each question it does not
+ * answer told to ASK: 0; or -1 said to E.
+ */
+static int
+quizzed(const char *name, const struct sh_rec *rec,
+    const struct sh_node *given, void (*ask)(void *, const char *,
+    const char *, int), void *arg, struct sh_err *e)
+{
+	const struct sh_node *q = sh_obj_get(rec->rc_merged, "quiz");
+	const struct sh_pair *pr;
+	const char *why;
+	size_t i;
+	int r = 0;
+
+	for (i = 0; i < given->sn_obj.ob_n; i++) {
+		pr = &given->sn_obj.ob_v[i];
+		if (q == NULL || sh_obj_get(q, pr->pr_key) == NULL)
+			why = "no such question";
+		else if ((why = sh_syn_answer(pr->pr_val->sn_str)) == NULL)
+			continue;
+		sh_errf(e, "%s: quiz.%s: %s", name, pr->pr_key, why);
+		return (-1);
+	}
+	for (i = 0; q != NULL && i < q->sn_obj.ob_n; i++) {
+		pr = &q->sn_obj.ob_v[i];
+		if (sh_obj_get(given, pr->pr_key) != NULL)
+			continue;
+		ask(arg, pr->pr_key, sh_obj_get(pr->pr_val, "ask")->sn_str,
+		    sh_obj_get(pr->pr_val, "nostore") != NULL);
+		r = -1;
+	}
+	if (r != 0)
+		sh_errf(e, "%s: quiz not answered", name);
+	return (r);
+}
+
 int
 sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
     const char *fds, const char *newest, const struct sh_houseenv *env,
-    const char *config, struct sh_err *e)
+    const char *config, const struct sh_node *given,
+    void (*ask)(void *, const char *, const char *, int), void *arg,
+    struct sh_err *e)
 {
 	struct sh_hmake *m;
 	struct sh_house *h;
@@ -2263,8 +2305,18 @@ sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 	} else {
 		(void) snprintf(path, sizeof (path), "%ss/%s",
 		    sh_kind_name(kind), name);
-		if ((r = sh_rec_resolve(config, repos, path, &m->hm_recipe,
-		    e)) == 0)
+		/* with its questions first, then with their answers */
+		m->hm_given = sh_node_copy(given);
+		r = sh_rec_resolve(config, repos, path, NULL, &m->hm_recipe,
+		    e);
+		if (r == 0)
+			r = quizzed(name, &m->hm_recipe, given, ask, arg, e);
+		if (r == 0) {
+			sh_rec_free(&m->hm_recipe);
+			r = sh_rec_resolve(config, repos, path, m->hm_given,
+			    &m->hm_recipe, e);
+		}
+		if (r == 0)
 			r = restoring(*hp, *np, &m->hm_recipe, e);
 	}
 	free(repos);

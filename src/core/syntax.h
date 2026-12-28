@@ -46,6 +46,9 @@ const char *sh_syn_mount(const char *s);
  */
 const char *sh_syn_var(const char *s);
 
+/* An answer to one: a line that a recipe file gives back as it is. */
+const char *sh_syn_answer(const char *s);
+
 /*
  * A ZFS property the configuration may set: a native name
  * (userquota@x included) or a user property (it has a ':'). Not

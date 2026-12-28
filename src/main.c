@@ -5,6 +5,7 @@
  * the daemon.
  */
 
+#include <readpassphrase.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -13,6 +14,7 @@
 
 #include "core/daemon.h"
 #include "core/err.h"
+#include "core/mem.h"
 #include "core/zfs.h"
 
 /*
@@ -28,10 +30,33 @@ logged(void *cookie, const char *p, int n)
 	return (n);
 }
 
+/*
+ * A question of a create's quiz, asked on the terminal until it is
+ * answered; at none, its answer the next line of the standard input.
+ */
+static char *
+ask(void *arg, const char *q, const char *words, int nostore)
+{
+	char prompt[1024], buf[1024];
+
+	(void) arg;
+	(void) snprintf(prompt, sizeof (prompt), "%s: ", words);
+	do {
+		if (readpassphrase(prompt, buf, sizeof (buf), RPP_STDIN |
+		    (nostore ? RPP_ECHO_OFF : RPP_ECHO_ON)) == NULL)
+			buf[0] = '\0';
+	} while (buf[0] == '\0' && isatty(0));
+	if (buf[0] == '\0') {
+		(void) fprintf(stderr, "shtetl: quiz.%s: no answer\n", q);
+		return (NULL);
+	}
+	return (sh_strdup(buf));
+}
+
 int
 main(int argc, char **argv)
 {
-	struct sh_person term = { { 0, 1 }, NULL, NULL, 0 };
+	struct sh_person pe = { { 0, 1 }, NULL, NULL, 0, ask };
 	struct sh_zfs *z;
 	struct sh_err e;
 	FILE *log;
@@ -39,9 +64,12 @@ main(int argc, char **argv)
 
 	(void) signal(SIGPIPE, SIG_IGN);
 	/* a terminal's descriptors go with the request (m5-queue) */
-	if (argc != 2 || strcmp(argv[1], "daemon") != 0)
-		return (sh_command(SH_SOCKET, argc - 1, argv + 1,
-		    isatty(0) ? &term : NULL, stdout, stderr));
+	if (argc != 2 || strcmp(argv[1], "daemon") != 0) {
+		if (!isatty(0))
+			pe.pe_fds[0] = -1;
+		return (sh_command(SH_SOCKET, argc - 1, argv + 1, &pe,
+		    stdout, stderr));
+	}
 	openlog("shtetl", LOG_PID | LOG_PERROR, LOG_DAEMON);
 	if ((log = funopen(NULL, NULL, logged, NULL, NULL)) == NULL) {
 		syslog(LOG_ERR, "out of memory");

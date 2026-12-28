@@ -30,7 +30,7 @@
 static const char usage[] =
 	"usage: shtetl daemon\n"
 	"       shtetl activate SYSTEM\n"
-	"       shtetl create HOUSE --on FOUNDATION\n"
+	"       shtetl create HOUSE --on FOUNDATION [QUESTION=ANSWER ...]\n"
 	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE\n"
@@ -160,7 +160,7 @@ heard(void *arg, const char *step, int term)
 static int
 shtfd(int argc, char **argv, const int *fds)
 {
-	struct sh_person pe = { { fds[0], fds[1] }, NULL, NULL, 0 };
+	struct sh_person pe = { { fds[0], fds[1] }, NULL, NULL, 0, NULL };
 	FILE *o, *e;
 	int r;
 
@@ -175,6 +175,42 @@ shtfd(int argc, char **argv, const int *fds)
 	(void) fclose(o);
 	(void) fclose(e);
 	sig = pe.pe_sig;
+	return (r);
+}
+
+/* The questions heard, and an answer to each, but pw's where REFUSE. */
+static char quizzed[256];
+static int refuse;
+
+static char *
+answered(void *arg, const char *q, const char *words, int nostore)
+{
+	size_t n = strlen(quizzed);
+
+	(void) arg;
+	(void) snprintf(quizzed + n, sizeof (quizzed) - n, "%s%s %s\n", q,
+	    nostore ? "!" : "", words);
+	return (refuse && strcmp(q, "pw") == 0 ? NULL :
+	    strdup(strcmp(q, "pw") == 0 ? "a=b" : "8 0"));
+}
+
+/* shtetl ARGV as a person at no terminal sends it, answering. */
+static int
+shtask(int argc, char **argv)
+{
+	struct sh_person pe = { { -1, -1 }, NULL, NULL, 0, answered };
+	FILE *o, *e;
+	int r;
+
+	free(obuf);
+	free(ebuf);
+	obuf = ebuf = NULL;
+	quizzed[0] = '\0';
+	CHECK((o = open_memstream(&obuf, &olen)) != NULL);
+	CHECK((e = open_memstream(&ebuf, &elen)) != NULL);
+	r = sh_command(sockp, argc, argv, &pe, o, e);
+	(void) fclose(o);
+	(void) fclose(e);
 	return (r);
 }
 
@@ -798,6 +834,8 @@ main(void)
 	char *createbad[] = { "create", "bad/name", "--on", "generic" };
 	char *create123[] = { "create", "123", "--on", "generic" };
 	char *createnope[] = { "create", "web2", "--on", "nope" };
+	char *createq[] = { "create", "q", "--on", "generic", "port=9" };
+	char *createword[] = { "create", "q", "--on", "generic", "port" };
 	char *createweb[] = { "create", "web", "--on", "generic" };
 	char *creategen[] = { "create", "generic", "--on", "generic" };
 	char *rollweb[] = { "roll", "web" };
@@ -1422,6 +1460,27 @@ main(void)
 	    strcmp(ebuf, "shtetl: nope: no such foundation\n") == 0);
 	CHECK(sht(4, createweb) == 1 &&
 	    strcmp(ebuf, "shtetl: web: exists\n") == 0);
+	/*
+	 * QZ11 - QZ13: asked of the person, and answered, their answers
+	 * held to the recipe, which has a value neither may be; one given
+	 * with the command not asked; one they give up; nobody to ask
+	 */
+	(void) scratch_write("zconfig/containers/q/recipe", "datasets {\n"
+	    "d: @port@\n}\nquiz {\nport {\nask: Which port\n}\npw {\n"
+	    "ask: Pass\nnostore\n}\n}\n");
+	CHECK(shtask(4, createq) == 1 &&
+	    strcmp(quizzed, "port Which port\npw! Pass\n") == 0 &&
+	    strcmp(ebuf, "shtetl: containers/q/recipe: datasets.d: invalid "
+	    "mount point \"8 0\": not an absolute path\n") == 0);
+	CHECK(shtask(5, createq) == 1 && strcmp(quizzed, "pw! Pass\n") == 0 &&
+	    strstr(ebuf, "\"9\"") != NULL);
+	refuse = 1;
+	CHECK(shtask(4, createq) == 1 && strcmp(ebuf, "") == 0);
+	CHECK(sht(4, createq) == 1 &&
+	    strcmp(ebuf, "shtetl: q: quiz not answered\n") == 0);
+	CHECK(sht(5, createword) == 2 && strcmp(ebuf, usage) == 0);
+	CHECK(unlink(scratch_path("zconfig/containers/q/recipe")) == 0);
+	CHECK(rmdir(scratch_path("zconfig/containers/q")) == 0);
 	CHECK(status() == 0 && strcmp(obuf, want) == 0);
 	/*
 	 * V7, W14: one namespace: a foundation's name created refused; a

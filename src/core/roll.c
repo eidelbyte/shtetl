@@ -478,8 +478,8 @@ roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 
 	(void) snprintf(target, sizeof (target), "foundations/%s",
 	    r->r_f->f_name);
-	if (sh_rec_resolve(r->r_config, r->r_repos, target, &r->r_recipe,
-	    e) != 0 || roll_branch(r, e) != 0)
+	if (sh_rec_resolve(r->r_config, r->r_repos, target, NULL,
+	    &r->r_recipe, e) != 0 || roll_branch(r, e) != 0)
 		return (-1);
 	sh_job_call(j, "head", roll_head, r);
 	return (0);

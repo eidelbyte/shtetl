@@ -202,7 +202,7 @@ layers(ucl_object_t *o, const char *target, const char *config,
 
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");
-	if (sh_rec_resolve(config, repos, target, &r, &q) == 0) {
+	if (sh_rec_resolve(config, repos, target, NULL, &r, &q) == 0) {
 		a = ucl_object_typed_new(UCL_ARRAY);
 		for (i = 0; i < r.rc_nlayers; i++)
 			(void) ucl_array_append(a,

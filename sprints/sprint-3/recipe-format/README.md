@@ -81,6 +81,10 @@ its name, is asked once.
   Only the quiz's own names are replaced; other text is left alone.
 - In `setup/` and `setup-host/`, `$address` is, an environment
   variable.
+- `shtetl create NAME --on FOUNDATION` asks the questions. An answer may
+  also be given with the command, `address=192.168.1.60/24`, and is not
+  asked then; a `nostore` one is better not, as other users of the
+  machine can see a command's words.
 - A `nostore` answer reaches the setup scripts and nothing else. It is
   not shown as it is typed, and shtetl does not keep it. A recipe that
   uses one anywhere else is refused.

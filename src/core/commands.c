@@ -41,13 +41,6 @@ cm_step(const char *a, const char *b)
 	return (cm_join(a, ": ", b));
 }
 
-/* "NAME=VALUE" with NAME= given: an environment's word. */
-static char *
-cm_cat(const char *a, const char *b)
-{
-	return (cm_join(a, "", b));
-}
-
 int
 sh_commands_script(struct sh_job *j, const struct sh_rec *r,
     const struct sh_rfile *f, const char *const *words, size_t nw,
@@ -81,19 +74,32 @@ cm_count(const struct sh_commands *cm, const char *part)
 	return (n);
 }
 
-/* Each script of the recipe's PART added to J (sh_commands_script). */
+/*
+ * Each script of the recipe's PART added to J (sh_commands_script), the
+ * quiz's answers in its environment.
+ */
 static int
 cm_scripts(struct sh_job *j, const struct sh_commands *cm, const char *part,
     const char *const *words, size_t nw, struct sh_err *e)
 {
 	const struct sh_rec *r = cm->cm_recipe;
-	size_t i;
+	const struct sh_node *g = cm->cm_given;
+	size_t i, k;
 
 	for (i = 0; i < r->rc_nfiles; i++) {
-		if (strcmp(r->rc_files[i].rf_part, part) == 0 &&
-		    sh_commands_script(j, r, &r->rc_files[i], words, nw,
+		if (strcmp(r->rc_files[i].rf_part, part) != 0)
+			continue;
+		if (sh_commands_script(j, r, &r->rc_files[i], words, nw,
 		    e) != 0)
 			return (-1);
+		if (strcmp(part, "setup-host") == 0) {
+			sh_job_env(j, "SHTETL_ROOT", cm->cm_head);
+			sh_job_env(j, "SHTETL_NAME", cm->cm_name);
+			sh_job_env(j, "SHTETL_KIND", sh_kind_name(r->rc_kind));
+		}
+		for (k = 0; g != NULL && k < g->sn_obj.ob_n; k++)
+			sh_job_env(j, g->sn_obj.ob_v[k].pr_key,
+			    g->sn_obj.ob_v[k].pr_val->sn_str);
 	}
 	return (0);
 }
@@ -230,27 +236,16 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm, struct sh_err *e)
 	const struct sh_node *pkg;
 	const char **argv, *words[8];
 	size_t i, n;
-	char *root, *name, *kind, *dev;
+	char *dev;
 	int r = 0;
 
 	pkg = sh_obj_get(cm->cm_recipe->rc_merged, "pkg");
 	n = pkg != NULL ? pkg->sn_obj.ob_n : 0;
 	if (cm->cm_make) {
-		root = cm_cat("SHTETL_ROOT=", cm->cm_head);
-		name = cm_cat("SHTETL_NAME=", cm->cm_name);
-		kind = cm_cat("SHTETL_KIND=",
-		    sh_kind_name(cm->cm_recipe->rc_kind));
-		words[0] = "env";
-		words[1] = root;
-		words[2] = name;
-		words[3] = kind;
-		words[4] = "sh";
-		words[5] = "-e";
-		words[6] = "-c";
-		r = cm_scripts(j, cm, "setup-host", words, 7, e);
-		free(root);
-		free(name);
-		free(kind);
+		words[0] = "sh";
+		words[1] = "-e";
+		words[2] = "-c";
+		r = cm_scripts(j, cm, "setup-host", words, 3, e);
 	}
 	if (r != 0 || (n == 0 && (!cm->cm_make || cm_count(cm, "files") +
 	    cm_count(cm, "setup") == 0)))

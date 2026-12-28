@@ -102,6 +102,9 @@ told(void *arg)
  */
 static int asking;
 
+/* No answers: no recipe here asks anything. */
+static struct sh_node *none;
+
 static struct sh_house **hs;
 static size_t nh;
 static char config[1024];
@@ -574,7 +577,7 @@ made(void)
 {
 	fresh();
 	CHECK(sh_house_create(&hs, &nh, "web", LF "/g", V, &env, config,
-	    &c.c_err) == 0);
+	    none, NULL, NULL, &c.c_err) == 0);
 	lay("15.1-releng-T-web", "releng/15.1");
 	beam(V, NULL);
 	cap_reset(&c);
@@ -602,7 +605,7 @@ beside(const char *name, const char *on)
 	char vn[300], snap[300], want[400];
 
 	CHECK(sh_house_create(&hs, &nh, name, LF "/g", on, &env, config,
-	    &c.c_err) == 0);
+	    none, NULL, NULL, &c.c_err) == 0);
 	(void) snprintf(vn, sizeof (vn), "%.*s%s",
 	    (int)(strlen(on) - strlen("create")), on, name);
 	lay(vn, "releng/15.1");
@@ -1136,7 +1139,7 @@ test_hold(void)
 	    "requires {\nweb {\nwww: /www\n}\n}\n");
 	cap_reset(&c);
 	CHECK(sh_house_create(&hs, &nh, "late", LF "/g", V, &env, config,
-	    &c.c_err) == -1 &&
+	    none, NULL, NULL, &c.c_err) == -1 &&
 	    is(cap_text(&c), "requires.web: web is restoring\n") && nh == 3);
 	rest.done(rest.arg, OLD, NULL);
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
@@ -1338,7 +1341,7 @@ test_queued(void)
 	    is(queued("web"), "house web queued " V3 "\n"));
 	/* ST9: a house asked to be made, with no version yet */
 	CHECK(sh_house_create(&hs, &nh, "app", LF "/g", V, &env, config,
-	    &c.c_err) == 0);
+	    none, NULL, NULL, &c.c_err) == 0);
 	CHECK(is(queued("app"), ""));
 }
 
@@ -1398,7 +1401,7 @@ box_made(void)
 {
 	fresh();
 	CHECK(sh_house_create(&hs, &nh, "box", LF "/g", V, &env, config,
-	    &c.c_err) == 0);
+	    none, NULL, NULL, &c.c_err) == 0);
 	lay_in("systems", "15.1-releng-T-box", "releng/15.1");
 	beam(V, NULL);
 	cap_reset(&c);
@@ -1494,7 +1497,7 @@ test_system(void)
 	 */
 	rolled();
 	CHECK(sh_house_create(&hs, &nh, "box", LF "/g", V2, &env, config,
-	    &c.c_err) == 0);
+	    none, NULL, NULL, &c.c_err) == 0);
 	lay_in("systems", "15.1-releng-U-box", "releng/15.1");
 	pull.done(pull.arg, RF "/g@" V2, NULL);
 	CHECK(is(settle(), "house box active 15.1-releng-U-box\n"
@@ -1729,6 +1732,7 @@ main(void)
 	char *rp;
 	int i;
 
+	none = sh_node_new(SH_OBJECT, "t");
 	cap_open(&c);
 	cap_open(&sys);
 	CHECK(sh_zfs_open(&z, &c.c_err) == 0);
@@ -3193,5 +3197,6 @@ main(void)
 	cap_close(&c);
 	cap_close(&sys);
 	scratch_clean();
+	sh_node_free(none);
 	return (0);
 }

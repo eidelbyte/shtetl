@@ -520,12 +520,27 @@ fresh(void)
 	memset(&pull, 0, sizeof (pull));
 }
 
+/* The answers the next create gives, and what it is asked for besides. */
+static struct sh_node *given;
+static char heard[256];
+
+static void
+ask(void *arg, const char *q, const char *words, int nostore)
+{
+	size_t n = strlen(heard);
+
+	CHECK(arg == heard);
+	(void) snprintf(heard + n, sizeof (heard) - n, "%s%s %s\n", q,
+	    nostore ? "!" : "", words);
+}
+
 static int
 create(const char *name)
 {
 	cap_reset(&c);
+	heard[0] = '\0';
 	return (sh_house_create(&hs, &nh, name, LF "/g", V, &env, config,
-	    &c.c_err));
+	    given, ask, heard, &c.c_err));
 }
 
 /* NAME made on g at V, the pull delivered: the houses' status. */
@@ -1142,6 +1157,7 @@ main(void)
 	const char *text;
 	struct stat st;
 
+	given = sh_node_new(SH_OBJECT, "t");
 	cap_open(&c);
 	cap_open(&sys);
 	CHECK(sh_zfs_open(&z, &c.c_err) == 0);
@@ -1174,6 +1190,13 @@ main(void)
 	recipe("named", "pkg: a\n");
 	(void) scratch_write("config/containers/named/setup-host/r.sh",
 	    "echo mine > \"$SHTETL_ROOT/etc/resolv.conf\"");
+	recipe("quizzed", "quiz {\nport {\nask: Which port\n}\npw {\n"
+	    "ask: Pass\nnostore\n}\n}\n");
+	(void) scratch_write("config/containers/quizzed/setup-host/a.sh",
+	    "echo $port $pw $SHTETL_NAME >> \"$HEARD\"");
+	(void) scratch_write("config/containers/quizzed/setup/a.sh",
+	    "echo $port $pw in$SHTETL_ROOT >> \"$HEARD\"");
+	CHECK(setenv("HEARD", scratch_path("heard"), 1) == 0);
 	recipe("one", "");
 	(void) scratch_write("config/containers/one/setup/only.sh", "true");
 	recipe("old", "ver: <15\n");
@@ -1452,6 +1475,40 @@ main(void)
 	    "chroot %s /bin/sh -e -c true\numount %s/dev\n", path, path,
 	    path);
 	CHECK(text != NULL && strncmp(text, want, strlen(want)) == 0);
+
+	/*
+	 * QZ8: a question without an answer: told, and the create refused
+	 * with nothing asked of the beam; QZ9: an answer that is none, and
+	 * one to no question
+	 */
+	fresh();
+	CHECK(create("quizzed") == -1 && nh == 0 && pull.asked == 0 &&
+	    is(heard, "port Which port\npw! Pass\n") &&
+	    is(cap_text(&c), "quizzed: quiz not answered\n"));
+	sh_obj_set(given, "port", sh_node_str("80", 2, "t"), "t");
+	CHECK(create("quizzed") == -1 && is(heard, "pw! Pass\n"));
+	sh_obj_set(given, "pw", sh_node_str("", 0, "t"), "t");
+	CHECK(create("quizzed") == -1 && is(heard, "") &&
+	    is(cap_text(&c), "quizzed: quiz.pw: empty\n"));
+	CHECK(create("web") == -1 &&
+	    is(cap_text(&c), "web: quiz.port: no such question\n"));
+	/*
+	 * QZ10: made with them: the scripts' environment, both parts';
+	 * the answer that is not stored in no word asked of a program, no
+	 * log and no file of the version
+	 */
+	sh_obj_set(given, "pw", sh_node_str("s3cret", 6, "t"), "t");
+	CHECK(setenv("FAKE_CHROOT", "run", 1) == 0);
+	text = ran("quizzed");
+	CHECK(unsetenv("FAKE_CHROOT") == 0);
+	CHECK(text != NULL && strstr(text, "s3cret") == NULL);
+	CHECK(is(slurp("heard"), "80 s3cret quizzed\n80 s3cret in\n"));
+	(void) snprintf(want, sizeof (want), "cd '%s' && grep -q 'answer: 80' "
+	    "containers/quizzed/" SH_SHAKEN_HOUSE "/recipe && "
+	    "! grep -rq s3cret containers logs jails", scratch_dir);
+	CHECK(system(want) == 0);
+	sh_node_free(given);
+	given = sh_node_new(SH_OBJECT, "t");
 
 	/*
 	 * N13, N9: two houses started again, web's recipe gone from
@@ -1746,5 +1803,6 @@ main(void)
 	cap_close(&c);
 	cap_close(&sys);
 	scratch_clean();
+	sh_node_free(given);
 	return (0);
 }

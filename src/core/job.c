@@ -25,6 +25,7 @@
 struct sh_step {
 	char		*sp_name;
 	char		**sp_argv;	/* a child's, NULL-ended; else a call */
+	char		**sp_env;	/* NAME, VALUE, NULL-ended, or NULL */
 	int		(*sp_fn)(struct sh_job *, void *, struct sh_err *);
 	void		*sp_arg;
 	int		sp_fork;	/* the call made in a child */
@@ -73,6 +74,9 @@ step_drop(struct sh_job *j)
 	for (a = s->sp_argv; a != NULL && *a != NULL; a++)
 		free(*a);
 	free(s->sp_argv);
+	for (a = s->sp_env; a != NULL && *a != NULL; a++)
+		free(*a);
+	free(s->sp_env);
 	free(s->sp_name);
 	free(s->sp_type);
 	free(s);
@@ -101,6 +105,20 @@ sh_job_child(struct sh_job *j, const char *step, const char *const *argv)
 	s->sp_argv = sh_calloc(n + 1, sizeof (char *));
 	for (i = 0; i < n; i++)
 		s->sp_argv[i] = sh_strdup(argv[i]);
+}
+
+void
+sh_job_env(struct sh_job *j, const char *name, const char *value)
+{
+	struct sh_step *s = j->j_added;
+	size_t n;
+
+	for (n = 0; s->sp_env != NULL && s->sp_env[n] != NULL; n++)
+		;
+	s->sp_env = sh_realloc(s->sp_env, (n + 3) * sizeof (char *));
+	s->sp_env[n] = sh_strdup(name);
+	s->sp_env[n + 1] = sh_strdup(value);
+	s->sp_env[n + 2] = NULL;
 }
 
 void
@@ -215,7 +233,7 @@ static int
 job_spawn(struct sh_job *j, int kq)
 {
 	struct sh_step *s = j->j_steps;
-	char **argv = s->sp_argv;
+	char **argv = s->sp_argv, **env;
 	struct kevent ev;
 	struct sh_err e;
 	int fds[2], null;
@@ -248,6 +266,8 @@ job_spawn(struct sh_job *j, int kq)
 			sh_err_init(&e, stderr, "");
 			_exit(s->sp_fn(j, s->sp_arg, &e) != 0);
 		}
+		for (env = s->sp_env; env != NULL && *env != NULL; env += 2)
+			(void) setenv(env[0], env[1], 1);
 		(void) execvp(argv[0], argv);
 		(void) dprintf(2, "%s: %s\n", argv[0], strerror(errno));
 		_exit(127);
