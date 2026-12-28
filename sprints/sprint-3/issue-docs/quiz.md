@@ -45,3 +45,7 @@ anything is made. The format is recipe-format/README.md's.
   shows "quiz not answered".
 - A question's record ends with a NUL. The first version left it off and
   two questions ran together, which check_daemon found.
+- readpassphrase(3) with RPP_STDIN prints no prompt and leaves the echo
+  on, though the input is a terminal. The first box run found a nostore
+  answer shown as it was typed (QZ14); the flag is now given only where
+  the input is no terminal.

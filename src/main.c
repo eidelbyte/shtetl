@@ -38,12 +38,15 @@ static char *
 ask(void *arg, const char *q, const char *words, int nostore)
 {
 	char prompt[1024], buf[1024];
+	int flags;
 
 	(void) arg;
 	(void) snprintf(prompt, sizeof (prompt), "%s: ", words);
+	/* with RPP_STDIN it neither prompts nor turns the echo off */
+	flags = (isatty(0) ? 0 : RPP_STDIN) |
+	    (nostore ? RPP_ECHO_OFF : RPP_ECHO_ON);
 	do {
-		if (readpassphrase(prompt, buf, sizeof (buf), RPP_STDIN |
-		    (nostore ? RPP_ECHO_OFF : RPP_ECHO_ON)) == NULL)
+		if (readpassphrase(prompt, buf, sizeof (buf), flags) == NULL)
 			buf[0] = '\0';
 	} while (buf[0] == '\0' && isatty(0));
 	if (buf[0] == '\0') {
