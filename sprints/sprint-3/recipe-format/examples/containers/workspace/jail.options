@@ -1,2 +1,5 @@
 ip4 = new;
 ip4.addr = "@address@";
+
+# Else it has the machine's own IPv6 addresses.
+ip6 = disable;
