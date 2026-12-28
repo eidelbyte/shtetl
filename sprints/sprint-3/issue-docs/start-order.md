@@ -22,3 +22,10 @@ starts.
   failure is said, and one container down takes no other with it.
 - A roll of a required container does not restart those that require it.
   It did not before either.
+
+## Verified
+
+On the Mac: make check, the gate and the FreeBSD cross-check. On
+shtetl-dev, at 7e0daca: tests/box/results/build-20261228T101233Z.log,
+"253 ok, 0 failed", OR2 the containers started in
+order. Commit 82fcf83.

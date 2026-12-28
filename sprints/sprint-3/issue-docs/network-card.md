@@ -39,3 +39,11 @@ on unharmed, but its start was said to have failed, at every start of
 the daemon. The start now asks jls(8) first, as the stop did already,
 and runs `jail -c` only where the jail does not run. Nothing is lost
 by it: a block that changes is always followed by a stop and a start.
+
+## Verified
+
+On the Mac: make check, the gate and the FreeBSD cross-check. On
+shtetl-dev, at 7e0daca: tests/box/results/build-20261228T101233Z.log,
+"253 ok, 0 failed", N22 the address on the card and in
+its jail alone, O19 the running jail left alone. Commits fa4aa81,
+1814ebd. And on shtetl-sys, in golem-trial.md, the workspace.

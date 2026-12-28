@@ -26,5 +26,7 @@ on page 2.
 
 ## Verified
 
-- On the Mac: check_tui, cells TV68 and TA24.
-- On a real terminal: TA25 in tests/box/tui.sh, not run yet.
+On the Mac: make check, the gate and the FreeBSD cross-check. On
+shtetl-dev, at 7e0daca: tests/box/results/build-20261228T101233Z.log,
+"253 ok, 0 failed", TA25 a create whose quiz is answered
+in the TUI on a real terminal. Commit 0cf7f20.

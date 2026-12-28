@@ -50,3 +50,11 @@ anything is made. The format is recipe-format/README.md's.
   on, though the input is a terminal. The first box run found a nostore
   answer shown as it was typed (QZ14); the flag is now given only where
   the input is no terminal.
+
+## Verified
+
+On the Mac: make check, the gate and the FreeBSD cross-check. On
+shtetl-dev, at 7e0daca: tests/box/results/build-20261228T101233Z.log,
+"253 ok, 0 failed", QZ14 and QZ15 the quiz at a real
+terminal and from a pipe. Commits 856f9e2, 7a6c18a. On shtetl-sys,
+QZ12 in tests/vm/results/20261228T085932Z.log.
