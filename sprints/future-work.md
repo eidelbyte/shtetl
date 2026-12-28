@@ -262,3 +262,26 @@ out: what such a jail's or VM's own identity is (its hostname, its
 network, its users), where it comes from if not from the recipe, and
 how a system that stands up as a jail and one that the machine boots
 share a line of versions.
+
+## Shared layers between containers (asked 2026-12-27)
+
+The author: "the eventual endgame is to actually build a dependency
+shaking tree where we have foundations as described above and then the
+common dependencies like if two containers include pkg git on top of a
+common foundation, but then diverge later, then there could be an
+intermediate dataset between foundation->git->container A + container B
+datasets." And of what is built: "For now we just have a dependency
+tree of configs, and these are flattened per leaf container, which is
+probably 99-101% of what that idea above describes".
+
+- What it would save: the disk space and the install time of a package
+  that several containers have, and answering one conflict once.
+- What it would cost: a rebase for each layer in an update, a container
+  waiting for every layer below it, and more versions for the beam to
+  copy and the prune to keep.
+- Nobody would write a layer in a recipe: shtetl would find what
+  containers share from the flattened recipes they hold, which list
+  every package already. The recipe format need not change.
+- To settle: which shared parts are worth a layer; what is safe to
+  share, a package being so and a setup script perhaps not; and what
+  happens to a layer when one of its containers stops sharing it.

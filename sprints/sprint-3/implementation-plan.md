@@ -31,6 +31,7 @@ is what also needs a FreeBSD machine.
 | 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository; shtetl.conf in the new syntax; `shtetl show` (tested) | shtetl-dev |
 | 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made (tested) | shtetl-dev |
 | 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed (tested) | shtetl-dev |
+| 6a | foundations | a foundation takes build configuration and nothing else; `shtetl pkg` is for containers alone (tested) | shtetl-dev |
 | 7 | order | a required container is started first; a circle is refused | shtetl-dev |
 | 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command | shtetl-dev |
 | 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |
@@ -39,6 +40,10 @@ is what also needs a FreeBSD machine.
 | 12 | the guide | docs/configuration.md and recipes.html written again; shtetl-recipes in the new format | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
 
+After step 6a the order is 8, 11, then shtetl-recipes in the new format
+(of 12), then golem itself; 10, 7, 9, 13 and the rest of 12 come after
+golem (the author, 2026-12-28).
+
 Steps 2 to 6 replace the old format, and shtetl makes nothing new
 between them, so they reach v2 together, from branch recipe-format.
 
@@ -46,6 +51,9 @@ between them, so they reach v2 together, from branch recipe-format.
 
 - A roll no longer compares old and new scripts to find those that
   have not run.
+- A foundation has no packages, files or scripts: no foundation pkg
+  roll, no comparing of a container's packages with its foundation's,
+  and nothing of a foundation's to lose when FreeBSD is installed again.
 - The default recipe goes, with its rules: it is a recipe to import.
 - `root`, `data`, `in`, and properties on datasets go.
 
@@ -102,3 +110,9 @@ The author, 2026-12-27:
   as a base recipe to import."
 - Going back to a save or to a package update's snapshot: "shtetl
   restore NAME SAVE seems fine, sure".
+- What a foundation is: "I think we shouldn't accept really any
+  scripts, or pkgs, or really anything except build configuration.
+  Really, this is because this is the best way to keep foundations
+  working in a way that works as the base for the system." It replaces
+  the ruling before it, of a rebase layer in each foundation. And,
+  2026-12-28: "Datasets in foundations makes sense".

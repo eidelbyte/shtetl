@@ -17,6 +17,11 @@ format; read it first. How it is to be built is in
         src.conf        a foundation's build options
         patches/        a foundation's patches to FreeBSD
 
+A foundation is a FreeBSD build and takes only what says how to build
+it: `kernel.conf`, `src.conf`, `patches/`, and the keys below that are
+marked for it. Packages, files and scripts belong to the containers and
+systems made from it, and are refused in a foundation.
+
 Only `recipe` must exist. Anything else in the directory is refused,
 but for names that begin with README or a dot. No script, config or
 patch is ever written inside another file, so there are no heredocs.
@@ -40,9 +45,9 @@ of its own, starting with `#`: everything after `name:` is the value.
 |---|---|---|
 | `import` | all | the recipes merged in before this one |
 | `ver` | all | the FreeBSD versions it fits; all must hold |
-| `pkg` | all | packages |
-| `derive` | all | a source file, and the files made from it |
-| `quiz` | all | what to ask when it is made |
+| `pkg` | container, system | packages |
+| `derive` | container, system | a source file, and the files made from it |
+| `quiz` | container, system | what to ask when it is made |
 | `datasets` | foundation, container | what it owns, and where |
 | `requires` | container | what it borrows, and where |
 | `branch` | foundation | the FreeBSD branch it is built from |
@@ -110,7 +115,7 @@ one's own whose mount point is inside a borrowed one is nested in it:
 the owner and everyone else who borrows that dataset see it too,
 read-only. This replaces `in = "nginx:www"`.
 
-## Making something
+## Making a container or a system
 
 1. The quiz.
 2. `setup-host/`
