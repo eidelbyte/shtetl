@@ -62,8 +62,7 @@ line(struct sh_node *obj, const char *s, size_t n, const char *name,
 			return ("no value");
 		val = sh_node_str(v, n, name);
 	} else if (n == 0) {
-		val = sh_node_new(SH_BOOL, name);
-		val->sn_bool = 1;
+		val = sh_node_new(SH_ALONE, name);
 	} else if (n == 1 && *v == '{') {
 		val = *sub = sh_node_new(SH_OBJECT, name);
 	} else {

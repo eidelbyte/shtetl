@@ -574,22 +574,22 @@ test_outer(void)
 	(void) snprintf(logp, sizeof (logp), "%s", scratch_path("logfile"));
 	(void) scratch_write("logfile", "");
 	CHECK(sh_zpool_bootfs(z, BOX, &c.c_err) == 0);
-	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 0; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "outer {\nwait: 0\n}\n");
 	(void) unlink(fake);
 	up();
 	CHECK(ended() == 1 && (p = slurp(fake)) != NULL &&
 	    strcmp(p, "host reboot\n") == 0 && is(zfake_bootfs(), BOX));
 	CHECK((p = slurp(errs)) != NULL && strstr(p, "beam.log") != NULL);
-	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = -1; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "outer {\nwait: -1\n}\n");
 	(void) unlink(fake);
 	up();
 	CHECK(ended() == 1 && slurp(fake) == NULL);
-	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 1; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "outer {\nwait: 1\n}\n");
 	t = time(NULL);
 	up();
 	CHECK(ended() == 1 && time(NULL) - t >= 1 &&
 	    (p = slurp(fake)) != NULL && strcmp(p, "host reboot\n") == 0);
-	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 30; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "outer {\nwait: 30\n}\n");
 	(void) unlink(fake);
 	up();
 	(void) usleep(500000);
@@ -600,7 +600,7 @@ test_outer(void)
 	 * outer space, outer.wait waited, then the reboot asked, bootfs as
 	 * it was; elsewhere, nothing
 	 */
-	(void) scratch_write("zconfig/shtetl.conf", "outer { wait = 0; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "outer {\nwait: 0\n}\n");
 	(void) unlink(fake);
 	sh_daemon_refused(z, &c.c_err);
 	CHECK((p = slurp(fake)) != NULL && strcmp(p, "host reboot\n") == 0 &&
@@ -611,7 +611,7 @@ test_outer(void)
 	CHECK(slurp(fake) == NULL);
 
 	(void) snprintf(logp, sizeof (logp), "%s", logs);
-	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "run {\nkeep: 3\n}\n");
 	errto = NULL;
 	CHECK(unsetenv("FAKE_ROOT") == 0);
 	CHECK(sh_zpool_destroy(z, "shtetl-outer", &c.c_err) == 0);
@@ -636,38 +636,26 @@ test_repo(void)
 	static const char conf[] =
 	    "# the site's own settings\n"
 	    "run {\n"
-	    "    keep = 3;  # three of each\n"
+	    "    keep: 3\n"
 	    "}\n"
-	    "roll { depth = 5; }\n"
-	    "properties { default { atime = \"off\"; } }\n"
-	    "pkg = [ \"a\", \"b\" ];  # every house's\n"
-	    "jailconf = <<EOD\n"
-	    "allow.raw_sockets;\n"
-	    "allow.mlock;\n"
-	    "EOD\n";
+	    "roll {\ndepth: 5\n}\n"
+	    "\n"
+	    "properties {\ndefault {\natime: off\n}\n}\n";
 	static const char wrote[] =
 	    "run {\n"
-	    "    keep = 3;\n"
+	    "    keep: 3\n"
 	    "}\n"
 	    "roll {\n"
-	    "    depth = 5;\n"
+	    "    depth: 5\n"
 	    "}\n"
 	    "properties {\n"
 	    "    default {\n"
-	    "        atime = \"off\";\n"
+	    "        atime: off\n"
 	    "    }\n"
 	    "}\n"
-	    "pkg = [\n"
-	    "    \"a\",\n"
-	    "    \"b\"\n"
-	    "]\n"
-	    "jailconf = <<EOD\n"
-	    "allow.raw_sockets;\n"
-	    "allow.mlock;\n"
-	    "EOD\n"
 	    "remotes {\n"
 	    "    recipes {\n"
-	    "        rw = \"https://example.org/rw.git\";\n"
+	    "        rw: https://example.org/rw.git\n"
 	    "    }\n"
 	    "}\n";
 	static const char cf[] = "zconfig/shtetl.conf";
@@ -698,19 +686,21 @@ test_repo(void)
 	CHECK(sht(3, kind) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
 	    "remotes.recipes.systems: invalid name: reserved\n") == 0);
 	CHECK(sht(3, baddir) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "remotes.recipes.rw: invalid remote: absolute path\n") == 0);
+	    "remotes.recipes.rw: invalid value \"/x\": must be a URL, "
+	    "or a host and a path\n") == 0);
 	CHECK(is(slurp(scratch_path(cf)), conf) && !there(nf));
 	/*
-	 * RP4: shtetl.conf refused as it is: its refusal; a remotes not an
-	 * object refused, not written over
+	 * RP4: shtetl.conf refused as it is: its refusal; a remotes not a
+	 * block refused, not written over
 	 */
-	(void) scratch_write(cf, "run { keep = x; }\n");
+	(void) scratch_write(cf, "run {\nkeep: x\n}\n");
 	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "run.keep: must be an integer\n") == 0 && !there(nf));
-	(void) scratch_write(cf, "remotes = \"x\";\n");
+	    "run.keep: invalid value \"x\": must be a number, 1 or "
+	    "more\n") == 0 && !there(nf));
+	(void) scratch_write(cf, "remotes: x\n");
 	CHECK(sht(3, addrw) == 1 && strcmp(ebuf, "shtetl: shtetl.conf: "
-	    "remotes: must be an object\n") == 0 && !there(nf) &&
-	    is(slurp(scratch_path(cf)), "remotes = \"x\";\n"));
+	    "remotes: must be a block\n") == 0 && !there(nf) &&
+	    is(slurp(scratch_path(cf)), "remotes: x\n"));
 	/* RP12: the new file not written: said, the file as it was */
 	(void) scratch_write(cf, conf);
 	CHECK(mkdir(scratch_path(nf), 0755) == 0);
@@ -749,14 +739,14 @@ test_repo(void)
 	 * one, in its place, rw's as it was; RP15: a host and a path,
 	 * written as given
 	 */
-	(void) scratch_write(cf, "remotes { recipes { rn = "
-	    "\"https://example.org/old.git\"; rw = "
-	    "\"https://example.org/rw.git\"; } }\n");
+	(void) scratch_write(cf, "remotes {\nrecipes {\n"
+	    "rn: https://example.org/old.git\n"
+	    "rw: https://example.org/rw.git\n}\n}\n");
 	CHECK(sht(3, addrn) == 0 && strcmp(ebuf, "") == 0 &&
 	    is(slurp(scratch_path(cf)), "remotes {\n    recipes {\n"
-	    "        rn = \"github.com/x/rn\";\n"
-	    "        rw = \"https://example.org/rw.git\";\n    }\n}\n"));
-	(void) scratch_write(cf, "run { keep = 3; }\n");
+	    "        rn: github.com/x/rn\n"
+	    "        rw: https://example.org/rw.git\n    }\n}\n"));
+	(void) scratch_write(cf, "run {\nkeep: 3\n}\n");
 }
 
 int
@@ -880,10 +870,7 @@ main(void)
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
 	rbfake_runs(scratch_path("zfs_rebase"));
 	/* zconfig, the files show reads, where the fake mounts it */
-	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
-	(void) scratch_write("zconfig/containers/web.conf",
-	    "pkg = [ \"nginx\" ];\n");
-	(void) scratch_write("zconfig/containers/broken.conf", "pkgs = 1;\n");
+	(void) scratch_write("zconfig/shtetl.conf", "run {\nkeep: 3\n}\n");
 	(void) scratch_write("zconfig/containers/web/recipe", "pkg: nginx\n");
 	(void) scratch_write("zconfig/containers/broken/recipe", "pkgs: 1\n");
 	(void) snprintf(zconfig, sizeof (zconfig), "%s",
@@ -1143,9 +1130,9 @@ main(void)
 	 * foundation, web and box, a system, rw's; gone and x into nothing,
 	 * and db, a system's recipe, into nothing: the house db a container
 	 */
-	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n"
-	    "remotes { recipes { rw = \"https://example.org/rw.git\"; "
-	    "rn = \"https://example.org/rn.git\"; } }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "run {\nkeep: 3\n}\n"
+	    "remotes {\nrecipes {\nrw: https://example.org/rw.git\n"
+	    "rn: https://example.org/rn.git\n}\n}\n");
 	(void) scratch_write("zconfig/foundations/gone/recipe", "");
 	(void) scratch_write("zconfig/foundations/generic/recipe", "");
 	(void) scratch_write("zconfig/rw/containers/x/recipe", "");
@@ -1207,13 +1194,14 @@ main(void)
 	 * FA34: shtetl.conf refused, no house with a queue to say it: said
 	 * once, no repositories, no recipes, the houses written
 	 */
-	(void) scratch_write("zconfig/shtetl.conf", "run { keep = x; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "run {\nkeep: x\n}\n");
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: recipes: "
-	    "shtetl.conf: run.keep: must be an integer\n") == 0 &&
+	    "shtetl.conf: run.keep: invalid value \"x\": must be a number, "
+	    "1 or more\n") == 0 &&
 	    fact(obuf, "repositories") == NULL &&
 	    fact(obuf, "recipes") == NULL &&
 	    is(fact(obuf, "houses.2.name"), "web"));
-	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
+	(void) scratch_write("zconfig/shtetl.conf", "run {\nkeep: 3\n}\n");
 	(void) snprintf(other, sizeof (other), "cd '%s' && rm -r foundations "
 	    "rw systems", zconfig);
 	CHECK(system(other) == 0);
@@ -1384,22 +1372,21 @@ main(void)
 
 	/* D19: show: the site's settings, from zconfig where it is mounted */
 	CHECK(sht(1, site) == 0 && strcmp(ebuf, "") == 0);
-	CHECK(strstr(obuf, "# the site's settings: shtetl.conf over the "
-	    "built-in ones\n") == obuf);
-	CHECK(strstr(obuf, "    keep = 3;  # shtetl.conf, over "
-	    "(built-in)\n") != NULL);
+	CHECK(strstr(obuf, "properties {\n    default {\n"
+	    "        # (built-in)\n        atime: off\n") == obuf);
+	CHECK(strstr(obuf, "run {\n    # shtetl.conf\n    keep: 3\n}\n") !=
+	    NULL);
 
 	/* D20: show RECIPE: it merged */
 	CHECK(sht(2, web) == 0 && strcmp(ebuf, "") == 0);
-	CHECK(strstr(obuf, "# containers/web.conf: a container's recipe, "
-	    "its layers merged\n") == obuf);
-	CHECK(strstr(obuf, "    nginx = true;  # containers/web.conf\n") !=
-	    NULL);
+	CHECK(strstr(obuf, "# web: a container's recipe, its imports "
+	    "merged\n") == obuf);
+	CHECK(strstr(obuf, "    # containers/web/recipe\n    nginx\n") != NULL);
 
 	/* D21: a refused recipe: its words, nothing shown, 1 */
 	CHECK(sht(2, broken) == 1 && strcmp(obuf, "") == 0);
-	CHECK(strcmp(ebuf, "shtetl: containers/broken.conf: pkgs: invalid "
-	    "key\n") == 0);
+	CHECK(strcmp(ebuf, "shtetl: containers/broken/recipe: pkgs: "
+	    "invalid key\n") == 0);
 
 	/* D22: two recipes: the usage, 2 */
 	CHECK(sht(3, two) == 2 && strcmp(ebuf, usage) == 0);

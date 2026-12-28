@@ -92,34 +92,7 @@ sh_syn_dataset(const char *s)
 	return (syn_components(s, syn_zfs_char, "invalid character"));
 }
 
-const char *
-sh_syn_in(const char *s)
-{
-	const char *c = strchr(s, ':'), *why;
-	char name[SYN_MAX + 1];
 
-	if (c == NULL)
-		return ("no ':'");
-	if ((size_t)(c - s) > SYN_MAX)
-		return ("too long");
-	(void) memcpy(name, s, (size_t)(c - s));
-	name[c - s] = '\0';
-	if ((why = sh_syn_name(name)) != NULL)
-		return (why);
-	return (sh_syn_dataset(c + 1));
-}
-
-const char *
-sh_syn_dsname(const char *s)
-{
-	const char *why;
-
-	if ((why = sh_syn_dataset(s)) != NULL)
-		return (why);
-	if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z')))
-		return ("pool name must begin with a letter");
-	return (NULL);
-}
 
 const char *
 sh_syn_pkg(const char *s)
@@ -392,7 +365,7 @@ sh_syn_interval(const char *s)
 }
 
 const char *
-sh_syn_location(const char *s, enum sh_loc *kind)
+sh_syn_remote(const char *s)
 {
 	const char *p, *slash, *sep;
 
@@ -413,7 +386,6 @@ sh_syn_location(const char *s, enum sh_loc *kind)
 		}
 		if (sep[3] == '\0')
 			return ("missing path");
-		*kind = SH_LOC_URL;
 		return (NULL);
 	}
 	slash = strchr(s, '/');
@@ -423,16 +395,13 @@ sh_syn_location(const char *s, enum sh_loc *kind)
 		if (*p == '@' || *p == ':')
 			return ("scp-style address: use ssh://");
 	}
-	if (memchr(s, '.', (size_t)(slash - s)) == NULL) {
-		*kind = SH_LOC_DIR;
-		return (sh_syn_relpath(s));
-	}
+	if (memchr(s, '.', (size_t)(slash - s)) == NULL)
+		return ("must be a URL, or a host and a path");
 	for (p = s; p < slash; p++) {
 		if (!syn_alnum(*p) && *p != '.' && *p != '-')
 			return ("invalid host");
 	}
 	if (*slash != '/' || slash[1] == '\0')
 		return ("missing path after host");
-	*kind = SH_LOC_HOST;
 	return (NULL);
 }

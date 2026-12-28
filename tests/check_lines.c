@@ -79,8 +79,7 @@ test_taken(void)
 	    strcmp(v->sn_obj.ob_v[0].pr_key, "nginx") == 0);
 	CHECK((w = sh_obj_get(v, "nginx")) != NULL && (w = sh_obj_get(w,
 	    "www")) != NULL && strcmp(w->sn_str, "/www") == 0);
-	CHECK((w = sh_obj_get(v, "db")) != NULL && w->sn_type == SH_BOOL &&
-	    w->sn_bool);
+	CHECK((w = sh_obj_get(v, "db")) != NULL && w->sn_type == SH_ALONE);
 	sh_node_free(n);
 	/* CL5: a value is taken as it is written: # " $ \ : { and } */
 	back("a: x # y\nb: \"q\" $HOME \\n\nc: d: e {\nf: }\n",

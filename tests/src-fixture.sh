@@ -130,11 +130,10 @@ git clone -q siterepo c1/site
 echo new > siterepo/new
 git -C siterepo add -A
 git -C siterepo commit -q -m new
-printf '%s\n' 'remotes {' "    src = \"file://$S/up\";" \
-    "    recipes { site = \"file://$S/siterepo\";" \
-    "        other = \"file://$S/otherrepo\"; }" '}' \
-    'properties { lake { compression = "zstd-9"; } }' \
-    'build { make_jobs = 3; }' > c1/shtetl.conf
+printf '%s\n' 'remotes {' "src: file://$S/up" 'recipes {' \
+    "site: file://$S/siterepo" "other: file://$S/otherrepo" '}' '}' \
+    'properties {' 'lake {' 'compression: zstd-9' '}' '}' \
+    'build {' 'make_jobs: 3' '}' > c1/shtetl.conf
 f() {
 	n=$1
 	shift
@@ -195,7 +194,7 @@ echo 'nameserver 127.0.0.1' > resolv.conf
 
 # c2: no recipe repository; a recipe whose patches are its import's.
 mkdir c2
-printf '%s\n' 'remotes {' "    src = \"file://$S/up\";" '}' \
+printf '%s\n' 'remotes {' "src: file://$S/up" '}' \
     > c2/shtetl.conf
 recipe c2/common/top
 mkdir c2/common/top/patches
@@ -205,6 +204,6 @@ recipe c2/foundations/f5 'import: common/top' 'branch: releng/15.1' \
 
 # c3: remotes that are not there.
 mkdir c3
-printf '%s\n' 'remotes {' "    src = \"file://$S/nope\";" \
-    "    recipes { gone = \"file://$S/nope\"; }" '}' > c3/shtetl.conf
+printf '%s\n' 'remotes {' "src: file://$S/nope" \
+    'recipes {' "gone: file://$S/nope" '}' '}' > c3/shtetl.conf
 recipe c3/foundations/f1 'branch: releng/15.1' 'kernel: GENERIC'

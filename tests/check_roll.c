@@ -194,7 +194,8 @@ notify_on(void)
 {
 	(void) unlink(scratch_path("heard"));
 	CHECK(sh("cp c1/shtetl.conf c1/shtetl.conf.kept && "
-	    "echo 'notify { program = \"bin/notify\"; }' >> c1/shtetl.conf"));
+	    "printf 'notify {\\nprogram: bin/notify\\n}\\n' "
+	    ">> c1/shtetl.conf"));
 }
 
 static void

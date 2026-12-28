@@ -1,5 +1,5 @@
 /*
- * Family I on the box, as root on ZFS: the shaken recipe made schg,
+ * Family I on the box, as root on ZFS: the stored recipe made schg,
  * and read back through a real snapshot's .zfs view. tests/box/run.sh
  * makes the filesystem, mounted at DIR, and its snapshot between the
  * two runs.
@@ -17,13 +17,14 @@
 #include <unistd.h>
 
 #include "core/err.h"
+#include "core/recipe.h"
 #include "core/shake.h"
 #include "core/tree.h"
 
 #define	RECIPE	SH_SHAKEN_HOUSE "/recipe"
 
-static const char text[] = "pkg {\n    nginx = true;\n}\n";
-static const char later[] = "pkg {\n    vim = true;\n}\n";
+static const char text[] = "pkg {\n    nginx\n}\n";
+static const char later[] = "pkg {\n    vim\n}\n";
 static int failed;
 
 static void
@@ -61,37 +62,50 @@ write_cells(const char *dir, struct sh_err *e)
 	return (failed != 0);
 }
 
+/* The recipe REL of the snapshot SNAP of DIR read: it names ONLY. */
+static int
+reads(const char *dir, const char *snap, const char *rel, const char *only,
+    struct sh_err *e)
+{
+	struct sh_rec r;
+	const struct sh_node *pkg;
+	int good;
+
+	good = sh_rec_stored(dir, snap, rel, SH_CONTAINER, "web", &r, e) == 0;
+	if (good) {
+		pkg = sh_obj_get(r.rc_merged, "pkg");
+		good = pkg != NULL && pkg->sn_obj.ob_n == 1 &&
+		    sh_obj_get(pkg, only) != NULL;
+	}
+	sh_rec_free(&r);
+	return (good);
+}
+
 static int
 read_cells(const char *dir, const char *snap, struct sh_err *e)
 {
-	struct sh_node *n;
 	char *buf = NULL;
 	size_t len = 0;
 	FILE *f;
 	struct sh_err q;
+	int got;
 
-	n = sh_shaken_read(dir, snap, RECIPE, "web@s1", e);
-	cell("I12", "read back through the snapshot", n != NULL &&
-	    sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL);
-	sh_node_free(n);
+	cell("I12", "read back through the snapshot",
+	    reads(dir, snap, SH_SHAKEN_HOUSE, "nginx", e));
 	if ((f = open_memstream(&buf, &len)) == NULL)
 		return (2);
 	sh_err_init(&q, f, "");
-	n = sh_shaken_read(dir, snap, "var/lnk/hosts", "x", &q);
+	got = reads(dir, snap, "var/lnk/house", "nginx", &q);
 	(void) fflush(f);
-	cell("I13", "a link on the way in the snapshot: refused", n == NULL &&
-	    strstr(buf, "/var/lnk: a link") != NULL);
+	cell("I13", "a link on the way in the snapshot: refused", !got &&
+	    strstr(buf, "var/lnk: a link") != NULL);
 	(void) fclose(f);
 	/* I14: what the live tree says after the snapshot changes nothing */
-	n = NULL;
-	if (sh_shaken_write(dir, RECIPE, later,
-	    sizeof (later) - 1, 0444,
-	    SF_IMMUTABLE, e) == 0)
-		n = sh_shaken_read(dir, snap, RECIPE, "web@s1", e);
 	cell("I14", "the live file rewritten: the snapshot's read the same",
-	    n != NULL && sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL &&
-	    sh_obj_get(sh_obj_get(n, "pkg"), "vim") == NULL);
-	sh_node_free(n);
+	    sh_shaken_write(dir, RECIPE, later, sizeof (later) - 1, 0444,
+	    SF_IMMUTABLE, e) == 0 &&
+	    reads(dir, NULL, SH_SHAKEN_HOUSE, "vim", e) &&
+	    reads(dir, snap, SH_SHAKEN_HOUSE, "nginx", e));
 	return (failed != 0);
 }
 

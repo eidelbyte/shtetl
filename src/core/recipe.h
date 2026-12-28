@@ -1,8 +1,7 @@
 /*
- * A recipe of the new format (sprints/sprint-3/recipe-format/
+ * A recipe (sprints/sprint-3/recipe-format/
  * README.md): a directory, read with every recipe it imports, and
- * merged. It takes the place of cascade.h and schema.h once what is
- * made reads it.
+ * merged; or one stored, flattened, in what was made from it.
  */
 
 #ifndef	SH_RECIPE_H
@@ -14,9 +13,19 @@
 #include <stdio.h>
 
 #include "core/err.h"
-#include "core/schema.h"
 #include "core/syntax.h"
 #include "core/tree.h"
+
+enum sh_kind {
+	SH_FOUNDATION = 0x1,
+	SH_CONTAINER = 0x2,
+	SH_SYSTEM = 0x4
+};
+
+#define	SH_ALLKINDS	(SH_FOUNDATION | SH_CONTAINER | SH_SYSTEM)
+
+/* "foundation", "container", "system". */
+const char *sh_kind_name(enum sh_kind kind);
 
 /* How deep imports may nest. */
 #define	SH_REC_DEPTH	16

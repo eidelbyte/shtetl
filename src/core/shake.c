@@ -13,7 +13,6 @@
 #include <unistd.h>
 
 #include "core/err.h"
-#include "core/parse.h"
 #include "core/shake.h"
 #include "core/tree.h"
 
@@ -149,31 +148,4 @@ int
 sh_shaken_isdir(const char *dir, const char *rel, struct sh_err *e)
 {
 	return (isdir(dir, rel, 0, e));
-}
-
-struct sh_node *
-sh_shaken_read(const char *dir, const char *snap, const char *rel,
-    const char *name, struct sh_err *e)
-{
-	const char *last;
-	char path[1024];
-	int dfd, fd;
-
-	if (snap != NULL)
-		(void) snprintf(path, sizeof (path), ".zfs/snapshot/%s/%s",
-		    snap, rel);
-	else
-		(void) snprintf(path, sizeof (path), "%s", rel);
-	if ((dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) {
-		sh_errf(e, "%s: %s", dir, strerror(errno));
-		return (NULL);
-	}
-	if ((dfd = beneath(dfd, path, 0, &last, e)) < 0)
-		return (NULL);
-	if ((fd = openat(dfd, last, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0)
-		sh_errf(e, "%s: %s", path, whynot(dfd, last, errno));
-	(void) close(dfd);
-	if (fd < 0)
-		return (NULL);
-	return (sh_parse_fd(fd, name, e));
 }

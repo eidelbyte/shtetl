@@ -2,23 +2,25 @@
  * shtetl.conf: its schema, the built-in settings, and the merge.
  */
 
+#include <sys/types.h>
+#include <sys/stat.h>
+
 #include <errno.h>
+#include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "core/err.h"
+#include "core/lines.h"
 #include "core/mem.h"
-#include "core/parse.h"
 #include "core/root.h"
-#include "core/schema.h"
-#include "core/show.h"
 #include "core/site.h"
 #include "core/syntax.h"
 #include "core/tree.h"
 
-const char sh_site_builtin[] = "(built-in)";
 const char sh_site_conf[] = "shtetl.conf";
 
 /*
@@ -28,300 +30,235 @@ const char sh_site_conf[] = "shtetl.conf";
  * before it on zrun, five on zlake (PROPOSAL); and an hour in outer
  * space where shtetl cannot start there (Q-O1, PROPOSAL).
  */
-static const char site_builtin_text[] =
+static const char builtin_text[] =
 	"properties {\n"
 	"    default {\n"
-	"        atime = \"off\";\n"
-	"        compression = \"zstd\";\n"
-	"        aclmode = \"passthrough\";\n"
+	"        atime: off\n"
+	"        compression: zstd\n"
+	"        aclmode: passthrough\n"
 	"    }\n"
 	"}\n"
 	"build {\n"
-	"    make_jobs = 0;\n"
+	"    make_jobs: 0\n"
 	"}\n"
 	"roll {\n"
-	"    depth = 0;\n"
+	"    depth: 0\n"
 	"}\n"
 	"run {\n"
-	"    keep = 2;\n"
+	"    keep: 2\n"
 	"}\n"
 	"lake {\n"
-	"    keep = 5;\n"
+	"    keep: 5\n"
 	"}\n"
 	"remotes {\n"
-	"    src = \"https://git.freebsd.org/src.git\";\n"
+	"    src: https://git.freebsd.org/src.git\n"
 	"}\n"
 	"outer {\n"
-	"    wait = 3600;\n"
+	"    wait: 3600\n"
 	"}\n";
 
-enum sv {
-	SV_SECTION,	/* an object of the keys in sk_sub */
-	SV_PROPS,	/* ZFS properties */
-	SV_COUNT,	/* an integer, 0 or more */
-	SV_KEEP,	/* an integer, 1 or more: the active one counts */
-	SV_DEPTH,	/* 0, a count, or a quoted interval */
-	SV_REMOTE,	/* a URL, or a host and a path */
-	SV_REPOS,	/* name = remote, each a directory of zconfig */
-	SV_PROGRAM,	/* an absolute path, or a path in zconfig */
-	SV_WAIT		/* an integer, -1 or more: seconds, or for ever */
-};
+static const char *
+syn_least(const char *s, long least, const char *why)
+{
+	char *end;
+	long n;
 
+	errno = 0;
+	n = strtol(s, &end, 10);
+	return (end == s || *end != '\0' || errno != 0 || n < least ||
+	    n > INT_MAX ? why : NULL);
+}
+
+static const char *
+syn_count(const char *s)
+{
+	return (syn_least(s, 0, "must be a number, 0 or more"));
+}
+
+/* The active version counts, so one is the least kept. */
+static const char *
+syn_keep(const char *s)
+{
+	return (syn_least(s, 1, "must be a number, 1 or more"));
+}
+
+/* Seconds, or -1 for ever. */
+static const char *
+syn_wait(const char *s)
+{
+	return (syn_least(s, -1, "must be a number, -1 or more"));
+}
+
+static const char *
+syn_depth(const char *s)
+{
+	return (syn_count(s) == NULL ? NULL : sh_syn_interval(s));
+}
+
+static const char *
+syn_program(const char *s)
+{
+	return (s[0] == '/' ? NULL : sh_syn_relpath(s));
+}
+
+/* A repository is a directory of zconfig, beside the kinds' own. */
+static const char *
+syn_repo(const char *s)
+{
+	return (strcmp(s, "foundations") == 0 ||
+	    strcmp(s, "containers") == 0 || strcmp(s, "systems") == 0 ?
+	    "reserved" : sh_syn_name(s));
+}
+
+static const char *
+syn_value(const char *s)
+{
+	(void) s;
+	return (NULL);
+}
+
+/*
+ * The keys. One with SK_SUB is a block of those; one with SK_NAME a
+ * block of names SK_NAME takes; else, or in such a block, a value
+ * SK_VALUE takes.
+ */
 struct skey {
-	const char		*sk_name;
-	enum sv			sk_type;
+	const char		*sk_key;
 	const struct skey	*sk_sub;
+	const char		*(*sk_name)(const char *);
+	const char		*(*sk_value)(const char *);
 };
 
-#define	SK_END	{ NULL, SV_SECTION, NULL }
+#define	SK_END	{ NULL, NULL, NULL, NULL }
 
 static const struct skey sk_properties[] = {
-	{ "default", SV_PROPS, NULL },
-	{ "lake", SV_PROPS, NULL },
-	{ "run", SV_PROPS, NULL },
-	{ "config", SV_PROPS, NULL },
-	{ "build", SV_PROPS, NULL },
+	{ "default", NULL, sh_syn_prop, syn_value },
+	{ "lake", NULL, sh_syn_prop, syn_value },
 	SK_END
 };
 static const struct skey sk_build[] = {
-	{ "make_jobs", SV_COUNT, NULL },
-	SK_END
+	{ "make_jobs", NULL, NULL, syn_count }, SK_END
 };
 static const struct skey sk_roll[] = {
-	{ "depth", SV_DEPTH, NULL },
-	SK_END
+	{ "depth", NULL, NULL, syn_depth }, SK_END
 };
 static const struct skey sk_keep[] = {
-	{ "keep", SV_KEEP, NULL },
-	SK_END
+	{ "keep", NULL, NULL, syn_keep }, SK_END
 };
 static const struct skey sk_remotes[] = {
-	{ "src", SV_REMOTE, NULL },
-	{ "recipes", SV_REPOS, NULL },
+	{ "src", NULL, NULL, sh_syn_remote },
+	{ "recipes", NULL, syn_repo, sh_syn_remote },
 	SK_END
 };
 static const struct skey sk_notify[] = {
-	{ "program", SV_PROGRAM, NULL },
-	SK_END
+	{ "program", NULL, NULL, syn_program }, SK_END
 };
 static const struct skey sk_outer[] = {
-	{ "wait", SV_WAIT, NULL },
-	SK_END
+	{ "wait", NULL, NULL, syn_wait }, SK_END
 };
 static const struct skey sk_top[] = {
-	{ "properties", SV_SECTION, sk_properties },
-	{ "build", SV_SECTION, sk_build },
-	{ "roll", SV_SECTION, sk_roll },
-	{ "run", SV_SECTION, sk_keep },
-	{ "lake", SV_SECTION, sk_keep },
-	{ "remotes", SV_SECTION, sk_remotes },
-	{ "notify", SV_SECTION, sk_notify },
-	{ "outer", SV_SECTION, sk_outer },
+	{ "properties", sk_properties, NULL, NULL },
+	{ "build", sk_build, NULL, NULL },
+	{ "roll", sk_roll, NULL, NULL },
+	{ "run", sk_keep, NULL, NULL },
+	{ "lake", sk_keep, NULL, NULL },
+	{ "remotes", sk_remotes, NULL, NULL },
+	{ "notify", sk_notify, NULL, NULL },
+	{ "outer", sk_outer, NULL, NULL },
 	SK_END
 };
 
-int
-sh_site_section(const char *key)
-{
-	const struct skey *k;
-
-	for (k = sk_top; k->sk_name != NULL; k++) {
-		if (strcmp(k->sk_name, key) == 0)
-			return (1);
-	}
-	return (0);
-}
-
 struct ck {
-	const char	*ck_file;
 	struct sh_err	*ck_err;
 	struct sh_path	ck_path;
 };
 
 static void
-ck_type(struct ck *x, const char *what)
+ck_said(struct ck *x, const char *why)
 {
-	sh_err_at(x->ck_err, x->ck_file, &x->ck_path, "must be %s", what);
+	sh_err_at(x->ck_err, sh_site_conf, &x->ck_path, "%s", why);
 }
 
+/* V, what the key K, or a name in its block, holds. */
 static void
-ck_value(struct ck *x, const struct skey *k, const struct sh_node *v);
-
-/*
- * Whether NAME is a directory of zconfig's own recipes, a kind's
- * (foundations, containers, systems): no repository's name.
- */
-static int
-kind_dir(const char *name)
+ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
 {
-	static const enum sh_kind kinds[] = { SH_FOUNDATION, SH_CONTAINER,
-		SH_SYSTEM };
-	char dir[32];
-	size_t i;
-
-	for (i = 0; i < sizeof (kinds) / sizeof (kinds[0]); i++) {
-		(void) snprintf(dir, sizeof (dir), "%ss",
-		    sh_kind_name(kinds[i]));
-		if (strcmp(dir, name) == 0)
-			return (1);
-	}
-	return (0);
-}
-
-/* A remote: a URL, or a host and a path, as a patch's location is. */
-static void
-ck_remote(struct ck *x, const struct sh_node *v)
-{
-	enum sh_loc kind;
 	const char *why;
 
-	if (v->sn_type != SH_STR) {
-		ck_type(x, "a string");
-		return;
-	}
-	if ((why = sh_syn_location(v->sn_str, &kind)) == NULL &&
-	    kind == SH_LOC_DIR)
-		why = "a URL, or a host and a path";
-	if (why != NULL)
-		sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
-		    "invalid remote: %s", why);
+	if (v->sn_type != SH_STR)
+		ck_said(x, "must be a value");
+	else if ((why = k->sk_value(v->sn_str)) != NULL)
+		sh_err_at(x->ck_err, sh_site_conf, &x->ck_path,
+		    "invalid value \"%s\": %s", v->sn_str, why);
 }
 
-/* The keys of one section, against TABLE. */
+/* A block of names K takes, a value each. */
 static void
-ck_section(struct ck *x, const struct skey *table, const struct sh_node *v)
+ck_names(struct ck *x, const struct skey *k, const struct sh_node *v)
 {
-	const struct skey *k;
-	const struct sh_pair *pr;
+	const char *why;
 	size_t i, was;
 
-	if (v->sn_type != SH_OBJECT) {
-		ck_type(x, "an object");
-		return;
-	}
 	for (i = 0; i < v->sn_obj.ob_n; i++) {
-		pr = &v->sn_obj.ob_v[i];
-		/* the default recipe's keys: sh_schema_default's to check */
-		if (table == sk_top && !sh_site_section(pr->pr_key))
-			continue;
-		was = sh_path_push(&x->ck_path, pr->pr_key);
-		for (k = table; k->sk_name != NULL; k++) {
-			if (strcmp(k->sk_name, pr->pr_key) == 0)
-				break;
-		}
-		if (k->sk_name != NULL)
-			ck_value(x, k, pr->pr_val);
+		was = sh_path_push(&x->ck_path, v->sn_obj.ob_v[i].pr_key);
+		if ((why = k->sk_name(v->sn_obj.ob_v[i].pr_key)) != NULL)
+			sh_err_at(x->ck_err, sh_site_conf, &x->ck_path,
+			    "invalid name: %s", why);
 		else
-			sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
-			    "invalid key");
+			ck_value(x, k, v->sn_obj.ob_v[i].pr_val);
 		sh_path_pop(&x->ck_path, was);
 	}
 }
 
+/* A block of the keys of TABLE. */
 static void
-ck_value(struct ck *x, const struct skey *k, const struct sh_node *v)
+ck_keys(struct ck *x, const struct skey *table, const struct sh_node *v)
 {
-	const struct sh_pair *pr;
-	const char *why;
-	char what[32];
+	const struct skey *k;
+	const struct sh_node *in;
 	size_t i, was;
-	int lo;
 
-	switch (k->sk_type) {
-	case SV_SECTION:
-		ck_section(x, k->sk_sub, v);
-		return;
-	case SV_PROPS:
-		(void) sh_schema_props(v, x->ck_file, &x->ck_path, x->ck_err);
-		return;
-	case SV_COUNT:
-	case SV_KEEP:
-	case SV_DEPTH:
-	case SV_WAIT:
-		lo = k->sk_type == SV_KEEP ? 1 : k->sk_type == SV_WAIT ? -1 : 0;
-		if (v->sn_type == SH_INT && v->sn_int < lo) {
-			(void) snprintf(what, sizeof (what), "%d or more", lo);
-			ck_type(x, what);
-			return;
+	for (i = 0; i < v->sn_obj.ob_n; i++) {
+		in = v->sn_obj.ob_v[i].pr_val;
+		was = sh_path_push(&x->ck_path, v->sn_obj.ob_v[i].pr_key);
+		for (k = table; k->sk_key != NULL; k++) {
+			if (strcmp(k->sk_key, v->sn_obj.ob_v[i].pr_key) == 0)
+				break;
 		}
-		if (v->sn_type == SH_INT)
-			return;
-		if (k->sk_type != SV_DEPTH) {
-			ck_type(x, "an integer");
-			return;
-		}
-		if (v->sn_type == SH_STR) {
-			if ((why = sh_syn_interval(v->sn_str)) != NULL)
-				sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
-				    "invalid interval: %s", why);
-			return;
-		}
-		/* UCL reads an unquoted 30d as a number of seconds */
-		ck_type(x, "an integer or a quoted interval");
-		return;
-	case SV_REMOTE:
-		ck_remote(x, v);
-		return;
-	case SV_PROGRAM:
-		if (v->sn_type != SH_STR) {
-			ck_type(x, "a string");
-			return;
-		}
-		if (v->sn_str[0] != '/' &&
-		    (why = sh_syn_relpath(v->sn_str)) != NULL)
-			sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
-			    "invalid path: %s", why);
-		return;
-	case SV_REPOS:
-		if (v->sn_type != SH_OBJECT) {
-			ck_type(x, "an object");
-			return;
-		}
-		for (i = 0; i < v->sn_obj.ob_n; i++) {
-			pr = &v->sn_obj.ob_v[i];
-			was = sh_path_push(&x->ck_path, pr->pr_key);
-			if ((why = sh_syn_name(pr->pr_key)) == NULL &&
-			    kind_dir(pr->pr_key))
-				why = "reserved";
-			if (why != NULL)
-				sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
-				    "invalid name: %s", why);
-			else
-				ck_remote(x, pr->pr_val);
-			sh_path_pop(&x->ck_path, was);
-		}
-		return;
+		if (k->sk_key == NULL)
+			ck_said(x, "invalid key");
+		else if (k->sk_sub == NULL && k->sk_name == NULL)
+			ck_value(x, k, in);
+		else if (in->sn_type != SH_OBJECT)
+			ck_said(x, "must be a block");
+		else if (k->sk_sub != NULL)
+			ck_keys(x, k->sk_sub, in);
+		else
+			ck_names(x, k, in);
+		sh_path_pop(&x->ck_path, was);
 	}
 }
 
-/*
- * shtetl.conf whole: its sections of settings here, and the keys of
- * the default recipe it holds beside them by the recipe's schema.
- */
-unsigned
-sh_site_check(const struct sh_node *site, const char *file,
-    struct sh_err *e)
+/* SITE, shtetl.conf's own settings, checked: 0, or -1, each said to E. */
+static int
+check(const struct sh_node *site, struct sh_err *e)
 {
 	struct ck x;
-	unsigned before;
+	unsigned before = e->se_count;
 
-	before = e->se_count;
-	x.ck_file = file;
 	x.ck_err = e;
 	sh_path_init(&x.ck_path);
-	ck_section(&x, sk_top, site);
-	if (site->sn_type == SH_OBJECT)
-		(void) sh_schema_default(site, file, 1, e);
-	return (e->se_count - before);
+	ck_keys(&x, sk_top, site);
+	return (e->se_count == before ? 0 : -1);
 }
 
 /*
- * LAYER over DST, key by key: objects on both sides merge, anything
+ * LAYER over DST, key by key: blocks on both sides merge, anything
  * else is replaced. A key keeps its place and the layer that added
  * it; the values copied keep the layer they came from.
  */
 static void
-site_merge(struct sh_node *dst, const struct sh_node *layer, int top)
+merge(struct sh_node *dst, const struct sh_node *layer)
 {
 	const struct sh_pair *pr;
 	struct sh_node *have;
@@ -329,13 +266,9 @@ site_merge(struct sh_node *dst, const struct sh_node *layer, int top)
 
 	for (i = 0; i < layer->sn_obj.ob_n; i++) {
 		pr = &layer->sn_obj.ob_v[i];
-		/* the settings only: the default recipe is the cascade's */
-		if (top && !sh_site_section(pr->pr_key))
-			continue;
 		have = sh_obj_get(dst, pr->pr_key);
-		if (have != NULL && have->sn_type == SH_OBJECT &&
-		    pr->pr_val->sn_type == SH_OBJECT)
-			site_merge(have, pr->pr_val, 0);
+		if (have != NULL && have->sn_type == SH_OBJECT)
+			merge(have, pr->pr_val);
 		else
 			sh_obj_set(dst, pr->pr_key, sh_node_copy(pr->pr_val),
 			    pr->pr_from);
@@ -345,55 +278,79 @@ site_merge(struct sh_node *dst, const struct sh_node *layer, int top)
 struct sh_node *
 sh_site_builtins(struct sh_err *e)
 {
-	struct sh_node *built;
-
-	built = sh_parse_buf(site_builtin_text, sizeof (site_builtin_text) - 1,
-	    sh_site_builtin, e);
-	if (built != NULL && sh_site_check(built, sh_site_builtin, e) != 0) {
-		sh_node_free(built);
-		return (NULL);
-	}
-	return (built);
+	return (sh_lines_parse(builtin_text, sizeof (builtin_text) - 1,
+	    "(built-in)", e));
 }
 
-static int64_t
-keep(const struct sh_node *merged, const char *section)
+/*
+ * ROOT's own shtetl.conf, checked; one that is not there is empty. NULL
+ * with the reasons reported to E.
+ */
+static struct sh_node *
+conf_read(const char *root, struct sh_err *e)
 {
-	return (sh_obj_get(sh_obj_get(merged, section), "keep")->sn_int);
+	struct sh_node *conf;
+	struct stat st;
+	char *path = sh_root_path(root, sh_site_conf);
+
+	if (stat(path, &st) != 0 && errno == ENOENT)
+		conf = sh_node_new(SH_OBJECT, sh_site_conf);
+	else
+		conf = sh_lines_file(path, sh_site_conf, e);
+	free(path);
+	if (conf != NULL && check(conf, e) != 0) {
+		sh_node_free(conf);
+		conf = NULL;
+	}
+	return (conf);
+}
+
+/* The number KEY of SECTION, which the check took. */
+static int64_t
+number(const struct sh_node *merged, const char *section, const char *key)
+{
+	return (strtol(sh_obj_get(sh_obj_get(merged, section), key)->sn_str,
+	    NULL, 10));
 }
 
 int64_t
 sh_site_keep(const struct sh_site *s, const char *section)
 {
-	return (keep(s->ss_merged, section));
+	return (number(s->ss_merged, section, "keep"));
+}
+
+long
+sh_site_jobs(const struct sh_site *s)
+{
+	return ((long)number(s->ss_merged, "build", "make_jobs"));
 }
 
 int64_t
 sh_site_wait(const struct sh_site *s)
 {
-	return (sh_obj_get(sh_obj_get(s->ss_merged, "outer"), "wait")->sn_int);
+	return (number(s->ss_merged, "outer", "wait"));
 }
 
 void
 sh_site_depth(const struct sh_site *s, int64_t now, int64_t *count,
     int64_t *since)
 {
-	const struct sh_node *d;
+	const char *d;
 	struct tm tm;
 	time_t t = (time_t)now;
 	long n;
 
-	d = sh_obj_get(sh_obj_get(s->ss_merged, "roll"), "depth");
+	d = sh_obj_get(sh_obj_get(s->ss_merged, "roll"), "depth")->sn_str;
+	/* checked at the load: a count, or a count and one unit letter */
+	n = strtol(d, NULL, 10);
 	*count = 0;
 	*since = 0;
-	if (d->sn_type == SH_INT) {
-		*count = d->sn_int;
+	if (syn_count(d) == NULL) {
+		*count = n;
 		return;
 	}
-	/* checked at the load: a count above 0 and one unit letter */
-	n = strtol(d->sn_str, NULL, 10);
 	(void) localtime_r(&t, &tm);
-	switch (d->sn_str[strlen(d->sn_str) - 1]) {
+	switch (d[strlen(d) - 1]) {
 	case 'y':
 		tm.tm_year -= (int)n;
 		break;
@@ -423,42 +380,28 @@ sh_site_depth(const struct sh_site *s, int64_t now, int64_t *count,
 int
 sh_site_load(const char *root, struct sh_site *s, struct sh_err *e)
 {
-	struct sh_node *built, *conf;
+	struct sh_node *conf;
 	struct sh_path p;
-	int missing;
 
 	s->ss_merged = NULL;
-	s->ss_has_conf = 0;
-	if ((built = sh_site_builtins(e)) == NULL)
+	if ((conf = conf_read(root, e)) == NULL)
 		return (-1);
-	conf = sh_root_parse(root, sh_site_conf, &missing, e);
-	if (conf == NULL && !missing) {
-		sh_node_free(built);
-		return (-1);
-	}
-	if (conf != NULL && sh_site_check(conf, sh_site_conf, e) != 0) {
-		sh_node_free(conf);
-		sh_node_free(built);
-		return (-1);
-	}
-	if (conf != NULL)
-		site_merge(built, conf, 1);
-	s->ss_has_conf = conf != NULL;
+	s->ss_merged = sh_site_builtins(e);
+	merge(s->ss_merged, conf);
 	sh_node_free(conf);
 	/*
 	 * zlake keeps deeper than zrun (ruled, plan 8.2): a house version
 	 * the lake pruned while the run held it would be beamed back. The
 	 * built-in keeps hold to it, so only shtetl.conf can break it.
 	 */
-	if (keep(built, "run") >= keep(built, "lake")) {
+	if (sh_site_keep(s, "run") >= sh_site_keep(s, "lake")) {
 		sh_path_init(&p);
 		(void) sh_path_push(&p, "run");
 		(void) sh_path_push(&p, "keep");
 		sh_err_at(e, sh_site_conf, &p, "must be less than lake.keep");
-		sh_node_free(built);
+		sh_site_free(s);
 		return (-1);
 	}
-	s->ss_merged = built;
 	return (0);
 }
 
@@ -470,14 +413,11 @@ sh_site_add(const char *root, const char *name, const char *remote,
 	struct sh_node *conf, *add, *o;
 	char *path, *to;
 	FILE *f;
-	int missing, k, r = -1;
+	int k, r = -1;
 
-	conf = sh_root_parse(root, sh_site_conf, &missing, e);
-	if (conf == NULL && !missing)
+	if ((conf = conf_read(root, e)) == NULL)
 		return (-1);
-	if (conf == NULL)
-		conf = sh_node_new(SH_OBJECT, sh_site_conf);
-	/* { remotes { recipes { NAME = REMOTE } } }, from REMOTE out */
+	/* remotes { recipes { NAME: REMOTE } }, from REMOTE out */
 	add = sh_node_str(remote, strlen(remote), sh_site_conf);
 	for (k = 3; k > 0; k--) {
 		o = sh_node_new(SH_OBJECT, sh_site_conf);
@@ -486,17 +426,14 @@ sh_site_add(const char *root, const char *name, const char *remote,
 	}
 	path = sh_root_path(root, sh_site_conf);
 	to = sh_root_path(root, "shtetl.conf.new");
-	/* the file as it is, then with the repository */
-	if (sh_site_check(conf, sh_site_conf, e) != 0)
+	if (check(add, e) != 0)
 		goto out;
-	site_merge(conf, add, 0);
-	if (sh_site_check(conf, sh_site_conf, e) != 0)
-		goto out;
+	merge(conf, add);
 	if ((f = fopen(to, "w")) == NULL) {
 		sh_errf(e, "shtetl.conf.new: %s", strerror(errno));
 		goto out;
 	}
-	sh_show_conf(f, conf);
+	sh_lines_write(f, conf, 0);
 	if (fclose(f) != 0 || rename(to, path) != 0) {
 		sh_errf(e, "%s: %s", sh_site_conf, strerror(errno));
 		(void) unlink(to);

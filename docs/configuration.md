@@ -5,13 +5,10 @@ the files of a recipe stack. The language was built on shtetl's first
 history and is carried as it was (sprints/sprint-1/implementation-plan.md
 5, "plan" below). For UCL itself, the format, see ucl-primer.md.
 
-Every example here is run. `tools/doccheck.py` (`make doc`, part of
-`make check`) builds each example's configuration root from the
-files shown, runs each command and compares what it prints with what
-is shown, so the outputs below are shtetl's own. A command is written
-as a person types it, `shtetl show RECIPE`, which asks the daemon;
-the check runs the daemon's show itself over the example's root
-(tests/docshow.c), since there is no daemon where the check runs.
+THIS DESCRIBES THE FIRST FORMAT, WHICH SHTETL NO LONGER READS. The new
+one is sprints/sprint-3/recipe-format/README.md; this guide is written
+again for it at the end of sprint 3 (step 12), its examples run as
+these were.
 
 Reading, checking and stacking, and `shtetl show`, are built. What a
 key does when a foundation is built or a house made (the kernel

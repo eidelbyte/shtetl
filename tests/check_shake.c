@@ -1,6 +1,6 @@
 /*
- * The shaken recipe written into a tree and read from a snapshot,
- * src/core/shake.c: family I of tests/MATRIX.md, in a scratch tree.
+ * Files written into a tree, src/core/shake.c: family I of
+ * tests/MATRIX.md, in a scratch tree.
  * The flag is nodump, which a user may set on the mac and on ZFS;
  * schg, which only root may, is the box's (tests/box/shake.c).
  */
@@ -9,14 +9,13 @@
 
 #include "check.h"
 #include "core/shake.h"
-#include "core/tree.h"
 
 #define	RECIPE	SH_SHAKEN_HOUSE "/recipe"
 
 static struct cap c;
 static char tree[1024];
 
-static const char text[] = "pkg {\n    nginx = true;\n}\n";
+static const char text[] = "pkg {\n    nginx\n}\n";
 
 /* The tree TREE/NAME, made empty. */
 static const char *
@@ -64,7 +63,6 @@ write_it(const char *rel)
 int
 main(void)
 {
-	struct sh_node *n;
 	struct stat st;
 
 	cap_open(&c);
@@ -79,9 +77,9 @@ main(void)
 	    (st.st_mode & 07777) == 0755);
 
 	/* I2: written again: the file replaced, its flags put back on */
-	CHECK(sh_shaken_write(tree, RECIPE, "x = 1;\n", 7, 0444,
+	CHECK(sh_shaken_write(tree, RECIPE, "ver: 15\n", 8, 0444,
 	    UF_NODUMP, &c.c_err) == 0);
-	CHECK(holds(in(RECIPE), "x = 1;\n"));
+	CHECK(holds(in(RECIPE), "ver: 15\n"));
 	CHECK(lstat(in(RECIPE), &st) == 0 &&
 	    (st.st_flags & UF_NODUMP) != 0);
 
@@ -104,53 +102,6 @@ main(void)
 	CHECK(holds(in(RECIPE), text));
 	CHECK(holds(scratch_path("target"), "theirs\n"));
 
-	/* I5: read back from the snapshot's view, parsed, its layer named */
-	mktree("t5");
-	CHECK(write_it(".zfs/snapshot/s1/" RECIPE) == 0);
-	cap_reset(&c);
-	n = sh_shaken_read(tree, "s1", RECIPE, "web@s1", &c.c_err);
-	CHECK(n != NULL && strcmp(n->sn_from, "web@s1") == 0);
-	CHECK(sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL);
-	sh_node_free(n);
-
-	/* I6: a link on the way in the snapshot: refused */
-	CHECK(mkdir(in(".zfs/snapshot/s2"), 0755) == 0);
-	CHECK(symlink(in(".zfs/snapshot/s1/var"),
-	    in(".zfs/snapshot/s2/var")) == 0);
-	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s2", RECIPE, "web@s2",
-	    &c.c_err) == NULL);
-	CHECK(cap_has(&c, ".zfs/snapshot/s2/var: a link"));
-
-	/* I7: the file itself a link: refused */
-	CHECK(mkdir(in(".zfs/snapshot/s3"), 0755) == 0);
-	CHECK(mkdir(in(".zfs/snapshot/s3/var"), 0755) == 0);
-	CHECK(mkdir(in(".zfs/snapshot/s3/var/db"), 0755) == 0);
-	CHECK(mkdir(in(".zfs/snapshot/s3/var/db/shtetl"), 0755) == 0);
-	CHECK(mkdir(in(".zfs/snapshot/s3/var/db/shtetl/house"), 0755) == 0);
-	CHECK(symlink(in(".zfs/snapshot/s1/" RECIPE),
-	    in(".zfs/snapshot/s3/" RECIPE)) == 0);
-	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s3", RECIPE, "web@s3",
-	    &c.c_err) == NULL);
-	CHECK(cap_has(&c, ".zfs/snapshot/s3/var/db/shtetl/house/recipe: "
-	    "a link"));
-
-	/* I8: none there: the system's words */
-	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s9", RECIPE, "web@s9",
-	    &c.c_err) == NULL);
-	CHECK(cap_has(&c, ".zfs/snapshot/s9: No such file or directory"));
-
-	/* I15: the tree as it is, no snapshot: read, a link refused */
-	CHECK(write_it(RECIPE) == 0);
-	cap_reset(&c);
-	n = sh_shaken_read(tree, NULL, RECIPE, "live", &c.c_err);
-	CHECK(n != NULL && strcmp(n->sn_from, "live") == 0);
-	sh_node_free(n);
-	CHECK(sh_shaken_read(scratch_path("t3"), NULL, RECIPE, "t3",
-	    &c.c_err) == NULL && cap_has(&c, "var/db: a link"));
-
 	/* I16: a view's directory (m5-own-line): made, a link refused */
 	mktree("t16");
 	cap_reset(&c);
@@ -170,8 +121,6 @@ main(void)
 	(void) chflags(scratch_path("t1/" RECIPE), 0);
 	(void) chflags(scratch_path("t4/" RECIPE), 0);
 	(void) chflags(scratch_path("t4/var/db/shtetl/x"), 0);
-	(void) chflags(scratch_path("t5/.zfs/snapshot/s1/" RECIPE),
-	    0);
 	cap_close(&c);
 	scratch_clean();
 	return (0);

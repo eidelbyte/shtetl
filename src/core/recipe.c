@@ -26,7 +26,6 @@
 #include "core/mem.h"
 #include "core/recipe.h"
 #include "core/root.h"
-#include "core/schema.h"
 #include "core/shake.h"
 #include "core/syntax.h"
 #include "core/tree.h"
@@ -59,7 +58,6 @@ static void ck_quiz(struct ck *x, const struct sh_node *v);
 static void ck_patches(struct ck *x, const struct sh_node *v);
 static void ck_alone(struct ck *x, const struct sh_node *v);
 static const char *syn_branch(const char *s);
-static const char *syn_location(const char *s);
 
 /* How a key is written. */
 enum form {
@@ -89,7 +87,7 @@ static const struct key {
 	{ "datasets", F | C, LIST, "dataset path", sh_syn_dataset,
 	    ck_datasets },
 	{ "requires", C, LIST, "container name", sh_syn_name, ck_requires },
-	{ "patches", F, LIST, "patch location", syn_location, ck_patches },
+	{ "patches", F, LIST, "patch location", sh_syn_remote, ck_patches },
 	{ "derive", SH_ALLKINDS, BLOCK, "path", sh_syn_relpath, ck_derive },
 	{ "quiz", SH_ALLKINDS, BLOCK, "question name", sh_syn_var, ck_quiz }
 };
@@ -113,6 +111,13 @@ static const struct part {
 
 #undef	F
 #undef	C
+
+const char *
+sh_kind_name(enum sh_kind kind)
+{
+	return (kind == SH_FOUNDATION ? "foundation" :
+	    kind == SH_CONTAINER ? "container" : "system");
+}
 
 /* The next word of *S, allocated, *S moved past it; NULL, no more. */
 static char *
@@ -138,18 +143,6 @@ syn_branch(const char *s)
 	return (sh_syn_branch(s, &b));
 }
 
-/* Patches elsewhere: a recipe's own are its patches directory. */
-static const char *
-syn_location(const char *s)
-{
-	enum sh_loc loc;
-	const char *why;
-
-	if ((why = sh_syn_location(s, &loc)) == NULL && loc == SH_LOC_DIR)
-		why = "a URL, or a host and a path";
-	return (why);
-}
-
 static void
 ck_syn(struct ck *x, const char *what, const char *s, const char *why)
 {
@@ -168,7 +161,7 @@ ck_must(struct ck *x, const char *what)
 static void
 ck_alone(struct ck *x, const struct sh_node *v)
 {
-	if (v->sn_type != SH_BOOL)
+	if (v->sn_type != SH_ALONE)
 		ck_must(x, "a name alone");
 }
 
@@ -275,7 +268,7 @@ ck_quiz(struct ck *x, const struct sh_node *v)
 		return;
 	if ((f = sh_obj_get(v, "ask")) == NULL || f->sn_type != SH_STR)
 		sh_err_at(x->ck_err, x->ck_file, &x->ck_path, "missing ask");
-	if ((f = sh_obj_get(v, "nostore")) != NULL && f->sn_type != SH_BOOL)
+	if ((f = sh_obj_get(v, "nostore")) != NULL && f->sn_type != SH_ALONE)
 		sh_err_at(x->ck_err, x->ck_file, &x->ck_path,
 		    "nostore takes no value");
 }
@@ -319,8 +312,7 @@ listed(struct ck *x, const struct sh_node *v)
 			    "%s: given twice", w);
 			continue;
 		}
-		t = sh_node_new(SH_BOOL, v->sn_from);
-		t->sn_bool = 1;
+		t = sh_node_new(SH_ALONE, v->sn_from);
 		sh_obj_set(o, w, t, v->sn_from);
 	}
 	return (o);
@@ -641,7 +633,7 @@ merge(struct sh_node *into, const struct sh_node *from, struct sh_path *path,
 		pr = &from->sn_obj.ob_v[i];
 		was = sh_path_push(path, pr->pr_key);
 		have = sh_obj_find(into, pr->pr_key);
-		if (have == NULL || (have->pr_val->sn_type == SH_BOOL &&
+		if (have == NULL || (have->pr_val->sn_type == SH_ALONE &&
 		    pr->pr_val->sn_type == SH_OBJECT))
 			sh_obj_set(into, pr->pr_key, sh_node_copy(pr->pr_val),
 			    pr->pr_from);
@@ -650,7 +642,7 @@ merge(struct sh_node *into, const struct sh_node *from, struct sh_path *path,
 			merge(have->pr_val, pr->pr_val, path, e);
 		else if (!sh_node_equal(have->pr_val, pr->pr_val) &&
 		    !(have->pr_val->sn_type == SH_OBJECT &&
-		    pr->pr_val->sn_type == SH_BOOL) &&
+		    pr->pr_val->sn_type == SH_ALONE) &&
 		    !(strncmp(path->pa_buf, "quiz.", 5) == 0 &&
 		    strcmp(pr->pr_key, "ask") == 0))
 			sh_err_at(e, pr->pr_from, path,

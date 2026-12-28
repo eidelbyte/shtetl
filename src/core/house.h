@@ -34,7 +34,7 @@
 
 #include "core/err.h"
 #include "core/job.h"
-#include "core/schema.h"
+#include "core/recipe.h"
 #include "core/zfs.h"
 
 enum sh_hstate {

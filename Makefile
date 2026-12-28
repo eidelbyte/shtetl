@@ -61,13 +61,10 @@ UCL_LIBS = $(UCL_LIBS_$(UCL))
 FLAVOR = portable
 BUILD = build
 
-# The language alone needs no ZFS, which is what lets docshow run the
-# documentation's examples.
+# The language alone needs no ZFS, as box_shake has it.
 LANG_OBJS = $(BUILD)/err.o $(BUILD)/mem.o $(BUILD)/tree.o \
-	$(BUILD)/parse.o $(BUILD)/lines.o $(BUILD)/root.o $(BUILD)/syntax.o \
-	$(BUILD)/recipe.o \
-	$(BUILD)/schema.o $(BUILD)/site.o $(BUILD)/cascade.o $(BUILD)/show.o \
-	$(BUILD)/shake.o
+	$(BUILD)/lines.o $(BUILD)/root.o $(BUILD)/syntax.o \
+	$(BUILD)/recipe.o $(BUILD)/site.o $(BUILD)/shake.o
 CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
 	$(BUILD)/daemon.o $(BUILD)/command.o $(BUILD)/foundation.o \
 	$(BUILD)/job.o $(BUILD)/builder.o $(BUILD)/src.o $(BUILD)/roll.o \
@@ -97,9 +94,9 @@ CURSES_LIBS_portable = -lncurses
 CURSES_LIBS_freebsd = -lncursesw
 CURSES_LIBS = $(CURSES_LIBS_$(FLAVOR))
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
-	check_parse check_lines check_recipe check_schema check_site check_cascade check_show \
-	check_shake check_job check_src check_roll check_install check_beam \
-	check_prune check_house check_jail check_hroll check_resolution \
+	check_lines check_recipe check_site check_shake check_job check_src \
+	check_roll check_install check_beam check_prune check_house \
+	check_jail check_hroll check_resolution \
 	check_notify check_outer check_tui check_crontab check_loader
 
 ALL_portable = $(SHTETL_OBJS) shtetl-tui
@@ -145,9 +142,8 @@ $(BUILD)/box_zcheck: tests/box/zcheck.c $(BUILD)/zcells.o $(CORE_OBJS) \
 	    $(UCL_LIBS)
 
 # tests/box/run.sh's program: family I, schg and .zfs, as root on ZFS.
-$(BUILD)/box_shake: tests/box/shake.c $(LANG_OBJS) $(UCL_OBJS)
-	$(CC) $(CFLAGS) -o $@ tests/box/shake.c $(LANG_OBJS) $(UCL_OBJS) \
-	    $(LDFLAGS) $(UCL_LIBS)
+$(BUILD)/box_shake: tests/box/shake.c $(LANG_OBJS)
+	$(CC) $(CFLAGS) -o $@ tests/box/shake.c $(LANG_OBJS) $(LDFLAGS)
 
 freebsd:
 	$(MAKE) FLAVOR=freebsd UCL=port all
@@ -161,12 +157,11 @@ $(BUILD)/main.o: src/main.c src/core/daemon.h src/core/err.h \
 $(BUILD)/wire.o: src/core/wire.c src/core/wire.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/wire.c
 $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
-	src/core/builder.h \
-	src/core/err.h src/core/facts.h src/core/foundation.h \
-	src/core/host.h src/core/house.h src/core/job.h src/core/loader.h \
-	src/core/mem.h src/core/outer.h src/core/prune.h src/core/roll.h \
-	src/core/schema.h src/core/show.h src/core/site.h \
-	src/core/spaces.h src/core/syntax.h \
+	src/core/builder.h src/core/err.h src/core/facts.h \
+	src/core/foundation.h src/core/host.h src/core/house.h \
+	src/core/job.h src/core/lines.h src/core/loader.h src/core/mem.h \
+	src/core/outer.h src/core/prune.h src/core/recipe.h src/core/roll.h \
+	src/core/site.h src/core/spaces.h src/core/syntax.h src/core/tree.h \
 	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/daemon.c
 # The facts (sprint 2, t-facts) are the second module that knows UCL:
@@ -174,9 +169,9 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 $(BUILD)/facts.o: src/core/facts.c src/core/facts.h src/core/beam.h \
 	src/core/builder.h src/core/crontab.h src/core/err.h \
 	src/core/foundation.h src/core/host.h src/core/house.h \
-	src/core/mem.h src/core/recipe.h src/core/roll.h src/core/root.h \
-	src/core/schema.h src/core/site.h src/core/spaces.h \
-	src/core/syntax.h src/core/tree.h src/core/zfs.h
+	src/core/job.h src/core/mem.h src/core/recipe.h src/core/roll.h \
+	src/core/root.h src/core/site.h src/core/spaces.h src/core/syntax.h \
+	src/core/tree.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/facts.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	src/core/commands.h src/core/err.h src/core/foundation.h \
@@ -187,15 +182,15 @@ $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
 	$(CC) $(CFLAGS) -c -o $@ src/core/roll.c
 $(BUILD)/commands.o: src/core/commands.c src/core/commands.h src/core/err.h \
 	src/core/jail.h src/core/job.h src/core/mem.h src/core/recipe.h \
-	src/core/root.h src/core/schema.h src/core/shake.h src/core/syntax.h \
-	src/core/tree.h src/core/wire.h
+	src/core/root.h src/core/shake.h src/core/syntax.h src/core/tree.h \
+	src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/commands.c
 $(BUILD)/install.o: src/core/install.c src/core/install.h src/core/err.h \
 	src/core/job.h src/core/mem.h src/core/recipe.h src/core/root.h \
-	src/core/schema.h src/core/syntax.h src/core/tree.h src/core/wire.h
+	src/core/syntax.h src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/install.c
-$(BUILD)/job.o: src/core/job.c src/core/job.h src/core/err.h \
-	src/core/mem.h src/core/wire.h
+$(BUILD)/job.o: src/core/job.c src/core/job.h src/core/err.h src/core/mem.h \
+	src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/job.c
 $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 	src/core/job.h src/core/mem.h src/core/wire.h src/core/zfs.h
@@ -204,11 +199,11 @@ $(BUILD)/house.o: src/core/house.c src/core/house.h src/core/commands.h \
 	src/core/err.h src/core/host.h src/core/jail.h src/core/job.h \
 	src/core/loader.h src/core/mem.h src/core/notify.h src/core/outer.h \
 	src/core/rebase.h src/core/recipe.h src/core/resolution.h \
-	src/core/schema.h src/core/shake.h src/core/site.h src/core/syntax.h \
-	src/core/tree.h src/core/trim.h src/core/wire.h src/core/zfs.h
+	src/core/shake.h src/core/site.h src/core/syntax.h src/core/tree.h \
+	src/core/trim.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
-	src/core/job.h src/core/shake.h src/core/tree.h src/core/wire.h
+	src/core/job.h src/core/shake.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/jail.c
 $(BUILD)/resolution.o: src/core/resolution.c src/core/resolution.h \
 	src/core/err.h src/core/mem.h
@@ -220,7 +215,8 @@ $(BUILD)/trim.o: src/core/trim.c src/core/trim.h src/core/err.h \
 	src/core/mem.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/trim.c
 $(BUILD)/notify.o: src/core/notify.c src/core/notify.h src/core/err.h \
-	src/core/job.h src/core/mem.h src/core/root.h src/core/site.h
+	src/core/job.h src/core/mem.h src/core/root.h src/core/site.h \
+	src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/notify.c
 $(BUILD)/outer.o: src/core/outer.c src/core/outer.h src/core/err.h \
 	src/core/host.h src/core/mem.h src/core/zfs.h
@@ -233,16 +229,17 @@ $(BUILD)/crontab.o: src/core/crontab.c src/core/crontab.h src/core/err.h
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
 $(BUILD)/src.o: src/core/src.c src/core/src.h src/core/err.h src/core/job.h \
-	src/core/mem.h src/core/recipe.h src/core/root.h src/core/schema.h \
-	src/core/site.h src/core/syntax.h src/core/tree.h src/core/wire.h
+	src/core/mem.h src/core/recipe.h src/core/root.h src/core/site.h \
+	src/core/syntax.h src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/src.c
 $(BUILD)/foundation.o: src/core/foundation.c src/core/foundation.h \
-	src/core/err.h src/core/mem.h src/core/roll.h src/core/zfs.h
+	src/core/builder.h src/core/err.h src/core/mem.h src/core/roll.h \
+	src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/foundation.c
-$(BUILD)/command.o: src/core/command.c src/core/daemon.h \
-	src/core/err.h src/core/wire.h
+$(BUILD)/command.o: src/core/command.c src/core/daemon.h src/core/err.h \
+	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/command.c
-$(BUILD)/err.o: src/core/err.c src/core/err.h
+$(BUILD)/err.o: src/core/err.c src/core/err.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/err.c
 $(BUILD)/mem.o: src/core/mem.c src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/mem.c
@@ -275,38 +272,23 @@ $(BUILD)/zcells.o: tests/zcells.c tests/zcells.h src/core/zfs.h \
 $(BUILD)/tree.o: src/core/tree.c src/core/tree.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/tree.c
 $(BUILD)/recipe.o: src/core/recipe.c src/core/recipe.h src/core/err.h \
-	src/core/lines.h src/core/mem.h src/core/root.h src/core/schema.h \
-	src/core/shake.h src/core/syntax.h src/core/tree.h
+	src/core/lines.h src/core/mem.h src/core/root.h src/core/shake.h \
+	src/core/syntax.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/recipe.c
 $(BUILD)/lines.o: src/core/lines.c src/core/lines.h src/core/err.h \
 	src/core/mem.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/lines.c
-$(BUILD)/parse.o: src/core/parse.c src/core/parse.h src/core/err.h \
-	src/core/lines.h \
-	src/core/mem.h src/core/tree.h
-	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/parse.c
-$(BUILD)/root.o: src/core/root.c src/core/root.h src/core/err.h \
-	src/core/mem.h src/core/parse.h src/core/tree.h
+$(BUILD)/root.o: src/core/root.c src/core/root.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/root.c
 $(BUILD)/syntax.o: src/core/syntax.c src/core/syntax.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/syntax.c
-$(BUILD)/schema.o: src/core/schema.c src/core/schema.h src/core/err.h \
-	src/core/site.h src/core/syntax.h src/core/tree.h
-	$(CC) $(CFLAGS) -c -o $@ src/core/schema.c
 $(BUILD)/site.o: src/core/site.c src/core/site.h src/core/err.h \
-	src/core/parse.h src/core/root.h src/core/schema.h src/core/syntax.h \
+	src/core/lines.h src/core/mem.h src/core/root.h src/core/syntax.h \
 	src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/site.c
-$(BUILD)/cascade.o: src/core/cascade.c src/core/cascade.h src/core/err.h \
-	src/core/mem.h src/core/parse.h src/core/root.h src/core/schema.h \
-	src/core/site.h src/core/syntax.h src/core/tree.h
-	$(CC) $(CFLAGS) -c -o $@ src/core/cascade.c
 $(BUILD)/shake.o: src/core/shake.c src/core/shake.h src/core/err.h \
-	src/core/parse.h src/core/tree.h
+	src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/shake.c
-$(BUILD)/show.o: src/core/show.c src/core/show.h src/core/cascade.h \
-	src/core/schema.h src/core/site.h src/core/tree.h
-	$(CC) $(CFLAGS) -c -o $@ src/core/show.c
 
 # libucl's objects name no source as a prerequisite, so that a missing
 # tree gets UCL_CHECK's words rather than make's; make clean rebuilds
@@ -344,9 +326,8 @@ $(BUILD)/ucl/ucl_util.o:
 	$(CC) $(UCL_CFLAGS) -c -o $@ $(UCL_SRC)/src/ucl_util.c
 
 # make check: each tests/check_*.c linked against the core and the
-# fake, and run; then the examples of docs/configuration.md
-# (tools/doccheck.py; skipped, and said so, where there is no python3).
-check: unit doc
+# fake, and run.
+check: unit
 
 unit: flavor $(CORE_OBJS) $(TEST_OBJS) $(TV_OBJS) $(UCL_OBJS)
 	@for t in $(TESTS); do \
@@ -356,18 +337,6 @@ unit: flavor $(CORE_OBJS) $(TEST_OBJS) $(TV_OBJS) $(UCL_OBJS)
 	    ./$(BUILD)/$$t || { echo "FAIL $$t"; exit 1; }; \
 	    echo "ok   $$t"; \
 	done
-
-$(BUILD)/docshow: tests/docshow.c $(LANG_OBJS) $(UCL_OBJS)
-	$(CC) $(CFLAGS) -o $@ tests/docshow.c $(LANG_OBJS) $(UCL_OBJS) \
-	    $(LDFLAGS) $(UCL_LIBS)
-
-doc: flavor $(BUILD)/docshow
-	@if command -v python3 >/dev/null 2>&1; then \
-	    python3 tools/doccheck.py docs/configuration.md \
-		$(BUILD)/docshow; \
-	else \
-	    echo "doc: no python3: docs/configuration.md not checked"; \
-	fi
 
 # The program in sbin, since the daemon runs as root, and its rc
 # script; build the freebsd flavor first.

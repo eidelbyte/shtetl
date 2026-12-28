@@ -18,20 +18,11 @@
 const char *sh_syn_name(const char *s);
 
 /*
- * A dataset path in a recipe's root or data, below the recipe's
- * dataset: usr/local. Components of the characters ZFS names take
+ * A dataset's name in a recipe, below the recipe's own dataset:
+ * usr/local. Components of the characters ZFS names take
  * (zfs_namecheck.c, valid_char), none empty, none "." or "..".
  */
 const char *sh_syn_dataset(const char *s);
-
-/*
- * Where a data entry is placed (plan 7.5), its in: "O:D", O a
- * container's name and D a dataset path, nginx:www.
- */
-const char *sh_syn_in(const char *s);
-
-/* A dataset's whole name, its pool first: tank/shtetl. */
-const char *sh_syn_dsname(const char *s);
 
 /* A package: a name or an origin (www/nginx), pkg's characters. */
 const char *sh_syn_pkg(const char *s);
@@ -103,16 +94,9 @@ void sh_ver_range(const char *s, long *lo, long *hi);
 const char *sh_syn_interval(const char *s);
 
 /*
- * Where patches come from (plan 6): a URL with a scheme;
- * a host and path, which is https (its first component has a '.');
- * or a directory in the configuration root.
+ * A repository elsewhere, of patches, recipes or the src: a URL with a
+ * scheme, or a host and a path, which is https (sh_src_url).
  */
-enum sh_loc {
-	SH_LOC_URL,
-	SH_LOC_HOST,
-	SH_LOC_DIR
-};
-
-const char *sh_syn_location(const char *s, enum sh_loc *kind);
+const char *sh_syn_remote(const char *s);
 
 #endif	/* SH_SYNTAX_H */

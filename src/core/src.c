@@ -51,13 +51,10 @@ src_git(struct sh_job *j, const char *who, const char *what, ...)
 char *
 sh_src_url(const char *remote)
 {
-	enum sh_loc kind = SH_LOC_URL;
 	char *url;
 	size_t n;
 
-	/* checked when the configuration was read */
-	(void) sh_syn_location(remote, &kind);
-	if (kind != SH_LOC_HOST)
+	if (strstr(remote, "://") != NULL)
 		return (sh_strdup(remote));
 	n = sizeof ("https://") + strlen(remote);
 	url = sh_calloc(1, n);

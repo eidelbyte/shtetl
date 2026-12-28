@@ -41,7 +41,7 @@ for f in src/main.c src/core/*.c src/fbsd/*.c src/tui/*.c tests/zcells.c \
 	# FreeBSD's build makes its curses.h: the box compiles this one
 	src/tui/screen.c) echo "skip $f"; continue ;;
 	src/fbsd/zfs.c) extra="$ZFS" ;;
-	src/core/parse.c|src/core/facts.c|src/tui/read.c) extra="$UCL" ;;
+	src/core/facts.c|src/tui/read.c) extra="$UCL" ;;
 	esac
 	if cc -fsyntax-only -target x86_64-unknown-freebsd15.0 -nostdinc \
 	    -std=c99 -Wall -Wextra -Wcast-qual -Werror -Isrc -Itests \

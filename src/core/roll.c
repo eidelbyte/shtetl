@@ -108,14 +108,6 @@ roll_tree(struct sh_zfs *z, const char *ds, struct names *n,
 	return (0);
 }
 
-/* A property's value as ZFS takes it: true and false are on and off. */
-static const char *
-roll_value(const struct sh_node *v)
-{
-	if (v->sn_type == SH_BOOL)
-		return (v->sn_bool ? "on" : "off");
-	return (v->sn_str);
-}
 
 /*
  * The properties of DEF, those of OVER in place of the same names,
@@ -146,7 +138,7 @@ roll_props(const struct sh_node *def, const struct sh_node *over, size_t *n)
 			if (k == 0 && sh_obj_get(sets[1], pr->pr_key) != NULL)
 				continue;
 			p[*n].zp_name = pr->pr_key;
-			p[(*n)++].zp_value = roll_value(pr->pr_val);
+			p[(*n)++].zp_value = pr->pr_val->sn_str;
 		}
 	}
 	p[*n].zp_name = "canmount";
@@ -236,7 +228,7 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_roll *r = arg;
 	struct sh_zfs *z = r->r_env->re_z;
 	struct names have = { NULL, 0 };
-	const struct sh_node *props, *jobs;
+	const struct sh_node *props;
 	struct sh_zprop *p;
 	char ds[512], path[1024];
 	size_t n;
@@ -258,14 +250,12 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 		return (-1);
 	r->r_obj = sh_strdup(path);
 	r->r_srcdir = sh_root_path(r->r_build, "src");
-	jobs = sh_obj_get(sh_obj_get(r->r_site.ss_merged, "build"),
-	    "make_jobs");
 	r->r_install.in_src = r->r_srcdir;
 	r->r_install.in_obj = r->r_obj;
 	r->r_install.in_head = r->r_head;
 	r->r_install.in_name = r->r_f->f_name;
 	r->r_install.in_recipe = &r->r_recipe;
-	r->r_install.in_jobs = jobs != NULL ? (long)jobs->sn_int : 0;
+	r->r_install.in_jobs = sh_site_jobs(&r->r_site);
 	r->r_install.in_update = !r->r_first;
 	if (sh_install_steps(j, &r->r_install, e) != 0)
 		return (-1);

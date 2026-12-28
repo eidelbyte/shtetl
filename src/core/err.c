@@ -104,17 +104,6 @@ sh_path_push(struct sh_path *p, const char *key)
 	return (was);
 }
 
-size_t
-sh_path_index(struct sh_path *p, size_t i)
-{
-	size_t was;
-	char buf[32];
-
-	was = p->pa_len;
-	(void) snprintf(buf, sizeof (buf), "[%zu]", i);
-	pa_puts(p, buf);
-	return (was);
-}
 
 void
 sh_path_pop(struct sh_path *p, size_t len)

@@ -708,7 +708,7 @@ depth(const char *depth, int64_t age)
 
 	made();
 	if (depth != NULL) {
-		(void) snprintf(text, sizeof (text), "roll { depth = %s; }\n",
+		(void) snprintf(text, sizeof (text), "roll {\ndepth: %s\n}\n",
 		    depth);
 		relay("config/shtetl.conf", text);
 	}
@@ -1350,7 +1350,7 @@ test_queued(void)
  * config/bin/notify, which writes the number of its arguments and
  * what it read to heard (tests/check_notify.c).
  */
-#define	NOTIFY	"notify { program = \"bin/notify\"; }\n"
+#define	NOTIFY	"notify {\nprogram: bin/notify\n}\n"
 
 /*
  * Until heard holds TEXT, the kqueue handed on: no more than 20 s;
@@ -1648,7 +1648,7 @@ test_outer(void)
 	(void) sleep(1);
 	CHECK(sh_house_save(house("box"), &c.c_err) == 0);
 	(void) sleep(1);
-	relay("config/shtetl.conf", "roll { depth = 3; }\n");
+	relay("config/shtetl.conf", "roll {\ndepth: 3\n}\n");
 	snap_at(BOLD, 0, cr, sizeof (cr));
 	snap_at(BOLD, 2, sv, sizeof (sv));
 	(void) unlink(scratch_path("fake.log"));
@@ -1994,7 +1994,7 @@ main(void)
 	(void) snprintf(want, sizeof (want), "%s s1 s2", cr);
 	CHECK(is(text, want));
 	CHECK(is(depth("3", 0), "s1 s2"));
-	CHECK(is(depth("\"1d\"", 2 * 86400), "s2"));
+	CHECK(is(depth("1d", 2 * 86400), "s2"));
 
 	/*
 	 * W4: a dataset web took from g that V2 lacks, var: stalled before

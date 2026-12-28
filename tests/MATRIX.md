@@ -264,54 +264,14 @@ gives D10 (SIGTERM, its socket removed) on real pools.
 
 ## Family C: the configuration language (m2-language)
 
-Carried from the first history with the language, every cell kept
-but those the new model retires (marked so, with the reason). A
-cell is closed by a return value, the tree a function built, or the
-text an error sink caught; all of it runs on the mac in make check,
-and its parse cells hold for whichever libucl is linked (the
-contrib/libucl the portable build compiles, the textproc/libucl port
-make check-freebsd links).
+A cell is closed by a return value, the tree a function built, or the
+text an error sink caught; all of it runs on the mac in make check.
 
-### CP: one file parsed (docs/configuration.md 2; src/core/parse.c)
+### CP, CK, CC, CW: retired
 
-Dimensions: input shape {empty, an object, a top-level array or
-scalar}; UCL value kind {bool, int, float, time, string, heredoc,
-null}; nesting {object in object, array, array of objects}; the
-duplicate rule {scalar, object, nested, keys differing in case};
-macros {top level, nested, each built-in name, an unknown name, the
-same text where no macro can be}; variables {$NAME, ${NAME}, the
-file variables}; failures {syntax, NUL byte, missing, not a regular
-file, too large, nested too deep}; the library itself {the start-up
-check}.
-
-| cell | scenario | disposition |
-|------|----------|-------------|
-| CP1 | an empty file is an empty object | covered: check_parse.c |
-| CP2 | a top-level array or scalar is refused | covered: check_parse.c |
-| CP3 | every scalar kind arrives typed: bool (true, false, yes, off), int (10, 0x10, 1k), float (15.10), string, null | covered: check_parse.c |
-| CP4 | an unquoted time (30d, 10min) arrives as a number, never a string | covered: check_parse.c |
-| CP5 | a heredoc is verbatim: no escapes, no expansion, a `.include` line inside is text | covered: check_parse.c |
-| CP6 | nesting: objects, arrays, arrays of objects; keys in the order written | covered: check_parse.c |
-| CP7 | a scalar key written twice is refused, with its line | covered: check_parse.c |
-| CP8 | an object key written twice is refused (libucl's default would merge them) | covered: check_parse.c |
-| CP9 | a duplicate inside a nested object is refused | covered: check_parse.c |
-| CP10 | keys differing only in case are two keys | covered: check_parse.c |
-| CP11 | `.include` at the top is refused as a macro, with its line, and no file is read | covered: check_parse.c |
-| CP12 | `.priority` inside an object is refused as a macro, with its line | covered: check_parse.c |
-| CP13 | `.try_include`, `.includes`, `.load` and `.inherit` are each refused | covered: check_parse.c |
-| CP14 | an unknown `.foo` is refused as a macro | covered: check_parse.c |
-| CP15 | `.include` as an array element or as a value is plain text | covered: check_parse.c |
-| CP16 | `$FOO`, `${CURDIR}` and `$FILENAME` stay literal, in strings and heredocs | covered: check_parse.c |
-| CP17 | a syntax error is refused, naming the file | covered: check_parse.c |
-| CP18 | a NUL byte in the input is refused | covered: check_parse.c |
-| CP19 | a missing file is refused, naming it | covered: check_parse.c |
-| CP20 | a directory is refused: not a regular file | covered: check_parse.c |
-| CP21 | a file over the size limit is refused | covered: check_parse.c |
-| CP22 | every node of a parsed tree names its file as its layer | covered: check_parse.c |
-| CP23 | the start-up check passes on the linked libucl: a macro refused at line 1, `$` literal, a duplicate refused, a heredoc marked and a string not | covered: check_parse.c |
-| CP24 | every refusal names the file | covered: check_parse.c |
-| CP25 | a value nested more than 64 deep is refused, naming its key path | covered: check_parse.c |
-| CP26 | a heredoc is marked as lines, one line or many; a quoted string is not, though its text be the same; a copy keeps the mark | covered: check_parse.c |
+One UCL file parsed, a recipe layer against its kind, the cascade, and
+what show printed: the first recipe format, taken out whole in sprint 3
+(issue-docs/settings.md). CL, CR and D19 - D21 hold their ground.
 
 ### CL: one file of the new syntax (sprint 3; src/core/lines.c)
 
@@ -381,160 +341,33 @@ held to its whole text, and one run reports every layer's.
 | CR27 | a link on the way to it, among its files, or as its recipe file: refused; no recipe there | covered: check_recipe.c |
 | CR28 | a house made or rolled whose recipe gives ver | shtetl:ver on the version's root, which the queue reads; none where it gives none (Q3) | covered: check_house.c, check_hroll.c |
 
-### CK: a recipe layer against its kind (docs/configuration.md 4; src/core/schema.c)
+### CS: shtetl.conf (src/core/site.c)
 
-Dimensions: key {each key of docs/configuration.md 4}; kind
-{foundation, container, system}; value {the right type, each wrong
-type}; collection form {object, array shorthand, entry true, false,
-object, string}; entry key syntax per collection; error reporting
-{one, several, the path's spelling}.
-
-| cell | scenario | disposition |
-|------|----------|-------------|
-| CK1 | every key of docs/configuration.md 4 is accepted in each kind that has it | covered: check_schema.c |
-| CK2 | an unknown key is refused with the file and its key path | covered: check_schema.c |
-| CK3 | a foundation-only key (src_branch, kernconf, buildopts, patches) in a container and in a system is refused: valid only in foundation recipe | covered: check_schema.c |
-| CK4 | a container-only key (requires, jailconf) in a foundation and in a system is refused | covered: check_schema.c |
-| CK5 | a string key given a number or a bool is refused: must be a quoted string | covered: check_schema.c |
-| CK6 | ver, one constraint or a list of them: `>=15`, `=15.1`, `<16`, `<=15.1`, `>14` accepted; ``, `15.1`, `>=`, `=>15`, `>=15.x`, `>=15.` refused | covered: check_schema.c, check_cascade.c test_ver |
-| CK7 | kernconf: a string is the config (a name, or a path in zconfig), a heredoc lines, even one line; a quoted string with a newline is a path and refused | covered: check_schema.c |
-| CK8 | a path (kernconf's config): relative paths accepted; absolute, `.` or `..`, empty components, a trailing `/`, a control character refused | covered: check_schema.c |
-| CK9 | import: an array of strings, or one string; a non-string element or a bad path refused | covered: check_schema.c |
-| CK11 | pkg: array shorthand; entries true; false refused (dropping values is illegal); an entry with fields refused; bad names (empty, leading `-`, a space) refused | covered: check_schema.c |
-| CK12 | datasets: paths by ZFS's characters; leading or trailing `/`, `//`, `.`, `..`, `@` refused | covered: check_schema.c |
-| CK13 | dataset entries: true, or properties with string or bool values; false refused; a number refused (must be a quoted string); mountpoint, canmount and shtetl:* refused, and readonly too (ruled 2026-12-23); a bad property name refused | covered: check_schema.c |
-| CK14 | commands and commands-external: a string; true, false, an object or an array of names refused; an empty string refused; label syntax | covered: check_schema.c |
-| CK15 | derivations: {source, command}, both, in one file; false, an unknown field, a non-string field, half an entry refused; key path syntax | covered: check_schema.c |
-| CK16 | requires: container names, array shorthand; false and a bad name refused | covered: check_schema.c |
-| CK17 | patches: array shorthand; {ref, dir}; the three location forms (a URL, host/path, a zconfig directory); false, an absolute path, `..`, an scp-style address and an unknown field refused | covered: check_schema.c |
-| CK18 | a collection given as a scalar is refused | covered: check_schema.c |
-| CK19 | every error in a layer is reported, not only the first | covered: check_schema.c |
-| CK20 | the key path quotes a component that is not a bare word (`datasets."usr/local".readonly`) | covered: check_schema.c |
-| CK22 | a file of the default layer takes every kind's keys; shtetl.conf's sections of settings are no recipe keys, and a file it imports may have none; an unknown key is refused | covered: check_schema.c test_default |
-| CK23 | src_branch: main, stable/N or releng/N.M; anything else refused: invalid branch | covered: check_schema.c |
-| CK24 | a block of one kind's keys (foundation, container, system) in a file of the default: its keys checked as that kind's, another kind's refused; no import in it; not an object refused; a block in a block, or in a recipe's own file, an invalid key | covered: check_schema.c test_blocks |
-| CK25 | retired 2026-12-23 (Q-S1): requires' entry is true or a list of dataset paths now, `nginx = [ "www" ]`, not an object with datasets; CK28 | retired |
-| CK26 | root (Q-S1, all kinds): keyed by dataset path, entries true or properties, as CK12 and CK13 say; `datasets` an invalid key | covered: check_schema.c test_data |
-| CK27 | data (Q-S1, a container's): keyed by dataset path as CK12 says, entries true, or properties as CK13 says and `in`; data in a foundation or a system refused, "valid only in container recipe"; `in` a string "O:D", O a container's name and D a dataset path; not a string, no `:`, a bad name or a bad path refused, "invalid placement" | covered: check_schema.c test_data |
-| CK28 | requires (Q-S1): an entry true, or a list of dataset paths, `nginx = [ "www" ]`, the empty list taken as true is; an object refused, "must be true or a list of dataset paths"; an invalid path in the list refused as a dataset key is; the list form `requires = [ "db" ]` a container and none of its data | covered: check_schema.c test_data |
-
-### CS: shtetl.conf (docs/configuration.md 3; src/core/site.c)
-
-Dimensions: section {properties, build, roll, run, lake, a removed
-one, an unknown one}; value {the right type, each wrong one};
-roll.depth's forms {0, a count, an interval, each malformed one};
-a keep {1 or more, 0, a string}; layers {built-in only, shtetl.conf
-over it}.
+Dimensions: key {properties, build, roll, run, lake, remotes, notify,
+outer, a removed one, a recipe's, an unknown one}; what it holds {a
+block, a value, nothing, each where another is wanted}; value {right,
+each malformed one}; layers {built-in only, shtetl.conf over it}. A
+value is one line of text (CL), so there is no wrong type of one.
 
 | cell | scenario | disposition |
 |------|----------|-------------|
-| CS1 | every section, as docs/configuration.md 3 shows them, is accepted | covered: check_site.c |
-| CS2 | an unknown section, or an unknown key in a section, is refused; a key at the top that is neither a section nor a recipe's key is refused | covered: check_site.c |
+| CS1 | every section is accepted, in one file | covered: check_site.c |
+| CS2 | an unknown section, or an unknown key in a section, is refused; a value where a block belongs, a block or a name alone where a value belongs | covered: check_site.c |
 | CS3 | retired: the spaces section went with one root to a space, on the first history | - |
-| CS4 | properties: sections default, lake, run, config, build; string or bool values; a number refused; mountpoint, canmount, shtetl:* refused | covered: check_site.c |
-| CS5 | build.make_jobs: 0 or more; negative, a string, a float refused | covered: check_site.c |
+| CS4 | properties: default and lake, the two a roll reads; any other section refused; mountpoint, canmount, readonly, shtetl:* reserved; a malformed name | covered: check_site.c |
+| CS5 | build.make_jobs: 0 or more; negative, words, a fraction, a number too large refused | covered: check_site.c |
 | CS6 | retired: update.suffix, with the staging tree it named (plan 11) | - |
-| CS7 | roll.depth: 0, 10, "7d", "6m", "1y", "12H" accepted; -1, "7x", "d7", "", "0d", 1.5 and an unquoted 30d refused | covered: check_site.c |
+| CS7 | roll.depth: 0, 10, 7d, 6m, 1y, 12H accepted; -1, 7x, d7, 0d, 1.5 and a number too large refused | covered: check_site.c |
 | CS8 | with no shtetl.conf the settings are the built-in ones (the properties, make_jobs 0, roll.depth 0, run.keep 2, lake.keep 5) | covered: check_site.c |
 | CS9 | shtetl.conf sets one property; the rest stay built-in, each with its layer | covered: check_site.c |
 | CS10 | a section the new model removed, update or retention, is an invalid key | covered: check_site.c |
-| CS11 | the default recipe's keys beside the settings: checked by the recipe schema, and out of the settings' view | covered: check_site.c |
-| CS12 | run.keep and lake.keep: 1 or more (the active version counts); 0, negative, a string refused | covered: check_site.c |
-| CS13 | remotes.src: a URL or a host and a path accepted; a directory of zconfig, an scp-style address, empty, a number refused | covered: check_site.c test_remotes |
-| CS14 | remotes.recipes: name = remote; a bad name, a kind's directory of zconfig (foundations, containers, systems: reserved, ruled 2026-12-26), a bad remote, a list refused; remotes.lake an invalid key (out of scope) | covered: check_site.c test_remotes |
+| CS11 | a recipe's key (ver, pkg), or a kind's block, is an invalid key: there is no default recipe | covered: check_site.c |
+| CS12 | run.keep and lake.keep: 1 or more (the active version counts); 0, negative, an interval refused | covered: check_site.c |
+| CS13 | remotes.src: a URL or a host and a path accepted; a directory of zconfig, an scp-style address refused | covered: check_site.c test_remotes |
+| CS14 | remotes.recipes: NAME: REMOTE; a bad name, a kind's directory of zconfig (foundations, containers, systems: reserved, ruled 2026-12-26), a bad remote, a value refused; remotes.lake an invalid key (out of scope) | covered: check_site.c test_remotes |
 | CS15 | the src remote built in, no recipe repository; shtetl.conf's repositories in the order it gives them (sh_site_repos) | covered: check_site.c test_load |
 | CS16 | run.keep less than lake.keep in the merged settings (ruled 2026-10-20): equal by shtetl.conf's run.keep or by its lake.keep refused, "shtetl.conf: run.keep: must be less than lake.keep"; less accepted | covered: check_site.c test_load |
 | CS17 | roll.depth read for the roll (sh_site_depth): built in 0; a count; an interval, back from now on the local calendar as date(1) -v goes, y, m, w, d, H | covered: check_site.c test_depth (m5-roll) |
-
-### CC: the cascade (docs/configuration.md 5, 6; src/core/cascade.c)
-
-Dimensions: layers {the default (shtetl.conf present or absent, its
-imports), imports flat, nested, repeated, cyclic, missing, the
-target}; where the recipe is {the top, a repository, two places,
-none, a repository not cloned}; merge {one value (agree, disagree, over the default), text
-pieces, ver, collection add, a field given again (over a recipe file,
-over the default), a dataset property overridden, a derivation given
-again, a commands piece, array shorthand, true over fields, false};
-the default's keys {of the recipe's kind, of another
-kind, settings}; order; checks after the merge; the target's
-spelling.
-
-| cell | scenario | disposition |
-|------|----------|-------------|
-| CC1 | layer order: shtetl.conf (the default) after what it imports, then the recipe's imports in order, then the recipe | covered: check_cascade.c |
-| CC2 | no shtetl.conf: the recipe resolves with no default layer | covered: check_cascade.c |
-| CC3 | an import's own imports merge before it | covered: check_cascade.c |
-| CC4 | a recipe imported twice merges once, at its first place | covered: check_cascade.c |
-| CC5 | an import cycle is refused, naming the files in it | covered: check_cascade.c |
-| CC6 | an import of a missing file is refused, naming the importing file | covered: check_cascade.c |
-| CC7 | ver: every file's constraints kept, in layer order, each with its file, to hold together; src_branch, one value: given again only alike, else refused naming both files | covered: check_cascade.c test_stacked |
-| CC8 | buildopts, jailconf and kernconf's lines append: a piece from each file, keyed by it, lower layers first | covered: check_cascade.c test_stacked |
-| CC9 | collections: a key added; an entry's fields compose across files, each given once | covered: check_cascade.c |
-| CC10 | array shorthand merges as name = true; true over an entry with fields keeps the fields | covered: check_cascade.c |
-| CC11 | false as an entry is refused in every kind of recipe: dropping values is illegal | covered: check_cascade.c test_nodrops |
-| CC12 | what stacks in the default (shtetl.conf and its imports), every recipe keeps, commands included | covered: check_cascade.c test_nodrops, test_default |
-| CC16 | order: keys keep their first place across layers; an overridden commands block stays where it was first defined | covered: check_cascade.c |
-| CC17 | the first history's worked example, its default in shtetl.conf: pkg sudo, tmux, apache24, py311-certbot, nginx; datasets tmp, var, usr/local, www; commands certbot, nginx | covered: check_cascade.c |
-| CC18 | a foundation with no src_branch after the merge is refused | covered: check_cascade.c |
-| CC19 | a derivation given in a second file, alike or not, is refused, naming the first | covered: check_cascade.c |
-| CC20 | a kernconf config path or a patches directory that does not exist in the config root is refused, naming the key | covered: check_cascade.c |
-| CC21 | requires naming a container with no recipe, or the container itself, is refused | covered: check_cascade.c |
-| CC22 | targets: `containers/nginx` and `containers/nginx.conf` alike; an unknown kind directory, `..`, a bad name, a nested path, a missing recipe refused | covered: check_cascade.c |
-| CC23 | errors in several layers are all reported, and nothing is merged | covered: check_cascade.c |
-| CC24 | each merged entry names the layer that added it and the one that last set it | covered: check_cascade.c |
-| CC25 | patches: a lower layer's sources come first; a source a nearer layer changes keeps its place | covered: check_cascade.c |
-| CC26 | every layer is checked against the target's kind: kernconf in a fragment a container imports is refused, naming the fragment | covered: check_cascade.c |
-| CC27 | the ver constraints of all the files must leave a version: >=16 with <15, =15.1 with >15.1, refused naming the two | covered: check_cascade.c test_ver |
-| CC28 | a dataset property a nearer file gives again, differently, overrides, with a warning naming both values and the first file | covered: check_cascade.c |
-| CC29 | a commands block given in several files stacks: a piece from each, keyed by its file, lower first | covered: check_cascade.c |
-| CC30 | an entry's field a second file gives again, alike or not, is refused (a patch source's ref); a field the first did not give composes (dir) | covered: check_cascade.c |
-| CC31 | a recipe takes from the default only the keys of its kind (a container no kernconf, a foundation no jailconf), and none of shtetl.conf's settings | covered: check_cascade.c test_default |
-| CC32 | what a recipe gives again of the default's one-value keys, derivations, entries' fields and dataset properties overrides it, each with a warning naming the value replaced and its file; the default's value given again alike is no override and warns nothing | covered: check_cascade.c test_default; configuration.md, example default |
-| CC33 | what stacks, stacks with the default: pkg, ver, text, commands | covered: check_cascade.c test_default |
-| CC34 | the files shtetl.conf imports are of the default too | covered: check_cascade.c test_default |
-| CC35 | shtetl.conf is checked whole wherever it is read: a refused setting refuses a recipe's resolve, naming the setting; a file shtetl.conf imports holds no settings | covered: check_cascade.c test_site_checked; configuration.md, example settings-refused |
-| CC36 | in ver a bare major is every minor of it: =15 any 15.x, <=15 takes 15.x, >15 begins at 16.0; N.N is that version; each form's range, and the meets they make (=15 with >=15.3; =15 with <15 and >15 with <16 refused) | covered: check_cascade.c test_ver; configuration.md, example ver |
-| CC37 | kernconf: the config from one file of the stack, a second file giving it refused, alike or not; the default's overridden with a warning; lines stack with the default's and the imports'; merged as { file; lines } | covered: check_cascade.c test_stacked, test_default |
-| CC38 | a kind's block of a default file: a recipe of that kind takes it as a layer of its own after the file's ("container in shtetl.conf"), its values saying so; what it gives stacks with the file's, a commands label a piece of its own; a one-value key given again overrides the file's, with a warning; another kind's block not taken; a file shtetl.conf imports may hold blocks | covered: check_cascade.c test_blocks; running a block's pieces is m5-create's |
-| CC39 | a recipe in a repository is found there, its file named with it; its imports are read there, the default's at the top | covered: check_cascade.c test_repos |
-| CC40 | one recipe in two places (the top and a repository, two repositories) is refused: "B: already defined in A", the top first, then the repositories in order | covered: check_cascade.c test_repos; configuration.md, example repositories |
-| CC41 | a recipe in no place: "F: no such file" | covered: check_cascade.c test_repos |
-| CC42 | a repository named but not there (not cloned yet) is an empty one | covered: check_cascade.c test_repos |
-| CC43 | requires names a container of another repository: found | covered: check_cascade.c test_repos |
-| CC44 | a path a recipe gives (kernconf's config, a patches directory) is in its repository, not at the top; one the default gives is at the top | covered: check_cascade.c test_repos |
-| CC45 | an import is read in its importer's place, never across to the top: "import: R/F: no such file" | covered: check_cascade.c test_repos |
-| CC46 | a house stacked on its foundation version's shaken recipe (show's text, parsed back): the first layer, taken as the default is | covered: check_cascade.c test_stack |
-| CC47 | what stacks, stacks: the foundation's packages and datasets first | covered: check_cascade.c test_stack |
-| CC48 | the foundation's ver kept with the house's, to hold together | covered: check_cascade.c test_stack |
-| CC49 | the foundation's kind alone (src_branch, kernconf) left out | covered: check_cascade.c test_stack |
-| CC50 | commands: the shaken blocks' pieces keyed by their files; the default's piece given again, alike, one piece | covered: check_cascade.c test_stack |
-| CC51 | a dataset property the house gives again overrides the foundation's, with a warning; a derivation the default gives again, alike, says nothing | covered: check_cascade.c test_stack |
-| CC52 | a house's ver the foundation's cannot meet: refused naming the foundation version | covered: check_cascade.c test_stack |
-| CC53 | retired 2026-12-23 (Q-S1): requires' lists across layers are CC54 | retired |
-| CC54 | requires' lists across layers (Q-S1): a list over true, or true over a list, keeps the list; two lists for one container the union, each path with its layer, a path given again adding nothing | covered: check_cascade.c test_data |
-| CC55 | data across layers (Q-S1): properties compose and a nearer one overrides with a warning, as a root entry's do; `in` given in a second file refused, "already defined in F", alike or not | covered: check_cascade.c test_data |
-| CC56 | the merged recipe's data (Q-S1, docs/configuration.md 7): an `in` whose O is not required, or whose D is not in O's list, refused, "data.K.in: O:D: not required"; a data key that lies below a required dataset's path, with no `in` on it or above it, refused, "data.K: below a required dataset"; an `in` on an entry that lies below another data entry refused, "data.K.in: below data.P" | covered: check_cascade.c test_data |
-
-### CW: what show prints (src/core/show.c)
-
-| cell | scenario | disposition |
-|------|----------|-------------|
-| CW1 | a merged recipe prints as UCL that parses back to the same keys, values and order | covered: check_show.c |
-| CW2 | every value names its layer; one changed by a later layer names both | covered: check_show.c |
-| CW3 | quotes, backslashes and control characters are escaped, and come back the same | covered: check_show.c |
-| CW4 | a multi-line string prints as a heredoc; one ending in a newline, or holding the terminator line, still comes back the same | covered: check_show.c |
-| CW5 | keys that are not bare words are quoted (`"usr/local"`, a URL) | covered: check_show.c |
-| CW6 | a collection written empty prints as an empty object | covered: check_show.c |
-| CW7 | the site settings print with built-in or shtetl.conf on each value | covered: check_show.c |
-| CW8 | a key that stacks prints its values with their layers: ver a value a line, each ending in its layer (a comment never between [ and the first value, which libucl would read as part of it); buildopts, jailconf and each commands block as an object of pieces keyed by their files, heredocs where they hold lines | covered: check_show.c |
-| CW9 | kernconf prints as { file; lines { pieces } }; only a collection's entries carry a layer comment, so lines prints as text does | covered: configuration.md, examples keys and text |
-| CW10 | one file's own tree printed bare, as shtetl repo writes shtetl.conf again (t-repo, Q-T7): every recipe the cells above show, its merged tree | parses back to the same tree; no layer's comment (RP5 holds the text whole) | covered: check_show.c |
-
-### CL: retired
-
-main's command line (`shtetl -C DIR config show`, tests/run-cli.sh)
-is gone: show is the daemon's verb, its cells D19 - D24 of family D,
-and the doc examples run the daemon's show itself (tests/docshow.c).
 
 ## Family I: the shaken recipe in what it built (m2-shake)
 
@@ -542,8 +375,9 @@ Dimensions: writing {into a tree with nothing on the way, over the
 file there, a link on a directory of the way, a link at the file's
 place}, the flag {one a user may set, schg as root on ZFS}; reading
 {back through the snapshot's view, a link on the way, the file a
-link, none there, the live tree changed after the snapshot}. The
-shaken recipe's text is show's (CW1 holds that it parses back).
+link, none there, the live tree changed after the snapshot}. The text
+is the flattened recipe's (CR25 holds that it reads back); I5 - I8 and
+I15, reading on the mac, are CR26 and CR27 now.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
@@ -551,17 +385,12 @@ shaken recipe's text is show's (CW1 holds that it parses back).
 | I2 | written again | replaced, its flag cleared first and set again | tests/check_shake.c |
 | I3 | a link on the way | "var/db: a link", nothing written through it | tests/check_shake.c |
 | I4 | a link at the file's place | replaced by the file, the link's target untouched | tests/check_shake.c |
-| I5 | read through .zfs/snapshot/SNAP | parsed, the layer named as asked | tests/check_shake.c (a directory standing in) |
-| I6 | a link on the way in the snapshot | ".zfs/snapshot/S/var: a link" | tests/check_shake.c |
-| I7 | the file itself a link | "PATH: a link" | tests/check_shake.c |
-| I8 | no such snapshot or file | the system's words | tests/check_shake.c |
 | I9 | written schg, as root on ZFS | the flag on, mode 0444 | box: tests/box/shake.c |
 | I10 | schg | root may not write it, nor unlink it: EPERM | box: tests/box/shake.c |
 | I11 | written again over schg | replaced, schg again | box: tests/box/shake.c |
 | I12 | read back through a real snapshot's .zfs view | parsed | box: tests/box/shake.c |
 | I13 | a link in the snapshot on the way | refused | box: tests/box/shake.c |
 | I14 | the live file rewritten after the snapshot | the snapshot's read unchanged | box: tests/box/shake.c |
-| I15 | read from the tree as it is, no snapshot (m3-pkg); a link on its way | parsed; "var/db: a link" | tests/check_shake.c |
 | I16 | a directory made in a tree (m5-own-line, a view's mountpoint): missing on the way, there already, a link on the way or at its place | made 0755 with those on the way; left; refused, "PATH: a link", nothing made through it | tests/check_shake.c |
 
 A link on the way is told from other refusals by looking at it once
@@ -1116,7 +945,7 @@ log, the sink}.
 | N13 | the actor's start, one house's jail failing | said, "house H: jail: why", in H.log too; it active still; the others started | tests/check_house.c |
 | N14 | a start finding the jail running already | -cm: it runs on, its jid the same, devfs mounted there once, nothing said | tests/box/build.sh (the fake jail runs nothing) |
 | N15 | the daemon's start and stop | the houses started with their jails, the blocks in the daemon's directory for them; at its stop no jail stopped (ruled 2026-11-05, Q-J1) | tests/check_daemon.c; on the box, a real jail through the daemon's stop, tests/box/build.sh |
-| N16 | a name of digits only | refused: "containers/123: invalid recipe name: digits only", create's "123: invalid name: digits only", a requires entry | tests/check_cascade.c, tests/check_daemon.c, tests/check_schema.c |
+| N16 | a name of digits only | refused: "containers/123: invalid recipe name: digits only", create's "123: invalid name: digits only", a requires entry | tests/check_recipe.c, tests/check_daemon.c |
 | N17 | the box: a real jail from the block | made, at the version's path, with the recipe's jail.options; devfs at path/dev; jexec H and pkg -j H reach it; jail -r takes the jail and devfs away | tests/box/build.sh |
 | N18 | the fake keeping files (zfake_files) | a snapshot of a mounted filesystem shows its files, not a child's, at MOUNT/.zfs/snapshot/SNAP; a mounted filesystem a mountpoint set moves takes its files along; unmounted, its files are gone from its mountpoint until it is mounted again (m5-roll's swap); destroyed, gone for good | tests/check_house.c, through N7, N8, N10; the real ones held on the box by I12, I14 and Z20 |
 | N19 | the stop of a jail not running, its start having failed or a hand having removed it | jls -j H asked first; nothing refused, the step ends well; the stop of one running, jail -r as N5 (m5-roll, which stops first) | tests/check_jail.c |
@@ -1713,7 +1542,7 @@ one. A system's own data waits (plan 7.1): the schema gives `data` and
 | SY1 | the skeleton made | run/systems canmount=off, its mountpoint `/` and its own dataset name, so that each version below it has its own name for a mountpoint, which rc.d/zfsbe boots | tests/check_spaces.c; booted, m6-vm |
 | SY2 | shtetl create S --on F, systems/S the recipe | the pull; the copy's tree cloned below run/systems as `<fver>-S`, the root shtetl:house S, each clone canmount noauto, off where the lake's owner is a placeholder, its mountpoint inherited; mounted at its own path; the recipe's packages and pieces in a chroot of it, SHTETL_KIND system; its recipe stored; the create snapshot; the version unmounted; no block and no jail; "house S active V"; the beam told | tests/check_house.c; m6-vm |
 | SY3 | a name with containers/N.conf and systems/N.conf both | "N: a container and a system", nothing pulled or made | tests/check_house.c |
-| SY4 | a system recipe giving data or requires | refused as a container's key | maps to CK4 and CK27 (tests/check_schema.c) |
+| SY4 | a system recipe giving data or requires | refused as a container's key | maps to CR13 (tests/check_recipe.c) |
 | SY5 | the start, a system none of whose versions the host runs | its versions found below run/systems, the newest complete one active, every version unmounted, one a crash left mounted at its own path among them; its own data's line trimmed, as a container's is; no block, no jail; "house S active V" | tests/check_house.c; m6-vm |
 | SY6 | the start, the host running S's active version, its root mounted at `/` and its children at their paths | nothing of it unmounted, nothing mounted; active | tests/check_house.c |
 | SY7 | the start, a system's version a create cut short | destroyed at once, as H13 says of a container's | tests/check_house.c |
@@ -2153,8 +1982,8 @@ refused).
 | RP1 | shtetl repo with no word, one, three | the usage, 2 | tests/check_daemon.c |
 | RP2 | zconfig not mounted; no config space | said as show says it, 1 | tests/check_daemon.c |
 | RP3 | a name, a remote shtetl.conf's check refuses: a name with a dot, a kind's directory (systems), an absolute path | said as the check says it, the key's path in shtetl.conf; 1; shtetl.conf as it was, no new file | tests/check_daemon.c |
-| RP4 | shtetl.conf refused as it is: a setting it refuses; a remotes not an object, which adding the repository would write over | its refusal, 1; the file as it was | tests/check_daemon.c |
-| RP5 | a repository added | the reply at once, 0 and empty; shtetl.conf written again whole, its own settings in their order and values, no comment, a list a value a line, a text of lines a heredoc, the repository under remotes.recipes, remotes added last where it was not there; no new file left; nothing cloned; the facts saying it named, not cloned | tests/check_daemon.c |
+| RP4 | shtetl.conf refused as it is: a setting it refuses; a remotes not a block, which adding the repository would write over | its refusal, 1; the file as it was | tests/check_daemon.c |
+| RP5 | a repository added | the reply at once, 0 and empty; shtetl.conf written again whole, its own settings in their order and values, no comment, the repository under remotes.recipes, remotes added last where it was not there; no new file left; nothing cloned; the facts saying it named, not cloned | tests/check_daemon.c |
 | RP6 | a repository named already, another remote given | its remote the new one, in its place; the others as they were | tests/check_daemon.c |
 | RP7 | retired 2026-12-26: the repository's directory there, git refusing the clone; shtetl repo clones nothing | - | - |
 | RP8 | retired 2026-12-26: a remote git cannot clone; the build's clone says it (family G) | - | - |

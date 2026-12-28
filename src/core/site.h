@@ -1,30 +1,23 @@
 /*
- * shtetl.conf (docs/configuration.md 3): what is about this machine, never
- * about a recipe. Its own schema, and two layers: the built-in
- * settings, then the file, merged key by key.
+ * shtetl.conf: what is about this machine, never about a recipe, in the
+ * recipes' syntax (lines.h). Two layers: the built-in settings, then
+ * the file, merged key by key.
  */
 
 #ifndef	SH_SITE_H
 #define	SH_SITE_H
 
+#include <stdint.h>
+
 #include "core/err.h"
 #include "core/tree.h"
 
-/* The layers' names, as show prints them. */
-extern const char sh_site_builtin[];	/* "(built-in)" */
-extern const char sh_site_conf[];	/* "shtetl.conf" */
+/* "shtetl.conf". */
+extern const char sh_site_conf[];
 
 struct sh_site {
 	struct sh_node	*ss_merged;	/* the settings in force */
-	int		ss_has_conf;	/* shtetl.conf was there */
 };
-
-/*
- * Checks SITE, the tree of FILE, against shtetl.conf's keys: every
- * problem reported to E, and their number returned.
- */
-unsigned sh_site_check(const struct sh_node *site, const char *file,
-    struct sh_err *e);
 
 /*
  * The settings of the configuration root ROOT: the built-in ones,
@@ -38,8 +31,8 @@ void sh_site_free(struct sh_site *s);
  * shtetl.conf of the configuration root ROOT with the recipe repository
  * NAME under remotes.recipes, its remote REMOTE, in its place if it is
  * named there, else last (t-repo): checked as it is and as it would
- * be, written whole by show's writer, shtetl.conf's own settings with
- * its comments and layout not kept (Q-T7), to shtetl.conf.new, which is
+ * be, written whole, shtetl.conf's own settings with its comments and
+ * layout not kept (Q-T7), to shtetl.conf.new, which is
  * renamed over it. 0, or -1 with the reasons reported to E and
  * shtetl.conf as it was.
  */
@@ -55,6 +48,9 @@ const char **sh_site_repos(const struct sh_site *s);
 
 /* The keep of SECTION, "run" or "lake", in S's settings (plan 8.2). */
 int64_t sh_site_keep(const struct sh_site *s, const char *section);
+
+/* build.make_jobs, 0 as many as the machine has CPUs. */
+long sh_site_jobs(const struct sh_site *s);
 
 /*
  * roll.depth, the saves a house's roll replays (plan 8.2): a count in
@@ -83,12 +79,5 @@ int64_t sh_site_wait(const struct sh_site *s);
 
 /* The built-in settings alone (the caller frees them), or NULL. */
 struct sh_node *sh_site_builtins(struct sh_err *e);
-
-/*
- * Whether KEY, at the top of shtetl.conf, is one of its sections of
- * settings (properties, build, roll, run, lake, remotes, notify, outer)
- * rather than a key of the default recipe (docs/configuration.md 6).
- */
-int sh_site_section(const char *key);
 
 #endif	/* SH_SITE_H */

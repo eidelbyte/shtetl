@@ -23,10 +23,9 @@ extern void sh_errf(struct sh_err *e, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
 
 /*
- * A key path, for messages: root."usr/local".readonly, or
- * import[2]. A component that is not a bare word is quoted, as show
- * quotes the key. A push returns the length to pop back to; a path too
- * long for the buffer ends in "...".
+ * A key path, for messages: datasets."var/db/x". A component that is
+ * not a bare word is quoted. A push returns the length to pop back to;
+ * a path too long for the buffer ends in "...".
  */
 #define	SH_PATH_MAX	1024
 
@@ -37,7 +36,6 @@ struct sh_path {
 
 void sh_path_init(struct sh_path *p);
 size_t sh_path_push(struct sh_path *p, const char *key);
-size_t sh_path_index(struct sh_path *p, size_t i);
 void sh_path_pop(struct sh_path *p, size_t len);
 
 /*

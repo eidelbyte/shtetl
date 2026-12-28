@@ -30,12 +30,13 @@
 #include "core/host.h"
 #include "core/house.h"
 #include "core/job.h"
+#include "core/lines.h"
 #include "core/loader.h"
 #include "core/mem.h"
 #include "core/outer.h"
 #include "core/prune.h"
+#include "core/recipe.h"
 #include "core/roll.h"
-#include "core/show.h"
 #include "core/site.h"
 #include "core/spaces.h"
 #include "core/syntax.h"
@@ -541,15 +542,30 @@ static int
 act_show(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
 {
+	struct sh_site site;
+	struct sh_rec rec;
+	const char **repos;
 	char root[1024];
+	int r = 0;
 
 	if (argc > 2) {
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
-	if (mounted(d, SH_SP_CONFIG, root, sizeof (root), e) != 0)
+	if (mounted(d, SH_SP_CONFIG, root, sizeof (root), e) != 0 ||
+	    sh_site_load(root, &site, e) != 0)
 		return (1);
-	return (sh_show(root, argc == 2 ? argv[1] : NULL, out, e->se_out));
+	if (argc == 1) {
+		sh_lines_write(out, site.ss_merged, 1);
+	} else {
+		repos = sh_site_repos(&site);
+		if ((r = sh_rec_resolve(root, repos, argv[1], &rec, e)) == 0)
+			sh_rec_show(out, &rec);
+		sh_rec_free(&rec);
+		free(repos);
+	}
+	sh_site_free(&site);
+	return (r != 0);
 }
 
 /*

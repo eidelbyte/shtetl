@@ -1,7 +1,6 @@
 /*
  * The files shtetl writes into what a recipe built (plan 5), its
- * flattened recipe (recipe.h): read-only and immutable, and read back
- * from a snapshot.
+ * flattened recipe (recipe.h): read-only and immutable.
  *
  * The tree is not trusted: a replayed save can hold a link anywhere in
  * it, so each component of a path is opened beneath the one before it,
@@ -16,7 +15,6 @@
 #include <stddef.h>
 
 #include "core/err.h"
-#include "core/tree.h"
 
 /* The directories of the flattened recipes in what they built. */
 #define	SH_SHAKEN_FOUNDATION	"var/db/shtetl/foundation"
@@ -31,15 +29,6 @@
  */
 int sh_shaken_write(const char *dir, const char *rel, const char *text,
     size_t len, mode_t mode, unsigned long flags, struct sh_err *e);
-
-/*
- * REL of the snapshot SNAP of the filesystem mounted at DIR, read
- * through DIR/.zfs/snapshot/SNAP, or with SNAP NULL of the tree at DIR
- * as it is, and parsed with NAME as its layer: the tree, or NULL with
- * the reason in E. A link on the way is refused.
- */
-struct sh_node *sh_shaken_read(const char *dir, const char *snap,
-    const char *rel, const char *name, struct sh_err *e);
 
 /*
  * REL made a directory in the tree at DIR, each directory on the way

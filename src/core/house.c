@@ -54,7 +54,6 @@
 #include "core/rebase.h"
 #include "core/recipe.h"
 #include "core/resolution.h"
-#include "core/schema.h"
 #include "core/shake.h"
 #include "core/site.h"
 #include "core/syntax.h"

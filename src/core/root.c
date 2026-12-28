@@ -5,16 +5,12 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/err.h"
 #include "core/mem.h"
-#include "core/parse.h"
 #include "core/root.h"
-#include "core/tree.h"
 
 char *
 sh_root_path(const char *root, const char *rel)
@@ -45,23 +41,4 @@ sh_root_kind(const char *root, const char *rel)
 	if (S_ISDIR(st.st_mode))
 		return ('d');
 	return ('?');
-}
-
-struct sh_node *
-sh_root_parse(const char *root, const char *name, int *missing,
-    struct sh_err *e)
-{
-	struct sh_node *n = NULL;
-	struct stat st;
-	char *p;
-
-	if (missing != NULL)
-		*missing = 0;
-	p = sh_root_path(root, name);
-	if (missing != NULL && stat(p, &st) != 0 && errno == ENOENT)
-		*missing = 1;
-	else
-		n = sh_parse_file(p, name, e);
-	free(p);
-	return (n);
 }

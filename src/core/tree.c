@@ -1,5 +1,5 @@
 /*
- * The format-free tree: nodes, ordered objects, copies and equality.
+ * The tree: nodes, ordered objects, copies and equality.
  * Objects are small (a recipe has a dozen keys, a collection a few
  * dozen), so a key is found by a walk, and order costs nothing.
  */
@@ -46,11 +46,6 @@ sh_node_free(struct sh_node *n)
 	case SH_STR:
 		free(n->sn_str);
 		break;
-	case SH_ARRAY:
-		for (i = 0; i < n->sn_arr.ar_n; i++)
-			sh_node_free(n->sn_arr.ar_v[i]);
-		free(n->sn_arr.ar_v);
-		break;
 	case SH_OBJECT:
 		for (i = 0; i < n->sn_obj.ob_n; i++) {
 			free(n->sn_obj.ob_v[i].pr_key);
@@ -71,35 +66,17 @@ sh_node_copy(const struct sh_node *n)
 	const struct sh_pair *pr;
 	size_t i;
 
-	if (n->sn_type == SH_STR) {
-		c = sh_node_str(n->sn_str, strlen(n->sn_str), n->sn_from);
-		c->sn_block = n->sn_block;
-		return (c);
-	}
+	if (n->sn_type == SH_STR)
+		return (sh_node_str(n->sn_str, strlen(n->sn_str), n->sn_from));
 	c = sh_node_new(n->sn_type, n->sn_from);
-	switch (n->sn_type) {
-	case SH_ARRAY:
-		for (i = 0; i < n->sn_arr.ar_n; i++)
-			sh_arr_push(c, sh_node_copy(n->sn_arr.ar_v[i]));
-		break;
-	case SH_OBJECT:
-		for (i = 0; i < n->sn_obj.ob_n; i++) {
-			pr = &n->sn_obj.ob_v[i];
-			sh_obj_set(c, pr->pr_key, sh_node_copy(pr->pr_val),
-			    pr->pr_from);
-		}
-		break;
-	default:
-		c->sn_u = n->sn_u;
-		break;
+	for (i = 0; n->sn_type == SH_OBJECT && i < n->sn_obj.ob_n; i++) {
+		pr = &n->sn_obj.ob_v[i];
+		sh_obj_set(c, pr->pr_key, sh_node_copy(pr->pr_val),
+		    pr->pr_from);
 	}
 	return (c);
 }
 
-/*
- * The same value: type, scalar, elements in order, keys in order.
- * Layers are not compared; this is what a round trip must keep.
- */
 int
 sh_node_equal(const struct sh_node *a, const struct sh_node *b)
 {
@@ -107,39 +84,20 @@ sh_node_equal(const struct sh_node *a, const struct sh_node *b)
 
 	if (a->sn_type != b->sn_type)
 		return (0);
-	switch (a->sn_type) {
-	case SH_NULL:
-		return (1);
-	case SH_BOOL:
-		return (!a->sn_bool == !b->sn_bool);
-	case SH_INT:
-		return (a->sn_int == b->sn_int);
-	case SH_NUM:
-		return (a->sn_num == b->sn_num);
-	case SH_STR:
+	if (a->sn_type == SH_STR)
 		return (strcmp(a->sn_str, b->sn_str) == 0);
-	case SH_ARRAY:
-		if (a->sn_arr.ar_n != b->sn_arr.ar_n)
-			return (0);
-		for (i = 0; i < a->sn_arr.ar_n; i++) {
-			if (!sh_node_equal(a->sn_arr.ar_v[i],
-			    b->sn_arr.ar_v[i]))
-				return (0);
-		}
+	if (a->sn_type == SH_ALONE)
 		return (1);
-	case SH_OBJECT:
-		if (a->sn_obj.ob_n != b->sn_obj.ob_n)
+	if (a->sn_obj.ob_n != b->sn_obj.ob_n)
+		return (0);
+	for (i = 0; i < a->sn_obj.ob_n; i++) {
+		if (strcmp(a->sn_obj.ob_v[i].pr_key,
+		    b->sn_obj.ob_v[i].pr_key) != 0 ||
+		    !sh_node_equal(a->sn_obj.ob_v[i].pr_val,
+		    b->sn_obj.ob_v[i].pr_val))
 			return (0);
-		for (i = 0; i < a->sn_obj.ob_n; i++) {
-			if (strcmp(a->sn_obj.ob_v[i].pr_key,
-			    b->sn_obj.ob_v[i].pr_key) != 0 ||
-			    !sh_node_equal(a->sn_obj.ob_v[i].pr_val,
-			    b->sn_obj.ob_v[i].pr_val))
-				return (0);
-		}
-		return (1);
 	}
-	return (0);
+	return (1);
 }
 
 /* Room for one more of SIZE bytes in V, which holds N of *CAP. */
@@ -152,14 +110,6 @@ tree_grow(void *v, size_t *cap, size_t n, size_t size)
 	return (sh_realloc(v, *cap * size));
 }
 
-void
-sh_arr_push(struct sh_node *arr, struct sh_node *v)
-{
-	struct sh_arr *a = &arr->sn_arr;
-
-	a->ar_v = tree_grow(a->ar_v, &a->ar_cap, a->ar_n, sizeof (*a->ar_v));
-	a->ar_v[a->ar_n++] = v;
-}
 
 struct sh_pair *
 sh_obj_find(const struct sh_node *obj, const char *key)
@@ -208,51 +158,9 @@ sh_obj_set(struct sh_node *obj, const char *key, struct sh_node *v,
 	pr->pr_from = from;
 }
 
-/* Removes KEY, keeping the order of the rest: 1 if it was there. */
-int
-sh_obj_del(struct sh_node *obj, const char *key)
-{
-	struct sh_obj *o = &obj->sn_obj;
-	struct sh_pair *pr;
-	size_t i;
 
-	if ((pr = sh_obj_find(obj, key)) == NULL)
-		return (0);
-	i = (size_t)(pr - o->ob_v);
-	free(pr->pr_key);
-	sh_node_free(pr->pr_val);
-	(void) memmove(pr, pr + 1, (o->ob_n - i - 1) * sizeof (*pr));
-	o->ob_n--;
-	return (1);
-}
 
-const char *
-sh_type_name(enum sh_type type)
-{
-	switch (type) {
-	case SH_NULL:
-		return ("null");
-	case SH_BOOL:
-		return ("a boolean");
-	case SH_INT:
-		return ("an integer");
-	case SH_NUM:
-		return ("a number");
-	case SH_STR:
-		return ("a string");
-	case SH_ARRAY:
-		return ("a list");
-	case SH_OBJECT:
-		return ("an object");
-	}
-	return ("a value");
-}
-
-/*
- * A key that UCL reads bare: a letter, then letters, digits, '_' and
- * '-'. libucl takes more than this bare ('.', for one), but a key
- * outside it is quoted, which reads the same to every parser.
- */
+/* A bare key: a letter, then letters, digits, '_' and '-'. */
 int
 sh_key_bare(const char *key)
 {
@@ -268,11 +176,7 @@ sh_key_bare(const char *key)
 	return (1);
 }
 
-/*
- * The escapes libucl's quoted strings take (ucl_unescape_json_string):
- * the JSON set. Bytes from 0x80 up stand for themselves, so UTF-8 in
- * a value passes through.
- */
+/* The JSON escapes. Bytes from 0x80 up stand for themselves. */
 const char *
 sh_escape(unsigned char c, char *buf)
 {

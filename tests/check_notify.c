@@ -124,7 +124,7 @@ main(void)
 	prog("config/bin/notify");
 
 	/* NO2: no notify: nothing run, nothing said */
-	fresh("roll { depth = 0; }\n");
+	fresh("roll {\ndepth: 0\n}\n");
 	notice();
 	CHECK(!one(300) && slurp("heard") == NULL &&
 	    slurp("logs/notify.log") == NULL && is(cap_text(&c), ""));
@@ -134,7 +134,7 @@ main(void)
 	 * on its standard input; what it says in notify.log after
 	 * "# notify"; nothing said to the sink
 	 */
-	fresh("notify { program = \"bin/notify\"; }\n");
+	fresh("notify {\nprogram: bin/notify\n}\n");
 	notice();
 	until("logs/notify.log", "said\n");
 	CHECK(is(slurp("heard"),
@@ -153,7 +153,7 @@ main(void)
 
 	/* NO7: an absolute path */
 	prog("abs/notify");
-	(void) snprintf(text, sizeof (text), "notify { program = \"%s\"; }\n",
+	(void) snprintf(text, sizeof (text), "notify {\nprogram: %s\n}\n",
 	    scratch_path("abs/notify"));
 	fresh(text);
 	notice();
@@ -165,13 +165,13 @@ main(void)
 	 * NO8: the program exiting 3: said once; one that cannot be run:
 	 * 127, its reason in notify.log
 	 */
-	fresh("notify { program = \"bin/notify\"; }\n");
+	fresh("notify {\nprogram: bin/notify\n}\n");
 	CHECK(setenv("NOTIFY_EXIT", "3", 1) == 0);
 	notice();
 	until(NULL, "notify: exited 3\n");
 	CHECK(is(cap_text(&c), "notify: exited 3\n"));
 	CHECK(unsetenv("NOTIFY_EXIT") == 0);
-	fresh("notify { program = \"bin/none\"; }\n");
+	fresh("notify {\nprogram: bin/none\n}\n");
 	notice();
 	until(NULL, "notify: exited 127\n");
 	CHECK(is(cap_text(&c), "notify: exited 127\n") &&
@@ -181,7 +181,7 @@ main(void)
 	CHECK(strstr(slurp("logs/notify.log"), text) != NULL);
 
 	/* NO9: shtetl.conf refused: its words after "notify: "; nothing run */
-	fresh("notify { program = 1; }\n");
+	fresh("notify {\nprogram: ../x\n}\n");
 	notice();
 	CHECK(!one(300) && strncmp(cap_text(&c), "notify: ", 8) == 0 &&
 	    strstr(cap_text(&c), "notify.program") != NULL &&

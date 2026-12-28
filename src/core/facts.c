@@ -18,7 +18,6 @@
 #include "core/recipe.h"
 #include "core/roll.h"
 #include "core/root.h"
-#include "core/schema.h"
 #include "core/site.h"
 #include "core/syntax.h"
 #include "core/zfs.h"
