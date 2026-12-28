@@ -1153,6 +1153,7 @@ ran(const char *name)
 int
 main(void)
 {
+	const struct sh_zprop at = { "mountpoint", config };
 	char path[1024], cwd[1024], want[2048], snap[128];
 	const char *text;
 	struct stat st;
@@ -1387,6 +1388,30 @@ main(void)
 	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	CHECK(is(slurp("fake.log"), want));
+	/*
+	 * N21: started again with jail.interface in shtetl.conf: in the
+	 * block; with a shtetl.conf refused: its start refused, said
+	 */
+	CHECK(sh_zfs_create(z, "tank/config", &at, 1, &c.c_err) == 0 &&
+	    sh_zfs_mount(z, "tank/config", &c.c_err) == 0);
+	env.he_config = "tank/config";
+	(void) scratch_write("config/shtetl.conf",
+	    "jail {\ninterface: rge0\n}\n");
+	restart();
+	CHECK(is(settle(), "house web active " VWEB "\n") &&
+	    is(cap_text(&sys), ""));
+	CHECK((text = block("web")) != NULL && strstr(text,
+	    "\tinterface = \"rge0\";\n\tallow.raw_sockets;\n") != NULL);
+	(void) scratch_write("config/shtetl.conf", "jail {\ncard: x\n}\n");
+	restart();
+	CHECK(is(settle(), "house web active " VWEB "\n") &&
+	    is(cap_text(&sys), "house web: block: shtetl.conf: jail.card: "
+	    "invalid key\n"));
+	CHECK(unlink(scratch_path("config/shtetl.conf")) == 0);
+	env.he_config = NULL;
+	cap_reset(&sys);
+	restart();
+	CHECK(is(settle(), "house web active " VWEB "\n"));
 	/*
 	 * H12, Y11: unmounted, mounted again at the start, the own data
 	 * by the block, on the host

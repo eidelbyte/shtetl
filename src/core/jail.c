@@ -14,8 +14,8 @@
 
 int
 sh_jail_write(const char *file, const char *name, const char *path,
-    const char *options, const struct sh_view *views, size_t n,
-    struct sh_err *e)
+    const char *card, const char *options, const struct sh_view *views,
+    size_t n, struct sh_err *e)
 {
 	const char *l, *nl;
 	size_t i;
@@ -33,6 +33,8 @@ sh_jail_write(const char *file, const char *name, const char *path,
 	    "\texec.stop = \"/bin/sh /etc/rc.shutdown jail\";\n"
 	    "\texec.clean;\n\tmount.devfs;\n\tdevfs_ruleset = 4;\n"
 	    "\tip4 = inherit;\n\tip6 = inherit;\n", name, name, path, name);
+	if (card != NULL)
+		(void) fprintf(f, "\tinterface = \"%s\";\n", card);
 	for (l = options; *l != '\0'; l = *nl == '\0' ? nl : nl + 1) {
 		nl = l + strcspn(l, "\n");
 		if (nl > l)

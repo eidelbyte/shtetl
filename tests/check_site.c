@@ -218,6 +218,16 @@ test_remotes(void)
 	bad("remotes {\nlake: ssh://lake\n}\n", "remotes.lake: invalid key");
 }
 
+/* N21: the card the containers' addresses go on. */
+static void
+test_jail(void)
+{
+	ok("jail {\ninterface: rge0\n}\n");
+	bad("jail {\ninterface: \"rge0\"; x\n}\n", "jail.interface: invalid "
+	    "value ");
+	bad("jail {\ncard: rge0\n}\n", "jail.card: invalid key");
+}
+
 /*
  * NO1: the notifier's program (m7-notifier): a path in zconfig as an
  * import's, or an absolute one; nothing else, and no other key.
@@ -422,6 +432,7 @@ main(void)
 	test_values();
 	test_remotes();
 	test_notify();
+	test_jail();
 	test_outer();
 	test_load();
 	test_depth();

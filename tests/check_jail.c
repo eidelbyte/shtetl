@@ -66,8 +66,8 @@ block_is(const char *tail)
 static void
 write_from(const char *options)
 {
-	CHECK(sh_jail_write(file, "web", "/containers/web", options, NULL, 0,
-	    &c.c_err) == 0);
+	CHECK(sh_jail_write(file, "web", "/containers/web", NULL, options,
+	    NULL, 0, &c.c_err) == 0);
 }
 
 /* Two views, the second below the first. */
@@ -80,8 +80,8 @@ static const struct sh_view views[] = {
 static void
 write_views(const char *options)
 {
-	CHECK(sh_jail_write(file, "web", "/containers/web", options, views, 2,
-	    &c.c_err) == 0);
+	CHECK(sh_jail_write(file, "web", "/containers/web", NULL, options,
+	    views, 2, &c.c_err) == 0);
 }
 
 static struct sh_job job;
@@ -148,12 +148,17 @@ main(void)
 	write_from("");
 	CHECK(block_is("}\n"));
 
+	/* N20: the card, before the options, which may name another */
+	CHECK(sh_jail_write(file, "web", "/containers/web", "rge0",
+	    "ip4 = new;", NULL, 0, &c.c_err) == 0);
+	CHECK(block_is("\tinterface = \"rge0\";\n\tip4 = new;\n}\n"));
+
 	/* N4: where it cannot be written */
 	cap_reset(&c);
 	(void) snprintf(want, sizeof (want), "%s: No such file or directory\n",
 	    scratch_path("none/web.conf"));
-	CHECK(sh_jail_write(scratch_path("none/web.conf"), "web", "/x", "",
-	    NULL, 0, &c.c_err) == -1 && strcmp(cap_text(&c), want) == 0);
+	CHECK(sh_jail_write(scratch_path("none/web.conf"), "web", "/x", NULL,
+	    "", NULL, 0, &c.c_err) == -1 && strcmp(cap_text(&c), want) == 0);
 
 	/*
 	 * Y11: the views (m5-own-line), after the options, so that its

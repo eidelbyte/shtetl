@@ -30,15 +30,17 @@ struct sh_view {
 
 /*
  * The block of the jail NAME, its root at PATH, written whole to FILE,
- * replacing what is there: OPTIONS, the recipe's jail.options, after
- * the fixed lines, each line a tab in, blank ones left out. Then the N
- * VIEWS, in their order, each before any below it, a `mount +=` line
- * each, which jail -c mounts and jail -r unmounts; after the options,
- * so that its `mount =` cannot drop them. Refused: "FILE: why".
+ * replacing what is there: CARD, where not NULL, the interface jail(8)
+ * puts the jail's own addresses on while it runs, where it has any;
+ * OPTIONS, the recipe's jail.options, after the fixed lines, each line
+ * a tab in, blank ones left out. Then the N VIEWS, in their order, each
+ * before any below it, a `mount +=` line each, which jail -c mounts and
+ * jail -r unmounts; after the options, so that its `mount =` cannot
+ * drop them. Refused: "FILE: why".
  */
 int sh_jail_write(const char *file, const char *name, const char *path,
-    const char *options, const struct sh_view *views, size_t n,
-    struct sh_err *e);
+    const char *card, const char *options, const struct sh_view *views,
+    size_t n, struct sh_err *e);
 
 /*
  * A step of J, a child named jail: jail -f FILE -cm NAME, which makes

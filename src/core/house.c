@@ -1029,6 +1029,23 @@ sh_seen_free(struct sh_seen *s, size_t n)
 	free(s);
 }
 
+/* shtetl.conf as it is now, its built-in values where there is no zconfig. */
+static int
+site_now(const struct sh_houseenv *env, struct sh_site *s, struct sh_err *e)
+{
+	char path[1024];
+	int r;
+
+	if (env->he_config == NULL) {
+		s->ss_merged = sh_site_builtins(e);
+		return (0);
+	}
+	if ((r = sh_zfs_mounted(env->he_z, env->he_config, path,
+	    sizeof (path), e)) == 0)
+		sh_errf(e, "%s: not mounted", env->he_config);
+	return (r == 1 ? sh_site_load(path, s, e) : -1);
+}
+
 /*
  * The jail's block written from the active version's recipe, its views
  * those of the house's own data and of what it requires (house_views):
@@ -1042,24 +1059,28 @@ start_block(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_house *h = arg;
 	char root[1024], file[1024], *options = NULL;
 	struct views *w = NULL;
+	struct sh_site site;
 	struct sh_rec rec;
 	size_t len;
 	int r = -1;
 
 	(void) j;
+	if (site_now(h->h_env, &site, e) != 0)
+		return (-1);
 	block_path(h, file, sizeof (file));
 	if (stored(h, root, sizeof (root), &rec, e) == 0 &&
 	    house_views(h->h_env->he_z, h->h_env->he_run, h->h_name,
 	    sh_obj_get(rec.rc_merged, "requires"), 0, &w, e) == 0 &&
 	    sh_views_dirs(root, w->vw_v, w->vw_n, e) == 0 &&
 	    (options = sh_rec_piece(&rec, "jail.options", &len, e)) != NULL)
-		r = sh_jail_write(file, h->h_name, root, options, w->vw_v,
-		    w->vw_n, e);
+		r = sh_jail_write(file, h->h_name, root,
+		    sh_site_interface(&site), options, w->vw_v, w->vw_n, e);
 	if (r == 0 && h->h_make != NULL)
 		h->h_make->hm_block = 1;
 	free(options);
 	views_free(w);
 	sh_rec_free(&rec);
+	sh_site_free(&site);
 	return (r);
 }
 

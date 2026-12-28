@@ -933,6 +933,9 @@ log, the sink}.
 | N17 | the box: a real jail from the block | made, at the version's path, with the recipe's jail.options; devfs at path/dev; jexec H and pkg -j H reach it; jail -r takes the jail and devfs away | tests/box/build.sh |
 | N18 | the fake keeping files (zfake_files) | a snapshot of a mounted filesystem shows its files, not a child's, at MOUNT/.zfs/snapshot/SNAP; a mounted filesystem a mountpoint set moves takes its files along; unmounted, its files are gone from its mountpoint until it is mounted again (m5-roll's swap); destroyed, gone for good | tests/check_house.c, through N7, N8, N10; the real ones held on the box by I12, I14 and Z20 |
 | N19 | the stop of a jail not running, its start having failed or a hand having removed it | jls -j H asked first; nothing refused, the step ends well; the stop of one running, jail -r as N5 (m5-roll, which stops first) | tests/check_jail.c |
+| N20 | jail.interface given | `interface = "CARD";` after the fixed lines and before jail.options, so that jail(8) puts the jail's own addresses on it while it runs, and a recipe may name another | tests/check_jail.c |
+| N21 | jail.interface in shtetl.conf: a name; another value, another key; shtetl.conf changed between two starts, refused at a start | read at each start of a jail; refused as any setting; the start refused, said as shtetl show says it, the house active and its jail not started | tests/check_site.c, tests/check_house.c |
+| N22 | the box: a jail with an address of its own | on the card while it runs, in the jail the only one; taken off with the jail | tests/box/build.sh |
 
 ## Family V: a house's saves and pkg upgrades (m5-save-pkg)
 

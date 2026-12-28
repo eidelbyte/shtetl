@@ -70,6 +70,12 @@ void sh_site_depth(const struct sh_site *s, int64_t now, int64_t *count,
 const char *sh_site_notify(const struct sh_site *s);
 
 /*
+ * jail.interface, the network card the containers' own addresses go on
+ * (sprint 3, step 10); NULL where none is given.
+ */
+const char *sh_site_interface(const struct sh_site *s);
+
+/*
  * outer.wait, the seconds shtetl waits in outer space where it cannot
  * start there before it has init reboot (m6-outer-space; ruled
  * 2026-12-24, Q-O1): 0 none, -1 for ever, so that a person can look

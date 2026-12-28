@@ -97,6 +97,7 @@ struct sh_houseenv {
 	int		he_kq;
 	const char	*he_lake;	/* the spaces' roots */
 	const char	*he_run;
+	const char	*he_config;	/* or NULL: no settings */
 	const char	*he_resolv;	/* the host's resolv.conf */
 	const char	*he_loader;	/* the running system's loader */
 	const char	*he_logdir;	/* each house's log, H.log */

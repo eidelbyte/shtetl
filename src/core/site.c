@@ -156,6 +156,9 @@ static const struct skey sk_notify[] = {
 static const struct skey sk_outer[] = {
 	{ "wait", NULL, NULL, syn_wait }, SK_END
 };
+static const struct skey sk_jail[] = {
+	{ "interface", NULL, NULL, sh_syn_name }, SK_END
+};
 static const struct skey sk_top[] = {
 	{ "properties", sk_properties, NULL, NULL },
 	{ "build", sk_build, NULL, NULL },
@@ -165,6 +168,7 @@ static const struct skey sk_top[] = {
 	{ "remotes", sk_remotes, NULL, NULL },
 	{ "notify", sk_notify, NULL, NULL },
 	{ "outer", sk_outer, NULL, NULL },
+	{ "jail", sk_jail, NULL, NULL },
 	SK_END
 };
 
@@ -461,6 +465,15 @@ sh_site_repos(const struct sh_site *s)
 	for (i = 0; i < n; i++)
 		names[i] = repos->sn_obj.ob_v[i].pr_key;
 	return (names);
+}
+
+const char *
+sh_site_interface(const struct sh_site *s)
+{
+	const struct sh_node *p;
+
+	p = sh_obj_get(sh_obj_get(s->ss_merged, "jail"), "interface");
+	return (p != NULL ? p->sn_str : NULL);
 }
 
 const char *

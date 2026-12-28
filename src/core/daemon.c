@@ -1259,6 +1259,7 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		d.d_henv.he_kq = d.d_kq;
 		d.d_henv.he_lake = d.d_sp.ss_root[SH_SP_LAKE];
 		d.d_henv.he_run = d.d_sp.ss_root[SH_SP_RUN];
+		d.d_henv.he_config = d.d_sp.ss_root[SH_SP_CONFIG];
 		d.d_henv.he_resolv = "/etc/resolv.conf";
 		d.d_henv.he_loader = loader;
 		d.d_henv.he_logdir = logdir;
