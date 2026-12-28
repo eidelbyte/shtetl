@@ -1,49 +1,75 @@
-# A new recipe format: a draft to mark up
+# The new recipe format
 
-Nothing here is built, and nothing in shtetl reads it. The directory
-`examples/` is a whole configuration in the proposed format. Read the
-examples first; this page explains them. What needs a decision is in
-open-questions.md.
+Nothing here is built yet. `examples/` is a whole configuration in the
+format; read it first. How it is to be built is in
+../implementation-plan.md, with the author's rulings.
 
 ## A recipe is a directory
 
-    containers/nginx/
-        recipe          names and lists: packages, datasets, needs
+    containers/workspace/
+        recipe          names and lists: packages, datasets, the quiz
         files/          files copied into the tree, at their own paths
         setup/          scripts run inside the new tree
         setup-host/     scripts run on the host, tree in $SHTETL_ROOT
-        ask/            scripts run inside, with a terminal: the quiz
         derive/         scripts that remake generated files
-        jail.conf       a container's jail options
+        jail.options    a container's own lines of its jail's config
         kernel.conf     a foundation's kernel config lines
         src.conf        a foundation's build options
         patches/        a foundation's patches to FreeBSD
 
-Only `recipe` must exist. No shell, config or patch is ever written
+Only `recipe` must exist. No script, config or patch is ever written
 inside another file, so there are no heredocs.
+
+shtetl writes a container's whole jail config itself, at each start.
+`jail.options` only adds lines to it, and most recipes have none.
 
 ## The recipe file
 
 Three kinds of line, and `#` comments:
 
-    name: word word         a name and its words
+    name: words to the end of the line
     name {                  a block, closed by a } on its own line
     word                    in a block, a word alone
 
 A list is written either way: `pkg: nginx git`, or a block with one
-name to a line. There is no quoting, no variable and no include.
+name to a line. There is no quoting and no include.
 
 | key | in | says |
 |---|---|---|
 | `import` | all | the recipes merged in before this one |
 | `ver` | all | the FreeBSD versions it fits; all must hold |
 | `pkg` | all | packages |
-| `datasets` | foundation, container | what it owns, and where it is seen |
-| `requires` | container | what it borrows, and where it is seen |
 | `derive` | all | a source file, and the files made from it |
+| `quiz` | container, system | what to ask when it is made |
+| `datasets` | foundation, container | what it owns, and where |
+| `requires` | container | what it borrows, and where |
 | `branch` | foundation | the FreeBSD branch it is built from |
 | `kernel` | foundation | the kernel config to start from |
 | `patches` | foundation | patch repositories elsewhere |
+
+## The quiz
+
+    quiz {
+        address {
+            ask: Its address on the home network
+        }
+        password {
+            ask: Your password
+            nostore
+        }
+    }
+
+Every question is asked before anything is built, and every one needs
+an answer of one line. A question two imported recipes both have, by
+its name, is asked once.
+
+- In `recipe`, `jail.options` and `files/`, `@address@` is the answer.
+  Only the quiz's own names are replaced; other text is left alone.
+- In `setup/` and `setup-host/`, `$address` is, an environment
+  variable.
+- A `nostore` answer reaches the setup scripts and nothing else. It is
+  not shown as it is typed, and shtetl does not keep it. A recipe that
+  uses one anywhere else is refused.
 
 ## Datasets
 
@@ -73,61 +99,25 @@ one's own whose mount point is inside a borrowed one is nested in it:
 the owner and everyone else who borrows that dataset see it too,
 read-only. This replaces `in = "nginx:www"`.
 
-## Making a new version
+## Making a container or a system
 
-In this order, each step doing the imported recipes' part first:
+1. The quiz.
+2. `setup-host/`
+3. Packages.
+4. `files/`
+5. `setup/`
 
-1. `setup-host/`
-2. packages
-3. `files/`
-4. `setup/`
-5. `ask/`
+Each step does the imported recipes' part first, and scripts run in
+the order of their names. A script that fails ends the making, and
+nothing is left of it. All of this happens once.
 
-Scripts of one directory run in the order of their names. An answer
-to `ask/` is written into the tree by the script itself. shtetl
-neither sees it nor keeps it.
+## The flattened recipe
 
-All of this happens once, when the container or system is made. An
-update is a roll onto a new foundation: it asks nothing, and it
-carries what is in the tree, the recipe's files and yours alike.
+What was made holds its flattened recipe: every import merged, every
+stored answer kept and filled in, scripts and files included. From
+then on shtetl reads that and never the repository, which may change
+at any time. So an update to a new foundation asks nothing, runs no
+setup, and updates the packages the flattened recipe lists.
+
 Bringing a changed recipe to something already made is an act of its
-own, for later (see Rulings). Whether a roll ignores a changed recipe
-altogether, which it does not today, is in open-questions.md.
-
-## What is shared and what is yours
-
-A recipe others can use holds no address, host name, key or
-password. It goes in `common/`. Yours imports it and adds what is
-true of your machine alone. In the examples, `common/host` and
-`common/workspace` could be anyone's; `systems/golem` and
-`containers/workspace` are one person's.
-
-## What this changes in shtetl
-
-- The parser and the merging of files are written again; libucl is
-  no longer needed.
-- The merged recipe that each version carries is one UCL file today.
-  It has to hold the scripts and files too.
-- The code that places datasets in jails takes mount points, and
-  finds nesting by them instead of by `in`.
-- `requires` starts containers in order. It does not today.
-- `ask/` needs a terminal while a version is made.
-- shtetl.conf holds the machine's settings in UCL, and has to move to
-  the same syntax or libucl stays.
-
-## Rulings
-
-The author, 2026-12-27:
-
-- Whole files in a recipe: "yes. This was even in a plan ages ago".
-- The quiz and updates: "update to house doesn't rerun quiz, as
-  that's just a foundation roll. If the user gets an update to the
-  repo, well I suppose we should build that in, like [recipe update]
-  in the UI, but I don't think it's work to be done now. future for
-  sure."
-- The syntax: "our own syntax is fine. We could write a neovim plugin
-  at some point."
-
-For the recipe update, when it is built: a version carries the recipe
-it was made from, files included. A file in the tree that is the same
-as that recipe's was never edited; one that differs was.
+own, the recipe update, which is not designed yet.

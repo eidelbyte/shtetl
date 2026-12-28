@@ -1,0 +1,93 @@
+# Sprint 3: the new recipe format (plan for review)
+
+Recipes are UCL files today. This sprint replaces them with the format
+of recipe-format/README.md: a directory for each recipe, real files
+for scripts and config, one `datasets` key, and a quiz. Nothing is
+released, so the old format is removed and not converted.
+
+## What the code is like now
+
+- One module, src/core/parse.c, knows that recipes are UCL. It hands
+  the rest a plain tree, so a new syntax replaces that module alone.
+- The merging of files is src/core/cascade.c, and the keys are
+  src/core/schema.c. Both change with the keys.
+- The daemon's facts, which the TUI shows, are written and read with
+  libucl as well. They are not recipes and stay as they are, so shtetl
+  still links libucl.
+- A container's merged recipe is already read from a snapshot taken
+  before the container first ran, never from its live tree. A jail's
+  config can run commands on the host as root, so this must stay.
+
+## Steps
+
+Each is one commit or a few, tested on the mac first. The last column
+is what also needs a FreeBSD machine.
+
+| | step | what it does | box |
+|---|---|---|---|
+| 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after | shtetl-dev |
+| 2 | syntax | the three kinds of line, read and written; shtetl.conf in it too | |
+| 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; `shtetl show` | |
+| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository | shtetl-dev |
+| 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made | shtetl-dev |
+| 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed | shtetl-dev |
+| 7 | order | a required container is started first; a circle is refused | shtetl-dev |
+| 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command | shtetl-dev |
+| 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |
+| 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config | shtetl-dev |
+| 11 | a system | common/host and a system made from it, booted | shtetl-sys |
+| 12 | the guide | docs/configuration.md and recipes.html written again; shtetl-recipes in the new format | |
+
+Steps 2 to 5 replace the old format, and shtetl makes nothing new
+between them, so they reach v2 together.
+
+## What gets simpler
+
+- A roll no longer compares old and new scripts to find those that
+  have not run.
+- The default recipe goes, with its rules (open question).
+- `root`, `data`, `in`, and properties on datasets go.
+
+## Not in this sprint
+
+- The recipe update. Until it is there, a change to a recipe reaches
+  nothing already made, and an address given in the quiz is changed
+  only by making the container again.
+- Uninstalling a package that left the recipe.
+- An editor plugin for the syntax.
+- A system's own datasets.
+
+## Risks
+
+- Step 6 changes how datasets are placed in jails, code that is
+  delicate and well tested. Its tests are planned in tests/MATRIX.md
+  before it is written.
+- `nostore` answers pass from the command to the daemon and on to a
+  script's environment, which root on the host can see while it runs.
+  They must never reach a log.
+
+## Rulings
+
+The author, 2026-12-27:
+
+- Whole files in a recipe: "yes. This was even in a plan ages ago".
+- Updates and the quiz: "update to house doesn't rerun quiz, as
+  that's just a foundation roll."
+- The syntax: "our own syntax is fine. We could write a neovim plugin
+  at some point."
+- Packages: "removing a package from the recipe doesn't uninstall it.
+  recipe pkg is read during updates only to auto-update those
+  packages."
+- shtetl pkg: "we should just take the snapshot before pkg update
+  happens."
+- The quiz: "quiz: question, answer variable, nostore ... Then, the
+  rest of the config can use the populated answer variable. The
+  written quiz result is a part of the flattened recipe in the final
+  house. Then, on update, the recipe quiz answers are pre-populated
+  into the next quiz form, if storing them is valid."
+- The repository: "let's use the flattened recipe for all non-update
+  needs. The main recipe repo is considered mutable, and we shouldn't
+  rely on it post-creation, except to get back to the newest version
+  during a recipe update reconciliation (which we haven't mapped out
+  and won't be worrying about yet)."
+- Empty answers: "let's just not allow empty answers."

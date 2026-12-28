@@ -1,27 +1,21 @@
 # The recipe format: questions for the author
 
-## Does a changed recipe reach a container at its next roll?
+## Does a foundation read the repository at every build?
 
-You add a package to nginx's recipe. Today the next roll installs it,
-runs any setup script that is new, and takes the new jail options,
-even when that roll is an update at night. The other way is that a
-roll changes the foundation only, with the recipe the container was
-made from, and a changed recipe waits for the recipe update.
+A container keeps to its flattened recipe. A foundation is different:
+each build compiles FreeBSD again from its recipe. Adding a patch to
+the recipe and building is how a patch is meant to arrive, and it is
+how foundations work today.
 
-The second is simpler, and an update at night then never does
-anything but update FreeBSD. Its cost: until the recipe update is
-built, a change to a recipe reaches nothing already made, golem
-included. You would make the change by hand as well.
+Recommended: yes, every build reads the repository. A foundation then
+has no quiz, since a build at night has nobody to answer it.
 
-Recommended: the second, with the recipe update built soon after
-golem.
+## Do we drop the default recipe?
 
-## Who writes a container's address?
+Today shtetl.conf holds the machine's settings and also a default
+recipe that is silently merged into every other. A shared recipe then
+means something different on each machine, and its rules are a good
+part of the guide.
 
-The host needs the address to start the container, so it stands in
-the jail options on the host. A quiz script runs inside the container
-and cannot reach them.
-
-Recommended: you write it, in a jail.conf of your own beside your
-recipe, as containers/workspace does. The TUI could ask for it and
-write that file some day.
+Recommended: drop it. shtetl.conf keeps only settings, and a recipe
+that wants something common imports it.

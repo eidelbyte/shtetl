@@ -1,3 +1,13 @@
 # A machine that runs shtetl and little else. Root is its only user.
 
 pkg: pkg
+
+quiz {
+    root_password {
+        ask: Password for root, to log in at the machine itself
+        nostore
+    }
+    ssh_key {
+        ask: Your SSH public key, to log in as root over the network
+    }
+}
