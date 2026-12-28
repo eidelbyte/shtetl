@@ -185,7 +185,7 @@ cell() {	# CELL WHAT GOT WANT
 # left gone: the house stand-ins, s2web and their copies, clones of
 # box's versions, the houses' own data in both spaces, then box's copy
 # on the run, which a new box shares nothing with and the beam leaves
-# standing (plan 8.1), then box;
+# standing (plan 8.1), then box, and tui.sh's fill of the pool;
 # zconfig written anew, the run keeping 1 version of a house and the
 # lake 2; zbuild and the obj caches kept.
 pool_up() {
@@ -226,7 +226,7 @@ pool_up() {
 	    tail -n +2; done); do
 		x zfs destroy -r $_d || return 1
 	done
-	for _d in $RD $FD; do
+	for _d in $RD $FD $P/tv52; do
 		if zfs list -H -o name $_d >/dev/null 2>&1; then
 			x zfs destroy -r $_d || return 1
 		fi
