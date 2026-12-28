@@ -31,6 +31,9 @@ anything is made. The format is recipe-format/README.md's.
 
 - An answer may not begin or end with a blank, or hold a control
   character: a recipe file could not give it back as it is.
+- No bsddialog(1): the command asks in plain lines, which also work from
+  a pipe and in a script, and the form is the TUI's own (step 9). The
+  author, 2026-12-28: "I agree with your bsddialog reasoning".
 - derive scripts have no answers: they run at every update, when a
   nostore one is long gone.
 - An answer given with the command can be seen in ps while the command
