@@ -88,6 +88,7 @@ JC=/etc/jail.conf.d/$J.conf
 J2=s2app
 J3=s2php
 J4=s2tui
+CARD=lo99
 DA=$P/run/data
 LDA=$P/lake/data
 
@@ -238,7 +239,9 @@ pool_up() {
 	    x mkdir -p "$CONF/foundations" "$CONF/containers" &&
 	    x git init -q "$PR" && patches &&
 	    put "$CONF/shtetl.conf" 'remotes {' "    src: $GITURL" '}' \
-	    'run {' '    keep: 1' '}' 'lake {' '    keep: 2' '}'
+	    'run {' '    keep: 1' '}' 'lake {' '    keep: 2' '}' \
+	    'jail {' "    interface: $CARD" '}' &&
+	    { ifconfig $CARD >/dev/null 2>&1 || x ifconfig $CARD create; }
 }
 
 # The file PATH, its directory made, holding LINES.
@@ -964,6 +967,9 @@ held() {
 php_recipe() {
 	put "$CONF/containers/$J3/recipe" 'requires {' "    $J2 {" \
 	    '        www: /www' '    }' '}' 'datasets {' '    php: /www/php' '}'
+	# N22: an address of its own, on the card shtetl.conf names
+	put "$CONF/containers/$J3/jail.options" 'ip4 = new;' \
+	    'ip4.addr = "10.99.0.2/32";'
 }
 
 # Whether DIR is a directory: yes or no.
@@ -1027,6 +1033,9 @@ revert() {
 	cell NS17 "s2php made on box, its php placed in s2app's www" \
 	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/php) $(prop \
 	    shtetl:at $DA/$J3/php)" "house $J3 active $V-DATE-$J3 $J2:www php"
+	cell N22 "s2php's address on the card, and in its jail alone" \
+	    "$(ifconfig $CARD | grep -c 'inet 10.99.0.2 ') $(jexec $J3 \
+	    ifconfig | grep -c 'inet ')" "1 1"
 	cell NS26 "s2app given the view by a job of its own, not restarted" \
 	    "$(house_settled $J2) $(grep -c '^# views$' \
 	    "/var/log/shtetl/$J2.log") $([ "$(jls -j $J2 jid 2>&1)" = \
