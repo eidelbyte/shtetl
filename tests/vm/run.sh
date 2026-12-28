@@ -21,7 +21,7 @@
 #   2. on s2sys's first version: the cells of the reboots; a file
 #      written in it; box rolled; shtetl roll s2sys
 #   3. on its second: the cells again, the file carried over; its
-#      pkg left with no repository; box rolled; shtetl roll s2sys
+#      pkg given a repository it cannot reach; box rolled; shtetl roll s2sys
 #   4. on its second again: the failure's cells; bootfs set back to the
 #      image's root, as a person would, and a reboot
 #   5. on the image's root: the run's end
@@ -68,7 +68,7 @@ NOTLOG=/var/log/shtetl/notify.log
 SYSLOG=/var/log/daemon.log
 MARK=/etc/s2vm.mark
 QUIZ=/etc/s2vm.quiz
-PKGCONF=/usr/local/etc/pkg.conf
+REPO=/usr/local/etc/pkg/repos/s2vm.conf
 
 cell() {	# CELL WHAT GOT WANT
 	if [ "$3" = "$4" ]; then
@@ -465,9 +465,10 @@ stage3() {
 	    "$LSYS/${_from##*/}" outerspace)" "beam converged "
 	cell OS14 "the new version on the lake" \
 	    "$(prop shtetl:house "$LSYS/${_v##*/}")" $S
-	# the next roll's packages fail: the person's pkg.conf, which the
-	# roll carries over, names no repository
-	put $PKGCONF 'REPOS_DIR: [ "/nonexistent" ]'
+	# the next roll's packages fail: a repository of the person's,
+	# which the roll carries over, cannot be reached. With none at all
+	# pkg install finds what is there up to date, and exits 0
+	put $REPO 's2vm: { url: "file:///nonexistent", enabled: yes }'
 	x zfs set s2vm:from="$_v" $T
 	next_box || return 1
 	x zfs set s2vm:onto="$(newest $RF)" $T

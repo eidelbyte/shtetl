@@ -37,9 +37,9 @@ where its log is. Once the machine is up again, run it again.
 2. On s2sys's first version, it checks the reboots, writes a file in
    the version, has box rolled, and asks `shtetl roll s2sys`.
 3. On the second version, it checks the reboots again and that the
-   file was carried over. It writes a pkg.conf that names no
-   repository, which the roll carries over, has box rolled, and asks
-   `shtetl roll s2sys` again: its packages fail.
+   file was carried over. It gives pkg a repository that
+   cannot be reached, which the roll carries over, has box rolled, and
+   asks `shtetl roll s2sys` again: its packages fail.
 4. Back on the second version, it checks the failure. Then it sets
    bootfs back to the image's root, as a person would, and reboots.
 5. On the image's root, it ends the run.
