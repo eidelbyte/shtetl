@@ -1,8 +1,9 @@
 # The new recipe format
 
-Nothing here is built yet. `examples/` is a whole configuration in the
-format; read it first. How it is to be built is in
-../implementation-plan.md, with the author's rulings.
+The format as it was designed, and built since; docs/configuration.md is
+the guide to it. `examples/` is a whole configuration in the format;
+read it first. How it was built is in ../implementation-plan.md, with
+the author's rulings.
 
 ## A recipe is a directory
 
