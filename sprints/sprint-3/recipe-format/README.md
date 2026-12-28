@@ -83,11 +83,16 @@ In this order, each step doing the imported recipes' part first:
 4. `setup/`
 5. `ask/`
 
-Scripts of one directory run in the order of their names. As now, a
-script runs once: a later version runs it again only when its text
-has changed. An answer to `ask/` is written into the tree by the
-script itself. shtetl neither sees it nor keeps it, and updates carry
-it as they carry any other change to the tree.
+Scripts of one directory run in the order of their names. An answer
+to `ask/` is written into the tree by the script itself. shtetl
+neither sees it nor keeps it.
+
+All of this happens once, when the container or system is made. An
+update is a roll onto a new foundation: it asks nothing, and it
+carries what is in the tree, the recipe's files and yours alike.
+Bringing a changed recipe to something already made is an act of its
+own, for later (see Rulings). Whether a roll ignores a changed recipe
+altogether, which it does not today, is in open-questions.md.
 
 ## What is shared and what is yours
 
@@ -109,3 +114,20 @@ true of your machine alone. In the examples, `common/host` and
 - `ask/` needs a terminal while a version is made.
 - shtetl.conf holds the machine's settings in UCL, and has to move to
   the same syntax or libucl stays.
+
+## Rulings
+
+The author, 2026-12-27:
+
+- Whole files in a recipe: "yes. This was even in a plan ages ago".
+- The quiz and updates: "update to house doesn't rerun quiz, as
+  that's just a foundation roll. If the user gets an update to the
+  repo, well I suppose we should build that in, like [recipe update]
+  in the UI, but I don't think it's work to be done now. future for
+  sure."
+- The syntax: "our own syntax is fine. We could write a neovim plugin
+  at some point."
+
+For the recipe update, when it is built: a version carries the recipe
+it was made from, files included. A file in the tree that is the same
+as that recipe's was never edited; one that differs was.

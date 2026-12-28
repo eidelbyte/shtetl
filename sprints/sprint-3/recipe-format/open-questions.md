@@ -1,46 +1,27 @@
 # The recipe format: questions for the author
 
-## May a recipe carry whole files?
+## Does a changed recipe reach a container at its next roll?
 
-The examples have a `files/` directory: nginx's config is an ordinary
-file in it, copied into the container. It was not in the author's
-list. Without it, a config file has to be written by a setup script,
-and that brings heredocs back.
+You add a package to nginx's recipe. Today the next roll installs it,
+runs any setup script that is new, and takes the new jail options,
+even when that roll is an update at night. The other way is that a
+roll changes the foundation only, with the recipe the container was
+made from, and a changed recipe waits for the recipe update.
 
-Recommended: yes.
+The second is simpler, and an update at night then never does
+anything but update FreeBSD. Its cost: until the recipe update is
+built, a change to a recipe reaches nothing already made, golem
+included. You would make the change by hand as well.
 
-## What happens when a recipe's file changes after you edited it?
+Recommended: the second, with the recipe update built soon after
+golem.
 
-You edit nginx.conf inside the container. Later the recipe brings a
-new nginx.conf. shtetl can overwrite yours, keep yours, or stop.
+## Who writes a container's address?
 
-Recommended: when you never touched the file, replace it. When you
-did, stop and tell you, as a conflict does today.
+The host needs the address to start the container, so it stands in
+the jail options on the host. A quiz script runs inside the container
+and cannot reach them.
 
-## What if an update brings a new question?
-
-A shared recipe adds a script to `ask/`, and the update runs at
-night with nobody there.
-
-Recommended: the update stops before the switch, the old version
-keeps running, and shtetl tells you. You run the update yourself and
-answer.
-
-## Should the quiz also fill in things shtetl itself needs?
-
-A container's address is needed by shtetl, not by the container, so
-a script inside the container cannot set it. In the examples you
-write it in a jail.conf of your own, four lines long. The TUI could
-ask for it and write that file.
-
-Recommended: by hand for now. The files stay the same if the TUI
-learns to write them later.
-
-## Our own small syntax, or UCL for what is left?
-
-What is left in `recipe` is names and lists. UCL can hold that, but
-it brings quoting, priorities and rules that shtetl already has to
-switch off. The syntax here has three kinds of line, and it is ours
-to maintain, with no editor support.
-
-Recommended: our own.
+Recommended: you write it, in a jail.conf of your own beside your
+recipe, as containers/workspace does. The TUI could ask for it and
+write that file some day.
