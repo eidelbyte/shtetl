@@ -976,7 +976,7 @@ php_recipe() {
 # leaves it, rolled: a file in its root, in its usr/local and in its www,
 # saved, each written over, two saves more, then back to the first.
 resave() {
-	_from=$(($(wc -l </usr/local/log/daemon.log) + 1))
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
 	x jexec $J2 sh -c 'for d in /root /usr/local /www; do
 	    echo a > $d/rs; done'
 	x "$SH" save $J2
@@ -1002,9 +1002,10 @@ resave() {
 	    $DA/$J2/www) $(prop shtetl:back $RC/$AV3)" \
 	    "$RC/$AV3@$_s $RC/$AV3/usr/local@$_s $DA/$J2/www@$_s -"
 	cell RS19 "converged: the lake's copies followed" \
-	    "$(beamed) $(newest $LC/$AV3) $(newest $LC/$AV3/usr/local) $(newest \
-	    $LDA/$J2/www) $(prop shtetl:lakeback $RC/$AV3)" \
-	    "beam converged $LC/$AV3@$_s $LC/$AV3/usr/local@$_s $LDA/$J2/www@$_s -"
+	    "$(beamed) $(newest $LC/$AV3) $(newest \
+	    $LC/$AV3/usr/local) $(newest $LDA/$J2/www) $(prop shtetl:lakeback $RC/$AV3)" \
+	    "beam converged $LC/$AV3@$_s $LC/$AV3/usr/local@$_s \
+$LDA/$J2/www@$_s -"
 	x "$SH" save $J2
 	cell RS19 "the next save sent onto them" \
 	    "$(beamed) $(prop guid "$(newest $LC/$AV3)") $(prop guid \
