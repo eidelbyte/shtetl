@@ -163,9 +163,8 @@ act_status(struct daemon *d, int argc, char **argv, FILE *out,
 {
 	const char *name = argc == 2 ? argv[1] : NULL, *why;
 	struct sh_house *h = NULL;
-	char config[1024];
 	size_t f, n = 0;
-	int i, ok, r;
+	int i, r = 0;
 
 	if (argc > 2) {
 		(void) fputs(usage, e->se_out);
@@ -189,15 +188,11 @@ act_status(struct daemon *d, int argc, char **argv, FILE *out,
 	}
 	if (name != NULL)
 		h = house_named(d, name);
-	/* the queues read from zconfig, as the queue reads them (plan 7.2) */
-	ok = (name == NULL ? d->d_nhouses == 0 : h == NULL) ||
-	    mounted(d, SH_SP_CONFIG, config, sizeof (config), e) == 0;
-	r = !ok;
 	for (f = 0; f < d->d_nhouses; f++) {
 		if (name != NULL && d->d_houses[f] != h)
 			continue;
 		sh_house_status(d->d_houses[f], out);
-		if (ok && sh_house_queued(d->d_houses[f], config, out, e) != 0)
+		if (sh_house_queued(d->d_houses[f], out, e) != 0)
 			r = 1;
 		n++;
 	}
@@ -229,7 +224,7 @@ act_facts(struct daemon *d, int argc, char **argv, FILE *out,
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
-	/* the queues and the layers read from zconfig, as status reads them */
+	/* the recipes' layers are read from zconfig */
 	ok = d->d_nhouses == 0 ||
 	    mounted(d, SH_SP_CONFIG, config, sizeof (config), e) == 0;
 	return (sh_facts(d->d_zfs, &d->d_sp, d->d_found, d->d_nfound,

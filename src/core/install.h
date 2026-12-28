@@ -17,17 +17,16 @@
 #ifndef	SH_INSTALL_H
 #define	SH_INSTALL_H
 
-#include "core/cascade.h"
 #include "core/err.h"
 #include "core/job.h"
+#include "core/recipe.h"
 
 struct sh_install {
 	const char		*in_src;	/* the checkout */
-	const char		*in_config;	/* zconfig's mountpoint */
 	const char		*in_obj;	/* the obj cache's */
 	const char		*in_head;	/* the head's */
 	const char		*in_name;	/* the foundation's */
-	const struct sh_recipe	*in_recipe;
+	const struct sh_rec	*in_recipe;
 	long			in_jobs;	/* make -j; 0: the CPUs */
 	int			in_update;	/* the head holds a version */
 };
@@ -35,10 +34,10 @@ struct sh_install {
 /*
  * IN's steps added to J, once the kernel config and src.conf are
  * written into the obj cache's directory shtetl: an include of the
- * config kernconf names (a name in the checkout's conf directory for
- * this machine, or a file of zconfig in the recipe's place), the
- * foundation's name in capitals as ident, kernconf's lines; and
- * buildopts. 0, or -1 with why said to E. IN outlives J's steps.
+ * recipe's kernel, a config in the checkout's conf directory for this
+ * machine, the foundation's name in capitals as ident, and the recipe's
+ * kernel.conf; and its src.conf. 0, or -1 with why said to E. IN
+ * outlives J's steps.
  */
 int sh_install_steps(struct sh_job *j, struct sh_install *in,
     struct sh_err *e);

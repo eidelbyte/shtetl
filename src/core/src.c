@@ -13,9 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/cascade.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/recipe.h"
 #include "core/root.h"
 #include "core/site.h"
 #include "core/src.h"
@@ -136,30 +136,13 @@ src_clone(const struct sh_src *s, size_t k)
 	return (sh_root_path(s->sc_build, rel));
 }
 
-/* Whether the patch source LOC is a directory of zconfig. */
-static int
-src_local(const char *loc)
-{
-	enum sh_loc kind = SH_LOC_URL;
-
-	(void) sh_syn_location(loc, &kind);
-	return (kind == SH_LOC_DIR);
-}
-
 /* Where the K'th patch source PR keeps its patches. */
 static char *
 src_where(const struct sh_src *s, size_t k, const struct sh_pair *pr)
 {
 	const struct sh_node *dir = sh_obj_get(pr->pr_val, "dir");
-	char *top, *in;
+	char *top = src_clone(s, k), *in;
 
-	if (src_local(pr->pr_key)) {
-		in = sh_recipe_rel(s->sc_recipe, pr->pr_from, pr->pr_key);
-		top = sh_root_path(s->sc_config, in);
-		free(in);
-	} else {
-		top = src_clone(s, k);
-	}
 	if (dir == NULL)
 		return (top);
 	in = sh_root_path(top, dir->sn_str);
@@ -183,19 +166,20 @@ src_order(const struct dirent **a, const struct dirent **b)
 	return (sh_natcmp((*a)->d_name, (*b)->d_name));
 }
 
-/* The call: each source's patches added as steps, in order. */
+/* The call: each source's patches added as steps, then the recipe's. */
 static int
 src_patches(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	const struct sh_src *s = arg;
+	const struct sh_rfile *f;
 	const struct sh_node *srcs;
 	const struct sh_pair *pr;
 	struct dirent **names;
-	char *src, *top, *path;
+	char at[1024], *src, *top, *path;
 	size_t k;
 	int i, n;
 
-	srcs = sh_obj_get(s->sc_recipe->sr_merged, "patches");
+	srcs = sh_obj_get(s->sc_recipe->rc_merged, "patches");
 	src = sh_root_path(s->sc_build, "src");
 	for (k = 0; srcs != NULL && k < srcs->sn_obj.ob_n; k++) {
 		pr = &srcs->sn_obj.ob_v[k];
@@ -216,6 +200,17 @@ src_patches(struct sh_job *j, void *arg, struct sh_err *e)
 		free(names);
 		free(top);
 	}
+	for (k = 0; k < s->sc_recipe->rc_nfiles; k++) {
+		f = &s->sc_recipe->rc_files[k];
+		if (strcmp(f->rf_part, "patches") != 0)
+			continue;
+		(void) snprintf(at, sizeof (at), "%s/patches/%s", f->rf_dir,
+		    f->rf_rel);
+		path = sh_root_path(s->sc_recipe->rc_root, at);
+		src_git(j, "patches", f->rf_rel, "-C", src, "apply", "--3way",
+		    path, NULL);
+		free(path);
+	}
 	free(src);
 	return (0);
 }
@@ -233,15 +228,13 @@ sh_src_steps(struct sh_job *j, struct sh_src *s)
 	    "remotes"), "src")->sn_str);
 	src_git(j, "src", "init", "init", "-q", src, NULL);
 	src_git(j, "src", "fetch", "-C", src, "fetch", "-q", url,
-	    sh_obj_get(s->sc_recipe->sr_merged, "src_branch")->sn_str, NULL);
+	    sh_obj_get(s->sc_recipe->rc_merged, "branch")->sn_str, NULL);
 	src_reset(j, src, "FETCH_HEAD");
 	free(url);
 	free(src);
-	srcs = sh_obj_get(s->sc_recipe->sr_merged, "patches");
+	srcs = sh_obj_get(s->sc_recipe->rc_merged, "patches");
 	for (k = 0; srcs != NULL && k < srcs->sn_obj.ob_n; k++) {
 		pr = &srcs->sn_obj.ob_v[k];
-		if (src_local(pr->pr_key))
-			continue;
 		ref = sh_obj_get(pr->pr_val, "ref");
 		dir = src_clone(s, k);
 		url = sh_src_url(pr->pr_key);
@@ -296,17 +289,13 @@ sh_src_record(FILE *out, const struct sh_src *s, struct sh_err *e)
 	    "remotes"), "src")->sn_str);
 	if ((r = sh_src_commit(repo, oid, sizeof (oid), e)) == 0)
 		(void) fprintf(out, "# src %s at %s, from %s\n",
-		    sh_obj_get(s->sc_recipe->sr_merged, "src_branch")->sn_str,
+		    sh_obj_get(s->sc_recipe->rc_merged, "branch")->sn_str,
 		    oid, url);
 	free(url);
 	free(repo);
-	srcs = sh_obj_get(s->sc_recipe->sr_merged, "patches");
+	srcs = sh_obj_get(s->sc_recipe->rc_merged, "patches");
 	for (k = 0; r == 0 && srcs != NULL && k < srcs->sn_obj.ob_n; k++) {
 		pr = &srcs->sn_obj.ob_v[k];
-		if (src_local(pr->pr_key)) {
-			(void) fprintf(out, "# patches %s\n", pr->pr_key);
-			continue;
-		}
 		repo = src_clone(s, k);
 		if ((r = sh_src_commit(repo, oid, sizeof (oid), e)) == 0)
 			(void) fprintf(out, "# patches %s at %s\n", pr->pr_key,

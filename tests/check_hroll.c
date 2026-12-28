@@ -8,7 +8,7 @@
  * is made as tests/check_house.c makes one, the beam's sends the
  * test's, and so is a restore's bringing a version back. The fake
  * keeps no files in a clone or a receive, so what the roll reads is
- * laid where it reads it: the next version's foundation.conf in the
+ * laid where it reads it: the next version's foundation in the
  * copy's snapshot view, and the tree the replay makes where the new
  * version mounts at its own path.
  */
@@ -28,6 +28,7 @@
 #include "core/job.h"
 #include "core/prune.h"
 #include "core/rebase.h"
+#include "core/shake.h"
 #include "core/spaces.h"
 #include "core/zfs.h"
 #include "rbfake.h"
@@ -49,35 +50,27 @@
 #define	BOLD	RS "/15.1-releng-T-box"
 #define	BNEW	RS "/15.1-releng-U-box"
 
-/* A foundation version's shaken recipe, on the branch B. */
-#define	FCONF(b)							\
-	"src_branch = \"" b "\";\n"					\
-	"pkg { tmux = true; }\n"					\
-	"root { \"usr/local\" { compression = \"zstd\"; } }\n"	\
-	"commands { base = \"echo base\"; }\n"
+/* A foundation version's recipe, on the branch B. */
+#define	FREC(b)								\
+	"branch: " b "\nkernel: GENERIC\npkg: tmux\ndatasets: usr/local\n"
 
 #define	WEB								\
-	"ver = \"<16\";\npkg = [ \"nginx\" ];\n"			\
-	"data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"	\
-	"commands { site = \"echo web\"; }\n"				\
-	"jailconf = \"allow.raw_sockets;\";\n"
+	"ver: <16\npkg: nginx\n"					\
+	"datasets {\nwww: /www\nsrv/db: /srv/db\n}\n"
+#define	APP								\
+	"pkg: x\nrequires {\nweb {\nwww: /www\n}\n}\n"		\
+	"datasets {\napp: /www/app\n}\n"
 
 /*
- * Family E: three derivations, two of one command, the third's derived
- * path in var and its source in the root; the commands the test's own,
+ * Family E: three derived files, two from one source by one script, the
+ * third in var and its source in the root; the scripts the test's own,
  * run by tests/bin/chroot with FAKE_CHROOT=run in the root it is given.
  */
 #define	PWD	"tr a-z A-Z < etc/master.passwd > etc/pwd.db"
 #define	SERV	"tr a-z A-Z < etc/services > var/db/services.db"
 #define	DERIVED								\
-	"derivations {\n"						\
-	"    \"etc/pwd.db\" { source = \"etc/master.passwd\";\n"	\
-	"        command = \"" PWD "\"; }\n"				\
-	"    \"etc/spwd.db\" { source = \"etc/master.passwd\";\n"	\
-	"        command = \"" PWD "\"; }\n"				\
-	"    \"var/db/services.db\" { source = \"etc/services\";\n"	\
-	"        command = \"" SERV "\"; }\n"				\
-	"}\n"
+	"derive {\netc/master.passwd: etc/pwd.db etc/spwd.db\n"	\
+	"etc/services: var/db/services.db\n}\n"
 
 /* A resolution as zfs_rebase writes one: N names, U unanswered. */
 #define	DOC(n, u, tree)							\
@@ -484,20 +477,23 @@ relay(const char *rel, const char *text)
 
 /*
  * What the version VN's tree holds, laid where it mounts at its own
- * path, below the scratch DIR, containers or systems: foundation.conf
- * on the branch B, and the etc a chroot lends resolv.conf to.
+ * path, below the scratch DIR, containers or systems: its foundation's
+ * recipe, on the branch B, and the etc a chroot lends resolv.conf to.
  */
 static void
 lay_in(const char *dir, const char *vn, const char *b)
 {
 	char rel[512];
 
-	(void) snprintf(rel, sizeof (rel), "%s/%s/var/db/shtetl/"
-	    "foundation.conf", dir, vn);
+	(void) snprintf(rel, sizeof (rel), "%s/%s/"
+	    SH_SHAKEN_FOUNDATION "/recipe", dir, vn);
 	if (strcmp(b, "releng/15.1") == 0)
-		relay(rel, FCONF("releng/15.1"));
+		relay(rel, FREC("releng/15.1"));
 	else
-		relay(rel, FCONF("releng/16.0"));
+		relay(rel, FREC("releng/16.0"));
+	(void) snprintf(rel, sizeof (rel), "%s/%s/"
+	    SH_SHAKEN_FOUNDATION "/setup/base.sh", dir, vn);
+	relay(rel, "echo base");
 	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	relay(rel, "\n");
 }
@@ -507,6 +503,9 @@ lay(const char *vn, const char *b)
 {
 	lay_in("containers", vn, b);
 }
+
+/* Whether web's recipe has its derive scripts (family E). */
+static int deriving;
 
 /*
  * The lake and the run, their skeleton, the run's containers and
@@ -553,9 +552,18 @@ fresh(void)
 	CHECK(sh_zfs_create(z, LF "/g/usr/local", NULL, 0, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, LF "/g/var", NULL, 0, &c.c_err) == 0);
 	take(LF "/g", V, "create");
-	relay("config/containers/web.conf", WEB);
-	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n");
-	relay("config/systems/box.conf", "pkg = [ \"zsh\" ];\n");
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s'",
+	    scratch_path("config/containers"));
+	CHECK(system(cmd) == 0);
+	relay("config/containers/web/recipe", deriving ? WEB DERIVED : WEB);
+	relay("config/containers/web/setup/site.sh", "echo web");
+	relay("config/containers/web/jail.options", "allow.raw_sockets;\n");
+	if (deriving) {
+		relay("config/containers/web/derive/etc/master.passwd", PWD);
+		relay("config/containers/web/derive/etc/services", SERV);
+	}
+	relay("config/containers/app/recipe", "pkg: x\n");
+	relay("config/systems/box/recipe", "pkg: zsh\n");
 	(void) unlink(scratch_path("config/shtetl.conf"));
 	(void) unlink(scratch_path("fake.log"));
 	memset(&pull, 0, sizeof (pull));
@@ -576,6 +584,15 @@ made(void)
 	pull.done(pull.arg, RF "/g@" V, NULL);
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n"));
 	CHECK(is(cap_text(&sys), ""));
+}
+
+/* web made as made has it, its recipe with derive scripts. */
+static void
+made_deriving(void)
+{
+	deriving = 1;
+	made();
+	deriving = 0;
 }
 
 /*
@@ -601,8 +618,8 @@ beside(const char *name, const char *on)
 
 /*
  * V2 made on the lake, a dataset new in it, opt, and sent to the run;
- * its foundation.conf laid in the copy's view of it; the tree the
- * replay makes laid with a foundation.conf of its own, which W6 holds
+ * its recipe laid in the copy's view of it; the tree the replay makes
+ * laid with a foundation's recipe of its own, which W6 holds
  * the roll never reads: its branch is one web's ver refuses.
  */
 static void
@@ -611,8 +628,8 @@ next(void)
 	CHECK(sh_zfs_create(z, LF "/g/opt", NULL, 0, &c.c_err) == 0);
 	take(LF "/g", V2, "create");
 	beam(V2, V);
-	relay("copies/g/var/.zfs/snapshot/" V2 "/db/shtetl/foundation.conf",
-	    FCONF("releng/15.1"));
+	relay("copies/g/var/.zfs/snapshot/" V2 "/db/shtetl/foundation/"
+	    "recipe", FREC("releng/15.1"));
 	lay("15.1-releng-U-web", "releng/16.0");
 	(void) unlink(scratch_path("fake.log"));
 	cap_reset(&c);
@@ -664,8 +681,8 @@ third(const char *branch)
 	beam(V3, V2);
 	CHECK(sh_zfs_set(z, RF "/g@" V3, "shtetl:branch", branch,
 	    &c.c_err) == 0);
-	relay("copies/g/var/.zfs/snapshot/" V3 "/db/shtetl/foundation.conf",
-	    FCONF("releng/15.1"));
+	relay("copies/g/var/.zfs/snapshot/" V3 "/db/shtetl/foundation/"
+	    "recipe", FREC("releng/15.1"));
 	lay("15.1-releng-W-web", "releng/15.1");
 }
 
@@ -831,9 +848,10 @@ newest_kind(const char *ds)
 }
 
 /*
- * Family O: web made, its jailconf allow.raw_sockets, then rolled onto
- * V2 with its recipe's jailconf allow.mlock, the houses' status WANT
- * after: OLD the previous version, NEW the active; OLD's copy on the
+ * Family O: web made, its option allow.raw_sockets, then rolled onto
+ * V2, that version's option made allow.mlock by hand in its update
+ * snapshot, to tell the two versions' recipes apart, the houses' status
+ * WANT after: OLD the previous version, NEW the active; OLD's copy on the
  * lake as the beam leaves it, a stand-in holding its shtetl:house,
  * which is all the house reads.
  */
@@ -842,14 +860,15 @@ onto_v2(const char *want)
 {
 	static const struct sh_zprop h = { "shtetl:house", "web" };
 
+	char up[128], rel[512];
+
 	next();
-	relay("config/containers/web.conf", "ver = \"<16\";\n"
-	    "pkg = [ \"nginx\" ];\n"
-	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
-	    "commands { site = \"echo web\"; }\n"
-	    "jailconf = \"allow.mlock;\";\n");
 	CHECK(roll() == 0);
 	CHECK(is(settle(), want));
+	snap_at(NEW, 1, up, sizeof (up));
+	(void) snprintf(rel, sizeof (rel), "containers/web/var/.zfs/snapshot/"
+	    "%s/db/shtetl/house/jail.options", up);
+	relay(rel, "allow.mlock;\n");
 	CHECK(sh_zfs_create(z, LC "/15.1-releng-T-web", &h, 1, &c.c_err) ==
 	    0);
 	(void) unlink(scratch_path("fake.log"));
@@ -912,7 +931,7 @@ gone(const char *top)
  * OLD pruned from the run as the prune leaves it, then laid again as
  * sh_beam_restore leaves it before it tells the house: the copy's
  * datasets clones of g's at V, each canmount=noauto, the top web's, one
- * snapshot of no kind; OLD's house.conf laid where its var mounts at
+ * snapshot of no kind; OLD's recipe laid where its var mounts at
  * its own path, the fake keeping no files in a clone. A version holds
  * none of the house's own data (m5-own-line).
  */
@@ -932,8 +951,8 @@ lake_only(void)
 
 	CHECK(sh_zfs_mount(z, OLD, &c.c_err) == 0 &&
 	    sh_zfs_mount(z, OLD "/var", &c.c_err) == 0);
-	CHECK((text = slurp("containers/15.1-releng-T-web/var/db/shtetl/"
-	    "house.conf")) != NULL);
+	CHECK((text = slurp("containers/15.1-releng-T-web/"
+	    SH_SHAKEN_HOUSE "/recipe")) != NULL);
 	(void) snprintf(conf, sizeof (conf), "%s", text);
 	CHECK(sh_zfs_unmount(z, OLD "/var", &c.c_err) == 0 &&
 	    sh_zfs_unmount(z, OLD, &c.c_err) == 0);
@@ -951,12 +970,14 @@ lake_only(void)
 	}
 	CHECK(sh_zfs_snapshot(z, v, t.n, NULL, 0, &c.c_err) == 0);
 	names_free(&t);
-	relay("containers/15.1-releng-T-web/var/db/shtetl/house.conf", conf);
+	relay("containers/15.1-releng-T-web/" SH_SHAKEN_HOUSE "/recipe", conf);
+	relay("containers/15.1-releng-T-web/" SH_SHAKEN_HOUSE "/jail.options",
+	    "allow.raw_sockets;\n");
 }
 
 /*
  * Family NS (m5-nest): web made, then app on V beside it, requiring
- * web's www and placing its own app in it, at www/app; web given its
+ * web's www and mounting its own app in it, at www/app; web given its
  * views, as the queue would when it is next idle (Q-N3 (b)); then web
  * rolled onto V2 as family O has it.
  */
@@ -964,9 +985,7 @@ static void
 nested(void)
 {
 	made();
-	relay("config/containers/app.conf",
-	    "requires { web = [ \"www\" ]; }\n"
-	    "data { app { in = \"web:www\"; } }\n");
+	relay("config/containers/app/recipe", APP);
 	beside("app", V);
 	sh_house_next(&hs, &nh, house("web"), config);
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
@@ -977,7 +996,7 @@ nested(void)
 
 /*
  * Family NS, Q-N2 (c1): web made and rolled onto V2, then app made on V2
- * beside it, with a package, placing its app in web's www, which web's
+ * beside it, with a package, mounting its app in web's www, which web's
  * views then take; web saved on V2, so that a revert of web to T goes
  * back to the roll's final save, from before app's directory. No flag.
  */
@@ -986,9 +1005,7 @@ stranded(void)
 {
 	made();
 	onto_v2("house web active 15.1-releng-U-web\n");
-	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n"
-	    "requires { web = [ \"www\" ]; }\n"
-	    "data { app { in = \"web:www\"; } }\n");
+	relay("config/containers/app/recipe", APP);
 	beside("app", V2);
 	sh_house_next(&hs, &nh, house("web"), config);
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
@@ -1049,15 +1066,11 @@ test_hold(void)
 	const char *v[6], *text;
 
 	/*
-	 * NS9: app rolled onto V2, a command gained: it sees web's www and
+	 * NS9: app rolled onto V2: its pkg's scripts see web's www and
 	 * its own www/app read-only, in path order, taken away the other
 	 * way round
 	 */
 	nested();
-	relay("config/containers/app.conf", "pkg = [ \"x\" ];\n"
-	    "requires { web = [ \"www\" ]; }\n"
-	    "data { app { in = \"web:www\"; } }\n"
-	    "commands { more = \"echo app\"; }\n");
 	lay("15.1-releng-U-app", "releng/16.0");
 	cap_reset(&c);
 	CHECK(sh_house_roll(&hs, &nh, house("app"), config, NULL,
@@ -1074,19 +1087,20 @@ test_hold(void)
 	    "%s/15.1-releng-U-app/www\n", conts);
 	v[0] = l[0];
 	v[1] = l[1];
-	v[2] = "-c echo app\n";
+	v[2] = " install -y -- x (resolv.conf)\n";
 	v[3] = l[2];
 	v[4] = l[3];
 	v[5] = NULL;
 	CHECK(in_order(slurp("fake.log"), v));
 
 	/*
-	 * NS32: a chain: php's dataset placed in app's, app's in web's www;
+	 * NS32: a chain: php's dataset in app's, which php sees at /a, app's
+	 * in web's www;
 	 * app saved on V2, then reverted to T, from before php's directory:
 	 * php and web, whose views hold php's dataset, refused by name
 	 */
-	relay("config/containers/php.conf", "requires { app = [ \"app\" ]; }\n"
-	    "data { php { in = \"app:app\"; } }\n");
+	relay("config/containers/php/recipe", "requires {\napp {\napp: /a\n"
+	    "}\n}\ndatasets {\nphp: /a/php\n}\n");
 	beside("php", V2);
 	sh_house_next(&hs, &nh, house("app"), config);
 	sh_house_next(&hs, &nh, house("web"), config);
@@ -1106,7 +1120,7 @@ test_hold(void)
 	CHECK(is(settle(), "house app active 15.1-releng-U-app\n"
 	    "house php active 15.1-releng-U-php\n"
 	    "house web active 15.1-releng-U-web\n") &&
-	    is(cap_text(&sys), "house app: nested: php sees www/app/php, web "
+	    is(cap_text(&sys), "house app: nested: php sees a/php, web "
 	    "sees www/app/php, which the version predates: restore with "
 	    "--stop-nested\n"));
 
@@ -1121,8 +1135,8 @@ test_hold(void)
 	    is(status(), "house app active 15.1-releng-U-app\n"
 	    "house php active 15.1-releng-U-php\n"
 	    "house web restoring beam\n"));
-	relay("config/containers/late.conf",
-	    "requires { web = [ \"www\" ]; }\n");
+	relay("config/containers/late/recipe",
+	    "requires {\nweb {\nwww: /www\n}\n}\n");
 	cap_reset(&c);
 	CHECK(sh_house_create(&hs, &nh, "late", LF "/g", V, &env, config,
 	    &c.c_err) == -1 &&
@@ -1174,9 +1188,9 @@ test_hold(void)
 	 * after its start, each by a job of its own; the directory back
 	 */
 	stranded();
-	relay("config/containers/php.conf",
-	    "requires { web = [ \"www\" ]; }\n");
-	relay("config/containers/lone.conf", "\n");
+	relay("config/containers/php/recipe",
+	    "requires {\nweb {\nwww: /www\n}\n}\n");
+	relay("config/containers/lone/recipe", "");
 	beside("php", V2);
 	beside("lone", V2);
 	(void) unlink(scratch_path("fake.log"));
@@ -1290,7 +1304,7 @@ queued(const char *name)
 	buf = NULL;
 	CHECK((f = open_memstream(&buf, &len)) != NULL);
 	cap_reset(&c);
-	CHECK(sh_house_queued(house(name), config, f, &c.c_err) == 0);
+	CHECK(sh_house_queued(house(name), f, &c.c_err) == 0);
 	(void) fclose(f);
 	return (buf != NULL ? buf : "");
 }
@@ -1478,7 +1492,7 @@ test_system(void)
 	    zfake_local(RUN "/data/box", "shtetl:trim") == NULL);
 
 	/*
-	 * SY14: web restored, box beside it: box's house.conf, its version
+	 * SY14: web restored, box beside it: box's recipe, its version
 	 * unmounted, not read for the nested check (Q-N2 (c1))
 	 */
 	rolled();
@@ -1760,21 +1774,16 @@ main(void)
 	CHECK((plog = open_memstream(&plogbuf, &ploglen)) != NULL);
 
 	/*
-	 * W1, W5, W6, W19: web rolled onto V2, its recipe having gained a
-	 * piece and a package: "rolling jail" at once; the jail stopped; the
-	 * final save; the replay per dataset, parent first, the clone form
-	 * then the dataset form, each -m -qq; the piece the old house.conf
-	 * holds not run again, the new one run, its own packages installed,
-	 * the foundation's not; the jail started last; the beam told once
+	 * W1, W5, W6, W19: web rolled onto V2, its recipe in zconfig since
+	 * changed, which no roll reads: "rolling jail" at once; the jail
+	 * stopped; the final save; the replay per dataset, parent first, the
+	 * clone form then the dataset form, each -m -qq; no setup script run
+	 * again, its own packages installed, the foundation's not; the jail
+	 * started last; the beam told once
 	 */
 	made();
 	next();
-	relay("config/containers/web.conf", "ver = \"<16\";\n"
-	    "pkg = [ \"nginx\", \"curl\" ];\n"
-	    "root { var { atime = \"off\"; } }\n"
-	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
-	    "commands { site = \"echo web\"; more = \"echo more\"; }\n"
-	    "jailconf = \"allow.raw_sockets;\";\n");
+	relay("config/containers/web/recipe", "ver: <15\npkg: curl\n");
 	CHECK(roll() == 0 && is(status(), "house web rolling jail\n"));
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));
 	CHECK(is(cap_text(&sys), "") && beamed == 1);
@@ -1792,7 +1801,7 @@ main(void)
 	    "/usr/local@%s --onto " RF "/g/usr/local@" V2 " --result " NEW
 	    "/usr/local\n", cr);
 	(void) snprintf(l[4], sizeof (l[4]), "pkg -c %s/15.1-releng-U-web "
-	    "install -y -- nginx curl (resolv.conf)\n", conts);
+	    "install -y -- nginx (resolv.conf)\n", conts);
 	(void) snprintf(l[5], sizeof (l[5]), "jail -f %s/web.conf -cm web\n",
 	    jails);
 	v[0] = "jls -j web\n";
@@ -1801,8 +1810,7 @@ main(void)
 	v[3] = l[2];
 	v[4] = l[3];
 	v[5] = l[4];
-	v[6] = "-c echo more\n";
-	v[7] = NULL;
+	v[6] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
 	CHECK(ends(text, l[5]));
 	CHECK(strstr(text, "echo web") == NULL &&
@@ -1825,14 +1833,12 @@ main(void)
 	    is(native(NEW "/usr", "canmount"), "off") &&
 	    is(native(NEW "/usr/local", "canmount"), "noauto") &&
 	    is(native(NEW "/opt", "canmount"), "noauto"));
-	/* NS21: the root's properties, the new foundation's and web's */
-	CHECK(is(zfake_local(NEW "/usr/local", "compression"), "zstd") &&
-	    is(zfake_local(NEW "/var", "atime"), "off") &&
-	    zfake_local(OLD "/var", "atime") == NULL);
+	/* CR28: the versions it may roll onto, beside its owner */
+	CHECK(is(zfake_local(NEW, "shtetl:ver"), "<16"));
 	/*
 	 * Y9: the own data no version's, nothing of it cloned: its line
 	 * the create's and the final save's, both on V, and no update; the
-	 * gained command saw it read-only in the new version's tree
+	 * packages' scripts saw it read-only in the new version's tree
 	 */
 	CHECK(!there(NEW "/www") && !there(NEW "/srv"));
 	(void) snprintf(want, sizeof (want), "%s %s ", cr, fin);
@@ -1861,7 +1867,7 @@ main(void)
 	/* sorted by path, srv/db first (m5-nest) */
 	v[0] = l[1];
 	v[1] = l[0];
-	v[2] = "-c echo more\n";
+	v[2] = " install -y -- nginx (resolv.conf)\n";
 	v[3] = l[3];
 	v[4] = l[2];
 	v[5] = NULL;
@@ -1887,11 +1893,13 @@ main(void)
 	    is(where(NEW "/opt"), "/web/opt") && is(where(OLD), "") &&
 	    is(native(OLD, "mountpoint"), want));
 	CHECK(marker(OLD) == NULL && marker(NEW) == NULL);
-	/* the copy unmounted; house.conf the new recipe, its block read */
+	/* the copy unmounted; its recipe the old version's */
 	CHECK(is(where(RF "/g"), "") && is(where(RF "/g/var"), ""));
-	CHECK((text = slurp("containers/web/var/db/shtetl/house.conf")) !=
-	    NULL && strstr(text, "curl") != NULL &&
-	    strstr(text, "echo more") != NULL);
+	CHECK((text = slurp("containers/web/" SH_SHAKEN_HOUSE "/recipe")) !=
+	    NULL && strstr(text, "nginx") != NULL &&
+	    strstr(text, "curl") == NULL);
+	CHECK(is(slurp("containers/web/" SH_SHAKEN_HOUSE "/setup/site.sh"),
+	    "echo web"));
 	(void) snprintf(want, sizeof (want), "\tpath = \"%s/web\";\n", conts);
 	CHECK((text = slurp("jails/web.conf")) != NULL &&
 	    strstr(text, want) != NULL);
@@ -2102,7 +2110,7 @@ main(void)
 
 	/*
 	 * W8: a failure at another step, as W7, its step's words, nothing
-	 * to abort: the final save; pkg; house.conf; the update snapshot,
+	 * to abort: the final save; pkg; the recipe; the update snapshot,
 	 * the fifth snapshot of the roll after the final save and the
 	 * three dataset forms' pre-apply snapshots
 	 */
@@ -2110,7 +2118,7 @@ main(void)
 		static const char *const why[] = {
 			"save: zfake: snapshot failed as asked",
 			"pkg: exited 1",
-			"house.conf: ",
+			"recipe: ",
 			"update: zfake: snapshot failed as asked"
 		};
 
@@ -2121,8 +2129,8 @@ main(void)
 		if (i == 1)
 			CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
 		if (i == 2)
-			CHECK(mkdir(scratch_path("containers/15.1-releng-U-web/"
-			    "var/db/shtetl/house.conf"), 0755) == 0);
+			relay("containers/15.1-releng-U-web/" SH_SHAKEN_HOUSE,
+			    "a file");
 		CHECK(roll() == 0);
 		if (i == 0)
 			zfake_fail("snapshot");
@@ -2387,10 +2395,7 @@ main(void)
 	    &c.c_err) == 0);
 	converged();
 	CHECK(is(status(), "house web active 15.1-releng-T-web\n"));
-	relay("config/containers/web.conf", "ver = \"<17\";\n"
-	    "pkg = [ \"nginx\" ];\n"
-	    "data { www { compression = \"lz4\"; } \"srv/db\" {} }\n"
-	    "commands { site = \"echo web\"; }\n");
+	CHECK(sh_zfs_set(z, OLD, "shtetl:ver", "<17", &c.c_err) == 0);
 	converged();
 	CHECK(is(settle(), "house web active 15.1-releng-U-web\n"));
 
@@ -2440,30 +2445,31 @@ main(void)
 	    is(cap_text(&sys), "house web: replay: exited 1\n"));
 
 	/*
-	 * Q8: an automatic roll refused before it begins, web's recipe one
-	 * zconfig cannot resolve: stalled "next: why", said once; not
-	 * asked again
+	 * Q8: an automatic roll refused before it begins, its log one that
+	 * cannot be made: stalled "next: why", said once; not asked again
 	 */
 	made();
 	next();
-	relay("config/containers/web.conf", "pkgs = [ \"nginx\" ];\n");
+	CHECK(unlink(scratch_path("logs/web.log")) == 0 &&
+	    mkdir(scratch_path("logs/web.log"), 0755) == 0);
+	(void) snprintf(l[0], sizeof (l[0]), "next: %s/web.log: Is a "
+	    "directory", logdir);
+	(void) snprintf(l[1], sizeof (l[1]), "house web stalled %s\n", l[0]);
+	(void) snprintf(l[2], sizeof (l[2]), "house web: %s\n", l[0]);
 	/* NO4: the queue's stall told to the notifier, once */
 	relay("config/shtetl.conf", NOTIFY);
 	(void) unlink(scratch_path("heard"));
 	converged();
 	until_heard("house web stalled next: ");
-	CHECK(is(status(), "house web stalled next: containers/web.conf: "
-	    "pkgs: invalid key\n"));
-	CHECK(is(cap_text(&sys), "house web: next: containers/web.conf: "
-	    "pkgs: invalid key\n") && is(user(OLD, "shtetl:stall"),
-	    "next: containers/web.conf: pkgs: invalid key"));
+	CHECK(is(status(), l[1]));
+	CHECK(is(cap_text(&sys), l[2]) && is(user(OLD, "shtetl:stall"), l[0]));
 	converged();
-	CHECK(is(cap_text(&sys), "house web: next: containers/web.conf: "
-	    "pkgs: invalid key\n"));
+	CHECK(is(cap_text(&sys), l[2]));
 	while (one(500))
 		;
-	CHECK(is(slurp("heard"), "args 0\nhouse web stalled next: "
-	    "containers/web.conf: pkgs: invalid key\n"));
+	(void) snprintf(want, sizeof (want), "args 0\n%s", l[1]);
+	CHECK(is(slurp("heard"), want));
+	CHECK(rmdir(scratch_path("logs/web.log")) == 0);
 
 	/*
 	 * Q10: the daemon stopped in the replay, a run open: at the next
@@ -2608,18 +2614,17 @@ main(void)
 
 	/*
 	 * E5, E9, E11, E12, E15: web's recipe deriving etc/pwd.db and
-	 * etc/spwd.db by one command, and var/db/services.db from the
+	 * etc/spwd.db by one script, and var/db/services.db from the
 	 * root's etc/services; unattended, the root's clone form stopping at
 	 * a conflict on pwd.db, its dataset form at pwd.db and at spwd.db,
 	 * answered already, var's clone form at /db/services.db: each
 	 * answered keep and taken on to done, the documents gone; after the
 	 * replay and the house's own datasets, before the packages, devfs on
-	 * the new version's dev and a chroot of its tree each command once,
-	 * two; the derived files in the new version what the commands made
+	 * the new version's dev and a chroot of its tree each script once,
+	 * two; the derived files in the new version what the scripts made
 	 * of the sources the replay left there; active, nothing said
 	 */
-	made();
-	relay("config/containers/web.conf", WEB DERIVED);
+	made_deriving();
 	next();
 	relay("containers/15.1-releng-U-web/etc/master.passwd",
 	    "root:0\nweb:80\n");
@@ -2671,8 +2676,7 @@ main(void)
 	 * E6: a derived path's conflict and another's, unattended: stalled
 	 * as W7, said once; nothing taken on, nothing derived
 	 */
-	made();
-	relay("config/containers/web.conf", WEB DERIVED);
+	made_deriving();
 	next();
 	snap_at(OLD, 0, cr, sizeof (cr));
 	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
@@ -2695,8 +2699,7 @@ main(void)
 	{
 		int fd;
 
-		made();
-		relay("config/containers/web.conf", WEB DERIVED);
+		made_deriving();
 		next();
 		snap_at(OLD, 0, cr, sizeof (cr));
 		(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
@@ -2724,11 +2727,10 @@ main(void)
 	}
 
 	/*
-	 * E8: a derivation's command failing: the roll's failure, the step
-	 * named for the derived path owed, said once; undone
+	 * E8: a derive script failing: the roll's failure, the step named
+	 * for its source, said once; undone
 	 */
-	made();
-	relay("config/containers/web.conf", WEB DERIVED);
+	made_deriving();
 	next();
 	snap_at(OLD, 0, cr, sizeof (cr));
 	(void) snprintf(l[0], sizeof (l[0]), NEW "@%s", cr);
@@ -2737,10 +2739,10 @@ main(void)
 	    "-\n")));
 	CHECK(setenv("FAKE_FAIL", "chroot", 1) == 0);
 	CHECK(roll() == 0);
-	CHECK(is(settle(), "house web stalled derivations: etc/spwd.db: "
-	    "exited 1\n") && is(cap_text(&sys), "house web: derivations: "
-	    "etc/spwd.db: exited 1\n") && !there(NEW) &&
-	    is(user(OLD, "shtetl:stall"), "derivations: etc/spwd.db: "
+	CHECK(is(settle(), "house web stalled derive: etc/master.passwd: "
+	    "exited 1\n") && is(cap_text(&sys), "house web: derive: "
+	    "etc/master.passwd: exited 1\n") && !there(NEW) &&
+	    is(user(OLD, "shtetl:stall"), "derive: etc/master.passwd: "
 	    "exited 1"));
 	CHECK(unsetenv("FAKE_FAIL") == 0);
 
@@ -2809,7 +2811,7 @@ main(void)
 	 * then the placeholders as NEW's, the jail stopped, NEW's final
 	 * save, OLD frozen (O26) and its update snapshot, the swap, the
 	 * start: frozen on OLD, its block from its update snapshot's
-	 * house.conf, not NEW's; NEW kept, unmounted, at its own path, for
+	 * recipe, not NEW's; NEW kept, unmounted, at its own path, for
 	 * the prune; the beam told once
 	 */
 	snap_at(OLD, 0, cr, sizeof (cr));

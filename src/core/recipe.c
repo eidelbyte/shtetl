@@ -739,9 +739,8 @@ ck_mounts(const struct sh_node *block, const char *of, struct sh_node *seen,
 	}
 }
 
-/* Whether KIND's recipe NAME is at zconfig's top or in a repository. */
-static int
-found(const struct rs *x, const char *dir)
+int
+sh_rec_found(const char *root, const char *const *repos, const char *target)
 {
 	const char *place = "";
 	char *at;
@@ -749,10 +748,10 @@ found(const struct rs *x, const char *dir)
 	int r;
 
 	do {
-		at = in_place(place, dir);
-		r = is_recipe(x->rs_root, at);
+		at = in_place(place, target);
+		r = is_recipe(root, at);
 		free(at);
-		place = x->rs_repos[i++];
+		place = repos[i++];
 	} while (!r && place != NULL);
 	return (r);
 }
@@ -786,7 +785,7 @@ ck_merged(const struct rs *x)
 		    pr->pr_key);
 		if (strcmp(pr->pr_key, r->rc_name) == 0)
 			sh_errf(x->rs_err, "%s: requires itself", pr->pr_from);
-		else if (!found(x, name))
+		else if (!sh_rec_found(x->rs_root, x->rs_repos, name))
 			sh_errf(x->rs_err, "%s: requires.%s: no such container",
 			    pr->pr_from, pr->pr_key);
 		(void) snprintf(name, sizeof (name), "requires.%s",
@@ -945,12 +944,8 @@ sh_rec_stored(const char *dir, const char *snap, const char *rel,
 	return (resolve(&x, "", rel));
 }
 
-/*
- * The file F of R, allocated, its length *LEN, and whether it runs,
- * *RUNS, a mode's bits.
- */
-static char *
-file_text(const struct sh_rec *r, const struct sh_rfile *f, size_t *len,
+char *
+sh_rec_text(const struct sh_rec *r, const struct sh_rfile *f, size_t *len,
     mode_t *runs, struct sh_err *e)
 {
 	struct stat st;
@@ -974,7 +969,91 @@ file_text(const struct sh_rec *r, const struct sh_rfile *f, size_t *len,
 	return (text);
 }
 
-/* R's file I into REL of the tree at DIR, with the later pieces of it. */
+char *
+sh_rec_piece(const struct sh_rec *r, const char *part, size_t *len,
+    struct sh_err *e)
+{
+	char *text, *all = sh_calloc(1, 1);
+	size_t i, n;
+	mode_t runs;
+
+	*len = 0;
+	for (i = 0; i < r->rc_nfiles; i++) {
+		if (strcmp(r->rc_files[i].rf_part, part) != 0)
+			continue;
+		if ((text = sh_rec_text(r, &r->rc_files[i], &n, &runs,
+		    e)) == NULL) {
+			free(all);
+			return (NULL);
+		}
+		all = sh_realloc(all, *len + n + 2);
+		(void) memcpy(all + *len, text, n);
+		*len += n;
+		if (n > 0 && all[*len - 1] != '\n')
+			all[(*len)++] = '\n';
+		all[*len] = '\0';
+		free(text);
+	}
+	return (all);
+}
+
+const struct sh_rfile *
+sh_rec_derives(const struct sh_rec *r, const char *path)
+{
+	const struct sh_node *d = sh_obj_get(r->rc_merged, "derive");
+	const char *s;
+	char *w;
+	size_t i, k;
+	int is = 0;
+
+	for (i = 0; d != NULL && i < d->sn_obj.ob_n; i++) {
+		for (s = d->sn_obj.ob_v[i].pr_val->sn_str; !is &&
+		    (w = word(&s)) != NULL; free(w))
+			is = strcmp(w, path) == 0;
+		for (k = 0; is && k < r->rc_nfiles; k++) {
+			if (strcmp(r->rc_files[k].rf_part, "derive") == 0 &&
+			    strcmp(r->rc_files[k].rf_rel,
+			    d->sn_obj.ob_v[i].pr_key) == 0)
+				return (&r->rc_files[k]);
+		}
+	}
+	return (NULL);
+}
+
+int
+sh_ver_holds(const char *vers, long lo, long hi, const char *named,
+    const char *from, struct sh_err *e)
+{
+	long clo, chi;
+	char *w;
+	int r = 0;
+
+	for (; r == 0 && vers != NULL && (w = word(&vers)) != NULL; free(w)) {
+		sh_ver_range(w, &clo, &chi);
+		if (chi < lo || clo > hi) {
+			sh_errf(e, "%s: ver: %s is not %s", from, named, w);
+			r = -1;
+		}
+	}
+	return (r);
+}
+
+int
+sh_ver_branch(const char *vers, const struct sh_branch *b,
+    const char *named, const char *from, struct sh_err *e)
+{
+	long v = b->br_major * SH_VER_MINORS;
+
+	if (b->br_type == SH_BR_RELENG)
+		return (sh_ver_holds(vers, v + b->br_minor, v + b->br_minor,
+		    named, from, e));
+	if (b->br_type == SH_BR_STABLE)
+		return (sh_ver_holds(vers, v, v + SH_VER_MINORS - 1, named,
+		    from, e));
+	return (0);
+}
+
+/* R's file I into REL of the tree at DIR; a piece, all of its part. */
 static int
 part_write(const struct sh_rec *r, size_t i, const char *dir,
     const char *rel, unsigned long flags, struct sh_err *e)
@@ -982,9 +1061,9 @@ part_write(const struct sh_rec *r, size_t i, const char *dir,
 	const struct sh_rfile *f = &r->rc_files[i];
 	const struct part *p = parts;
 	char to[1024], num[8] = "";
-	char *text, *all = NULL;
-	size_t k, len, n = 0;
+	size_t k, len;
 	mode_t runs = 0;
+	char *text;
 	int rc;
 
 	while (strcmp(p->pt_name, f->rf_part) != 0)
@@ -996,31 +1075,18 @@ part_write(const struct sh_rec *r, size_t i, const char *dir,
 	}
 	(void) snprintf(to, sizeof (to), "%s/%s%s%s%s", rel, p->pt_name,
 	    f->rf_rel[0] != '\0' ? "/" : "", num, f->rf_rel);
-	/* the file, or a piece from each layer that has one */
-	for (k = i; k < r->rc_nfiles; k++) {
-		if (k != i && (p->pt_form != ONE ||
-		    strcmp(r->rc_files[k].rf_part, p->pt_name) != 0))
-			continue;
-		if ((text = file_text(r, &r->rc_files[k], &len, &runs,
-		    e)) == NULL) {
-			free(all);
-			return (-1);
-		}
-		all = sh_realloc(all, n + len + 2);
-		(void) memcpy(all + n, text, len);
-		n += len;
-		if (p->pt_form == ONE && len > 0 && all[n - 1] != '\n')
-			all[n++] = '\n';
-		free(text);
-	}
-	rc = sh_shaken_write(dir, to, all, n, 0444 | runs, flags, e);
-	free(all);
+	text = p->pt_form == ONE ? sh_rec_piece(r, p->pt_name, &len, e) :
+	    sh_rec_text(r, f, &len, &runs, e);
+	if (text == NULL)
+		return (-1);
+	rc = sh_shaken_write(dir, to, text, len, 0444 | runs, flags, e);
+	free(text);
 	return (rc);
 }
 
 int
 sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
-    unsigned long flags, struct sh_err *e)
+    const char *said, unsigned long flags, struct sh_err *e)
 {
 	char to[1024], *buf = NULL;
 	size_t i, k, len = 0;
@@ -1028,6 +1094,7 @@ sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
 	int rc;
 
 	f = sh_memstream(&buf, &len);
+	(void) fputs(said != NULL ? said : "", f);
 	sh_lines_write(f, r->rc_merged, 0);
 	(void) fclose(f);
 	(void) snprintf(to, sizeof (to), "%s/recipe", rel);

@@ -379,6 +379,7 @@ held to its whole text, and one run reports every layer's.
 | CR25 | the flattened recipe read back with no repository, and written again: byte for byte the same | covered: check_recipe.c |
 | CR26 | read from a snapshot | covered: check_recipe.c |
 | CR27 | a link on the way to it, among its files, or as its recipe file: refused; no recipe there | covered: check_recipe.c |
+| CR28 | a house made or rolled whose recipe gives ver | shtetl:ver on the version's root, which the queue reads; none where it gives none (Q3) | covered: check_house.c, check_hroll.c |
 
 ### CK: a recipe layer against its kind (docs/configuration.md 4; src/core/schema.c)
 
@@ -620,10 +621,9 @@ The cells run git for real, over repositories made in the scratch
 directory and reached as file:// remotes. Mutations caught: the clean
 left out (GS2); the reset made a checkout (GS2); byte order for natural
 order, and hidden names listed (GP7); git apply without --3way (GP9);
-a directory always at zconfig's top (GP4); the ref or the dir passed
-over (GP3); a recipe repository cloned though there (GR3). The patch
-sources' shallow fetch is economy, and no cell's: a mutation of it
-fails nothing.
+the ref or the dir passed over (GP3); a recipe repository cloned though
+there (GR3). The patch sources' shallow fetch is economy, and no cell's:
+a mutation of it fails nothing.
 
 ### GS: the src checkout (plan 6 step 1)
 
@@ -661,9 +661,9 @@ applying}; a remote source {fetched, not reachable, its dir missing}.
 | GP1 | no patches | the src steps alone; ends well | tests/check_src.c |
 | GP2 | a remote source, no ref, no dir | fetched at HEAD into patches/1; its top's patches applied | tests/check_src.c |
 | GP3 | a remote source with a ref and a dir | fetched at the ref; the dir's patches, not the top's | tests/check_src.c |
-| GP4 | a directory a recipe in a recipe repository gives | read in the repository's place | tests/check_src.c |
-| GP5 | a directory shtetl.conf's foundation block gives | read at zconfig's top | tests/check_src.c |
-| GP6 | several sources | applied in the recipe's order | tests/check_src.c |
+| GP4 | the recipe's own patches, a repository's recipe | applied from the recipe's directory | tests/check_src.c |
+| GP5 | patches of what a recipe imports | applied | tests/check_src.c |
+| GP6 | a source's patches and the recipe's own | the source's, then its own | tests/check_src.c |
 | GP7 | 1, 2 and 10.patch beside README and .#3.patch | applied 1, 2, 10; the others never | tests/check_src.c |
 | GP8 | a patch whose context moved | applied | tests/check_src.c |
 | GP9 | a patch whose context changed, its base in the checkout | merged three ways | tests/check_src.c |
@@ -702,13 +702,13 @@ the commit not the src's (F1).
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| F1 | a first roll ending well | F made with the site's properties, lake's over default's, F and every dataset made canmount=noauto (ruled 2026-11-03); usr a placeholder, canmount off; usr/local; var with its atime; every dataset snapshotted at once, <ver>-<date>-create, shtetl:kind create and shtetl:commit the src commit; foundation.conf in the head, the record over the shaken recipe; F idle at it, unmounted; the builder free | tests/check_roll.c |
+| F1 | a first roll ending well | F made with the site's properties, lake's over default's, F and every dataset made canmount=noauto (ruled 2026-11-03); usr a placeholder, canmount off; usr/local and var; every dataset snapshotted at once, <ver>-<date>-create, shtetl:kind create and shtetl:commit the src commit; the flattened recipe in the head, the record over it; F idle at it, unmounted; the builder free | tests/check_roll.c |
 | F2 | an update ending well | a new version, -update, kind update | tests/check_roll.c |
 | F3 | asked while it rolls | "F: rolling" | tests/check_roll.c |
 | F4 | asked while stalled | the stall inherited away; it rolls | tests/check_roll.c |
 | F5 | an update failing at a patch | what the roll wrote gone; shtetl:stall and status say the step and why; zbuild reset; the builder free | tests/check_roll.c |
 | F6 | a first roll failing | its datasets destroyed; no status line, no stall | tests/check_roll.c |
-| F7 | ver refused by src_branch | "recipe: FILE: ver: releng/15.1 is not >=16"; nothing made | tests/check_roll.c |
+| F7 | ver refused by branch | "recipe: FILE: ver: releng/15.1 is not >=16"; nothing made | tests/check_roll.c |
 | F8 | ver refused by the checkout's REVISION | "version: FILE: ver: 15.1 is not >=16" | tests/check_roll.c |
 | F9 | a checkout with no newvers.sh | "version: sys/conf/newvers.sh: No such file or directory" | tests/check_roll.c |
 | F10 | stopped while a child runs, an update; started again | F at its newest version, what the roll wrote gone, no stall; then it rolls | tests/check_roll.c |
@@ -719,10 +719,11 @@ the commit not the src's (F1).
 | F15 | a recipe that is not there | "recipe: ..."; nothing made | tests/check_roll.c |
 | F16 | shtetl roll over the socket: a bad name, a space missing, no argument | "NAME: invalid name: why", "no build space", the usage | tests/check_daemon.c |
 | F17 | the rc script starting the daemon, git found under service(8) | a roll's git runs | box: tests/box/build.sh R1 |
-| F18 | foundation.conf schg, a roll over libzfs | as F1, on ZFS | box: tests/box/build.sh R1 - R4 |
+| F18 | the stored recipe schg, a roll over libzfs | as F1, on ZFS | box: tests/box/build.sh R1 - R4 |
 | F19 | asked while zbuild is reset after a failure | rolling still: "F: rolling"; stalled only once the reset is over | tests/check_roll.c |
 | F20 | a roll ending well; one failing | the beam told of the version, once; told nothing (m4-beam) | tests/check_roll.c |
-| F21 | a version's snapshot | shtetl:branch, the recipe's src_branch, beside shtetl:kind and shtetl:commit | tests/check_roll.c |
+| F21 | a version's snapshot | shtetl:branch, the recipe's branch, beside shtetl:kind and shtetl:commit | tests/check_roll.c |
+| F22 | an update, its recipe gone from zconfig | the recipe stored in the foundation is the one it is built from | tests/check_roll.c |
 
 ## Family K: the build and the install (m3-install)
 
@@ -758,8 +759,8 @@ kernconf's lines or buildopts left out.
 | K9 | the build | env MAKEOBJDIRPREFIX=OBJ make -C SRC -jN buildworld buildkernel SRCCONF KERNCONFDIR KERNCONF | tests/check_roll.c |
 | K10 | a first roll's install | installworld (install -C) into the head, installkernel into the scratch directory, distribution; no delete-old, no backups | tests/check_roll.c |
 | K11 | an update's install | delete-old before installworld; the backups removed after | tests/check_roll.c |
-| K12 | the configs | the kernel config: include of the checkout's GENERIC for this machine, ident in capitals, kernconf's lines; src.conf: buildopts | tests/check_roll.c |
-| K13 | kernconf a path | include of the file of zconfig in the recipe's place | tests/check_roll.c |
+| K12 | the configs | the kernel config: include of the checkout's GENERIC for this machine, ident in capitals, kernel.conf's lines; src.conf | tests/check_roll.c |
+| K13 | another kernel than GENERIC; kernel.conf from two layers | an include of the checkout's config of that name, then the layers' lines in turn | tests/check_roll.c |
 | K14 | make_jobs | -jN from the site | tests/check_roll.c |
 | K15 | a make failing | "installworld: exited 2"; make's words in the foundation's log; rolled back and stalled | tests/check_roll.c |
 | K16 | stopped in the build; started again | the head at its newest version | tests/check_roll.c |
@@ -767,31 +768,28 @@ kernconf's lines or buildopts left out.
 | K18 | an update's kernel | synced into the head: the kernel replaced, a.ko kept, b.ko and the debug files gone, c.ko new | tests/check_roll.c |
 | K19 | a real build and install | a FreeBSD world and kernel in the head | box: tests/box/build.sh R3 |
 
-## Family X: the packages and the commands (m3-commands)
+## Family X: the packages, files and scripts (m3-commands)
 
-Dimensions: what the recipe gives {commands-external, pkg, commands,
-none of them, commands alone}; the head's resolv.conf {none, its own};
-a step {ending well, failing}; devfs {mounted, left by a failure or a
-crash}. The rolls run as family F's, with tests/bin's fake mount,
-umount, pkg and chroot logging to the fakes' log, which the
-commands-external of the recipes write to as well, so the log holds
-the order; a fake chroot runs nothing. Mutations caught: no
-commands-external, or no SHTETL_KIND; no devfs, or devfs left
-mounted; nothing lent, or a lent resolv.conf kept, or one lent over
-the head's own; no commands; a chroot for a recipe with neither pkg
-nor commands; a label's last piece alone.
+Dimensions: what the recipe gives {setup-host, pkg, files, setup, none
+of them, setup alone}; the roll {first, an update}; the head's
+resolv.conf {none, its own}; a step {ending well, failing}; devfs
+{mounted, left by a failure or a crash}. The rolls run as family F's,
+with tests/bin's fake mount, umount, pkg and chroot logging to the
+fakes' log, which r7's setup-host script writes to as well, so the log
+holds the order; a fake chroot runs nothing.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| X1 | commands-external | on the host, before anything in the chroot, SHTETL_ROOT, SHTETL_NAME and SHTETL_KIND set | tests/check_roll.c |
-| X2 | pkg and commands | devfs mounted on the head's dev; pkg -c HEAD install -y -- the packages; each command piece by chroot HEAD /bin/sh -e -c, a label's pieces in file order (an import's first); devfs unmounted | tests/check_roll.c |
+| X1 | a first roll, setup-host | on the host, before anything in the chroot, SHTETL_ROOT, SHTETL_NAME and SHTETL_KIND set | tests/check_roll.c |
+| X2 | a first roll, pkg, files and setup | devfs mounted on the head's dev; pkg -c HEAD install -y -- the packages; the files copied in; each script by chroot HEAD /bin/sh -e -c, an import's before its importer's, one name in both run twice; devfs unmounted | tests/check_roll.c |
 | X3 | pkg, the head with no resolv.conf | the host's lent for pkg, taken back after | tests/check_roll.c |
 | X4 | pkg, the head with its own | not lent; kept | tests/check_roll.c |
-| X5 | no pkg, no commands | no chroot, no devfs | tests/check_roll.c (K10's exact log of r1) |
-| X6 | commands alone | devfs and the chroot; no pkg, nothing lent | tests/check_roll.c |
-| X7 | a command failing | "commands: LABEL: exited 1"; rolled back, stalled | tests/check_roll.c |
+| X5 | no pkg, files or setup | no chroot, no devfs | tests/check_roll.c (K10's exact log of r1) |
+| X6 | setup alone | devfs and the chroot; no pkg, nothing lent | tests/check_roll.c |
+| X7 | a script failing as it is made | "setup: SCRIPT: exited 1"; nothing left of the foundation | tests/check_roll.c |
 | X8 | devfs left mounted by a failure, a stop or a crash | unmounted by sh_foundation_idle before the head | box: tests/box/build.sh R9 (the mac mounts no devfs) |
 | X9 | real pkg and chroot | the packages in the head | box: tests/box/build.sh R3 |
+| X10 | an update | the packages installed; no file copied and no script run again | tests/check_roll.c |
 
 ## Family U: a pkg roll (m3-pkg)
 
@@ -805,11 +803,11 @@ resolv.conf lent for it (U1).
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| U1 | a pkg roll | F and the datasets its version's foundation.conf gives mounted; devfs, the resolv.conf lent, pkg -c HEAD upgrade -y -- the packages that file lists (ruled 2026-10-20), devfs off; nothing built; F@<ver>-<date>-pkg on every dataset, kind pkg, the version's shtetl:commit | tests/check_roll.c |
+| U1 | a pkg roll | F and the datasets its version's recipe gives mounted; devfs, the resolv.conf lent, pkg -c HEAD upgrade -y -- the packages that file lists (ruled 2026-10-20), devfs off; nothing built; F@<ver>-<date>-pkg on every dataset, kind pkg, the version's shtetl:commit | tests/check_roll.c |
 | U2 | a foundation with no version | "F: no version" | tests/check_roll.c |
 | U3 | the upgrade failing | "pkg: exited 1"; rolled back, stalled; zbuild untouched | tests/check_roll.c |
 | U4 | the recipe given a dataset and a package since the version | neither made nor upgraded: the version's recipe is the pkg roll's | tests/check_roll.c |
-| U8 | a version whose foundation.conf lists no packages | no chroot, no pkg; the -pkg version made | tests/check_roll.c |
+| U8 | a version whose recipe lists no packages | no chroot, no pkg; the -pkg version made | tests/check_roll.c |
 | U5 | asked of a stalled foundation | the stall cleared; it rolls | tests/check_roll.c |
 | U6 | shtetl pkg over the socket: no argument, no such foundation | the usage; "NAME: no such foundation" | tests/check_daemon.c |
 | U7 | a real pkg upgrade | the packages upgraded in a version of kind pkg | box: tests/box/build.sh R8 |
@@ -827,7 +825,7 @@ to the box are these.
 | R1 | shtetl roll box, a first roll, the daemon rc's (F17, GS10) | idle at <ver>-<date>-create | tests/box/build.sh |
 | R2 | the version | every dataset kind create; shtetl:commit zbuild's HEAD; usr a placeholder; box and usr/local canmount=noauto, set there; its log, /var/log/shtetl/box.log, the build's step line and the version's | tests/box/build.sh |
 | R3 | the head (K19, X9) | bin/sh and boot/kernel/kernel; the package in usr/local; the command's motd; no resolv.conf left | tests/box/build.sh |
-| R4 | foundation.conf on ZFS (F18) | schg, 0444; the head unmounted | tests/box/build.sh |
+| R4 | the stored recipe on ZFS (F18) | schg, 0444; the head unmounted | tests/box/build.sh |
 | R5 | an update | idle at -update, kind update | tests/box/build.sh |
 | R6 | two patches of one line, a three-way conflict | stalled "patches/local: 2-b.patch: exited 1", shtetl:stall, the newest version unchanged, zbuild clean | tests/box/build.sh |
 | R7 | the patch taken out, rolled again | the stall cleared, idle at -update, the first patch in the checkout | tests/box/build.sh |
@@ -1021,12 +1019,12 @@ copy is never nothing's clone; where zrun holds the version already,
 the next convergence's end tells it at once. The version's name is F's snapshot name without its
 kind, then the house: 15.1-releng-<date>-nginx, below run/containers.
 Its root and every dataset are clones of F's, each canmount=noauto, a
-placeholder canmount=off; the root has shtetl:house H. The shaken
-foundation recipe is read from the clone, which nothing has run yet,
-and the house's recipe stacked on it (plan 5): its ver checked, its
-datasets that F lacks made, its packages and the command pieces F
-did not run run in a chroot of the version, mounted at its own path,
-house.conf injected, schg; the create snapshot -r, kind create, taken
+placeholder canmount=off; the root has shtetl:house H. The foundation's
+recipe is read from the clone, which nothing has run yet, and the
+house's ver held to its branch; the house's is stored in the version,
+flattened, schg; its datasets made, its packages that F has not, its
+files and its scripts put in or run in the version, mounted at its own
+path; the create snapshot -r, kind create, taken
 last, makes the version complete; then its root's mountpoint set to
 /containers/H, mounted there. Any failure destroys the version and
 refuses the create with why. The house actor, one for each value of
@@ -1036,13 +1034,12 @@ version destroyed.
 
 Dimensions: the ask {H a house already, H no container recipe, F no
 foundation, F no version, ver not held, two asks at once}; zrun's copy
-of F {none, behind the version, holding it}; the pull {lands, fails,
-cut and resumed}; the version's datasets {the root, a child, a
-placeholder, the house's own}; a step failing {the clone, a dataset,
-a package, a command, house.conf, the snapshot, the mount}; the actor
-at its start {no version, one complete mounted, one complete not
-mounted, an incomplete one, two complete}; what it says {status, the
-reply}.
+of F {none, behind the version, holding it}; the pull {lands, fails, cut
+and resumed}; the version's datasets {the root, a child, a placeholder,
+the house's own}; a step failing {the clone, a dataset, a package, a
+script, the stored recipe, the snapshot, the mount}; the actor at its
+start {no version, one complete mounted, one complete not mounted, an
+incomplete one, two complete}; what it says {status, the reply}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
@@ -1050,9 +1047,9 @@ reply}.
 | H2 | zrun holding none of F | the beam pulls F from its newest on; the clone made when told, the copy kept by the prune that follows | tests/check_house.c |
 | H3 | zrun's copy behind F's newest | the pull brings the version onto the copy; then as H2 | mapped to B34: the house sees only the pull told |
 | H4 | the pull failing | the create refused, "H: pull: why"; no version | tests/check_house.c |
-| H5 | the house's own datasets | made below data/H, outside the version, with the recipe's properties, canmount=noauto (Y2; until m5-own-line, below the version) | tests/check_house.c |
+| H5 | the house's own datasets | made below data/H, outside the version, canmount=noauto (Y2), shtetl:in and shtetl:at their place (NS17) | tests/check_house.c |
 | H6 | the recipe stacked on the shaken foundation recipe | its packages and the command pieces F did not run run in a chroot of the version; F's pieces not again | tests/check_house.c |
-| H7 | house.conf | the shaken house recipe, schg, 0444, in the version | tests/check_house.c |
+| H7 | the stored recipe | the house's recipe flattened, in the version at var/db/shtetl/house, schg, 0444 | tests/check_house.c |
 | H8 | ver not held by F's version | refused, the recipe's words; the version destroyed | tests/check_house.c |
 | H9 | a step failing: a package, the snapshot | said, "house H: STEP: why"; the version destroyed, the house gone; the copy pruned at the next convergence (P11) | tests/check_house.c |
 | H10 | H a house already; no recipe | "H: exists"; the recipe's words | tests/check_house.c |
@@ -1075,9 +1072,9 @@ made and removed from a block shtetl writes whole to
 block holds what main's held (ruled 2026-10-14 on main, carried): the
 path, the version's root as ZFS has it mounted, /containers/H; the
 hostname H; rc's start and stop; exec.clean; mount.devfs with
-devfs_ruleset 4; the host's network inherited; then the pieces of the
-house's jailconf, each line a tab in. The jailconf is read from the
-shaken house recipe in the active version's create or update
+devfs_ruleset 4; the host's network inherited; then the lines of the
+house's jail.options, each a tab in. They are read from the
+house's recipe stored in the active version's create or update
 snapshot, which nothing in the jail could have written: through the
 snapshot of the dataset that holds var/db/shtetl, the one mounted
 nearest above it. Start is jail -f FILE -cm H, which makes the jail
@@ -1090,10 +1087,10 @@ digits only is refused, since jail(8) takes digits for a jail's id
 after the place, and a failure to start is the create's; the house
 actor's start starts every house's active version.
 
-Dimensions: the block {its fixed lines, jailconf none, one piece,
-pieces of several layers, a piece of several lines with blank ones, a
+Dimensions: the block {its fixed lines, jail.options none, one line,
+several with blank ones, a
 last line with no newline, a block there before, a directory it
-cannot be written in}; the shaken recipe read {from the create
+cannot be written in}; the stored recipe read {from the create
 snapshot, from an update snapshot, var/db/shtetl in the root, in a
 child dataset, the live tree changed after the snapshot, missing from
 the snapshot, a link on the way}; jail(8) {starting, stopping, ending
@@ -1105,14 +1102,14 @@ log, the sink}.
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
 | N1 | the block | written whole to <jails>/H.conf: a comment, "H {", path the version's mount, host.hostname H, exec.start "/bin/sh /etc/rc", exec.stop "/bin/sh /etc/rc.shutdown jail", exec.clean, mount.devfs, devfs_ruleset 4, ip4 and ip6 inherit, "}" | tests/check_jail.c |
-| N2 | jailconf's pieces: none; one; several layers; lines with blank ones; a last line with no newline | none: no line; each line a tab in, in the layers' order, blank lines dropped, every line ended | tests/check_jail.c |
+| N2 | jail.options: none; one line; lines with blank ones; a last line with no newline | none: no line; each line a tab in, in order, blank lines dropped, every line ended | tests/check_jail.c |
 | N3 | a block there before | replaced whole | tests/check_jail.c |
 | N4 | a block that cannot be written | refused, "FILE: why" | tests/check_jail.c |
 | N5 | the start's and the stop's steps | a child named jail: jail -f FILE -cm H; jail -f FILE -r H | tests/check_jail.c |
 | N6 | jail(8) refusing | "jail: exited 1", its words in the log | tests/check_jail.c |
-| N7 | read from the version's create or update snapshot | the snapshot's jailconf, not the live tree's: house.conf rewritten after the snapshot, its directory renamed | tests/check_house.c (create), tests/check_daemon.c (update) |
+| N7 | read from the version's create or update snapshot | the snapshot's jail.options, not the live tree's: its directory renamed and another put there after the snapshot | tests/check_house.c (create), tests/check_daemon.c (update) |
 | N8 | var/db/shtetl in a child dataset | read through that dataset's snapshot, not the root's | tests/check_house.c |
-| N9 | house.conf not in the snapshot; a link on the way | the start refused, "block: PATH: why" | tests/check_house.c; a link mapped to I13 |
+| N9 | the recipe not in the snapshot; a link on the way | the start refused, "block: PATH: why" | tests/check_house.c; a link mapped to I13 |
 | N10 | a create's end | the block written and the jail started after the place, the last steps; the house active | tests/check_house.c |
 | N11 | a create whose jail does not start | "house H: jail: exited 1"; the version destroyed, the block it wrote removed, the house gone | tests/check_house.c |
 | N12 | the actor's start | every house's active version's jail started; "house H starting STEP" meanwhile, then "house H active VERSION" | tests/check_house.c |
@@ -1120,7 +1117,7 @@ log, the sink}.
 | N14 | a start finding the jail running already | -cm: it runs on, its jid the same, devfs mounted there once, nothing said | tests/box/build.sh (the fake jail runs nothing) |
 | N15 | the daemon's start and stop | the houses started with their jails, the blocks in the daemon's directory for them; at its stop no jail stopped (ruled 2026-11-05, Q-J1) | tests/check_daemon.c; on the box, a real jail through the daemon's stop, tests/box/build.sh |
 | N16 | a name of digits only | refused: "containers/123: invalid recipe name: digits only", create's "123: invalid name: digits only", a requires entry | tests/check_cascade.c, tests/check_daemon.c, tests/check_schema.c |
-| N17 | the box: a real jail from the block | made, at the version's path, with the recipe's jailconf; devfs at path/dev; jexec H and pkg -j H reach it; jail -r takes the jail and devfs away | tests/box/build.sh |
+| N17 | the box: a real jail from the block | made, at the version's path, with the recipe's jail.options; devfs at path/dev; jexec H and pkg -j H reach it; jail -r takes the jail and devfs away | tests/box/build.sh |
 | N18 | the fake keeping files (zfake_files) | a snapshot of a mounted filesystem shows its files, not a child's, at MOUNT/.zfs/snapshot/SNAP; a mounted filesystem a mountpoint set moves takes its files along; unmounted, its files are gone from its mountpoint until it is mounted again (m5-roll's swap); destroyed, gone for good | tests/check_house.c, through N7, N8, N10; the real ones held on the box by I12, I14 and Z20 |
 | N19 | the stop of a jail not running, its start having failed or a hand having removed it | jls -j H asked first; nothing refused, the step ends well; the stop of one running, jail -r as N5 (m5-roll, which stops first) | tests/check_jail.c |
 
@@ -1131,8 +1128,9 @@ or update snapshot are its saves and pkg upgrades, linear. `shtetl
 save H` snapshots the active version -r, `<date>-save`, kind save.
 `shtetl pkg H` snapshots it the same way, kind pkg, and then upgrades
 the container's own packages in its running jail, `pkg -j H upgrade -y
---` with them (the snapshot first, ruled 2026-12-27). Its own packages are those its house.conf lists
-less those its foundation.conf lists (ruled 2026-11-05): the
+--` with them (the snapshot first, ruled 2026-12-27). Its own
+packages are those its recipe lists less those its foundation's lists
+(ruled 2026-11-05): the
 foundation's are the foundation's pkg roll's, reaching the container
 when it rolls; both files are read from the version's create or
 update snapshot, through the dataset holding var/db/shtetl, as the
@@ -1157,7 +1155,7 @@ reply}.
 | V1 | shtetl save H, H active | the active version's every dataset snapshotted at once, `<date>-save`, kind save; the reply empty; the beam told | tests/check_house.c, tests/check_daemon.c |
 | V2 | save or pkg of a house not active, or not there | "H: creating", "H: starting", "H: upgrading", "H: failed"; save "H: no such house"; nothing taken | tests/check_house.c, tests/check_daemon.c |
 | V3 | save refused by ZFS | the snapshot's words in the reply; the house active | tests/check_house.c |
-| V4 | shtetl pkg H, packages of its own, one also the foundation's | house.conf and foundation.conf read from the create or update snapshot; `env ASSUME_ALWAYS_YES=yes pkg -j H upgrade -y --` its own, not the foundation's; before it the snapshot, kind pkg; "house H upgrading STEP" meanwhile; the beam told | tests/check_house.c |
+| V4 | shtetl pkg H, packages of its own, one also the foundation's | its recipe and the foundation's read from the create or update snapshot; `env ASSUME_ALWAYS_YES=yes pkg -j H upgrade -y --` its own, not the foundation's; before it the snapshot, kind pkg; "house H upgrading STEP" meanwhile; the beam told | tests/check_house.c |
 | V5 | shtetl pkg H, none of its own | no pkg run; no snapshot | tests/check_house.c |
 | V6 | pkg failing; a file not in the snapshot | said once, "house H: pkg: exited 1", "house H: packages: why"; the house active; the snapshot there where pkg failed, none where the file did | tests/check_house.c |
 | V7 | one namespace | create of a foundation's name "H: a foundation"; roll of a house's name "F: a house"; pkg NAME the house's where a house, the foundation's where a foundation, "NAME: no such house or foundation" where neither | tests/check_daemon.c |
@@ -1183,11 +1181,10 @@ with -u, -b the save before it and the pre-apply snapshot named for
 it, -m always; one the active version lacks cloned as a create does.
 The saves are the active version's snapshots, oldest first, the last
 roll.depth of them (0 every one, a count, or an interval). The
-container's own data is not cloned since m5-own-line (Y9); then what
-its recipe gained since its version was made: the recipe resolved on
-foundation.conf as the foundation version's snapshot holds it, a
-command piece the old house.conf holds not run again, its own
-packages installed; house.conf; the update snapshot -r, kind update,
+container's own data is not cloned since m5-own-line (Y9); then its own
+packages, by its recipe as the old version holds it and the
+foundation's as the new foundation version's snapshot does; its recipe
+stored; the update snapshot -r, kind update,
 taken last; the swap, the old version unmounted and given back its
 own path, the new placed at /containers/H; the start, its block from
 the update snapshot; the copy unmounted where no other house's roll
@@ -1224,14 +1221,14 @@ complete versions}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| W1 | shtetl roll H, a newer version on the run | jail -r; the final save; the copy mounted but its placeholders (a copy is noauto throughout, and a placeholder mounted hides the directories its children mount on: build run 13); per dataset the clone form then dataset forms, as above; house.conf; the update snapshot, of the new version alone (Y9); the swap; block and jail -cm from the new version; the copy unmounted; the beam told; "house H rolling STEP" meanwhile; active on the new version | tests/check_hroll.c |
+| W1 | shtetl roll H, a newer version on the run | jail -r; the final save; the copy mounted but its placeholders (a copy is noauto throughout, and a placeholder mounted hides the directories its children mount on: build run 13); per dataset the clone form then dataset forms, as above; its recipe stored; the update snapshot, of the new version alone (Y9); the swap; block and jail -cm from the new version; the copy unmounted; the beam told; "house H rolling STEP" meanwhile; active on the new version | tests/check_hroll.c |
 | W2 | the new version | named for the foundation snapshot less its kind, then H; its snapshots the replayed saves' names but the last, then `<date>-update`, kind update; shtetl:house; canmount noauto, placeholders off | tests/check_hroll.c |
 | W3 | roll.depth | 0: every snapshot of the active version; a count: the newest that many; an interval: those younger | tests/check_hroll.c |
 | W4 | the trees differ | a dataset new in the foundation version cloned from it; one the active version took from the foundation and the version lacks: stalled "replay: D: not in F@V", nothing made | tests/check_hroll.c |
-| W5 | what the recipe gained | a command piece the old house.conf holds not run again, a new one run, its own packages installed; house.conf the new shaken recipe | tests/check_hroll.c |
-| W6 | foundation.conf | read from the foundation version's snapshot on the run's copy, not from the new tree the replay wrote | tests/check_hroll.c |
+| W5 | the recipe of a roll | the old version's, stored in the new as it was; zconfig's, changed since, not read; no setup script run again; its own packages installed | tests/check_hroll.c |
+| W6 | the foundation's recipe | read from the foundation version's snapshot on the run's copy, not from the new tree the replay wrote | tests/check_hroll.c |
 | W7 | a conflict in the replay | the open run aborted, zfs_rebase --abort by its dataset; the new version destroyed; the copy unmounted; the old version's jail started again; shtetl:stall "replay: exited 1"; said once to the sink; "house H stalled ..." | tests/check_hroll.c |
-| W8 | a failure at another step (the final save, pkg, house.conf, the update snapshot) | as W7, its step's words; nothing to abort where no run is open | tests/check_hroll.c |
+| W8 | a failure at another step (the final save, pkg, the stored recipe, the update snapshot) | as W7, its step's words; nothing to abort where no run is open | tests/check_hroll.c |
 | W9 | refusals | "H: up to date" where the run holds no newer version; "H: creating", "H: starting", "H: upgrading", "H: rolling", "H: failed" | tests/check_hroll.c |
 | W10 | a stalled house | active and its jail running; save and pkg as ever; shtetl roll H clears the stall and rolls | tests/check_hroll.c |
 | W11 | the daemon stopped at each step before the update snapshot | at the next start: every open run on the incomplete version aborted, it destroyed, the old version placed and started; no stall; the marker let go (W20) | tests/check_hroll.c: a child's clone form (usr/local) and the root's dataset form, the root placed; the root's own clone form and the steps around it are W21 - W23 |
@@ -1299,7 +1296,7 @@ command gone}; the command {a terminal, none}.
 | Q5 | the house busy at the ask (creating, starting, upgrading, rolling) | not taken then; taken at its act's end | tests/check_hroll.c |
 | Q6 | stalled or frozen | never taken automatically, at a convergence or an act's end | tests/check_hroll.c |
 | Q7 | an automatic roll's conflict or failure | as W7, W8: undone, stalled, said once; nothing waits on a person | tests/check_hroll.c |
-| Q8 | an automatic roll refused before it begins (a recipe zconfig cannot resolve) | the house stalled with the refusal, "next: why", said once; not asked again until rolled by hand | tests/check_hroll.c |
+| Q8 | an automatic roll refused before it begins (its log cannot be made) | the house stalled with the refusal, "next: why", said once; not asked again until rolled by hand | tests/check_hroll.c |
 | Q9 | nothing waits | nothing done, nothing said, at every ask | tests/check_hroll.c |
 | Q10 | the daemon stopped mid-roll, started again | the incomplete version cleaned (W11), the old version started, then the roll asked again and run | tests/check_hroll.c |
 | Q11 | shtetl freeze H | shtetl:stall "frozen" on the active version, "house H stalled frozen"; kept over a restart; never taken automatically; shtetl roll H lifts it and rolls | tests/check_hroll.c, tests/check_daemon.c; tests/box/build.sh (m5-box): held through an arrival |
@@ -1315,27 +1312,26 @@ command gone}; the command {a terminal, none}.
 
 ## Family E: the replay's conflicts and derivations (m5-derivations)
 
-Plan 7.2 step 3 (plan 18, Q-D1, for now): a replay step stopped
-at its conflicts (zfs_rebase's 1) has its resolution read where
-zfs_rebase(8) keeps it, /var/db/zfs_rebase/<the dataset carrying the
+Plan 7.2 step 3 (plan 18, Q-D1, for now): a replay step stopped at its
+conflicts (zfs_rebase's 1) has its resolution read where zfs_rebase(8)
+keeps it, /var/db/zfs_rebase/<the dataset carrying the
 record>/resolution: the result in the clone form, onto in the dataset
 form, a dataset of the new version either way. The reader holds the
 document to what the tool writes and reads (zfs_rebase_tool
-src/manifest.c, zr_resolution_parse) and refuses what it refuses, in
-its words. A conflict line whose path, read against that dataset's
-tree, is a derived path of the roll's recipe is answered keep where it
-is unanswered, and its derivation is owed; the document is written
-back. Complete, the run is taken on to done, zfs_rebase -c IDENT;
-else an attended roll opens the picker as Q14, and an unattended one
-stalls as W7. Once every dataset is replayed, each distinct command of the derivations owed runs once, in a
-chroot of the new version's tree, devfs mounted on its dev as for the
-recipe's commands, before what the recipe gained: every dataset is
-mounted there and every answer carried out, so a source in another
-dataset and a source answered from need nothing of their own. What is
-owed is the roll's, in memory: a crash is no failure (W11), the next
-start destroys the incomplete version and the roll runs again, gates
-and all. The roll's recipe is resolved before the replay, its gates
-needing its derivations.
+src/manifest.c, zr_resolution_parse) and refuses what it refuses, in its
+words. A conflict line whose path, read against that dataset's tree, is
+a derived path of the roll's recipe is answered keep where it is
+unanswered, and the script that makes it is owed; the document is
+written back. Complete, the run is taken on to done, zfs_rebase -c
+IDENT; else an attended roll opens the picker as Q14, and an unattended
+one stalls as W7. Once every dataset is replayed, each script owed runs
+once, in a chroot of the new version's tree, devfs mounted on its dev,
+before the packages: every dataset is mounted there and every answer
+carried out, so a source in another dataset and a source answered from
+need nothing of their own. What is owed is the roll's, in memory: a
+crash is no failure (W11), the next start destroys the incomplete
+version and the roll runs again, gates and all. The roll's recipe is
+read before the replay, its gates needing its derivations.
 
 Dimensions: the document {as the tool writes it, a last line with no
 newline, blank lines and comments, each refusal of the tool's, not
@@ -1352,10 +1348,10 @@ after a gate}.
 | E2 | the tool's refusals | "PATH: line N: why" in the tool's words, N its line: the version line missing, another's or another version; a header line missing, out of order, or its value refused (a name and a guid, a decimal guid of at most 20 digits within 64 bits, strict or permissive-merge, a count); no root line; a name line with no name, a bad escape, a "/", a NUL, "." or "..", no choice without a trailing slash, a word not conflict or drift, an action's word, no group number or 0, no choice, a word no choice, too many fields; the end inside the tree; anything after it; a name twice; #names or #unanswered not what the lines say | tests/check_resolution.c |
 | E3 | answered and written back | keep over a "-", #unanswered recounted, every other byte as it was read, a last line with no newline among them; written in place, no temp file: a crash aborts the run, which takes its directory away (W11) | tests/check_resolution.c |
 | E4 | the file not there, or unreadable | "PATH: why", the system's | tests/check_resolution.c |
-| E5 | a step's conflicts all on derived paths, unattended | answered keep, the document written, zfs_rebase -c IDENT, done; after the replay, before the recipe's packages and commands: devfs on the new version's dev, chroot of its tree, /bin/sh -e -c the command, devfs off; the derived file in the new version what the command makes of the source the replay left; active, nothing said | tests/check_hroll.c |
+| E5 | a step's conflicts all on derived paths, unattended | answered keep, the document written, zfs_rebase -c IDENT, done; after the replay, before the recipe's packages: devfs on the new version's dev, chroot of its tree, /bin/sh -e -c the command, devfs off; the derived file in the new version what the command makes of the source the replay left; active, nothing said | tests/check_hroll.c |
 | E6 | derived and other conflicts, unattended | the derived lines answered, the others not: stalled "replay: exited 1", said once, undone as W7; no derivation run | tests/check_hroll.c |
 | E7 | derived and other conflicts, attended | the derived lines answered keep before the picker opens, so the person sees them answered; the picker as Q14; the derivations after the replay, once the person has answered | tests/check_hroll.c |
-| E8 | a derivation's command fails | the roll's failure, stalled "derivations: PATH: exited 1", PATH the first derived path owed of those the command makes, in the recipe's order, said once; undone as W8, the new version's devfs released by its unmount (H20) | tests/check_hroll.c |
+| E8 | a derive script fails | the roll's failure, stalled "derive: SOURCE: exited 1", said once; undone as W8, the new version's devfs released by its unmount (H20) | tests/check_hroll.c |
 | E9 | a derived path in a dataset of its own (var/db/services.db, var a dataset), its source in the root's | the conflict line read against var's tree (/db/services.db in var's resolution); the command run where every dataset is mounted, so it reads the root's source and writes var's file | tests/check_hroll.c |
 | E10 | a source answered from, by the person | carried out at done, before the derivation runs, which reads it as from placed it | tests/check_hroll.c (the order: the derivation after the picker's done); the content: tests/box/build.sh (m5-box), master.passwd answered from in the picker, pwd.db as it says; the fake rebaser making none |
 | E11 | each distinct command once | two derived paths of one command, and one derived path conflicting in two steps (the clone form's and a dataset form's): one chroot | tests/check_hroll.c |
@@ -1505,16 +1501,16 @@ directory}.
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
 | Y1 | the daemon's start, lake and run found | <run>/data is made with mountpoint=/data and canmount=off, and <lake>/data with mountpoint=none and readonly=on, where missing (S13) | tests/check_spaces.c |
-| Y2 | a create of a house whose recipe gives www and usr/local, usr/local its foundation's | data/H is made first, canmount=off and shtetl:house H; data/H/www is made with the recipe's properties and canmount=noauto, and mounted on the host; usr/local stays in the version, and nothing of www is made there | tests/check_house.c; on the box, s2app's www: tests/box/build.sh (m5-box) |
+| Y2 | a create of a house whose recipe gives www | data/H is made first, canmount=off and shtetl:house H; data/H/www is made with its place and canmount=noauto, and mounted on the host; nothing of www is made in the version | tests/check_house.c; on the box, s2app's www: tests/box/build.sh (m5-box) |
 | Y3 | a create of a house whose recipe gives no dataset of its own | data/H is made all the same, an empty placeholder, so that every house has its place and every snapshot of it takes the same trees | tests/check_house.c |
 | Y4 | an own dataset below a path the foundation does not have, var/db/x | data/H/var and data/H/var/db are made as placeholders, canmount=off, and data/H/var/db/x is the own dataset | tests/check_house.c |
 | Y5 | the create's commands | they see each own dataset read-write at its path: after devfs, mount -t nullfs from the dataset's mountpoint to HEAD/PATH, its directory made first beneath the head and never through a link; unmounted before devfs; no chroot and no views where nothing runs | tests/check_house.c |
 | Y6 | the create snapshot | one lzc_snapshot over the version's tree and data/H's tree, kind create, each snapshot carrying shtetl:on, the guid of the version's origin | tests/check_house.c |
 | Y7 | a create that fails, or one cut short and found at the start with no complete version | data/H is destroyed with the version | tests/check_house.c |
 | Y8 | a save and a pkg upgrade | one lzc_snapshot over the active version's tree and data/H's tree, kind save or pkg, shtetl:on the active version's origin's guid | tests/check_house.c |
-| Y9 | a roll | the final save takes data/H with the active version; the update snapshot takes the new version alone; nothing of the own data is cloned (step 6 is gone); the gained commands and the derivations see each own dataset read-only through a view in the new version's tree | tests/check_hroll.c |
+| Y9 | a roll | the final save takes data/H with the active version; the update snapshot takes the new version alone; nothing of the own data is cloned (step 6 is gone); the packages' scripts and the derive scripts see each own dataset read-only through a view in the new version's tree | tests/check_hroll.c |
 | Y10 | a gained command that writes into the own data | the read-only view refuses the write, the command fails, and the roll stalls as any failure does | tests/box/build.sh (m5-box); the fake chroot runs no real command |
-| Y11 | the start's block | each own dataset mounted on the host where it is not; its directory made in the active version's tree beneath the root, never through a link; a line `mount += "SRC ROOT/PATH nullfs rw 0 0";` for each, after the jailconf's lines, in path order; none for a house with no own data | tests/check_jail.c, tests/check_house.c |
+| Y11 | the start's block | each own dataset mounted on the host where it is not; its directory made in the active version's tree beneath the root, never through a link; a line `mount += "SRC ROOT/PATH nullfs rw 0 0";` for each, after the options' lines, in path order; none for a house with no own data | tests/check_jail.c, tests/check_house.c |
 | Y12 | a link in the jail's root on the way to a view's directory | the start refuses, "PATH: a link", and the jail is not started | tests/check_house.c |
 | Y13 | the start's trim: snapshots of data/H's tree whose shtetl:on names a foundation version later than the active version's origin, by the createtxg of the run's copy's snapshot of that guid | shtetl:trim set on each such dataset to the guid of its newest snapshot on the line; the later ones destroyed, newest first; the dataset rolled back to that snapshot; shtetl:trim let go; then the block and jail -cm | tests/check_hroll.c |
 | Y14 | the trim with nothing past the line: tags of the active version's foundation version or older ones, of a guid the run's copy does not hold, or none | nothing destroyed and nothing rolled back, so a jail that runs on through a restart of the daemon keeps what it wrote | tests/check_hroll.c |
@@ -1528,7 +1524,7 @@ directory}.
 | Y22 | a refusal in the line's trim on the lake, a destroy or the rollback after one | said as the prune's refusals are, "beam: prune: why"; the trim stops there until the next convergence, whose line finds the marker on the copy and rolls back to the snapshot it names, though nothing newer is left (Q-L1) | tests/check_prune.c, tests/check_beam.c |
 | Y23 | a version's tree unmounted (the swap, an undoing, a cut create) | every nullfs and devfs mount below its mountpoint released first, the deepest first, so that a failure part way through the commands' views leaves nothing that ZFS will not unmount | box only: tests/box/build.sh (m5-box); the fake mounts nothing |
 | Y24 | the box: s2app reverted (O30) | its www rolled back along its one line on the run; the lake's copy trimmed at the next convergence's start; that convergence clean | tests/box/build.sh (m5-box) |
-| Y25 | a recipe that gives srv/x before srv (ruled 2026-12-23) | made in path order: srv with its properties, then srv/x below it; no placeholder in its place | tests/check_house.c |
+| Y25 | a recipe that gives srv/x before srv (ruled 2026-12-23) | made in path order: srv, then srv/x below it, placed in srv; no placeholder in its place | tests/check_house.c |
 
 ## Family NS: data one container shares with another (m5-nest)
 
@@ -1555,13 +1551,13 @@ taken by another dataset}; the other houses {idle, busy}.
 |------|------|----------|-------------|
 | NS1 | a create that requires a dataset its owner does not give: no such house, no such dataset, or a placeholder | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails; checked before any dataset of its own is made (ruled 2026-12-23) | tests/check_house.c |
 | NS2 | retired 2026-12-23 (the nested dataset is named without the outer path now, data/apache/apache; NS17) | | retired |
-| NS3 | a create whose own dataset and a required one, or two required ones, have the same path | refused, "PATH: seen from two datasets", nothing left | tests/check_house.c |
+| NS3 | a create whose own dataset is where one nested in a required one is seen | refused, "PATH: seen from two datasets", nothing left; two mount points alike in one recipe: CR21 | tests/check_house.c |
 | NS4 | the nested house's jail | views in path order: nginx's www read-only at www, its own www/apache read-write at www/apache; the nested view's directory made in the outer dataset on the host, /data/nginx/www/apache, never through a link | tests/check_house.c; on the box, s2php: tests/box/build.sh (m5-box) |
 | NS5 | the outer house's jail, after the nested one is made | its own www read-write at www, and apache's www/apache read-only at www/apache, its directory made in its own www | tests/check_house.c; on the box, s2app: tests/box/build.sh (m5-box) |
 | NS6 | a third house that requires nginx's www and has no data in it | nginx's www read-only at www, and apache's www/apache read-only at www/apache | tests/check_house.c |
 | NS7 | a start | every dataset its views come from mounted on the host where it is not, whatever house it is, so the houses start in any order | tests/check_house.c |
 | NS8 | the nested house's create commands | the same views as its jail, its own read-write and the rest read-only, the nested view's directory made in the outer dataset first | tests/check_house.c |
-| NS9 | a roll's commands and derivations | every view read-only, its own included (Y9) | tests/check_hroll.c |
+| NS9 | a roll's packages and derive scripts | every view read-only, its own included (Y9) | tests/check_hroll.c |
 | NS10 | retired 2026-12-23 (Q-N3 ruled (b): the running jails get the new views mounted, no restart; NS22 to NS25) | | retired |
 | NS11 | retired 2026-12-23 (Q-N2 ruled (c1): nothing is held at the ask, and a revert holds only the houses its trim would strand, with --stop-nested; NS27 to NS31) | | retired |
 | NS12 | retired 2026-12-23 (Q-N2 ruled (c1): a busy house refuses the revert only where the trim would strand its views; NS30) | | retired |
@@ -1594,11 +1590,12 @@ directory {the nested one, a third, a chain, busy, failed}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| NS17 | a create whose data gives `apache { in = "nginx:www"; }` | data/apache/apache made with shtetl:in nginx and shtetl:at www, no placeholder above it; its views at www/apache; nothing made below data/nginx but the view's directory | tests/check_house.c test_nest |
-| NS18 | a dataset below a placed one, `"apache/cache" {}` | data/apache/apache/cache, shtetl:in and shtetl:at inherited; seen at www/apache/cache by every jail that sees www/apache, read-write in apache's, its directory made in apache's dataset | tests/check_house.c test_nest |
+| NS17 | a create with a dataset mounted inside one it requires, apache at /www/apache, nginx's www at /www | data/apache/apache made with shtetl:in nginx:www and shtetl:at apache, no placeholder above it; its views at www/apache; nothing made below data/nginx but the view's directory | tests/check_house.c test_nest |
+| NS18 | a dataset mounted inside one of its own, apache/cache at /www/apache/cache | data/apache/apache/cache, shtetl:in apache:apache and shtetl:at cache; seen at www/apache/cache by every jail that sees www/apache, read-write in apache's, its directory made in apache's dataset | tests/check_house.c test_nest |
 | NS19 | own data inside the version's tree, `"var/db/x" {}` | as Y4: data/H/var and data/H/var/db placeholders, seen at var/db/x | Y4, tests/check_house.c |
-| NS20 | a data entry the version has, `var` where the foundation gives var | refused at the create before any dataset of its own is made, "data.var: in the version" | tests/check_house.c test_nest |
-| NS21 | root at a create and a roll: an entry the version lacks; properties the foundation and the house give | refused, "root.K: no such dataset", nothing made; each of the version's datasets the merged recipe's root names takes its properties, the foundation's and the house's, at the create and at each roll | tests/check_house.c, tests/check_hroll.c |
+| NS36 | a dataset made by hand below a container's own, with no properties of its own | in that one, at its own name: seen at www/hand by nginx, and read-only by a jail that borrows www | tests/check_house.c test_nest |
+| NS20 | a dataset mounted where the version has one of its own, /var | refused at the create before any dataset of its own is made, "datasets.K: /var: in the version" | tests/check_house.c test_nest |
+| NS21 | retired (sprint 3: a recipe gives no dataset properties) | | retired |
 | NS22 | a nested create, the outer house idle with its jail running (Q-N3 (b)) | when the create ends, a job of the outer house's own, "# views": each of the new house's views that is not mounted at ROOT/PATH mounted there, read-only, by mount -t nullfs where jls finds the jail running, then the block written with every view; no jail stopped or started; a house that sees none of the new datasets has no job | tests/check_house.c test_nest |
 | NS23 | the outer house busy at the create's end | the job taken when it is next idle; a view its own start mounted already, found in the mount table, not mounted again | tests/check_house.c test_nest for the job taken late; the mount table on the box only, since the mac's fakes mount nothing (NS26) |
 | NS24 | the outer house's jail not running, its house active | jls finds no jail: nothing mounted, the block written, the next start mounting the view; a failed house has no job | tests/check_house.c test_nest |
@@ -1609,7 +1606,7 @@ directory {the nested one, a third, a chain, busy, failed}.
 | NS29 | the same with --stop-nested | each house whose views hold the nested dataset with its directory in the outer one, the nested house and a third that requires www, held from the check, "house K held H"; their jails stopped before the reverted house's; after its start, each started again by a job of its own; a house that sees nothing taken away not held | tests/check_hroll.c test_hold |
 | NS30 | a house that the check would hold is busy | refused at the check, "nested: K is rolling", with the flag or without | tests/check_hroll.c test_hold |
 | NS31 | a revert with --stop-nested that fails after the check: a step before the update snapshot, one after | each held house let go and started again by a job of its own, after the reverted house's start or its undoing | tests/check_hroll.c test_hold |
-| NS32 | a chain: php's dataset placed in apache's, apache's in nginx's www; apache reverted to before php | the houses whose views hold php's dataset with its directory in apache's, php and nginx, are the ones the check counts | tests/check_hroll.c test_hold |
+| NS32 | a chain: php's dataset in app's, which php sees at a path of its own, app's in web's www; app reverted to before php | the houses whose views hold php's dataset with its directory in app's, php and web, each with the path it sees it at, are the ones the check counts | tests/check_hroll.c test_hold |
 | NS33 | shtetl restore H V --stop-nested | taken; any other third word refused with the usage | tests/check_daemon.c |
 | NS34 | the box: s2app reverted to before www/php existed | refused without the flag, both jails up; with it, s2php's jail stopped and started around the revert, both views there after | tests/box/build.sh (m5-box) |
 | NS35 | the nested house failed, no jail | not counted: the revert goes ahead without the flag, and the house's next start makes the directory again | tests/check_hroll.c test_hold |
@@ -1642,7 +1639,7 @@ nothing here adds a line to it.
 | ST7 | a newer version its ver refuses; one with no shtetl:kind, not arrived | neither listed, as the queue takes neither (plan 7.2) | tests/check_hroll.c |
 | ST8 | a house rolling onto V1, V2 after it | "house H queued V2": the version the roll is on is not queued | tests/check_hroll.c |
 | ST9 | none newer; a version that is a clone of none (a hand's); a house being made, with no active version | no queued line | tests/check_hroll.c |
-| ST10 | the house's recipe refused now (zconfig changed) | its state line; "shtetl: house H: queued: WHY" on standard error; every other line printed; 1 | tests/check_daemon.c |
+| ST10 | the house's recipe refused now (zconfig changed) | its queue as before, read from its version; nothing said; 0 | tests/check_daemon.c |
 | ST11 | the beam converging | "beam converging STEP, N versions left": N the versions the stream under way and those after it bring, a version a top's snapshot, a foundation's version or a container version's snapshot, counted once whatever number of datasets it holds; a stream that resumes or clones counted by its top | tests/check_beam.c |
 | ST12 | after a convergence that failed | the "beam failing WHY" lines, then "beam retrying at HH:MM", the local time its timer is set for | tests/check_beam.c |
 | ST13 | converged | "beam converged", nothing more | tests/check_beam.c |
@@ -1714,19 +1711,19 @@ one. A system's own data waits (plan 7.1): the schema gives `data` and
 | cell | what happens | expected | disposition |
 |------|--------------|----------|-------------|
 | SY1 | the skeleton made | run/systems canmount=off, its mountpoint `/` and its own dataset name, so that each version below it has its own name for a mountpoint, which rc.d/zfsbe boots | tests/check_spaces.c; booted, m6-vm |
-| SY2 | shtetl create S --on F, systems/S.conf the recipe | the pull; the copy's tree cloned below run/systems as `<fver>-S`, the root shtetl:house S, each clone canmount noauto, off where the lake's owner is a placeholder, its mountpoint inherited; mounted at its own path; the recipe's packages and pieces in a chroot of it, SHTETL_KIND system; house.conf; the create snapshot; the version unmounted; no block and no jail; "house S active V"; the beam told | tests/check_house.c; m6-vm |
+| SY2 | shtetl create S --on F, systems/S the recipe | the pull; the copy's tree cloned below run/systems as `<fver>-S`, the root shtetl:house S, each clone canmount noauto, off where the lake's owner is a placeholder, its mountpoint inherited; mounted at its own path; the recipe's packages and pieces in a chroot of it, SHTETL_KIND system; its recipe stored; the create snapshot; the version unmounted; no block and no jail; "house S active V"; the beam told | tests/check_house.c; m6-vm |
 | SY3 | a name with containers/N.conf and systems/N.conf both | "N: a container and a system", nothing pulled or made | tests/check_house.c |
 | SY4 | a system recipe giving data or requires | refused as a container's key | maps to CK4 and CK27 (tests/check_schema.c) |
 | SY5 | the start, a system none of whose versions the host runs | its versions found below run/systems, the newest complete one active, every version unmounted, one a crash left mounted at its own path among them; its own data's line trimmed, as a container's is; no block, no jail; "house S active V" | tests/check_house.c; m6-vm |
 | SY6 | the start, the host running S's active version, its root mounted at `/` and its children at their paths | nothing of it unmounted, nothing mounted; active | tests/check_house.c |
 | SY7 | the start, a system's version a create cut short | destroyed at once, as H13 says of a container's | tests/check_house.c |
 | SY8 | shtetl save S | its active version's every dataset snapshotted, kind save, as V1 says, mounted or not; the beam told | tests/check_house.c |
-| SY9 | shtetl roll S, the host not running it, a newer version waiting | no jail stopped; the active version mounted at its own path, which zfs_rebase reads; the final save; the replay into the new version below run/systems, at its own path; what the recipe gained, in a chroot of it; house.conf; the update snapshot; the swap: the old version unmounted and its marker let go, the new one unmounted; no jail started; the copy unmounted; active on the new version; the beam told | tests/check_hroll.c |
+| SY9 | shtetl roll S, the host not running it, a newer version waiting | no jail stopped; the active version mounted at its own path, which zfs_rebase reads; the final save; the replay into the new version below run/systems, at its own path; what the recipe gained, in a chroot of it; its recipe stored; the update snapshot; the swap: the old version unmounted and its marker let go, the new one unmounted; no jail started; the copy unmounted; active on the new version; the beam told | tests/check_hroll.c |
 | SY10 | S's roll failing before its update snapshot | the new version destroyed; S stalled on its old version, which is unmounted; no jail | tests/check_hroll.c |
 | SY11 | shtetl roll S or shtetl restore S V, the host running S's active version | outer space's entry, family OS (OS1, OS3), since m6-outer-space; until then "S: booted", 1, and nothing done | tests/check_hroll.c |
 | SY12 | a newer version of S's foundation arrives, S idle and not stalled | not taken (Q-Y1); status shows "house S queued V" after S's line | tests/check_hroll.c; m6-vm |
 | SY13 | shtetl restore S V, the host not running S | as a container's restore, with no jail stopped or started; S's versions unmounted at its end; its own data's line trimmed back to V's (Y17); the lake's copy read at lake/systems/V | tests/check_hroll.c; the lake's path, tests/check_daemon.c |
-| SY14 | a container's create, its owed views, and its restore's nested check, a system among the houses | the system's house.conf not read: it sees no house's data; nothing said of it | tests/check_house.c, tests/check_hroll.c |
+| SY14 | a container's create, its owed views, and its restore's nested check, a system among the houses | the system's recipe not read: it sees no house's data; nothing said of it | tests/check_house.c, tests/check_hroll.c |
 | SY15 | shtetl pkg S | no package upgraded and nothing snapshotted: its step refused, "house S: packages: ...", said once; a system's packages wait (sprints/future-work.md) | tests/check_house.c |
 | SY16 | an older version of S booted by hand from the loader's menu, its active one not | the start leaves the booted one as it is; S's roll and restore refused, "S: the host runs V", before anything is done, a freeze kept (ruled 2026-12-25) | tests/check_hroll.c |
 | SY17 | the usage | create, freeze, pkg, restore, roll and save name a HOUSE | tests/check_daemon.c (D-cells' usage) |
@@ -1872,7 +1869,7 @@ zconfig's top or a repository; refused; found in two places).
 | FA3 | a house's kind | system for a system, container for a container | tests/check_daemon.c |
 | FA4 | shtetl facts with a word | the usage, 2, nothing on standard output | tests/check_daemon.c |
 | FA5 | a house frozen, a version waiting | state stalled, stall frozen, version its active one's name, queued the waiting versions oldest first; no queued key where none waits | tests/check_daemon.c |
-| FA6 | a house's recipe refused now | the queue's refusal said as status says it, every other fact written, no queued key for that house; 1 | tests/check_daemon.c |
+| FA6 | a house's recipe refused now | every fact written, its queue too; nothing said; 0 | tests/check_daemon.c |
 | FA7 | every foundation state the suites reach: idle, waiting, rolling at a step, stalled; idle with no version | the words status gives, version its newest, step, stall; the idle one with no version left out, as status leaves out its line | tests/check_foundation.c, tests/check_roll.c, at each status read |
 | FA8 | every house state the suites reach: active, stalled, frozen, failed, held by a house, each act at each step, pull and beam among them | the words status gives, and version, step, stall and by | tests/check_house.c, tests/check_hroll.c, at each status read |
 | FA9 | every beam state the suites reach: converging with versions left, converged, retrying after failures | converging with step and left as status counts them; converged; retrying with each failure as status words it, and at, the time it tries again in seconds | tests/check_beam.c, at each status read |
@@ -1891,13 +1888,13 @@ zconfig's top or a repository; refused; found in two places).
 | FA22 | a version that is a clone of a foundation's version; one made whole | foundation and on, its origin's dataset's last word and its snapshot's name; neither | tests/check_daemon.c, tests/check_house.c |
 | FA23 | a house's versions: on the run alone; on the run and the lake; an older one the lake alone keeps; another house's on the lake; one of its own on the run with no create snapshot | each by name, oldest made first: made, the creation of its newest create or update snapshot; snapshots, counted on the run where it is, else the lake; run, lake; the house's made its active version's; the other house's and the incomplete one not among them | tests/check_house.c, tests/check_daemon.c |
 | FA24 | the snapshots the lake lacks: a create snapshot, the version's and the own data's at once; the version's sent, the own data's not; both sent; a save of both at once; a snapshot of the version alone | left 1, 1, none, 1, 2: a snapshot the lake has by guid not counted, two of one transaction (createtxg) counted once | tests/check_house.c, tests/check_daemon.c |
-| FA25 | what a jail sees: a house's own data, data another house gives, its own placed inside another's | sees, by path: dataset, its full name (t-facts-resources), house, data, at, in for one placed in another's, ro for another's | tests/check_house.c |
-| FA26 | a recipe resolved; one not there; one refused | layers, nearest last; none, nothing said; none, the queue's refusal said once | tests/check_daemon.c |
-| FA27 | a fact that cannot be read: the active version's house.conf gone | "house H: why", once, the house's other facts and the other houses' written, 1 | tests/check_daemon.c, tests/check_house.c |
+| FA25 | what a jail sees: a house's own data, data another house gives, its own placed inside another's | sees, by path: dataset, its full name (t-facts-resources), house, data, at, in, the other house, for one placed in another's, ro for another's | tests/check_house.c |
+| FA26 | a recipe resolved; one not there; one refused | layers, nearest last; none; none, nothing said | tests/check_daemon.c |
+| FA27 | a fact that cannot be read: the active version's recipe gone | "house H: why", once, the house's other facts and the other houses' written, 1 | tests/check_daemon.c, tests/check_house.c |
 | FA28 | a failed house | what status says of it, and nothing more read | tests/check_house.c |
 | FA29 | a run and no lake, as when the lake's pool is not imported (Q-T8, ruled 2026-12-25) | the run's versions alone, run true, their snapshots counted there; no left; nothing said | tests/check_house.c |
 | FA30 | the recipe repositories: none named; one cloned and one not | none, the key left out; each in shtetl.conf's order, its name and remote, cloned where its directory is in zconfig | tests/check_daemon.c |
-| FA31 | the recipe files of zconfig's top and of each repository: N.conf of each kind, a file of another name, a directory named N.conf; a repository not cloned | each regular N.conf listed, by kind (foundations, containers, systems), then the top's and each repository's in order, then by name: its name N, kind, recipe as shtetl show takes it (kind's directory and N), and in, the repository; the rest left out; none from the repository not cloned | tests/check_daemon.c |
+| FA31 | the recipes of zconfig's top and of each repository: a directory with a recipe file, one without, a file; a repository not cloned | each directory with a recipe listed, by kind (foundations, containers, systems), then the top's and each repository's in order, then by name: its name N, kind, recipe as shtetl show takes it (kind's directory and N), and in, the repository; the rest left out; none from the repository not cloned | tests/check_daemon.c |
 | FA32 | what is made from a recipe: a foundation, a container, a system of a repository, nothing; a recipe of one kind named for a house of another | made true where the foundation or house of its name and kind is listed; left out where none is, and where only another kind's has the name | tests/check_daemon.c |
 | FA33 | a kind's directory that cannot be read | said, its path in zconfig and why; the other recipes written; 1 | tests/check_daemon.c |
 | FA34 | shtetl.conf refused, no house with a queue to say it; no config space | said once, "recipes: why"; no repositories, no recipes, the houses written; 1. With no config space: neither key (FA1) | tests/check_daemon.c |
@@ -1905,7 +1902,7 @@ zconfig's top or a repository; refused; found in two places).
 | FA36 | a pool that cannot be read | said once; the other pools written, and the datasets; 1 | tests/check_daemon.c |
 | FA37 | the datasets of the spaces: a space's root, a filesystem below it, one owned by a house; another space | each filesystem of each space, in the spaces' order, each before those below it: name, space, used (it and all below), available, referenced, house where shtetl:house says one, none where nothing does | tests/check_daemon.c |
 | FA38 | a dataset that cannot be read | said once; its space's walk ends there, the datasets before it and the other spaces' written, and the pools; 1 | tests/check_daemon.c |
-| FA39 | each recipe's layers: one at zconfig's top, one of a repository, one refused, one at the top and in a repository both | the layers, nearest last, as a house's are, the default's first and the repository's named in it; none for one refused, and none for either of the two, nothing said, 0 | tests/check_daemon.c |
+| FA39 | each recipe's layers: one at zconfig's top, one of a repository, one refused, one at the top and in a repository both | the layers, imports first and the recipe last, the repository's named in it; none for one refused, and none for either of the two, nothing said, 0 | tests/check_daemon.c |
 
 ## Family TV: the TUI's views (sprint 2, t-frame and each page)
 

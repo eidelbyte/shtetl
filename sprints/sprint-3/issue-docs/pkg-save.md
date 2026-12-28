@@ -20,8 +20,8 @@ version itself, and the version before it is still there.
 
 tests/check_house.c, cells V4, V5, V6 and V11 (new) of tests/MATRIX.md
 family V; make check, the gate and the FreeBSD cross-check pass on the
-mac. The box's V10 reads the same and has not been run again:
-shtetl-dev was down.
+mac. The box's run at 3e837ca, build-20261228T030549Z.log, ended
+"247 ok, 0 failed", every V10 check among them.
 
 ## For the next issues
 

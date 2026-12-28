@@ -172,25 +172,27 @@ $(BUILD)/daemon.o: src/core/daemon.c src/core/daemon.h src/core/beam.h \
 # The facts (sprint 2, t-facts) are the second module that knows UCL:
 # they write it, as the parse reads it.
 $(BUILD)/facts.o: src/core/facts.c src/core/facts.h src/core/beam.h \
-	src/core/cascade.h src/core/crontab.h src/core/err.h \
-	src/core/foundation.h src/core/host.h src/core/house.h src/core/job.h \
-	src/core/mem.h src/core/roll.h src/core/schema.h src/core/site.h \
-	src/core/spaces.h src/core/wire.h src/core/zfs.h
+	src/core/builder.h src/core/crontab.h src/core/err.h \
+	src/core/foundation.h src/core/host.h src/core/house.h \
+	src/core/mem.h src/core/recipe.h src/core/roll.h src/core/root.h \
+	src/core/schema.h src/core/site.h src/core/spaces.h \
+	src/core/syntax.h src/core/tree.h src/core/zfs.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/facts.c
 $(BUILD)/roll.o: src/core/roll.c src/core/roll.h src/core/builder.h \
-	src/core/cascade.h src/core/commands.h src/core/err.h \
-	src/core/foundation.h src/core/install.h src/core/job.h \
-	src/core/mem.h src/core/notify.h src/core/root.h src/core/shake.h \
-	src/core/show.h src/core/site.h src/core/src.h src/core/syntax.h \
-	src/core/tree.h src/core/zfs.h
+	src/core/commands.h src/core/err.h src/core/foundation.h \
+	src/core/install.h src/core/jail.h src/core/job.h src/core/mem.h \
+	src/core/notify.h src/core/recipe.h src/core/root.h src/core/shake.h \
+	src/core/site.h src/core/src.h src/core/syntax.h src/core/tree.h \
+	src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/roll.c
-$(BUILD)/commands.o: src/core/commands.c src/core/commands.h \
-	src/core/cascade.h src/core/err.h src/core/jail.h src/core/job.h \
-	src/core/mem.h src/core/root.h src/core/tree.h
+$(BUILD)/commands.o: src/core/commands.c src/core/commands.h src/core/err.h \
+	src/core/jail.h src/core/job.h src/core/mem.h src/core/recipe.h \
+	src/core/root.h src/core/schema.h src/core/shake.h src/core/syntax.h \
+	src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/commands.c
-$(BUILD)/install.o: src/core/install.c src/core/install.h \
-	src/core/cascade.h src/core/err.h src/core/job.h src/core/mem.h \
-	src/core/root.h src/core/tree.h
+$(BUILD)/install.o: src/core/install.c src/core/install.h src/core/err.h \
+	src/core/job.h src/core/mem.h src/core/recipe.h src/core/root.h \
+	src/core/schema.h src/core/syntax.h src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/install.c
 $(BUILD)/job.o: src/core/job.c src/core/job.h src/core/err.h \
 	src/core/mem.h src/core/wire.h
@@ -198,16 +200,15 @@ $(BUILD)/job.o: src/core/job.c src/core/job.h src/core/err.h \
 $(BUILD)/beam.o: src/core/beam.c src/core/beam.h src/core/err.h \
 	src/core/job.h src/core/mem.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/beam.c
-$(BUILD)/house.o: src/core/house.c src/core/house.h src/core/cascade.h \
-	src/core/commands.h src/core/err.h src/core/host.h src/core/jail.h \
-	src/core/job.h src/core/loader.h src/core/mem.h src/core/notify.h \
-	src/core/outer.h src/core/rebase.h \
-	src/core/resolution.h src/core/schema.h src/core/shake.h \
-	src/core/show.h src/core/site.h src/core/syntax.h src/core/tree.h \
-	src/core/trim.h src/core/zfs.h
+$(BUILD)/house.o: src/core/house.c src/core/house.h src/core/commands.h \
+	src/core/err.h src/core/host.h src/core/jail.h src/core/job.h \
+	src/core/loader.h src/core/mem.h src/core/notify.h src/core/outer.h \
+	src/core/rebase.h src/core/recipe.h src/core/resolution.h \
+	src/core/schema.h src/core/shake.h src/core/site.h src/core/syntax.h \
+	src/core/tree.h src/core/trim.h src/core/wire.h src/core/zfs.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/house.c
 $(BUILD)/jail.o: src/core/jail.c src/core/jail.h src/core/err.h \
-	src/core/job.h src/core/shake.h src/core/tree.h
+	src/core/job.h src/core/shake.h src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/jail.c
 $(BUILD)/resolution.o: src/core/resolution.c src/core/resolution.h \
 	src/core/err.h src/core/mem.h
@@ -231,9 +232,9 @@ $(BUILD)/crontab.o: src/core/crontab.c src/core/crontab.h src/core/err.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/crontab.c
 $(BUILD)/builder.o: src/core/builder.c src/core/builder.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/builder.c
-$(BUILD)/src.o: src/core/src.c src/core/src.h src/core/cascade.h \
-	src/core/job.h src/core/mem.h src/core/root.h src/core/site.h \
-	src/core/syntax.h src/core/tree.h
+$(BUILD)/src.o: src/core/src.c src/core/src.h src/core/err.h src/core/job.h \
+	src/core/mem.h src/core/recipe.h src/core/root.h src/core/schema.h \
+	src/core/site.h src/core/syntax.h src/core/tree.h src/core/wire.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/src.c
 $(BUILD)/foundation.o: src/core/foundation.c src/core/foundation.h \
 	src/core/err.h src/core/mem.h src/core/roll.h src/core/zfs.h

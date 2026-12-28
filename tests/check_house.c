@@ -4,10 +4,10 @@
  * the chroot's programs and jail(8) tests/bin's, which log their
  * words. The beam's pull is the test's to deliver, as the beam would:
  * the copy made whole and arrived, then the asker told. The fake keeps
- * no files in a clone, so the foundation.conf a version holds is laid
+ * no files in a clone, so the foundation's recipe a version holds is laid
  * where the version mounts at its own path, as a clone would show it;
  * it keeps a mounted filesystem's files for a snapshot's view and a
- * move (zfake_files), which the start reads house.conf through.
+ * move (zfake_files), which the start reads its recipe through.
  */
 
 #include <sys/types.h>
@@ -20,6 +20,7 @@
 #include "factread.h"
 #include "core/house.h"
 #include "core/job.h"
+#include "core/shake.h"
 #include "core/spaces.h"
 #include "core/zfs.h"
 #include "zfake.h"
@@ -441,6 +442,17 @@ at(const char *ds)
 	return (p);
 }
 
+/* The recipe file of the container NAME, TEXT. */
+static void
+recipe(const char *name, const char *text)
+{
+	char rel[300];
+
+	(void) snprintf(rel, sizeof (rel), "config/containers/%s/recipe",
+	    name);
+	(void) scratch_write(rel, text);
+}
+
 /*
  * What the version VN's clone holds, laid where it mounts, below the
  * scratch DIR, containers or systems.
@@ -450,13 +462,13 @@ lay_in(const char *dir, const char *vn)
 {
 	char rel[512];
 
-	(void) snprintf(rel, sizeof (rel), "%s/%s/var/db/shtetl/"
-	    "foundation.conf", dir, vn);
-	/* pkg as show writes it in a shaken recipe, an object */
-	(void) scratch_write(rel, "src_branch = \"releng/15.1\";\n"
-	    "pkg { tmux = true; }\n"
-	    "root { \"usr/local\" { compression = \"zstd\"; } }\n"
-	    "commands { base = \"echo base\"; }\n");
+	(void) snprintf(rel, sizeof (rel), "%s/%s/"
+	    SH_SHAKEN_FOUNDATION "/recipe", dir, vn);
+	(void) scratch_write(rel, "branch: releng/15.1\nkernel: GENERIC\n"
+	    "pkg: tmux\ndatasets: usr/local\n");
+	(void) snprintf(rel, sizeof (rel), "%s/%s/"
+	    SH_SHAKEN_FOUNDATION "/setup/base.sh", dir, vn);
+	(void) scratch_write(rel, "echo base");
 	/* and the tree it was made in: what the chroot lends resolv.conf to */
 	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	(void) scratch_write(rel, "\n");
@@ -535,7 +547,7 @@ make(const char *name)
 /*
  * Family NS (m5-nest, plan 7.5; m5-syntax): nginx gives www and has a
  * package, so that its upgrade keeps it busy; apache requires www and
- * places its own apache in it, at www/apache, with apache/cache below
+ * mounts its own apache in it, at www/apache, with apache/cache below
  * that; php requires it and has no data.
  */
 static void
@@ -545,29 +557,22 @@ test_nest(void)
 	const char *v[8], *text;
 	struct stat st;
 
-	(void) scratch_write("config/containers/nginx.conf",
-	    "pkg = [ \"nginx\" ];\ndata { www {} }\n"
-	    "commands { site = \"echo nginx\"; }\n");
-	(void) scratch_write("config/containers/apache.conf",
-	    "requires { nginx = [ \"www\" ]; }\n"
-	    "data { apache { in = \"nginx:www\"; } \"apache/cache\" {} }\n"
-	    "commands { site = \"echo apache\"; }\n");
-	(void) scratch_write("config/containers/php.conf",
-	    "requires { nginx = [ \"www\" ]; }\n");
-	(void) scratch_write("config/containers/lost.conf",
-	    "requires { nginx = [ \"logs\" ]; }\n");
-	(void) scratch_write("config/containers/ghost.conf", "\n");
-	(void) scratch_write("config/containers/haunt.conf",
-	    "requires { ghost = [ \"www\" ]; }\n");
-	(void) scratch_write("config/containers/hollow.conf",
-	    "requires { apache = [ \"www\" ]; }\n");
-	(void) scratch_write("config/containers/twice.conf",
-	    "requires { nginx = [ \"www\" ]; }\n"
-	    "data { www {} }\n");
-	(void) scratch_write("config/containers/inver.conf",
-	    "data { var {} }\n");
-	(void) scratch_write("config/containers/noroot.conf",
-	    "root { nope { atime = \"off\"; } }\n");
+	recipe("nginx", "pkg: nginx\ndatasets {\nwww: /www\n}\n");
+	(void) scratch_write("config/containers/nginx/setup/site.sh",
+	    "echo nginx");
+	recipe("apache", "requires {\nnginx {\nwww: /www\n}\n}\n"
+	    "datasets {\napache: /www/apache\n"
+	    "apache/cache: /www/apache/cache\n}\n");
+	(void) scratch_write("config/containers/apache/setup/site.sh",
+	    "echo apache");
+	recipe("php", "requires {\nnginx {\nwww: /www\n}\n}\n");
+	recipe("lost", "requires {\nnginx {\nlogs: /logs\n}\n}\n");
+	recipe("ghost", "");
+	recipe("haunt", "requires {\nghost {\nwww: /www\n}\n}\n");
+	recipe("hollow", "requires {\nlate {\nl: /l\n}\n}\n");
+	recipe("twice", "requires {\nnginx {\nwww: /www\n}\n}\n"
+	    "datasets {\nmine: /www/apache\n}\n");
+	recipe("inver", "datasets {\nv: /var\n}\n");
 	env.he_idle = idle_next;
 	fresh();
 	CHECK(is(make("nginx"), "house nginx active 15.1-releng-T-nginx\n"));
@@ -592,23 +597,19 @@ test_nest(void)
 	    is(cap_text(&sys), "house haunt: datasets: requires.ghost: www: "
 	    "no such dataset\n") && !there(RUN "/data/haunt"));
 	/*
-	 * NS20: a data entry the version has; NS21: a root entry it
-	 * lacks: refused before data/H is made
+	 * NS20: a dataset mounted where the version has one of its own:
+	 * refused before data/H is made
 	 */
 	cap_reset(&sys);
 	CHECK(is(make("inver"), "house nginx active 15.1-releng-T-nginx\n") &&
-	    is(cap_text(&sys), "house inver: datasets: data.var: in the "
-	    "version\n") && !there(RUN "/data/inver") &&
+	    is(cap_text(&sys), "house inver: datasets: datasets.v: /var: "
+	    "in the version\n") && !there(RUN "/data/inver") &&
 	    !there(RC "/15.1-releng-T-inver"));
-	cap_reset(&sys);
-	CHECK(is(make("noroot"), "house nginx active 15.1-releng-T-nginx\n") &&
-	    is(cap_text(&sys), "house noroot: datasets: root.nope: no such "
-	    "dataset\n") && !there(RUN "/data/noroot"));
 
 	/*
 	 * NS17: apache's dataset data/apache/apache, no placeholder above
-	 * it, shtetl:in nginx and shtetl:at www; NS18: apache/cache below
-	 * it, both inherited; nothing below data/nginx but the directory
+	 * it, placed in nginx's www, at apache; NS18: apache/cache in that,
+	 * at cache; nothing below data/nginx but the directory
 	 */
 	(void) unlink(scratch_path("fake.log"));
 	cap_reset(&sys);
@@ -616,15 +617,16 @@ test_nest(void)
 	    "house nginx active 15.1-releng-T-nginx\n") &&
 	    is(cap_text(&sys), ""));
 	CHECK(is(native(RUN "/data/apache/apache", "canmount"), "noauto") &&
-	    is(zfake_local(RUN "/data/apache/apache", "shtetl:in"), "nginx") &&
-	    is(zfake_local(RUN "/data/apache/apache", "shtetl:at"), "www") &&
+	    is(zfake_local(RUN "/data/apache/apache", "shtetl:in"),
+	    "nginx:www") && is(zfake_local(RUN "/data/apache/apache",
+	    "shtetl:at"), "apache") &&
 	    !there(RUN "/data/apache/www") &&
 	    !there(RUN "/data/nginx/www/apache"));
 	CHECK(is(native(RUN "/data/apache/apache/cache", "canmount"),
 	    "noauto") &&
-	    zfake_local(RUN "/data/apache/apache/cache", "shtetl:at") == NULL &&
-	    is(user(RUN "/data/apache/apache/cache", "shtetl:at"), "www") &&
-	    is(user(RUN "/data/apache/apache/cache", "shtetl:in"), "nginx"));
+	    is(user(RUN "/data/apache/apache/cache", "shtetl:at"), "cache") &&
+	    is(user(RUN "/data/apache/apache/cache", "shtetl:in"),
+	    "apache:apache"));
 	(void) snprintf(path, sizeof (path), "%s/nginx/www/apache", owns);
 	CHECK(stat(path, &st) == 0 && S_ISDIR(st.st_mode));
 	/*
@@ -660,7 +662,7 @@ test_nest(void)
 	/*
 	 * FA25: what apache's jail sees, in path order, each by its
 	 * dataset's name: nginx's www read-only, its own apache and cache
-	 * in it, shtetl:in nginx; nginx's, its www, then apache's two in it
+	 * in it, the one in nginx's; nginx's, its www, then apache's two in it
 	 * read-only
 	 */
 	text = facts_of(NULL, 0, hs, nh, NULL);
@@ -739,18 +741,13 @@ test_nest(void)
 	    times(slurp("logs/apache.log"), "# views\n") == 0);
 
 	/*
-	 * NS3: an own dataset where a required one is seen; NS1: a
-	 * placeholder required
+	 * NS3: an own dataset where one in a required one is seen
 	 */
 	cap_reset(&sys);
 	(void) make("twice");
-	CHECK(is(cap_text(&sys), "house twice: datasets: www: seen from two "
-	    "datasets\n") && !there(RUN "/data/twice") &&
+	CHECK(is(cap_text(&sys), "house twice: datasets: www/apache: seen "
+	    "from two datasets\n") && !there(RUN "/data/twice") &&
 	    !there(RC "/15.1-releng-T-twice"));
-	cap_reset(&sys);
-	(void) make("hollow");
-	CHECK(is(cap_text(&sys), "house hollow: datasets: requires.apache: "
-	    "www: no such dataset\n") && !there(RUN "/data/hollow"));
 
 	/*
 	 * NS7: started again with the data unmounted on the host: each
@@ -777,9 +774,8 @@ test_nest(void)
 	 * meanwhile: nothing taken; taken when it is next idle, apache's
 	 * too. NS24: php, failed, owed nothing
 	 */
-	(void) scratch_write("config/containers/late.conf",
-	    "requires { nginx = [ \"www\" ]; }\n"
-	    "data { late { in = \"nginx:www\"; } }\n");
+	recipe("late", "requires {\nnginx {\nwww: /www\n}\n}\n"
+	    "datasets {\nlate: /www/late\nl/x: /srv/x\n}\n");
 	env.he_idle = idle_none;
 	house("php")->h_state = SH_H_FAILED;
 	(void) unlink(scratch_path("fake.log"));
@@ -807,9 +803,8 @@ test_nest(void)
 	    NULL && strstr(block("nginx"), "/late/late ") != NULL);
 
 	/* NS24: nginx's jail not running: nothing mounted, its block written */
-	(void) scratch_write("config/containers/late2.conf",
-	    "requires { nginx = [ \"www\" ]; }\n"
-	    "data { late2 { in = \"nginx:www\"; } }\n");
+	recipe("late2", "requires {\nnginx {\nwww: /www\n}\n}\n"
+	    "datasets {\nlate2: /www/late2\n}\n");
 	CHECK(unlink(scratch_path("fake.log.jails/nginx")) == 0);
 	(void) unlink(scratch_path("fake.log"));
 	CHECK(strstr(make("late2"), "house late2 active") != NULL &&
@@ -824,9 +819,8 @@ test_nest(void)
 	 * NS25: the mount refused: the job failed, said, the block not
 	 * written, nginx active
 	 */
-	(void) scratch_write("config/containers/late3.conf",
-	    "requires { nginx = [ \"www\" ]; }\n"
-	    "data { late3 { in = \"nginx:www\"; } }\n");
+	recipe("late3", "requires {\nnginx {\nwww: /www\n}\n}\n"
+	    "datasets {\nlate3: /www/late3\n}\n");
 	env.he_idle = idle_none;
 	CHECK(strstr(make("late3"), "house late3 active") != NULL);
 	CHECK(setenv("FAKE_FAIL", "mount", 1) == 0);
@@ -837,6 +831,24 @@ test_nest(void)
 	    strstr(block("nginx"), "/late3/late3 ") == NULL &&
 	    house("nginx")->h_nowed == 0);
 	CHECK(unsetenv("FAKE_FAIL") == 0);
+
+	/* NS1: a placeholder required */
+	cap_reset(&sys);
+	(void) make("hollow");
+	CHECK(is(cap_text(&sys), "house hollow: datasets: requires.late: l: "
+	    "no such dataset\n") && !there(RUN "/data/hollow"));
+
+	/* NS36: made by hand below nginx's www: in it, at its own name */
+	CHECK(sh_zfs_create(z, RUN "/data/nginx/www/hand", NULL, 0,
+	    &c.c_err) == 0);
+	restart();
+	(void) settle();
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www/hand "
+	    "%s/nginx/www/hand nullfs rw 0 0\";\n", owns, conts);
+	CHECK(strstr(block("nginx"), want) != NULL);
+	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www/hand "
+	    "%s/php/www/hand nullfs ro 0 0\";\n", owns, conts);
+	CHECK(strstr(block("php"), want) != NULL);
 }
 
 /*
@@ -968,7 +980,7 @@ test_facts(void)
 
 /*
  * Family SY (m6-boot-envs; ruled 2026-12-23, Q-Y1 to Q-Y3): box is a
- * system, systems/box.conf its recipe, its versions below run/systems
+ * system, systems/box its recipe, its versions below run/systems
  * at their own path, the scratch systems; web a container beside it.
  */
 static void
@@ -985,7 +997,7 @@ test_system(void)
 	 * mountpoint inherited, its own path; mounted there for the recipe's
 	 * package and piece, in a chroot of it, the foundation's not again,
 	 * and its external piece, told SHTETL_KIND system;
-	 * house.conf; the create snapshot, the own data's placeholder too;
+	 * its recipe; the create snapshot, the own data's placeholder too;
 	 * then unmounted, with no block and no jail; the beam told
 	 */
 	fresh();
@@ -1019,9 +1031,9 @@ test_system(void)
 	    strstr(text, "echo base") == NULL && strstr(text, "jail") == NULL);
 	CHECK(sh_zfs_mount(z, RS "/" VBOX, &c.c_err) == 0 &&
 	    sh_zfs_mount(z, RS "/" VBOX "/var", &c.c_err) == 0);
-	CHECK(stat(scratch_path("systems/" VBOX "/var/db/shtetl/house.conf"),
+	CHECK(stat(scratch_path("systems/" VBOX "/" SH_SHAKEN_HOUSE "/recipe"),
 	    &st) == 0 && (st.st_mode & 0777) == 0444);
-	CHECK((text = slurp("systems/" VBOX "/var/db/shtetl/house.conf")) !=
+	CHECK((text = slurp("systems/" VBOX "/" SH_SHAKEN_HOUSE "/recipe")) !=
 	    NULL && strstr(text, "zsh") != NULL);
 
 	/*
@@ -1052,7 +1064,7 @@ test_system(void)
 	    kinds_all(RS "/" VBOX, "create save "));
 
 	/*
-	 * SY14: a container made beside it: the system's house.conf not
+	 * SY14: a container made beside it: the system's recipe not
 	 * read for the views it is owed, nothing said of it
 	 */
 	cap_reset(&sys);
@@ -1124,30 +1136,26 @@ main(void)
 	    getcwd(cwd, sizeof (cwd)), getenv("PATH"));
 	CHECK(setenv("PATH", path, 1) == 0);
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
-	(void) scratch_write("config/containers/web.conf",
-	    "ver = \"<16\";\npkg = [ \"nginx\" ];\n"
-	    "root { var { atime = \"off\"; } }\n"
-	    "data { www { compression = \"lz4\"; } }\n"
-	    "commands { site = \"echo web\"; }\n"
-	    "jailconf = \"allow.raw_sockets;\";\n");
+	recipe("web", "ver: <16\npkg: nginx\ndatasets {\nwww: /www\n}\n");
+	(void) scratch_write("config/containers/web/setup/site.sh", "echo web");
+	(void) scratch_write("config/containers/web/jail.options",
+	    "allow.raw_sockets;\n");
 	/*
 	 * Y4: an own dataset below a path the foundation lacks; Y25: srv/x
 	 * given before srv
 	 */
-	(void) scratch_write("config/containers/app.conf",
-	    "pkg = [ \"x\" ];\ndata { \"var/db/x\" {} \"srv/x\" {} "
-	    "srv { compression = \"lz4\"; } }\n");
+	recipe("app", "pkg: x\ndatasets {\nvar/db/x: /var/db/x\n"
+	    "srv/x: /srv/x\nsrv: /srv\n}\n");
 	/* V5: no package of its own: tmux, its only one, the foundation's */
-	(void) scratch_write("config/containers/bare.conf",
-	    "pkg = [ \"tmux\" ];\n");
-	(void) scratch_write("config/containers/old.conf", "ver = \"<15\";\n");
+	recipe("bare", "pkg: tmux\n");
+	recipe("old", "ver: <15\n");
 	/* SY2: a system's recipe; SY3: a name with both */
-	(void) scratch_write("config/systems/box.conf", "pkg = [ \"zsh\" ];\n"
-	    "commands { motd = \"echo box\"; }\n"
-	    "commands-external { ext = \"echo external $SHTETL_NAME "
-	    "$SHTETL_KIND >> $FAKE_LOG\"; }\n");
-	(void) scratch_write("config/containers/dup.conf", "\n");
-	(void) scratch_write("config/systems/dup.conf", "\n");
+	(void) scratch_write("config/systems/box/recipe", "pkg: zsh\n");
+	(void) scratch_write("config/systems/box/setup/motd.sh", "echo box");
+	(void) scratch_write("config/systems/box/setup-host/ext.sh",
+	    "echo external $SHTETL_NAME $SHTETL_KIND >> $FAKE_LOG");
+	recipe("dup", "");
+	(void) scratch_write("config/systems/dup/recipe", "");
 	(void) scratch_write("resolv.conf", "nameserver 127.0.0.1\n");
 	(void) snprintf(config, sizeof (config), "%s", scratch_path("config"));
 	(void) snprintf(conts, sizeof (conts), "%s",
@@ -1170,7 +1178,7 @@ main(void)
 	env.he_pull = asked;
 	env.he_beam = told;
 	env.he_idle = idle_none;
-	/* N18: the snapshot's view the start reads house.conf through */
+	/* N18: the snapshot's view the start reads the recipe through */
 	(void) snprintf(store, sizeof (store), "%s", scratch_path("zfake"));
 	zfake_files(store);
 
@@ -1178,7 +1186,7 @@ main(void)
 	 * H2, H1, H5 - H7, H15: web made on g, the run holding none of
 	 * it: the pull asked; told, the version cloned, its datasets the
 	 * copy's and its own, the recipe's packages and pieces run in a
-	 * chroot of it, the foundation's not again, house.conf, the create
+	 * chroot of it, the foundation's not again, its recipe, the create
 	 * snapshot, placed at <containers>/web
 	 */
 	fresh();
@@ -1196,18 +1204,18 @@ main(void)
 	CHECK(is(native(RC "/" VWEB, "canmount"), "noauto") &&
 	    is(native(RC "/" VWEB "/usr", "canmount"), "off") &&
 	    is(native(RC "/" VWEB "/usr/local", "canmount"), "noauto"));
-	/* NS21: the root's properties, the foundation's and the house's */
-	CHECK(is(zfake_local(RC "/" VWEB "/usr/local", "compression"),
-	    "zstd") && is(zfake_local(RC "/" VWEB "/var", "atime"), "off"));
+	/* CR28: the versions it may roll onto, beside its owner */
+	CHECK(is(zfake_local(RC "/" VWEB, "shtetl:ver"), "<16"));
 	/*
 	 * H5, Y2: its own dataset below data/web, outside the version, the
-	 * recipe's properties, canmount noauto, mounted on the host; data/web
-	 * a placeholder, the house's
+	 * place in the jail beside it, canmount noauto, mounted on the host;
+	 * data/web a placeholder, the house's
 	 */
 	CHECK(is(native(RC "/" VWEB "/www", "canmount"), "(refused)"));
 	CHECK(is(native(RUN "/data/web", "canmount"), "off") &&
 	    is(user(RUN "/data/web", "shtetl:house"), "web"));
-	CHECK(is(zfake_local(RUN "/data/web/www", "compression"), "lz4") &&
+	CHECK(is(zfake_local(RUN "/data/web/www", "shtetl:at"), "www") &&
+	    is(zfake_local(RUN "/data/web/www", "shtetl:in"), "none") &&
 	    is(native(RUN "/data/web/www", "canmount"), "noauto"));
 	(void) snprintf(want, sizeof (want), "%s/web/www", owns);
 	CHECK(sh_zfs_mounted(z, RUN "/data/web/www", path, sizeof (path),
@@ -1229,10 +1237,10 @@ main(void)
 	    strstr(text, "tmux") == NULL);
 	CHECK(strstr(text, "echo web") != NULL &&
 	    strstr(text, "echo base") == NULL);
-	/* H7: house.conf in the version, the shaken house recipe, 0444 */
-	CHECK(stat(scratch_path("containers/web/var/db/shtetl/house.conf"),
+	/* H7: its recipe in the version, flattened, 0444 */
+	CHECK(stat(scratch_path("containers/web/" SH_SHAKEN_HOUSE "/recipe"),
 	    &st) == 0 && (st.st_mode & 0777) == 0444);
-	CHECK((text = slurp("containers/web/var/db/shtetl/house.conf")) !=
+	CHECK((text = slurp("containers/web/" SH_SHAKEN_HOUSE "/recipe")) !=
 	    NULL && strstr(text, "nginx") != NULL);
 	/* H1: the create snapshot on every dataset, kind create */
 	{
@@ -1277,13 +1285,13 @@ main(void)
 	    is(where(RC "/" VWEB "/usr"), ""));
 	/*
 	 * N10, N1, N8: the block written after the place, its path the
-	 * version's mount, the recipe's jailconf in it, read through the
+	 * version's mount, the recipe's jail.options in it, read through the
 	 * create snapshot of var, which holds var/db/shtetl, the root's
 	 * holding none of it; jail -cm the last step
 	 */
 	(void) snprintf(want, sizeof (want), "\tpath = \"%s/web\";\n", conts);
 	CHECK((text = block("web")) != NULL && strstr(text, want) != NULL);
-	/* Y11: the own data's view after the jailconf, its directory made */
+	/* Y11: the own data's view after the options, its directory made */
 	(void) snprintf(want, sizeof (want), "\tallow.raw_sockets;\n"
 	    "\tmount += \"%s/web/www %s/web/www nullfs rw 0 0\";\n}\n", owns,
 	    conts);
@@ -1299,7 +1307,7 @@ main(void)
 	    "%s/var/db", snap);
 	CHECK(stat(scratch_path(path), &st) != 0);
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
-	    "snapshot/%s/db/shtetl/house.conf", snap);
+	    "snapshot/%s/db/shtetl/house/recipe", snap);
 	CHECK(stat(scratch_path(path), &st) == 0);
 
 	/* H10: web a house already; a recipe not there */
@@ -1310,15 +1318,15 @@ main(void)
 	/*
 	 * H12, N12, N7: started again: web active, mounted, starting until
 	 * its jail is; the block from the create snapshot, not the live
-	 * tree, whose house.conf's directory was renamed and another
+	 * tree, whose recipe's directory was renamed and another
 	 * planted in its place
 	 */
 	(void) snprintf(path, sizeof (path), "%s",
 	    scratch_path("containers/web/var/db/shtetl"));
 	(void) snprintf(want, sizeof (want), "%s.old", path);
 	CHECK(rename(path, want) == 0);
-	relay("web/var/db/shtetl/house.conf",
-	    "jailconf { x = \"allow.mount;\"; }\n");
+	relay("web/" SH_SHAKEN_HOUSE "/recipe", "");
+	relay("web/" SH_SHAKEN_HOUSE "/jail.options", "allow.mount;\n");
 	(void) unlink(scratch_path("fake.log"));
 	restart();
 	CHECK(nh == 1 && is(status(), "house web starting jail\n"));
@@ -1389,7 +1397,7 @@ main(void)
 	}
 
 	/*
-	 * N13, N9: two houses started again, web's house.conf gone from
+	 * N13, N9: two houses started again, web's recipe gone from
 	 * its create snapshot: web's start refused, said, and in its log;
 	 * web active still, and app's jail started
 	 */
@@ -1414,13 +1422,13 @@ main(void)
 	    "%s/app/var/db/x nullfs rw 0 0\";\n}\n", owns, conts);
 	CHECK((text = block("app")) != NULL && strstr(text, want) != NULL);
 	CHECK(stat(scratch_path("containers/app/var/db/x"), &st) == 0);
-	/* Y25: made in path order, srv with its properties before srv/x */
+	/* Y25: made in path order, srv before srv/x, which is in it */
 	CHECK(is(native(RUN "/data/app/srv", "canmount"), "noauto") &&
-	    is(zfake_local(RUN "/data/app/srv", "compression"), "lz4") &&
+	    is(zfake_local(RUN "/data/app/srv/x", "shtetl:in"), "app:srv") &&
 	    is(native(RUN "/data/app/srv/x", "canmount"), "noauto"));
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
-	    "snapshot/%s/db/shtetl/house.conf", snap);
+	    "snapshot/%s/db/shtetl/house/recipe", snap);
 	CHECK(unlink(scratch_path(path)) == 0);
 	(void) unlink(scratch_path("fake.log"));
 	cap_reset(&sys);
@@ -1428,20 +1436,19 @@ main(void)
 	CHECK(is(settle(), "house app active 15.1-releng-T-app\n"
 	    "house web active " VWEB "\n"));
 	CHECK(strncmp(cap_text(&sys), "house web: block: ", 18) == 0 &&
-	    strstr(cap_text(&sys), "house.conf") != NULL);
+	    strstr(cap_text(&sys), "db/shtetl/house") != NULL);
 	(void) snprintf(want, sizeof (want), "jail -f %s/app.conf -cm app\n",
 	    jails);
 	CHECK(is(slurp("fake.log"), want));
 	CHECK((text = slurp("logs/web.log")) != NULL &&
 	    strstr(text, "# failed: block: ") != NULL);
 	/*
-	 * FA27: what web's jail sees, its house.conf gone, unread: said
+	 * FA27: what web's jail sees, its recipe gone, unread: said
 	 * as "house web: why", once, at each read of its facts
 	 */
-	(void) snprintf(want, sizeof (want), "house web: .zfs/snapshot/%s/"
-	    "db/shtetl/house.conf: No such file or directory\n", snap);
 	CHECK(facts_of(NULL, 0, hs, nh, NULL) != NULL &&
-	    is(facts_said(), want));
+	    is(facts_said(), "house web: db/shtetl/house/recipe: No such "
+	    "file or directory\n"));
 
 	/*
 	 * H18: the actor's start, ZFS refusing one house's mount: said
@@ -1520,7 +1527,7 @@ main(void)
 	/* Y8: the own data's with it */
 	CHECK(kinds_all(RUN "/data/web", "create save "));
 	/*
-	 * V4: upgraded: house.conf and foundation.conf read from the
+	 * V4: upgraded: its recipe and the foundation's read from the
 	 * create snapshot; nginx its own, tmux the foundation's; the
 	 * snapshot, kind pkg; upgrading meanwhile; the beam told.
 	 * V2: a save while it upgrades refused.
@@ -1586,17 +1593,17 @@ main(void)
 	}
 	CHECK((text = block("bare")) != NULL &&
 	    strstr(text, "mount +=") == NULL);
-	/* V6: foundation.conf not in the create snapshot: said, no pkg */
+	/* V6: the foundation's not in the create snapshot: said, no pkg */
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
-	    "snapshot/%s/db/shtetl/foundation.conf", snap);
+	    "snapshot/%s/db/shtetl/foundation/recipe", snap);
 	CHECK(unlink(scratch_path(path)) == 0);
 	cap_reset(&sys);
 	CHECK(sh_house_pkg(house("web"), &c.c_err) == 0);
 	CHECK(is(settle(), "house bare active 15.1-releng-T-bare\n"
 	    "house web active " VWEB "\n") &&
 	    strncmp(cap_text(&sys), "house web: packages: ", 21) == 0 &&
-	    strstr(cap_text(&sys), "foundation.conf") != NULL);
+	    strstr(cap_text(&sys), "db/shtetl/foundation") != NULL);
 	/* V2: started again, and one failed: refused as their state */
 	restart();
 	cap_reset(&c);

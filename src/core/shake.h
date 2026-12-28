@@ -1,9 +1,7 @@
 /*
- * The shaken recipe in what it built (plan 5): written into a tree,
- * read-only and immutable, and read back from a snapshot. What the
- * shaken recipe says is what show prints of the recipe, merged, with
- * its layers; a house's is stacked on its foundation version's
- * (sh_recipe_resolve's UNDER).
+ * The files shtetl writes into what a recipe built (plan 5), its
+ * flattened recipe (recipe.h): read-only and immutable, and read back
+ * from a snapshot.
  *
  * The tree is not trusted: a replayed save can hold a link anywhere in
  * it, so each component of a path is opened beneath the one before it,
@@ -20,9 +18,9 @@
 #include "core/err.h"
 #include "core/tree.h"
 
-/* Where the shaken recipes are in what they built. */
-#define	SH_SHAKEN_FOUNDATION	"var/db/shtetl/foundation.conf"
-#define	SH_SHAKEN_HOUSE		"var/db/shtetl/house.conf"
+/* The directories of the flattened recipes in what they built. */
+#define	SH_SHAKEN_FOUNDATION	"var/db/shtetl/foundation"
+#define	SH_SHAKEN_HOUSE		"var/db/shtetl/house"
 
 /*
  * TEXT, LEN bytes, written whole as REL in the tree at DIR, replacing

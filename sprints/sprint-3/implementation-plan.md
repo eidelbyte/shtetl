@@ -25,12 +25,12 @@ is what also needs a FreeBSD machine.
 
 | | step | what it does | box |
 |---|---|---|---|
-| 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (built; box run owed) | shtetl-dev |
+| 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (tested) | shtetl-dev |
 | 2 | syntax | the three kinds of line, read and written (built) | |
 | 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; the result shown (built, beside the old code) | |
-| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository; shtetl.conf in the new syntax; `shtetl show` | shtetl-dev |
-| 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made | shtetl-dev |
-| 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed | shtetl-dev |
+| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository (built); shtetl.conf in the new syntax; `shtetl show` | shtetl-dev |
+| 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made (built) | shtetl-dev |
+| 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed (built) | shtetl-dev |
 | 7 | order | a required container is started first; a circle is refused | shtetl-dev |
 | 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command | shtetl-dev |
 | 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |
@@ -39,7 +39,7 @@ is what also needs a FreeBSD machine.
 | 12 | the guide | docs/configuration.md and recipes.html written again; shtetl-recipes in the new format | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
 
-Steps 2 to 5 replace the old format, and shtetl makes nothing new
+Steps 2 to 6 replace the old format, and shtetl makes nothing new
 between them, so they reach v2 together, from branch recipe-format.
 
 ## What gets simpler

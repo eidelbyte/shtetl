@@ -12,7 +12,6 @@
 #include <time.h>
 
 #include "core/builder.h"
-#include "core/cascade.h"
 #include "core/commands.h"
 #include "core/err.h"
 #include "core/foundation.h"
@@ -23,7 +22,6 @@
 #include "core/roll.h"
 #include "core/root.h"
 #include "core/shake.h"
-#include "core/show.h"
 #include "core/site.h"
 #include "core/src.h"
 #include "core/syntax.h"
@@ -38,10 +36,10 @@ struct sh_roll {
 	char			*r_build;
 	struct sh_site		r_site;
 	const char		**r_repos;
-	struct sh_recipe	r_recipe;
+	struct sh_rec		r_recipe;	/* asked for; then stored */
 	struct sh_src		r_src;
 	struct sh_branch	r_branch;
-	const char		*r_bname;	/* its src_branch, as written */
+	const char		*r_bname;	/* its branch, as written */
 	char			*r_head;	/* where F is mounted */
 	char			*r_srcdir;	/* the checkout */
 	char			*r_obj;		/* where F's obj cache is */
@@ -51,7 +49,6 @@ struct sh_roll {
 	char			r_commit[72];
 	char			*r_snap;	/* the version made */
 	const char		*r_kind;	/* create, update or pkg */
-	struct sh_node		*r_shaken;	/* a pkg roll's version's */
 	int			r_pkg;		/* a pkg roll */
 	int			r_first;	/* F had no version: a create */
 	int			r_made;		/* F made by this roll */
@@ -206,7 +203,7 @@ out:
 	return (rc);
 }
 
-/* foundation.conf: what the roll fetched, then the shaken recipe. */
+/* The recipe stored again, beginning with what this roll fetched. */
 static int
 roll_inject(struct sh_job *j, void *arg, struct sh_err *e)
 {
@@ -218,11 +215,10 @@ roll_inject(struct sh_job *j, void *arg, struct sh_err *e)
 
 	f = sh_memstream(&buf, &len);
 	rc = sh_src_record(f, &r->r_src, e);
-	sh_show_recipe(f, &r->r_recipe);
 	(void) fclose(f);
 	if (rc == 0)
-		rc = sh_shaken_write(r->r_head, SH_SHAKEN_FOUNDATION, buf, len,
-		    0444, r->r_env->re_flags, e);
+		rc = sh_rec_write(&r->r_recipe, r->r_head, SH_SHAKEN_FOUNDATION,
+		    buf, r->r_env->re_flags, e);
 	free(buf);
 	if (rc == 0)
 		sh_job_call(j, "snapshot", roll_snapshot, r);
@@ -265,7 +261,6 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 	jobs = sh_obj_get(sh_obj_get(r->r_site.ss_merged, "build"),
 	    "make_jobs");
 	r->r_install.in_src = r->r_srcdir;
-	r->r_install.in_config = r->r_config;
 	r->r_install.in_obj = r->r_obj;
 	r->r_install.in_head = r->r_head;
 	r->r_install.in_name = r->r_f->f_name;
@@ -276,11 +271,11 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 		return (-1);
 	r->r_commands.cm_head = r->r_head;
 	r->r_commands.cm_name = r->r_f->f_name;
-	r->r_commands.cm_kind = "foundation";
 	r->r_commands.cm_recipe = &r->r_recipe;
-	r->r_commands.cm_pkgs = sh_obj_get(r->r_recipe.sr_merged, "pkg");
 	r->r_commands.cm_resolv = r->r_env->re_resolv;
-	sh_commands_steps(j, &r->r_commands);
+	r->r_commands.cm_make = r->r_first;
+	if (sh_commands_steps(j, &r->r_commands, e) != 0)
+		return (-1);
 	sh_job_call(j, "inject", roll_inject, r);
 	return (0);
 }
@@ -319,6 +314,7 @@ roll_version(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_roll *r = arg;
 	const struct sh_branch *b = &r->r_branch;
+	const struct sh_node *ver;
 	char named[48], *src;
 	long major, minor, v;
 	int rc;
@@ -327,7 +323,8 @@ roll_version(struct sh_job *j, void *arg, struct sh_err *e)
 		return (-1);
 	(void) snprintf(named, sizeof (named), "%ld.%ld", major, minor);
 	v = major * SH_VER_MINORS + minor;
-	if (sh_recipe_ver(&r->r_recipe, v, v, named, e) != 0)
+	if ((ver = sh_obj_get(r->r_recipe.rc_merged, "ver")) != NULL &&
+	    sh_ver_holds(ver->sn_str, v, v, named, ver->sn_from, e) != 0)
 		return (-1);
 	if (b->br_type == SH_BR_RELENG)
 		(void) snprintf(r->r_ver, sizeof (r->r_ver), "%ld.%ld-releng",
@@ -354,113 +351,146 @@ by_key(const void *a, const void *b)
 }
 
 /*
- * The recipe's dataset PR made below F where missing, with its
- * properties, each parent the recipe does not give made first as a
- * placeholder, canmount off; then mounted. HAVE is F's tree.
+ * The recipe's dataset KEY made below F, each parent the recipe does
+ * not give made first as a placeholder, canmount off; then mounted.
+ * HAVE is F's tree.
  */
 static int
-roll_dataset(struct sh_roll *r, const struct sh_pair *pr,
-    struct names *have, struct sh_err *e)
+roll_dataset(struct sh_roll *r, const char *key, struct names *have,
+    struct sh_err *e)
 {
 	static const struct sh_zprop off = { "canmount", "off" };
+	static const struct sh_zprop on = { "canmount", "noauto" };
 	struct sh_zfs *z = r->r_env->re_z;
-	struct sh_zprop *p;
 	char name[512];
-	size_t k, n;
+	size_t k;
 	int rc = 0;
 
 	for (k = 0; rc == 0; k++) {
-		if (pr->pr_key[k] != '/' && pr->pr_key[k] != '\0')
+		if (key[k] != '/' && key[k] != '\0')
 			continue;
 		(void) snprintf(name, sizeof (name), "%s/%.*s", r->r_f->f_ds,
-		    (int)k, pr->pr_key);
+		    (int)k, key);
 		if (!names_have(have, name)) {
-			if (pr->pr_key[k] == '\0') {
-				p = roll_props(pr->pr_val, NULL, &n);
-				rc = sh_zfs_create(z, name, p, n, e);
-				free(p);
-			} else {
-				rc = sh_zfs_create(z, name, &off, 1, e);
-			}
+			rc = sh_zfs_create(z, name, key[k] == '/' ? &off : &on,
+			    1, e);
 			(void) roll_name(have, name);
 		}
-		if (pr->pr_key[k] == '\0')
+		if (key[k] == '\0')
 			break;
 	}
 	return (rc == 0 ? sh_zfs_mount(z, name, e) : -1);
 }
 
 /*
- * F mounted, and the datasets DSS gives made where they are missing
- * and mounted, a parent before its children; where F is, the head.
+ * F's branch, its recipe's, into R, the recipe's ver held to it: what
+ * resolved has one, well formed.
  */
 static int
-roll_mount(struct sh_roll *r, const struct sh_node *dss, struct sh_err *e)
+roll_branch(struct sh_roll *r, struct sh_err *e)
 {
-	struct sh_zfs *z = r->r_env->re_z;
-	struct names have = { NULL, 0 };
-	struct sh_pair *v = NULL;
-	char path[1024];
-	size_t i, n;
-	int rc = -1;
+	const struct sh_node *m = r->r_recipe.rc_merged;
+	const struct sh_node *ver = sh_obj_get(m, "ver");
 
-	if (roll_tree(z, r->r_f->f_ds, &have, e) != 0 ||
-	    sh_zfs_mount(z, r->r_f->f_ds, e) != 0)
-		goto out;
-	n = dss != NULL ? dss->sn_obj.ob_n : 0;
-	v = sh_calloc(n + 1, sizeof (*v));
-	if (n > 0)
-		(void) memcpy(v, dss->sn_obj.ob_v, n * sizeof (*v));
-	/* a parent sorts before its children */
-	qsort(v, n, sizeof (*v), by_key);
-	for (i = 0; i < n; i++) {
-		if (roll_dataset(r, &v[i], &have, e) != 0)
-			goto out;
-	}
-	if (sh_zfs_mounted(z, r->r_f->f_ds, path, sizeof (path), e) != 1)
-		goto out;
-	r->r_head = sh_strdup(path);
-	rc = 0;
-out:
-	free(v);
-	names_free(&have);
-	return (rc);
+	r->r_bname = sh_obj_get(m, "branch")->sn_str;
+	(void) sh_syn_branch(r->r_bname, &r->r_branch);
+	return (ver != NULL ? sh_ver_branch(ver->sn_str, &r->r_branch,
+	    r->r_bname, ver->sn_from, e) : 0);
 }
 
 /*
- * The head: F made on a first roll, the recipe's datasets where they
- * are missing, a parent before its children; F and they mounted.
+ * F and every dataset of it mounted, a parent before its children, but
+ * the placeholders; where F is, the head, and the recipe stored in it.
  */
+static int
+roll_open(struct sh_roll *r, struct sh_err *e)
+{
+	struct sh_zfs *z = r->r_env->re_z;
+	struct names t = { NULL, 0 };
+	char path[1024], cm[16];
+	size_t i;
+	int rc;
+
+	rc = roll_tree(z, r->r_f->f_ds, &t, e);
+	for (i = 0; rc == 0 && i < t.n_n; i++) {
+		if ((rc = sh_zfs_native(z, t.n_v[i], "canmount", cm,
+		    sizeof (cm), e)) == 0 && strcmp(cm, "off") != 0)
+			rc = sh_zfs_mount(z, t.n_v[i], e);
+	}
+	names_free(&t);
+	if (rc != 0 ||
+	    sh_zfs_mounted(z, r->r_f->f_ds, path, sizeof (path), e) != 1)
+		return (-1);
+	r->r_head = sh_strdup(path);
+	sh_rec_free(&r->r_recipe);
+	if (sh_rec_stored(path, NULL, SH_SHAKEN_FOUNDATION, SH_FOUNDATION,
+	    r->r_f->f_name, &r->r_recipe, e) != 0)
+		return (-1);
+	return (roll_branch(r, e));
+}
+
+/*
+ * A first roll's head: F made, and the recipe's datasets, a parent
+ * before its children; the recipe stored in it, flattened, which is
+ * what every step after this reads, now and in each later roll.
+ */
+static int
+roll_make(struct sh_roll *r, struct sh_err *e)
+{
+	struct sh_zfs *z = r->r_env->re_z;
+	const struct sh_node *props, *dss;
+	struct names have = { NULL, 0 };
+	struct sh_zprop *p;
+	char path[1024];
+	size_t i, n;
+	int rc;
+
+	props = sh_obj_get(r->r_site.ss_merged, "properties");
+	p = roll_props(sh_obj_get(props, "default"),
+	    sh_obj_get(props, "lake"), &n);
+	rc = sh_zfs_create(z, r->r_f->f_ds, p, n, e);
+	free(p);
+	if (rc != 0)
+		return (-1);
+	r->r_made = 1;
+	dss = sh_obj_get(r->r_recipe.rc_merged, "datasets");
+	if ((rc = sh_zfs_mount(z, r->r_f->f_ds, e)) == 0)
+		rc = roll_tree(z, r->r_f->f_ds, &have, e);
+	/* a parent sorts before its children */
+	if (dss != NULL)
+		qsort(dss->sn_obj.ob_v, dss->sn_obj.ob_n,
+		    sizeof (*dss->sn_obj.ob_v), by_key);
+	for (i = 0; rc == 0 && dss != NULL && i < dss->sn_obj.ob_n; i++)
+		rc = roll_dataset(r, dss->sn_obj.ob_v[i].pr_key, &have, e);
+	names_free(&have);
+	if (rc != 0 ||
+	    sh_zfs_mounted(z, r->r_f->f_ds, path, sizeof (path), e) != 1)
+		return (-1);
+	return (sh_rec_write(&r->r_recipe, path, SH_SHAKEN_FOUNDATION, NULL,
+	    r->r_env->re_flags, e));
+}
+
+/* The head, and its recipe; then the src, the patches and the version. */
 static int
 roll_head(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_roll *r = arg;
-	const struct sh_node *props;
-	struct sh_zprop *p;
-	size_t n;
-	int rc;
 
-	(void) j;
-	if (r->r_first) {
-		props = sh_obj_get(r->r_site.ss_merged, "properties");
-		p = roll_props(sh_obj_get(props, "default"),
-		    sh_obj_get(props, "lake"), &n);
-		rc = sh_zfs_create(r->r_env->re_z, r->r_f->f_ds, p, n, e);
-		free(p);
-		if (rc != 0)
-			return (-1);
-		r->r_made = 1;
-	}
-	return (roll_mount(r, sh_obj_get(r->r_recipe.sr_merged, "root"),
-	    e));
+	if ((r->r_first && roll_make(r, e) != 0) || roll_open(r, e) != 0)
+		return (-1);
+	r->r_src.sc_build = r->r_build;
+	r->r_src.sc_site = &r->r_site;
+	r->r_src.sc_recipe = &r->r_recipe;
+	sh_src_steps(j, &r->r_src);
+	sh_job_call(j, "version", roll_version, r);
+	return (0);
 }
 
 /*
- * A pkg roll's head: F mounted, its newest version's foundation.conf
- * read from it, and the datasets that gives mounted; then pkg upgrade
- * of the packages it gives, in a chroot (commands.h), and the
- * snapshot. The version is the newest's, VER of its name
- * VER-DATE-KIND, and so is the commit.
+ * A pkg roll's head: F mounted as its newest version left it, its
+ * recipe the one stored there; then pkg upgrade of the packages that
+ * gives, in a chroot (commands.h), and the snapshot. The version is the
+ * newest's, VER of its name VER-DATE-KIND, and so is the commit.
  */
 static int
 roll_pkg(struct sh_job *j, void *arg, struct sh_err *e)
@@ -468,8 +498,7 @@ roll_pkg(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_roll *r = arg;
 	struct sh_zfs *z = r->r_env->re_z;
 	const char *v = r->r_f->f_newest, *kind = strrchr(v, '-');
-	const struct sh_node *b;
-	char path[1024], snap[512];
+	char snap[512];
 	size_t n = kind != NULL ? (size_t)(kind - v) : 0;
 	int rc;
 
@@ -487,64 +516,44 @@ roll_pkg(struct sh_job *j, void *arg, struct sh_err *e)
 			sh_errf(e, "%s: no shtetl:commit", snap);
 		return (-1);
 	}
-	if (sh_zfs_mount(z, r->r_f->f_ds, e) != 0 ||
-	    sh_zfs_mounted(z, r->r_f->f_ds, path, sizeof (path), e) != 1 ||
-	    (r->r_shaken = sh_shaken_read(path, NULL, SH_SHAKEN_FOUNDATION,
-	    SH_SHAKEN_FOUNDATION, e)) == NULL ||
-	    roll_mount(r, sh_obj_get(r->r_shaken, "root"), e) != 0)
+	if (roll_open(r, e) != 0)
 		return (-1);
-	/* the head's branch, the version it rolls from was built on */
-	if ((b = sh_obj_get(r->r_shaken, "src_branch")) == NULL ||
-	    b->sn_type != SH_STR) {
-		sh_errf(e, "%s: src_branch: missing", SH_SHAKEN_FOUNDATION);
-		return (-1);
-	}
-	r->r_bname = b->sn_str;
 	r->r_commands.cm_head = r->r_head;
 	r->r_commands.cm_name = r->r_f->f_name;
+	r->r_commands.cm_recipe = &r->r_recipe;
 	r->r_commands.cm_resolv = r->r_env->re_resolv;
-	r->r_commands.cm_pkgs = sh_obj_get(r->r_shaken, "pkg");
 	r->r_commands.cm_upgrade = 1;
-	sh_commands_steps(j, &r->r_commands);
+	if (sh_commands_steps(j, &r->r_commands, e) != 0)
+		return (-1);
 	sh_job_call(j, "snapshot", roll_snapshot, r);
 	return (0);
 }
 
 
 /*
- * The recipe resolved and its ver held to src_branch; then the head,
- * the src and the patches, and the version.
+ * A first roll's recipe, from zconfig, the one time it is read there
+ * (sprint-3 plan): resolved, and its ver held to its branch, before
+ * anything is made.
  */
 static int
 roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 {
 	struct sh_roll *r = arg;
-	const struct sh_branch *b = &r->r_branch;
-	const char *branch;
 	char target[512];
 
 	(void) snprintf(target, sizeof (target), "foundations/%s",
 	    r->r_f->f_name);
-	if (sh_recipe_resolve(r->r_config, r->r_repos, target, NULL,
-	    &r->r_recipe, e, NULL) != 0)
-		return (-1);
-	/* resolved, a foundation's src_branch is there and well formed */
-	branch = sh_obj_get(r->r_recipe.sr_merged, "src_branch")->sn_str;
-	(void) sh_syn_branch(branch, &r->r_branch);
-	r->r_bname = branch;
-	if (sh_recipe_branch(&r->r_recipe, b, branch, e) != 0)
+	if (sh_rec_resolve(r->r_config, r->r_repos, target, &r->r_recipe,
+	    e) != 0 || roll_branch(r, e) != 0)
 		return (-1);
 	sh_job_call(j, "head", roll_head, r);
-	r->r_src.sc_build = r->r_build;
-	r->r_src.sc_config = r->r_config;
-	r->r_src.sc_site = &r->r_site;
-	r->r_src.sc_recipe = &r->r_recipe;
-	sh_src_steps(j, &r->r_src);
-	sh_job_call(j, "version", roll_version, r);
 	return (0);
 }
 
-/* shtetl.conf read; the recipe repositories missing cloned. */
+/*
+ * shtetl.conf read; on a first roll, the recipe repositories missing
+ * cloned, and the recipe read.
+ */
 static int
 roll_site(struct sh_job *j, void *arg, struct sh_err *e)
 {
@@ -552,6 +561,10 @@ roll_site(struct sh_job *j, void *arg, struct sh_err *e)
 
 	if (sh_site_load(r->r_config, &r->r_site, e) != 0)
 		return (-1);
+	if (!r->r_first) {
+		sh_job_call(j, "head", roll_head, r);
+		return (0);
+	}
 	r->r_repos = sh_site_repos(&r->r_site);
 	sh_src_recipes(j, r->r_config, &r->r_site);
 	sh_job_call(j, "recipe", roll_recipe, r);
@@ -565,12 +578,11 @@ roll_free(struct sh_roll *r)
 	free(r->r_build);
 	free(r->r_repos);
 	sh_site_free(&r->r_site);
-	sh_recipe_free(&r->r_recipe);
+	sh_rec_free(&r->r_recipe);
 	free(r->r_head);
 	free(r->r_srcdir);
 	free(r->r_obj);
 	free(r->r_snap);
-	sh_node_free(r->r_shaken);
 	(void) fclose(r->r_log);
 	free(r);
 }

@@ -14,16 +14,13 @@
 #include "check.h"
 #include "core/jail.h"
 #include "core/job.h"
-#include "core/parse.h"
-#include "core/tree.h"
 
 static struct cap c;
 static char file[1024];
 
-/* What every block holds before the jailconf. */
+/* What every block holds before the recipe's options. */
 static const char head[] =
-	"# written by shtetl for the container web; the recipe's jailconf\n"
-	"# is where to change it\n"
+	"# written by shtetl for the container web at each start\n"
 	"web {\n"
 	"\tpath = \"/containers/web\";\n"
 	"\thost.hostname = \"web\";\n"
@@ -65,19 +62,12 @@ block_is(const char *tail)
 	    strcmp(b + sizeof (head) - 1, tail) == 0);
 }
 
-/* The block written from the shaken recipe TEXT's jailconf, or none. */
+/* The block written with OPTIONS, a recipe's jail.options. */
 static void
-write_from(const char *text)
+write_from(const char *options)
 {
-	struct sh_node *n = NULL;
-
-	if (text != NULL)
-		CHECK((n = sh_parse_buf(text, strlen(text), "house.conf",
-		    &c.c_err)) != NULL);
-	CHECK(sh_jail_write(file, "web", "/containers/web",
-	    n != NULL ? sh_obj_get(n, "jailconf") : NULL, NULL, 0,
+	CHECK(sh_jail_write(file, "web", "/containers/web", options, NULL, 0,
 	    &c.c_err) == 0);
-	sh_node_free(n);
 }
 
 /* Two views, the second below the first. */
@@ -86,17 +76,12 @@ static const struct sh_view views[] = {
 	{ "/data/app/www/app", "www/app", 1 }
 };
 
-/* The block written from TEXT's jailconf with the two views. */
+/* The block written with OPTIONS and the two views. */
 static void
-write_views(const char *text)
+write_views(const char *options)
 {
-	struct sh_node *n;
-
-	CHECK((n = sh_parse_buf(text, strlen(text), "house.conf",
-	    &c.c_err)) != NULL);
-	CHECK(sh_jail_write(file, "web", "/containers/web",
-	    sh_obj_get(n, "jailconf"), views, 2, &c.c_err) == 0);
-	sh_node_free(n);
+	CHECK(sh_jail_write(file, "web", "/containers/web", options, views, 2,
+	    &c.c_err) == 0);
 }
 
 static struct sh_job job;
@@ -147,49 +132,34 @@ main(void)
 	CHECK(setenv("FAKE_LOG", scratch_path("fake.log"), 1) == 0);
 	(void) snprintf(file, sizeof (file), "%s", scratch_path("web.conf"));
 
-	/* N1, N2: the fixed lines; no jailconf, no line of it */
-	write_from(NULL);
-	CHECK(block_is("}\n"));
-	write_from("pkg { nginx = true; }\n");
+	/* N1, N2: the fixed lines; no options, no line of them */
+	write_from("");
 	CHECK(block_is("}\n"));
 
-	/* N2: one piece, a tab in, ended */
-	write_from("jailconf {\n    \"shtetl.conf\" = \"allow.raw_sockets;\";\n"
-	    "}\n");
+	/* N2: lines, a tab in each, blank ones left out, the last ended */
+	write_from("allow.raw_sockets;");
 	CHECK(block_is("\tallow.raw_sockets;\n}\n"));
-
-	/*
-	 * N2: the pieces of three layers in their order, one of several
-	 * lines with a blank one, one with a newline at its end
-	 */
-	write_from("jailconf {\n"
-	    "    \"shtetl.conf\" = \"allow.raw_sockets;\";\n"
-	    "    \"container in shtetl.conf\" = \"allow.sysvipc;\\n\";\n"
-	    "    \"containers/web.conf\" = <<EOD\n"
-	    "ip4.addr = \"10.0.0.5\";\n"
-	    "\n"
-	    "allow.mount;\n"
-	    "EOD\n"
-	    "}\n");
+	write_from("allow.raw_sockets;\nallow.sysvipc;\n"
+	    "ip4.addr = \"10.0.0.5\";\n\nallow.mount;\n");
 	CHECK(block_is("\tallow.raw_sockets;\n\tallow.sysvipc;\n"
 	    "\tip4.addr = \"10.0.0.5\";\n\tallow.mount;\n}\n"));
 
 	/* N3: written again: replaced whole */
-	write_from(NULL);
+	write_from("");
 	CHECK(block_is("}\n"));
 
 	/* N4: where it cannot be written */
 	cap_reset(&c);
 	(void) snprintf(want, sizeof (want), "%s: No such file or directory\n",
 	    scratch_path("none/web.conf"));
-	CHECK(sh_jail_write(scratch_path("none/web.conf"), "web", "/x", NULL,
+	CHECK(sh_jail_write(scratch_path("none/web.conf"), "web", "/x", "",
 	    NULL, 0, &c.c_err) == -1 && strcmp(cap_text(&c), want) == 0);
 
 	/*
-	 * Y11: the views (m5-own-line), after the jailconf, so that its
+	 * Y11: the views (m5-own-line), after the options, so that its
 	 * mount = drops none, in their order, read-write or read-only
 	 */
-	write_views("jailconf { x = \"mount = \\\"\\\";\"; }\n");
+	write_views("mount = \"\";\n");
 	CHECK(block_is("\tmount = \"\";\n"
 	    "\tmount += \"/data/web/www /containers/web/www nullfs rw 0 0\";\n"
 	    "\tmount += \"/data/app/www/app /containers/web/www/app nullfs ro"

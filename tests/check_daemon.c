@@ -884,6 +884,8 @@ main(void)
 	(void) scratch_write("zconfig/containers/web.conf",
 	    "pkg = [ \"nginx\" ];\n");
 	(void) scratch_write("zconfig/containers/broken.conf", "pkgs = 1;\n");
+	(void) scratch_write("zconfig/containers/web/recipe", "pkg: nginx\n");
+	(void) scratch_write("zconfig/containers/broken/recipe", "pkgs: 1\n");
 	(void) snprintf(zconfig, sizeof (zconfig), "%s",
 	    scratch_path("zconfig"));
 	config[1].zp_value = zconfig;
@@ -905,7 +907,7 @@ main(void)
 	/*
 	 * H16, N15: a house with a complete version, the run's containers
 	 * below the scratch directory: started with the daemon, active,
-	 * placed, its jail started; its create snapshot's house.conf laid
+	 * placed, its jail started; its create snapshot's recipe laid
 	 * where the fake keeps none, var/db/shtetl in its root
 	 */
 	conts.zp_value = scratch_path("containers");
@@ -915,21 +917,24 @@ main(void)
 	    &c.c_err) == 0);
 	CHECK(sh_zfs_snapshot(z, made, 1, &created, 1, &c.c_err) == 0);
 	(void) scratch_write("containers/web/.zfs/snapshot/c/var/db/shtetl/"
-	    "house.conf", "pkg { nginx = true; tree = true; }\n");
+	    "house/recipe", "pkg: nginx tree\n");
 	(void) scratch_write("containers/web/.zfs/snapshot/c/var/db/shtetl/"
-	    "foundation.conf", "pkg { tree = true; }\n");
+	    "foundation/recipe", "branch: releng/15.1\nkernel: GENERIC\n"
+	    "pkg: tree\n");
 	/*
 	 * N7: a house whose version holds an update snapshot: the block
-	 * from it, not from the live tree's house.conf
+	 * from it, not from the live tree's recipe
 	 */
 	CHECK(sh_zfs_create(z, "fast/run/containers/v2-db", dbhouse, 2,
 	    &c.c_err) == 0);
 	CHECK(sh_zfs_snapshot(z, rolled, 1, &updated, 1, &c.c_err) == 0);
 	(void) scratch_write("containers/db/.zfs/snapshot/u/var/db/shtetl/"
-	    "house.conf", "jailconf { \"containers/db.conf\" = "
-	    "\"allow.sysvipc;\"; }\n");
-	(void) scratch_write("containers/db/var/db/shtetl/house.conf",
-	    "jailconf { x = \"allow.mount;\"; }\n");
+	    "house/recipe", "");
+	(void) scratch_write("containers/db/.zfs/snapshot/u/var/db/shtetl/"
+	    "house/jail.options", "allow.sysvipc;\n");
+	(void) scratch_write("containers/db/var/db/shtetl/house/recipe", "");
+	(void) scratch_write("containers/db/var/db/shtetl/house/jail.options",
+	    "allow.mount;\n");
 
 	/*
 	 * SY13: a system with a complete version, the run's systems below
@@ -1087,9 +1092,8 @@ main(void)
 	    is(fact(obuf, "houses.2.versions.0.run"), "true") &&
 	    is(fact(obuf, "houses.2.versions.0.lake"), "true") &&
 	    fact(obuf, "houses.2.left") == NULL &&
-	    is(fact(obuf, "houses.2.layers"), "[2]") &&
-	    is(fact(obuf, "houses.2.layers.0"), "shtetl.conf") &&
-	    is(fact(obuf, "houses.2.layers.1"), "containers/web.conf") &&
+	    is(fact(obuf, "houses.2.layers"), "[1]") &&
+	    is(fact(obuf, "houses.2.layers.0"), "containers/web") &&
 	    fact(obuf, "houses.1.layers") == NULL);
 	/* FA16: the crontab not there: said, the rest written, 1 */
 	CHECK(unlink(cronp) == 0);
@@ -1098,19 +1102,18 @@ main(void)
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, other) == 0 &&
 	    is(fact(obuf, "foundations.0.name"), "generic") &&
 	    fact(obuf, "foundations.0.schedule") == NULL &&
-	    is(fact(obuf, "houses.2.layers"), "[2]"));
+	    is(fact(obuf, "houses.2.layers"), "[1]"));
 	(void) scratch_write("crontab", "");
 	/*
-	 * FA27: web's house.conf gone from its version, for one read:
+	 * FA27: web's recipe gone from its version, for one read:
 	 * what its jail sees said, its other facts and the others' written
 	 */
 	(void) snprintf(path, sizeof (path), "%s", scratch_path(
-	    "containers/web/.zfs/snapshot/c/var/db/shtetl/house.conf"));
-	(void) snprintf(other, sizeof (other), "%s.aside", path);
+	    "containers/web/.zfs/snapshot/c/var/db/shtetl/house/recipe"));
+	(void) snprintf(other, sizeof (other), "%s", scratch_path("aside"));
 	CHECK(rename(path, other) == 0);
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: house web: "
-	    ".zfs/snapshot/c/var/db/shtetl/house.conf: No such file or "
-	    "directory\n") == 0 &&
+	    "var/db/shtetl/house/recipe: No such file or directory\n") == 0 &&
 	    is(fact(obuf, "houses.2.versions.0.name"), "v1-web") &&
 	    is(fact(obuf, "houses.2.jail"), "true") &&
 	    is(fact(obuf, "houses.1.jail"), "true"));
@@ -1118,8 +1121,7 @@ main(void)
 	/*
 	 * FA31, FA32: the recipes of zconfig's top, by name: broken, made
 	 * into nothing, and web, made; FA30: no repository named, none;
-	 * FA39: web's layers, the site's then its own, broken's refused,
-	 * none
+	 * FA39: web's layers, its own, broken's refused, none
 	 */
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    fact(obuf, "repositories") == NULL &&
@@ -1132,26 +1134,25 @@ main(void)
 	    fact(obuf, "recipes.0.layers") == NULL &&
 	    is(fact(obuf, "recipes.1.name"), "web") &&
 	    is(fact(obuf, "recipes.1.made"), "true") &&
-	    is(fact(obuf, "recipes.1.layers"), "[2]") &&
-	    is(fact(obuf, "recipes.1.layers.0"), "shtetl.conf") &&
-	    is(fact(obuf, "recipes.1.layers.1"), "containers/web.conf"));
+	    is(fact(obuf, "recipes.1.layers"), "[1]") &&
+	    is(fact(obuf, "recipes.1.layers.0"), "containers/web"));
 	/*
 	 * FA30: two repositories, rw cloned and rn not; FA31: by kind,
-	 * the top's then rw's, each by name, a file not N.conf and a
-	 * directory left out, rn having none; FA32: made into generic, a
+	 * the top's then rw's, each by name, a file and a directory with
+	 * no recipe left out, rn having none; FA32: made into generic, a
 	 * foundation, web and box, a system, rw's; gone and x into nothing,
 	 * and db, a system's recipe, into nothing: the house db a container
 	 */
 	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n"
 	    "remotes { recipes { rw = \"https://example.org/rw.git\"; "
 	    "rn = \"https://example.org/rn.git\"; } }\n");
-	(void) scratch_write("zconfig/foundations/gone.conf", "");
-	(void) scratch_write("zconfig/foundations/generic.conf", "");
-	(void) scratch_write("zconfig/rw/containers/x.conf", "");
+	(void) scratch_write("zconfig/foundations/gone/recipe", "");
+	(void) scratch_write("zconfig/foundations/generic/recipe", "");
+	(void) scratch_write("zconfig/rw/containers/x/recipe", "");
 	(void) scratch_write("zconfig/rw/containers/README", "");
-	CHECK(mkdir(scratch_path("zconfig/rw/containers/d.conf"), 0755) == 0);
-	(void) scratch_write("zconfig/rw/systems/box.conf", "");
-	(void) scratch_write("zconfig/systems/db.conf", "");
+	CHECK(mkdir(scratch_path("zconfig/rw/containers/d"), 0755) == 0);
+	(void) scratch_write("zconfig/rw/systems/box/recipe", "");
+	(void) scratch_write("zconfig/systems/db/recipe", "");
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    is(fact(obuf, "repositories"), "[2]") &&
 	    is(fact(obuf, "repositories.0.name"), "rw") &&
@@ -1181,20 +1182,21 @@ main(void)
 	    is(fact(obuf, "recipes.6.kind"), "system") &&
 	    is(fact(obuf, "recipes.6.in"), "rw") &&
 	    is(fact(obuf, "recipes.6.made"), "true") &&
-	    is(fact(obuf, "recipes.4.layers.1"), "rw/containers/x.conf"));
+	    is(fact(obuf, "recipes.4.layers.0"), "rw/containers/x"));
 	/*
 	 * FA39: x at zconfig's top as well as in rw: both listed, neither
 	 * resolved, so no layers for either, nothing said
 	 */
-	(void) scratch_write("zconfig/containers/x.conf", "");
+	(void) scratch_write("zconfig/containers/x/recipe", "");
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    is(fact(obuf, "recipes"), "[8]") &&
 	    is(fact(obuf, "recipes.4.name"), "x") &&
 	    fact(obuf, "recipes.4.layers") == NULL &&
 	    is(fact(obuf, "recipes.5.name"), "x") &&
 	    fact(obuf, "recipes.5.layers") == NULL &&
-	    is(fact(obuf, "recipes.3.layers"), "[2]"));
-	CHECK(unlink(scratch_path("zconfig/containers/x.conf")) == 0);
+	    is(fact(obuf, "recipes.3.layers"), "[1]"));
+	CHECK(unlink(scratch_path("zconfig/containers/x/recipe")) == 0 &&
+	    rmdir(scratch_path("zconfig/containers/x")) == 0);
 	/* FA33: a kind's directory that cannot be read: said, the rest */
 	(void) scratch_write("zconfig/rw/foundations", "");
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: rw/foundations: "
@@ -1212,19 +1214,9 @@ main(void)
 	    fact(obuf, "recipes") == NULL &&
 	    is(fact(obuf, "houses.2.name"), "web"));
 	(void) scratch_write("zconfig/shtetl.conf", "run { keep = 3; }\n");
-	CHECK(unlink(scratch_path("zconfig/foundations/gone.conf")) == 0 &&
-	    unlink(scratch_path("zconfig/foundations/generic.conf")) == 0 &&
-	    rmdir(scratch_path("zconfig/foundations")) == 0 &&
-	    unlink(scratch_path("zconfig/rw/containers/x.conf")) == 0 &&
-	    unlink(scratch_path("zconfig/rw/containers/README")) == 0 &&
-	    rmdir(scratch_path("zconfig/rw/containers/d.conf")) == 0 &&
-	    rmdir(scratch_path("zconfig/rw/containers")) == 0 &&
-	    unlink(scratch_path("zconfig/rw/systems/box.conf")) == 0 &&
-	    rmdir(scratch_path("zconfig/rw/systems")) == 0 &&
-	    unlink(scratch_path("zconfig/rw/foundations")) == 0 &&
-	    rmdir(scratch_path("zconfig/rw")) == 0 &&
-	    unlink(scratch_path("zconfig/systems/db.conf")) == 0 &&
-	    rmdir(scratch_path("zconfig/systems")) == 0);
+	(void) snprintf(other, sizeof (other), "cd '%s' && rm -r foundations "
+	    "rw systems", zconfig);
+	CHECK(system(other) == 0);
 	CHECK(sht(2, factsx) == 2 && strcmp(obuf, "") == 0 &&
 	    strcmp(ebuf, usage) == 0);
 	/*
@@ -1639,8 +1631,8 @@ main(void)
 		CHECK(sh_zfs_create(z, "fast/run/foundations/af", NULL, 0,
 		    &c.c_err) == 0);
 		(void) scratch_write("copies2/af/.zfs/snapshot/s2/var/db/"
-		    "shtetl/foundation.conf",
-		    "src_branch = \"releng/15.1\";\n");
+		    "shtetl/foundation/recipe",
+		    "branch: releng/15.1\nkernel: GENERIC\n");
 		CHECK(sh_zfs_snapshot(z, s1, 1, arrived, 2, &c.c_err) == 0);
 		CHECK(sh_zfs_snapshot(z, s2, 1, arrived, 2, &c.c_err) == 0);
 		CHECK(sh_zfs_clone(z, s1[0], "fast/run/containers/v1-app",
@@ -1649,9 +1641,9 @@ main(void)
 		CHECK(sh_zfs_create(z, "fast/run/data/app", dapp, 2,
 		    &c.c_err) == 0);
 		(void) scratch_write("conts2/app/.zfs/snapshot/c/var/db/shtetl/"
-		    "house.conf", "src_branch = \"releng/15.1\";\n");
-		(void) scratch_write("zconfig/containers/app.conf",
-		    "pkg = [ \"x\" ];\n");
+		    "house/recipe", "pkg: x\n");
+		(void) scratch_write("zconfig/containers/app/recipe",
+		    "pkg: x\n");
 		/* frozen, or the queue would roll it as the daemon starts */
 		CHECK(sh_zfs_set(z, "fast/run/containers/v1-app",
 		    "shtetl:stall", "frozen", &c.c_err) == 0);
@@ -1676,26 +1668,20 @@ main(void)
 		CHECK(is(fact(obuf, "houses.0.frozen"), "true") &&
 		    is(fact(obuf, "houses.0.foundation"), "af") &&
 		    is(fact(obuf, "houses.0.on"), "s1") &&
-		    is(fact(obuf, "houses.0.layers.1"),
-		    "containers/app.conf"));
-		/* ST10: its recipe refused now: said, its state shown, 1 */
-		(void) scratch_write("zconfig/containers/app.conf",
-		    "pkgs = 1;\n");
-		CHECK(status() == 1 && strstr(obuf, "house app stalled "
-		    "frozen\nbeam ") != NULL && strcmp(ebuf, "shtetl: house "
-		    "app: queued: containers/app.conf: pkgs: invalid key\n") ==
-		    0);
-		/* FA6: the facts of the same: said, the rest written, 1 */
-		CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: house "
-		    "app: queued: containers/app.conf: pkgs: invalid key\n") ==
-		    0 && is(fact(obuf, "houses.0.state"), "stalled") &&
-		    fact(obuf, "houses.0.queued") == NULL &&
-		    fact(obuf, "beam.state") != NULL);
-		/* FA26: no layers, the refusal said once, by the queue */
-		CHECK(fact(obuf, "houses.0.layers") == NULL &&
+		    is(fact(obuf, "houses.0.layers.0"),
+		    "containers/app"));
+		/*
+		 * ST10, FA6, FA26: its recipe in zconfig refused now: its
+		 * queue its version's all the same, no layers, nothing said
+		 */
+		(void) scratch_write("zconfig/containers/app/recipe",
+		    "pkgs: 1\n");
+		CHECK(status() == 0 && strstr(obuf, "house app stalled "
+		    "frozen\nhouse app queued s2\n") != NULL);
+		CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
+		    is(fact(obuf, "houses.0.queued"), "[1]") &&
+		    fact(obuf, "houses.0.layers") == NULL &&
 		    is(fact(obuf, "houses.0.frozen"), "true"));
-		(void) scratch_write("zconfig/containers/app.conf",
-		    "pkg = [ \"x\" ];\n");
 
 		/* D26: descriptors with a request no act takes: let go */
 		w = term(fds);
@@ -1841,9 +1827,7 @@ main(void)
 		CHECK(sh_zfs_create(z, "fast/run/data/sa", dsa, 2,
 		    &c.c_err) == 0);
 		(void) scratch_write("syss2/sa/.zfs/snapshot/c/var/db/shtetl/"
-		    "house.conf", "src_branch = \"releng/15.1\";\n");
-		(void) scratch_write("zconfig/systems/sa.conf",
-		    "pkg = [ \"x\" ];\n");
+		    "house/recipe", "pkg: x\n");
 		CHECK(sh_zfs_set(z, "fast/run/systems/v1-sa", "shtetl:stall",
 		    "frozen", &c.c_err) == 0);
 		up();
@@ -1919,8 +1903,7 @@ main(void)
 		    0);
 		CHECK(sht(3, rollsg) == 0 && strcmp(obuf, "") == 0 &&
 		    strcmp(ebuf, "") == 0);
-		CHECK(until_status("foundation g stalled recipe: "
-		    "foundations/g.conf: no such file\n"));
+		CHECK(until_status("foundation g stalled head: "));
 		CHECK(sht(3, rollsn) == 0 && strcmp(obuf, "") == 0 &&
 		    strcmp(ebuf, "") == 0);
 		CHECK(down() == 0);

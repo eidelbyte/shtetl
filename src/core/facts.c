@@ -11,15 +11,16 @@
 
 #include <ucl.h>
 
-#include "core/cascade.h"
 #include "core/crontab.h"
 #include "core/facts.h"
 #include "core/host.h"
 #include "core/mem.h"
+#include "core/recipe.h"
 #include "core/roll.h"
 #include "core/root.h"
 #include "core/schema.h"
 #include "core/site.h"
+#include "core/syntax.h"
 #include "core/zfs.h"
 
 /* The kinds, in the order their recipes are listed. */
@@ -193,7 +194,7 @@ static void
 layers(ucl_object_t *o, const char *target, const char *config,
     const char **repos)
 {
-	struct sh_recipe r;
+	struct sh_rec r;
 	ucl_object_t *a;
 	struct sh_err q;
 	char *buf = NULL;
@@ -202,24 +203,24 @@ layers(ucl_object_t *o, const char *target, const char *config,
 
 	f = sh_memstream(&buf, &len);
 	sh_err_init(&q, f, "");
-	if (sh_recipe_resolve(config, repos, target, NULL, &r, &q,
-	    NULL) == 0) {
+	if (sh_rec_resolve(config, repos, target, &r, &q) == 0) {
 		a = ucl_object_typed_new(UCL_ARRAY);
-		for (i = 0; i < r.sr_nlayers; i++)
+		for (i = 0; i < r.rc_nlayers; i++)
 			(void) ucl_array_append(a,
-			    ucl_object_fromstring(r.sr_layers[i].sl_file));
+			    ucl_object_fromstring(r.rc_layers[i].rl_dir));
 		add(o, "layers", a);
 	}
-	sh_recipe_free(&r);
+	sh_rec_free(&r);
 	(void) fclose(f);
 	free(buf);
 }
 
 /*
- * H's, with its queue read from CONFIG where it is not NULL, and its
- * layers there with REPOS: -1. A failed house, left out at the start,
- * is known by what status says of it; of any other, every fact read
- * where it lives, a refusal said to E as "house H: why": *RC 1.
+ * H's, with its queue, and its recipe's layers as they are now in
+ * CONFIG with REPOS, where they are not NULL. A failed house, left out
+ * at the start, is known by what status says of it; of any other, every
+ * fact read where it lives, a refusal said to E as "house H: why": *RC
+ * 1.
  */
 static ucl_object_t *
 house(struct sh_house *h, const char *config, const char **repos,
@@ -242,21 +243,18 @@ house(struct sh_house *h, const char *config, const char **repos,
 	put(o, "stall", h->h_stall);
 	if (h->h_state == SH_H_HELD)
 		put(o, "by", h->h_hold->h_name);
-	if (config != NULL) {
-		if (sh_house_queue(h, config, &qv, &n, e) != 0)
-			*rc = 1;
-		q = ucl_object_typed_new(UCL_ARRAY);
-		for (i = 0; i < n; i++) {
-			(void) ucl_array_append(q,
-			    ucl_object_fromstring(qv[i]));
-			free(qv[i]);
-		}
-		free(qv);
-		if (n > 0)
-			add(o, "queued", q);
-		else
-			ucl_object_unref(q);
+	if (sh_house_queue(h, &qv, &n, e) != 0)
+		*rc = 1;
+	q = ucl_object_typed_new(UCL_ARRAY);
+	for (i = 0; i < n; i++) {
+		(void) ucl_array_append(q, ucl_object_fromstring(qv[i]));
+		free(qv[i]);
 	}
+	free(qv);
+	if (n > 0)
+		add(o, "queued", q);
+	else
+		ucl_object_unref(q);
 	if (h->h_state == SH_H_FAILED)
 		return (o);
 	(void) snprintf(pfx, sizeof (pfx), "%shouse %s: ", e->se_prefix,
@@ -308,23 +306,21 @@ repositories(ucl_object_t *top, const struct sh_site *site,
 	list(top, "repositories", a);
 }
 
-/* A file name a recipe can have: N.conf. */
+/* A name a recipe can have. */
 static int
-conf(const struct dirent *d)
+recipe(const struct dirent *d)
 {
-	size_t n = strlen(d->d_name);
-
-	return (n > 5 && strcmp(d->d_name + n - 5, ".conf") == 0);
+	return (sh_syn_name(d->d_name) == NULL);
 }
 
 /*
  * The recipes of KIND in PLACE, a recipe repository of zconfig CONFIG
- * or "" for its top, appended to A by name: each a regular file N.conf
- * of the kind's directory there, with its name N, its kind, the recipe
- * as shtetl show takes it, the repository it is in, made where a
- * foundation of F or a house of H made from it is listed, and its
- * layers, resolved with REPOS (t-graph). A kind with no directory there
- * has none; a directory refused is said to E: *RC 1.
+ * or "" for its top, appended to A by name: each a directory N of the
+ * kind's directory there with a recipe file, with its name N, its kind,
+ * the recipe as shtetl show takes it, the repository it is in, made
+ * where a foundation of F or a house of H made from it is listed, and
+ * its layers, resolved with REPOS (t-graph). A kind with no directory
+ * there has none; a directory refused is said to E: *RC 1.
  */
 static void
 listed(ucl_object_t *a, const char *config, const char **repos,
@@ -334,38 +330,38 @@ listed(ucl_object_t *a, const char *config, const char **repos,
 {
 	struct dirent **names;
 	ucl_object_t *x;
-	char rel[600], recipe[300], *dir, *name;
+	char rel[600], target[300], file[300], *dir, *name;
 	size_t k;
 	int i, n, m;
 
 	(void) snprintf(rel, sizeof (rel), "%s%s%ss", place,
 	    place[0] != '\0' ? "/" : "", sh_kind_name(kind));
 	dir = sh_root_path(config, rel);
-	if ((n = scandir(dir, &names, conf, alphasort)) < 0 &&
+	if ((n = scandir(dir, &names, recipe, alphasort)) < 0 &&
 	    errno != ENOENT) {
 		sh_errf(e, "%s: %s", rel, strerror(errno));
 		*rc = 1;
 	}
 	for (i = 0; i < n; i++) {
 		name = names[i]->d_name;
-		if (sh_root_kind(dir, name) == 'f') {
-			name[strlen(name) - 5] = '\0';
+		(void) snprintf(file, sizeof (file), "%s/recipe", name);
+		if (sh_root_kind(dir, file) == 'f') {
 			for (m = 0, k = 0; kind == SH_FOUNDATION && k < nf; k++)
 				m |= shown(f[k]) && strcmp(f[k]->f_name,
 				    name) == 0;
 			for (k = 0; kind != SH_FOUNDATION && k < nh; k++)
 				m |= h[k]->h_kind == kind &&
 				    strcmp(h[k]->h_name, name) == 0;
-			(void) snprintf(recipe, sizeof (recipe), "%ss/%s",
+			(void) snprintf(target, sizeof (target), "%ss/%s",
 			    sh_kind_name(kind), name);
 			x = ucl_object_typed_new(UCL_OBJECT);
 			put(x, "name", name);
 			put(x, "kind", sh_kind_name(kind));
-			put(x, "recipe", recipe);
+			put(x, "recipe", target);
 			if (place[0] != '\0')
 				put(x, "in", place);
 			yes(x, "made", m);
-			layers(x, recipe, config, repos);
+			layers(x, target, config, repos);
 			(void) ucl_array_append(a, x);
 		}
 		free(names[i]);

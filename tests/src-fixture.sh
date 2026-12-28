@@ -86,18 +86,37 @@ cp p/x-line20.patch p/y-line3.patch p/z-line5.patch pa/
 git -C pa add -A
 git -C pa commit -q -m head
 
-# siterepo, a recipe repository: f4 and its patches in its own place;
-# otherrepo, one zconfig is missing.
+# pr, the patch source of r1: nothing in it that is a patch, until
+# tests/check_roll.c gives it one that conflicts.
+git init -q pr
+echo 'not a patch' > pr/README
+git -C pr add -A
+git -C pr commit -q -m none
+
+# recipe DIR LINE...: the recipe file of DIR.
+recipe() {
+	d=$1
+	shift
+	mkdir -p "$d"
+	printf '%s\n' "$@" > "$d/recipe"
+}
+# script FILE TEXT: a file of a recipe, no newline at its end.
+script() {
+	mkdir -p "$(dirname "$1")"
+	printf '%s' "$2" > "$1"
+}
+
+# siterepo, a recipe repository: f4 and its patches; r6
+# (tests/check_roll.c), a kernel config from two layers; otherrepo, one
+# zconfig is missing.
 git init -q siterepo
-mkdir -p siterepo/foundations siterepo/patches/local
-printf '%s\n' 'src_branch = "releng/15.1";' \
-    'patches { "patches/local" {} }' > siterepo/foundations/f4.conf
-cp p/s1.patch siterepo/patches/local/
-# r6 (tests/check_roll.c): a kernel config of its own, in its place
-mkdir -p siterepo/kern
-echo 'include GENERIC' > siterepo/kern/MINE
-printf '%s\n' 'src_branch = "releng/15.1";' 'kernconf = "kern/MINE";' \
-    > siterepo/foundations/r6.conf
+recipe siterepo/foundations/f4 'branch: releng/15.1' 'kernel: GENERIC'
+mkdir siterepo/foundations/f4/patches
+cp p/s1.patch siterepo/foundations/f4/patches/
+recipe siterepo/common/vm 'kernel: MINIMAL'
+script siterepo/common/vm/kernel.conf 'device vmm'
+recipe siterepo/foundations/r6 'import: common/vm' 'branch: releng/15.1'
+script siterepo/foundations/r6/kernel.conf 'device nmdm'
 git -C siterepo add -A
 git -C siterepo commit -q -m f4
 git init -q otherrepo
@@ -105,19 +124,12 @@ echo x > otherrepo/x
 git -C otherrepo add -A
 git -C otherrepo commit -q -m x
 
-# c1, a zconfig: site cloned, then its remote moved on. A garbage
-# patch in patches/local at the top, where f4's are not.
-mkdir -p c1/foundations c1/patches/local c1/patches/two \
-    c1/patches/conflict c1/patches/bogus
+# c1, a zconfig: site cloned, then its remote moved on.
+mkdir c1
 git clone -q siterepo c1/site
 echo new > siterepo/new
 git -C siterepo add -A
 git -C siterepo commit -q -m new
-cp p/garbage.patch c1/patches/local/
-cp p/s2.patch c1/patches/two/
-cp p/c5.patch c1/patches/conflict/
-cp p/s1.patch c1/patches/conflict/d.patch
-cp p/bogus.patch c1/patches/bogus/
 printf '%s\n' 'remotes {' "    src = \"file://$S/up\";" \
     "    recipes { site = \"file://$S/siterepo\";" \
     "        other = \"file://$S/otherrepo\"; }" '}' \
@@ -126,53 +138,73 @@ printf '%s\n' 'remotes {' "    src = \"file://$S/up\";" \
 f() {
 	n=$1
 	shift
-	printf '%s\n' 'src_branch = "releng/15.1";' "$@" > c1/foundations/$n.conf
+	recipe c1/foundations/$n 'branch: releng/15.1' 'kernel: GENERIC' "$@"
+}
+# own F PATCH...: patches of the recipe F's own.
+own() {
+	d=c1/foundations/$1/patches
+	shift
+	mkdir -p "$d"
+	for i in "$@"; do
+		cp "p/$i" "$d/"
+	done
 }
 f f1
-f f2 "patches { \"file://$S/pa\" {} }"
-f f3 "patches { \"file://$S/pa\" { ref = \"v2\"; dir = \"15\"; } }"
-f f6 "patches { \"file://$S/pa\" { ref = \"v2\"; dir = \"15\"; }" \
-    '    "patches/two" {} }'
-f f7 'patches { "patches/conflict" {} }'
-f f8 'patches { "patches/bogus" {} }'
-f f9 "patches { \"file://$S/nope\" {} }"
-f f10 "patches { \"file://$S/pa\" { dir = \"nodir\"; } }"
-printf '%s\n' 'src_branch = "releng/9.9";' > c1/foundations/f11.conf
+f f2 'patches {' "file://$S/pa" '}'
+f f3 'patches {' "file://$S/pa {" 'ref: v2' 'dir: 15' '}' '}'
+f f6 'patches {' "file://$S/pa {" 'ref: v2' 'dir: 15' '}' '}'
+own f6 s2.patch
+f f7
+own f7 c5.patch
+cp p/s1.patch c1/foundations/f7/patches/d.patch
+f f8
+own f8 bogus.patch
+f f9 'patches {' "file://$S/nope" '}'
+f f10 'patches {' "file://$S/pa {" 'dir: nodir' '}' '}'
+recipe c1/foundations/f11 'branch: releng/9.9' 'kernel: GENERIC'
 
 # The rolls of tests/check_roll.c: r1 with datasets, a placeholder
 # among them; r2 a conflict; r3 and r4 a ver refused before and after
 # the checkout; r5 a tree with no REVISION.
-f r1 'root { "usr/local" {} var { atime = true; } }' \
-    'kernconf = <<EOD' 'device vmm' 'EOD' 'buildopts = "WITHOUT_LIB32=yes";'
-f r2 'patches { "patches/conflict" {} }'
-f r3 'ver = ">=16";'
-printf '%s\n' 'src_branch = "main";' 'ver = ">=16";' > c1/foundations/r4.conf
-printf '%s\n' 'src_branch = "stable/14";' > c1/foundations/r5.conf
-# r7: packages, commands, commands-external that write to the fakes'
-# log; r8 commands alone; r9 packages and a resolv.conf of its own.
-mkdir -p c1/common
-echo 'commands { one = "echo 0"; }' > c1/common/c7.conf
-f r7 'import = "common/c7.conf";' 'pkg = [ "a", "b" ];' \
-    'root { "usr/local" {} }' \
-    'commands { one = "echo 1"; two = "echo 2"; }' \
-    'commands-external { ext = <<EOD' \
-    'echo "external $SHTETL_NAME $SHTETL_KIND $SHTETL_ROOT" >> "$FAKE_LOG"' \
-    'EOD' '}'
-f r8 'commands { only = "true"; }'
-f r9 'pkg = [ "a" ];' 'commands-external { resolv = <<EOD' \
-    'echo mine > "$SHTETL_ROOT/etc/resolv.conf"' 'EOD' '}'
+f r1 'datasets: usr/local var' 'patches {' "file://$S/pr" '}'
+script c1/foundations/r1/kernel.conf 'device vmm'
+script c1/foundations/r1/src.conf 'WITHOUT_LIB32=yes'
+f r2
+own r2 c5.patch
+f r3 'ver: >=16'
+recipe c1/foundations/r4 'branch: main' 'kernel: GENERIC' 'ver: >=16'
+recipe c1/foundations/r5 'branch: stable/14' 'kernel: GENERIC'
+# r7: packages, a file, scripts of two layers, one of the host's that
+# writes to the fakes' log; r8 a script alone; r9 packages and a
+# resolv.conf of its own.
+recipe c1/common/c7
+script c1/common/c7/setup/one.sh 'echo 0'
+f r7 'import: common/c7' 'pkg: a b' 'datasets: usr/local'
+script c1/foundations/r7/setup/one.sh 'echo 1'
+script c1/foundations/r7/setup/two.sh 'echo 2'
+script c1/foundations/r7/files/etc/motd 'hello'
+script c1/foundations/r7/setup-host/ext.sh \
+    'echo "external $SHTETL_NAME $SHTETL_KIND $SHTETL_ROOT" >> "$FAKE_LOG"'
+f r8
+script c1/foundations/r8/setup/only.sh 'true'
+f r9 'pkg: a'
+script c1/foundations/r9/setup-host/resolv.sh \
+    'echo mine > "$SHTETL_ROOT/etc/resolv.conf"'
 # the host's resolv.conf, as the tests lend it
 echo 'nameserver 127.0.0.1' > resolv.conf
 
-# c2: shtetl.conf's foundation block gives a directory, at the top.
-mkdir -p c2/foundations c2/patches/top
-cp p/s1.patch c2/patches/top/
+# c2: no recipe repository; a recipe whose patches are its import's.
+mkdir c2
 printf '%s\n' 'remotes {' "    src = \"file://$S/up\";" '}' \
-    'foundation { patches { "patches/top" {} } }' > c2/shtetl.conf
-printf '%s\n' 'src_branch = "releng/15.1";' > c2/foundations/f5.conf
+    > c2/shtetl.conf
+recipe c2/common/top
+mkdir c2/common/top/patches
+cp p/s1.patch c2/common/top/patches/
+recipe c2/foundations/f5 'import: common/top' 'branch: releng/15.1' \
+    'kernel: GENERIC'
 
 # c3: remotes that are not there.
-mkdir -p c3/foundations
+mkdir c3
 printf '%s\n' 'remotes {' "    src = \"file://$S/nope\";" \
     "    recipes { gone = \"file://$S/nope\"; }" '}' > c3/shtetl.conf
-printf '%s\n' 'src_branch = "releng/15.1";' > c3/foundations/f1.conf
+recipe c3/foundations/f1 'branch: releng/15.1' 'kernel: GENERIC'

@@ -1,6 +1,7 @@
 /*
- * A foundation's packages and commands: the children, and the calls
- * that lend the head the host's resolv.conf and take it back.
+ * A recipe's packages, files and scripts: the children, and the calls
+ * that copy the files, and lend the head the host's resolv.conf and
+ * take it back.
  */
 
 #include <sys/types.h>
@@ -13,12 +14,13 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "core/cascade.h"
 #include "core/commands.h"
 #include "core/err.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/recipe.h"
 #include "core/root.h"
+#include "core/shake.h"
 #include "core/tree.h"
 
 /* A, SEP and B, allocated. */
@@ -46,79 +48,79 @@ cm_cat(const char *a, const char *b)
 	return (cm_join(a, "", b));
 }
 
-/*
- * Whether PR, a package or a piece of the label LABEL of KEY, ran
- * already: of the layer CM_RAN; or a piece CM_HAD, a house.conf of a
- * version before, holds with the same text under KEY's LABEL (m5-roll).
- */
-static int
-ran(const struct sh_commands *cm, const char *key, const char *label,
-    const struct sh_pair *pr)
+int
+sh_commands_script(struct sh_job *j, const struct sh_rec *r,
+    const struct sh_rfile *f, const char *const *words, size_t nw,
+    struct sh_err *e)
 {
-	const struct sh_node *had;
-
-	if (cm->cm_ran != NULL && strcmp(pr->pr_from, cm->cm_ran) == 0)
-		return (1);
-	if (label == NULL)
-		return (0);
-	had = sh_obj_get(sh_obj_get(sh_obj_get(cm->cm_had, key), label),
-	    pr->pr_key);
-	return (had != NULL && had->sn_type == SH_STR &&
-	    strcmp(had->sn_str, pr->pr_val->sn_str) == 0);
-}
-
-/*
- * Each piece of each label of KEY added to J as a child running it,
- * WORDS before the text: the step "WHAT: LABEL"; those that ran not.
- */
-static void
-cm_pieces(struct sh_job *j, const struct sh_commands *cm, const char *key,
-    const char *what, const char *const *words, size_t nw)
-{
-	const struct sh_node *cmds, *label;
 	const char *argv[16];
-	char *step;
-	size_t i, k;
+	char *text, *step;
+	mode_t runs;
+	size_t len;
 
-	cmds = sh_obj_get(cm->cm_recipe->sr_merged, key);
+	if ((text = sh_rec_text(r, f, &len, &runs, e)) == NULL)
+		return (-1);
 	(void) memcpy(argv, words, nw * sizeof (*argv));
+	argv[nw] = text;
 	argv[nw + 1] = NULL;
-	for (i = 0; cmds != NULL && i < cmds->sn_obj.ob_n; i++) {
-		label = cmds->sn_obj.ob_v[i].pr_val;
-		step = cm_step(what, cmds->sn_obj.ob_v[i].pr_key);
-		for (k = 0; k < label->sn_obj.ob_n; k++) {
-			if (!ran(cm, key, cmds->sn_obj.ob_v[i].pr_key,
-			    &label->sn_obj.ob_v[k])) {
-				argv[nw] = label->sn_obj.ob_v[k].pr_val->sn_str;
-				sh_job_child(j, step, argv);
-			}
-		}
-		free(step);
-	}
+	step = cm_step(f->rf_part, f->rf_rel);
+	sh_job_child(j, step, argv);
+	free(step);
+	free(text);
+	return (0);
 }
 
-/*
- * How many of OBJ's packages run, or with KEY the pieces of OBJ's
- * labels, OBJ being the recipe's KEY.
- */
+/* How many files the recipe of CM has of PART. */
 static size_t
-torun(const struct sh_commands *cm, const struct sh_node *obj,
-    const char *key)
+cm_count(const struct sh_commands *cm, const char *part)
 {
-	const struct sh_node *label;
-	size_t i, k, n = 0;
+	size_t i, n = 0;
 
-	for (i = 0; obj != NULL && i < obj->sn_obj.ob_n; i++) {
-		if (key == NULL) {
-			n += !ran(cm, NULL, NULL, &obj->sn_obj.ob_v[i]);
-			continue;
-		}
-		label = obj->sn_obj.ob_v[i].pr_val;
-		for (k = 0; k < label->sn_obj.ob_n; k++)
-			n += !ran(cm, key, obj->sn_obj.ob_v[i].pr_key,
-			    &label->sn_obj.ob_v[k]);
-	}
+	for (i = 0; i < cm->cm_recipe->rc_nfiles; i++)
+		n += strcmp(cm->cm_recipe->rc_files[i].rf_part, part) == 0;
 	return (n);
+}
+
+/* Each script of the recipe's PART added to J (sh_commands_script). */
+static int
+cm_scripts(struct sh_job *j, const struct sh_commands *cm, const char *part,
+    const char *const *words, size_t nw, struct sh_err *e)
+{
+	const struct sh_rec *r = cm->cm_recipe;
+	size_t i;
+
+	for (i = 0; i < r->rc_nfiles; i++) {
+		if (strcmp(r->rc_files[i].rf_part, part) == 0 &&
+		    sh_commands_script(j, r, &r->rc_files[i], words, nw,
+		    e) != 0)
+			return (-1);
+	}
+	return (0);
+}
+
+/* The recipe's files/ copied into the head, never through a link. */
+static int
+cm_files(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	const struct sh_commands *cm = arg;
+	const struct sh_rec *r = cm->cm_recipe;
+	size_t i, len;
+	mode_t runs;
+	char *text;
+	int rc = 0;
+
+	(void) j;
+	for (i = 0; rc == 0 && i < r->rc_nfiles; i++) {
+		if (strcmp(r->rc_files[i].rf_part, "files") != 0)
+			continue;
+		if ((text = sh_rec_text(r, &r->rc_files[i], &len, &runs,
+		    e)) == NULL)
+			return (-1);
+		rc = sh_shaken_write(cm->cm_head, r->rc_files[i].rf_rel, text,
+		    len, 0644 | runs, 0, e);
+		free(text);
+	}
+	return (rc);
 }
 
 /* The host's resolv.conf lent to a head that has none, for pkg. */
@@ -222,18 +224,26 @@ sh_commands_views(struct sh_job *j, struct sh_commands *cm, int up)
 	}
 }
 
-void
-sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
+int
+sh_commands_steps(struct sh_job *j, struct sh_commands *cm, struct sh_err *e)
 {
-	const struct sh_node *pkg = cm->cm_pkgs, *cmds = NULL;
+	const struct sh_node *pkg, *base;
 	const char **argv, *words[8];
+	size_t i, k = 8, n = 0;
 	char *root, *name, *kind, *dev;
-	size_t i, k, n = torun(cm, pkg, NULL);
+	int r = 0;
 
-	if (!cm->cm_upgrade) {
+	pkg = sh_obj_get(cm->cm_recipe->rc_merged, "pkg");
+	base = cm->cm_base != NULL ? sh_obj_get(cm->cm_base->rc_merged,
+	    "pkg") : NULL;
+	for (i = 0; pkg != NULL && i < pkg->sn_obj.ob_n; i++)
+		n += base == NULL ||
+		    sh_obj_get(base, pkg->sn_obj.ob_v[i].pr_key) == NULL;
+	if (cm->cm_make) {
 		root = cm_cat("SHTETL_ROOT=", cm->cm_head);
 		name = cm_cat("SHTETL_NAME=", cm->cm_name);
-		kind = cm_cat("SHTETL_KIND=", cm->cm_kind);
+		kind = cm_cat("SHTETL_KIND=",
+		    sh_kind_name(cm->cm_recipe->rc_kind));
 		words[0] = "env";
 		words[1] = root;
 		words[2] = name;
@@ -241,14 +251,14 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 		words[4] = "sh";
 		words[5] = "-e";
 		words[6] = "-c";
-		cm_pieces(j, cm, "commands-external", "external", words, 7);
+		r = cm_scripts(j, cm, "setup-host", words, 7, e);
 		free(root);
 		free(name);
 		free(kind);
-		cmds = sh_obj_get(cm->cm_recipe->sr_merged, "commands");
 	}
-	if (n == 0 && torun(cm, cmds, "commands") == 0)
-		return;
+	if (r != 0 || (n == 0 && (!cm->cm_make || cm_count(cm, "files") +
+	    cm_count(cm, "setup") == 0)))
+		return (r);
 	dev = sh_root_path(cm->cm_head, "dev");
 	words[0] = "mount";
 	words[1] = "-t";
@@ -269,20 +279,23 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 		argv[5] = cm->cm_upgrade ? "upgrade" : "install";
 		argv[6] = "-y";
 		argv[7] = "--";
-		for (i = 0, k = 8; i < pkg->sn_obj.ob_n; i++) {
-			if (!ran(cm, NULL, NULL, &pkg->sn_obj.ob_v[i]))
+		for (i = 0; i < pkg->sn_obj.ob_n; i++) {
+			if (base == NULL || sh_obj_get(base,
+			    pkg->sn_obj.ob_v[i].pr_key) == NULL)
 				argv[k++] = pkg->sn_obj.ob_v[i].pr_key;
 		}
 		sh_job_child(j, "pkg", argv);
 		free(argv);
 	}
-	if (!cm->cm_upgrade) {
+	if (cm->cm_make) {
+		if (cm_count(cm, "files") > 0)
+			sh_job_call(j, "files", cm_files, cm);
 		words[0] = "chroot";
 		words[1] = cm->cm_head;
 		words[2] = "/bin/sh";
 		words[3] = "-e";
 		words[4] = "-c";
-		cm_pieces(j, cm, "commands", "commands", words, 5);
+		r = cm_scripts(j, cm, "setup", words, 5, e);
 	}
 	sh_commands_views(j, cm, 0);
 	words[0] = "umount";
@@ -291,4 +304,5 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm)
 	sh_job_child(j, "devfs", words);
 	sh_job_call(j, "resolv.conf", cm_return, cm);
 	free(dev);
+	return (r);
 }

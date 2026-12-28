@@ -2,21 +2,20 @@
  * A foundation's roll (plan 6): one job, the builder's turn held from
  * its first step to its last. The steps:
  *
- *   site, clones, recipe: shtetl.conf read, a recipe repository
- *     missing from zconfig cloned, the recipe resolved, its ver held
- *     to src_branch;
+ *   site: shtetl.conf read; on a first roll a recipe repository
+ *     missing from zconfig cloned, and the recipe resolved there;
  *   head: on a first roll the foundation's dataset made, with the
- *     site's lake properties; the recipe's datasets made where
- *     missing, a parent the recipe does not give made as a
- *     placeholder, canmount off; the dataset and the recipe's
- *     mounted;
+ *     site's lake properties, and the recipe's datasets, a parent the
+ *     recipe does not give made as a placeholder, canmount off, and
+ *     the recipe stored in it, flattened (recipe.h); on any other the
+ *     foundation mounted and its recipe read from it, zconfig's never
+ *     read again; its ver held to its branch;
  *   src, patches (src.h);
  *   version: REVISION read from the checkout and held to ver;
  *   obj: the foundation's obj cache made where missing and mounted,
- *     then the build and the install (install.h), the packages and
- *     the commands (commands.h);
- *   inject: foundation.conf, the shaken recipe under what it was
- *     fetched from;
+ *     then the build and the install (install.h), the packages, and
+ *     on a first roll the files and the scripts (commands.h);
+ *   inject: the recipe stored under what it was fetched from;
  *   snapshot: the head unmounted, every dataset of it snapshotted at
  *     once as F@<ver>-<branch>-<date>-<create|update>, with
  *     shtetl:kind and shtetl:commit, the src commit.
@@ -47,7 +46,7 @@ struct sh_rollenv {
 	const char		*re_resolv;	/* the host's resolv.conf */
 	const char		*re_logdir;	/* each foundation's log */
 	struct sh_err		*re_err;	/* a roll's failure, said */
-	unsigned long		re_flags;	/* foundation.conf's: schg */
+	unsigned long		re_flags;	/* the stored recipe's: schg */
 	void			(*re_made)(void *);	/* told of a version */
 	void			*re_marg;
 };
@@ -68,7 +67,7 @@ struct sh_rollenv {
  *
  * With PKG, as shtetl pkg F asks, a pkg roll (plan 6): its newest
  * version's packages upgraded and nothing else, the steps head (F and
- * the datasets that version's foundation.conf gives, mounted), pkg
+ * the datasets that version's recipe gives, mounted), pkg
  * upgrade of the packages it gives in a chroot (commands.h) and
  * snapshot, F@<ver>-<date>-pkg with the version's shtetl:commit; its
  * failure rolls back and stalls, and leaves zbuild alone; CONFIG and

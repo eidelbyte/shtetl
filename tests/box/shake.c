@@ -20,6 +20,8 @@
 #include "core/shake.h"
 #include "core/tree.h"
 
+#define	RECIPE	SH_SHAKEN_HOUSE "/recipe"
+
 static const char text[] = "pkg {\n    nginx = true;\n}\n";
 static const char later[] = "pkg {\n    vim = true;\n}\n";
 static int failed;
@@ -39,8 +41,8 @@ write_cells(const char *dir, struct sh_err *e)
 	struct stat st;
 	int fd;
 
-	(void) snprintf(path, sizeof (path), "%s/%s", dir, SH_SHAKEN_HOUSE);
-	cell("I9", "written schg", sh_shaken_write(dir, SH_SHAKEN_HOUSE, text,
+	(void) snprintf(path, sizeof (path), "%s/%s", dir, RECIPE);
+	cell("I9", "written schg", sh_shaken_write(dir, RECIPE, text,
 	    sizeof (text) - 1, 0444, SF_IMMUTABLE, e) == 0 &&
 	    lstat(path, &st) == 0 && (st.st_flags & SF_IMMUTABLE) != 0 &&
 	    (st.st_mode & 07777) == 0444);
@@ -50,7 +52,7 @@ write_cells(const char *dir, struct sh_err *e)
 		(void) close(fd);
 	cell("I10", "nor unlink it", unlink(path) != 0 && errno == EPERM);
 	cell("I11", "written again: replaced, schg again",
-	    sh_shaken_write(dir, SH_SHAKEN_HOUSE, text, sizeof (text) - 1, 0444,
+	    sh_shaken_write(dir, RECIPE, text, sizeof (text) - 1, 0444,
 	    SF_IMMUTABLE, e) == 0 && lstat(path, &st) == 0 &&
 	    (st.st_flags & SF_IMMUTABLE) != 0);
 	/* for the read: a link in the tree the snapshot will hold */
@@ -68,7 +70,7 @@ read_cells(const char *dir, const char *snap, struct sh_err *e)
 	FILE *f;
 	struct sh_err q;
 
-	n = sh_shaken_read(dir, snap, SH_SHAKEN_HOUSE, "web@s1", e);
+	n = sh_shaken_read(dir, snap, RECIPE, "web@s1", e);
 	cell("I12", "read back through the snapshot", n != NULL &&
 	    sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL);
 	sh_node_free(n);
@@ -82,10 +84,10 @@ read_cells(const char *dir, const char *snap, struct sh_err *e)
 	(void) fclose(f);
 	/* I14: what the live tree says after the snapshot changes nothing */
 	n = NULL;
-	if (sh_shaken_write(dir, SH_SHAKEN_HOUSE, later,
+	if (sh_shaken_write(dir, RECIPE, later,
 	    sizeof (later) - 1, 0444,
 	    SF_IMMUTABLE, e) == 0)
-		n = sh_shaken_read(dir, snap, SH_SHAKEN_HOUSE, "web@s1", e);
+		n = sh_shaken_read(dir, snap, RECIPE, "web@s1", e);
 	cell("I14", "the live file rewritten: the snapshot's read the same",
 	    n != NULL && sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL &&
 	    sh_obj_get(sh_obj_get(n, "pkg"), "vim") == NULL);

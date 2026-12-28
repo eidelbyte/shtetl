@@ -4,8 +4,8 @@
  * repository missing from zconfig. Each git is a child of a job.
  *
  * zbuild holds src, the checkout, and patches/N, the recipe's N'th
- * patch source as the roll under way fetched it; a directory of
- * zconfig is read where it is. A patch applies with git apply --3way,
+ * patch source as the roll under way fetched it; the recipe's own
+ * patches are read where it is stored. A patch applies with git apply --3way,
  * which merges three ways where the checkout has the patch's base, and
  * applies it as it is where not: a clean merge goes on, one already in
  * included, and a conflict fails. The reset that starts every roll
@@ -19,24 +19,23 @@
 #include <stddef.h>
 #include <stdio.h>
 
-#include "core/cascade.h"
 #include "core/err.h"
 #include "core/job.h"
+#include "core/recipe.h"
 #include "core/site.h"
 
 struct sh_src {
 	const char		*sc_build;	/* zbuild's mountpoint */
-	const char		*sc_config;	/* zconfig's */
 	const struct sh_site	*sc_site;	/* remotes.src */
-	const struct sh_recipe	*sc_recipe;	/* the foundation's */
+	const struct sh_rec	*sc_recipe;	/* the foundation's */
 };
 
 /*
  * Roll steps 1 and 2 added to J: the checkout fetched from the src
  * remote and reset hard and cleaned to the head of the recipe's
- * src_branch; each patch source from a remote fetched at its ref; then
- * the patches, the sources in the recipe's order and each one's
- * *.patch in natural order. S outlives J's steps.
+ * branch; each patch source fetched at its ref; then the patches, the
+ * sources in the recipe's order and each one's *.patch in natural
+ * order, and then the recipe's own. S outlives J's steps.
  */
 void sh_src_steps(struct sh_job *j, struct sh_src *s);
 
@@ -60,9 +59,9 @@ int sh_src_commit(const char *repo, char *oid, size_t len,
     struct sh_err *e);
 
 /*
- * What S's roll was fetched, as lines of comment for foundation.conf
+ * What S's roll was fetched, as lines of comment for the stored recipe
  * (plan 5): the src branch at its commit and from where, then each
- * patch source, at its commit where it has one. 0, or -1 as
+ * patch source at its commit. 0, or -1 as
  * sh_src_commit.
  */
 int sh_src_record(FILE *out, const struct sh_src *s, struct sh_err *e);

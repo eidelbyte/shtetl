@@ -12,7 +12,7 @@
 #include <time.h>
 
 #include "check.h"
-#include "core/cascade.h"
+#include "core/recipe.h"
 #include "core/job.h"
 #include "core/site.h"
 #include "core/src.h"
@@ -109,7 +109,7 @@ static const char *
 roll(const char *config, const char *f)
 {
 	struct sh_site site;
-	struct sh_recipe r;
+	struct sh_rec r;
 	struct sh_src s;
 	const char **repos;
 	char root[1100];
@@ -118,16 +118,14 @@ roll(const char *config, const char *f)
 	cap_reset(&c);
 	CHECK(sh_site_load(root, &site, &c.c_err) == 0);
 	repos = sh_site_repos(&site);
-	CHECK(sh_recipe_resolve(root, repos, f, NULL, &r, &c.c_err,
-	    NULL) == 0);
+	CHECK(sh_rec_resolve(root, repos, f, &r, &c.c_err) == 0);
 	fresh();
 	s.sc_build = build;
-	s.sc_config = root;
 	s.sc_site = &site;
 	s.sc_recipe = &r;
 	sh_src_steps(&job, &s);
 	(void) run();
-	sh_recipe_free(&r);
+	sh_rec_free(&r);
 	free(repos);
 	sh_site_free(&site);
 	return (why);
@@ -222,21 +220,21 @@ main(void)
 	CHECK(is(roll("c1", "foundations/f3"), "(well)"));
 	CHECK(holds("build/src/seq", "0\n1\n", 0));
 
-	/* GP4: patches/local in site's place, not the top's */
+	/* GP4: a recipe's own patches */
 	CHECK(is(roll("c1", "foundations/f4"), "(well)"));
 	CHECK(holds("build/src/seq", "0\n1\n", 0));
 
-	/* GP5: the default's patches/top, at zconfig's top */
+	/* GP5: the patches of what a recipe imports */
 	CHECK(is(roll("c2", "foundations/f5"), "(well)"));
 	CHECK(holds("build/src/seq", "0\n1\n", 0));
 
-	/* GP6: two sources, in the recipe's order */
+	/* GP6: a source's, then the recipe's own */
 	CHECK(is(roll("c1", "foundations/f6"), "(well)"));
 	CHECK(holds("build/src/seq", "0\n1\n2\n", 0));
 
 	/* GP11: a conflict; d.patch after it never */
 	CHECK(is(roll("c1", "foundations/f7"),
-	    "patches/conflict: c5.patch: exited 1"));
+	    "patches: c5.patch: exited 1"));
 	CHECK(holds("build/src/seq", "0\n", 0));
 	CHECK(holds("build/src/a.c", "<<<<<<<", 1));
 
@@ -246,7 +244,7 @@ main(void)
 
 	/* GS7: sh_src_reset after a failure */
 	CHECK(is(roll("c1", "foundations/f7"),
-	    "patches/conflict: c5.patch: exited 1"));
+	    "patches: c5.patch: exited 1"));
 	fresh();
 	sh_src_reset(&job, build);
 	CHECK(is(run(), "(well)"));
@@ -254,7 +252,7 @@ main(void)
 
 	/* GP12: a base the checkout lacks, the patch not applying */
 	CHECK(is(roll("c1", "foundations/f8"),
-	    "patches/bogus: bogus.patch: exited 1"));
+	    "patches: bogus.patch: exited 1"));
 
 	/* GP13: a patch source not there */
 	(void) snprintf(want, sizeof (want), "file://%s/nope: fetch: "

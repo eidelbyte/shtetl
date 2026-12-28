@@ -63,7 +63,7 @@ const char *sh_syn_var(const char *s);
  */
 const char *sh_syn_prop(const char *s);
 
-/* A FreeBSD branch, as src_branch names it. */
+/* A FreeBSD branch, as a recipe's branch names it. */
 enum sh_btype {
 	SH_BR_MAIN,		/* main */
 	SH_BR_STABLE,		/* stable/N */

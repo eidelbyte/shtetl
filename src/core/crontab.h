@@ -2,7 +2,7 @@
  * A foundation's schedule (plan 18; sprint 2's Q-T4, ruled 2026-12-25):
  * a line of the host's /etc/crontab whose command is shtetl roll F
  * --scheduled, as docs/configuration.md tells the person to write it.
- * With the shaken recipe and zfs_rebase's resolution, the third text
+ * With the recipe a version holds and zfs_rebase's resolution, the third text
  * shtetl reads (CLAUDE.md): each line read as cron(8) reads one of
  * /etc/crontab (usr.sbin/cron/lib/entry.c's load_entry, lib/env.c's
  * load_env), and its schedule shown as written, nothing computed from

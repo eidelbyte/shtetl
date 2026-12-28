@@ -17,11 +17,11 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "core/cascade.h"
 #include "core/err.h"
 #include "core/install.h"
 #include "core/job.h"
 #include "core/mem.h"
+#include "core/recipe.h"
 #include "core/root.h"
 #include "core/tree.h"
 
@@ -369,21 +369,6 @@ inst_backups(struct sh_job *j, void *arg, struct sh_err *e)
 	return (sh_install_backups(in->in_head, e));
 }
 
-/* The pieces of the text T, an object of them, each ending a line. */
-static void
-inst_text(FILE *out, const struct sh_node *t)
-{
-	const char *v;
-	size_t i;
-
-	for (i = 0; t != NULL && i < t->sn_obj.ob_n; i++) {
-		v = t->sn_obj.ob_v[i].pr_val->sn_str;
-		(void) fputs(v, out);
-		if (v[0] != '\0' && v[strlen(v) - 1] != '\n')
-			(void) fputc('\n', out);
-	}
-}
-
 /* TEXT, LEN bytes, written as the file PATH. */
 static int
 inst_write(const char *path, const char *text, size_t len,
@@ -405,10 +390,9 @@ static int
 inst_configs(const struct sh_install *in, const char *dir,
     const char *ident, struct sh_err *e)
 {
-	const struct sh_node *kc, *file;
 	struct utsname u;
-	char *buf = NULL, *inc, *rel, *path;
-	size_t len = 0;
+	char *buf = NULL, *text, *path;
+	size_t len = 0, n;
 	FILE *f;
 	int r;
 
@@ -416,39 +400,26 @@ inst_configs(const struct sh_install *in, const char *dir,
 		return (inst_err(e, dir));
 	if (uname(&u) != 0)
 		return (inst_err(e, "uname"));
-	kc = sh_obj_get(in->in_recipe->sr_merged, "kernconf");
-	file = sh_obj_get(kc, "file");
-	if (file != NULL && strchr(file->sn_str, '/') != NULL) {
-		rel = sh_recipe_rel(in->in_recipe, file->sn_from,
-		    file->sn_str);
-		inc = sh_root_path(in->in_config, rel);
-		free(rel);
-	} else {
-		len = strlen(in->in_src) + strlen(u.machine) + 64 +
-		    (file != NULL ? strlen(file->sn_str) : 0);
-		inc = sh_calloc(1, len);
-		(void) snprintf(inc, len, "%s/sys/%s/conf/%s", in->in_src,
-		    u.machine, file != NULL ? file->sn_str : "GENERIC");
-	}
+	if ((text = sh_rec_piece(in->in_recipe, "kernel.conf", &n, e)) == NULL)
+		return (-1);
 	f = sh_memstream(&buf, &len);
 	(void) fprintf(f, "# written by shtetl for foundation %s\n"
-	    "include \"%s\"\nident %s\n", in->in_name, inc, ident);
-	inst_text(f, sh_obj_get(kc, "lines"));
+	    "include \"%s/sys/%s/conf/%s\"\nident %s\n%s", in->in_name,
+	    in->in_src, u.machine, sh_obj_get(in->in_recipe->rc_merged,
+	    "kernel")->sn_str, ident, text);
 	(void) fclose(f);
-	free(inc);
+	free(text);
 	path = sh_root_path(dir, ident);
 	r = inst_write(path, buf, len, e);
 	free(path);
 	free(buf);
-	buf = NULL;
-	f = sh_memstream(&buf, &len);
-	inst_text(f, sh_obj_get(in->in_recipe->sr_merged, "buildopts"));
-	(void) fclose(f);
+	if (r != 0 || (text = sh_rec_piece(in->in_recipe, "src.conf", &n,
+	    e)) == NULL)
+		return (-1);
 	path = sh_root_path(dir, "src.conf");
-	if (r == 0)
-		r = inst_write(path, buf, len, e);
+	r = inst_write(path, text, n, e);
 	free(path);
-	free(buf);
+	free(text);
 	return (r);
 }
 

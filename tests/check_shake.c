@@ -11,6 +11,8 @@
 #include "core/shake.h"
 #include "core/tree.h"
 
+#define	RECIPE	SH_SHAKEN_HOUSE "/recipe"
+
 static struct cap c;
 static char tree[1024];
 
@@ -56,8 +58,7 @@ write_it(const char *rel)
 {
 	cap_reset(&c);
 	return (sh_shaken_write(tree, rel, text, sizeof (text) - 1, 0444,
-	    UF_NODUMP,
-	    &c.c_err));
+	    UF_NODUMP, &c.c_err));
 }
 
 int
@@ -70,18 +71,18 @@ main(void)
 
 	/* I1: written into a tree with nothing on the way */
 	mktree("t1");
-	CHECK(write_it(SH_SHAKEN_HOUSE) == 0);
-	CHECK(holds(in(SH_SHAKEN_HOUSE), text));
-	CHECK(lstat(in(SH_SHAKEN_HOUSE), &st) == 0 && S_ISREG(st.st_mode) &&
+	CHECK(write_it(RECIPE) == 0);
+	CHECK(holds(in(RECIPE), text));
+	CHECK(lstat(in(RECIPE), &st) == 0 && S_ISREG(st.st_mode) &&
 	    (st.st_mode & 07777) == 0444 && (st.st_flags & UF_NODUMP) != 0);
 	CHECK(lstat(in("var/db/shtetl"), &st) == 0 &&
 	    (st.st_mode & 07777) == 0755);
 
 	/* I2: written again: the file replaced, its flags put back on */
-	CHECK(sh_shaken_write(tree, SH_SHAKEN_HOUSE, "x = 1;\n", 7, 0444,
+	CHECK(sh_shaken_write(tree, RECIPE, "x = 1;\n", 7, 0444,
 	    UF_NODUMP, &c.c_err) == 0);
-	CHECK(holds(in(SH_SHAKEN_HOUSE), "x = 1;\n"));
-	CHECK(lstat(in(SH_SHAKEN_HOUSE), &st) == 0 &&
+	CHECK(holds(in(RECIPE), "x = 1;\n"));
+	CHECK(lstat(in(RECIPE), &st) == 0 &&
 	    (st.st_flags & UF_NODUMP) != 0);
 
 	/* I3: a link on the way: refused, nothing written through it */
@@ -89,25 +90,25 @@ main(void)
 	CHECK(mkdir(in("var"), 0755) == 0);
 	CHECK(mkdir(in("elsewhere"), 0755) == 0);
 	CHECK(symlink(in("elsewhere"), in("var/db")) == 0);
-	CHECK(write_it(SH_SHAKEN_HOUSE) == -1);
+	CHECK(write_it(RECIPE) == -1);
 	CHECK(cap_has(&c, "var/db: a link"));
 	CHECK(lstat(in("elsewhere/shtetl"), &st) != 0);
 
 	/* I4: a link at the file's place: replaced, its target untouched */
 	mktree("t4");
-	CHECK(write_it("var/db/shtetl/x") == 0);
+	CHECK(write_it("var/db/shtetl/house/x") == 0);
 	(void) scratch_write("target", "theirs\n");
-	CHECK(symlink(scratch_path("target"), in(SH_SHAKEN_HOUSE)) == 0);
-	CHECK(write_it(SH_SHAKEN_HOUSE) == 0);
-	CHECK(lstat(in(SH_SHAKEN_HOUSE), &st) == 0 && S_ISREG(st.st_mode));
-	CHECK(holds(in(SH_SHAKEN_HOUSE), text));
+	CHECK(symlink(scratch_path("target"), in(RECIPE)) == 0);
+	CHECK(write_it(RECIPE) == 0);
+	CHECK(lstat(in(RECIPE), &st) == 0 && S_ISREG(st.st_mode));
+	CHECK(holds(in(RECIPE), text));
 	CHECK(holds(scratch_path("target"), "theirs\n"));
 
 	/* I5: read back from the snapshot's view, parsed, its layer named */
 	mktree("t5");
-	CHECK(write_it(".zfs/snapshot/s1/" SH_SHAKEN_HOUSE) == 0);
+	CHECK(write_it(".zfs/snapshot/s1/" RECIPE) == 0);
 	cap_reset(&c);
-	n = sh_shaken_read(tree, "s1", SH_SHAKEN_HOUSE, "web@s1", &c.c_err);
+	n = sh_shaken_read(tree, "s1", RECIPE, "web@s1", &c.c_err);
 	CHECK(n != NULL && strcmp(n->sn_from, "web@s1") == 0);
 	CHECK(sh_obj_get(sh_obj_get(n, "pkg"), "nginx") != NULL);
 	sh_node_free(n);
@@ -117,7 +118,7 @@ main(void)
 	CHECK(symlink(in(".zfs/snapshot/s1/var"),
 	    in(".zfs/snapshot/s2/var")) == 0);
 	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s2", SH_SHAKEN_HOUSE, "web@s2",
+	CHECK(sh_shaken_read(tree, "s2", RECIPE, "web@s2",
 	    &c.c_err) == NULL);
 	CHECK(cap_has(&c, ".zfs/snapshot/s2/var: a link"));
 
@@ -126,27 +127,28 @@ main(void)
 	CHECK(mkdir(in(".zfs/snapshot/s3/var"), 0755) == 0);
 	CHECK(mkdir(in(".zfs/snapshot/s3/var/db"), 0755) == 0);
 	CHECK(mkdir(in(".zfs/snapshot/s3/var/db/shtetl"), 0755) == 0);
-	CHECK(symlink(in(".zfs/snapshot/s1/" SH_SHAKEN_HOUSE),
-	    in(".zfs/snapshot/s3/" SH_SHAKEN_HOUSE)) == 0);
+	CHECK(mkdir(in(".zfs/snapshot/s3/var/db/shtetl/house"), 0755) == 0);
+	CHECK(symlink(in(".zfs/snapshot/s1/" RECIPE),
+	    in(".zfs/snapshot/s3/" RECIPE)) == 0);
 	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s3", SH_SHAKEN_HOUSE, "web@s3",
+	CHECK(sh_shaken_read(tree, "s3", RECIPE, "web@s3",
 	    &c.c_err) == NULL);
-	CHECK(cap_has(&c, ".zfs/snapshot/s3/var/db/shtetl/house.conf: a "
-	    "link"));
+	CHECK(cap_has(&c, ".zfs/snapshot/s3/var/db/shtetl/house/recipe: "
+	    "a link"));
 
 	/* I8: none there: the system's words */
 	cap_reset(&c);
-	CHECK(sh_shaken_read(tree, "s9", SH_SHAKEN_HOUSE, "web@s9",
+	CHECK(sh_shaken_read(tree, "s9", RECIPE, "web@s9",
 	    &c.c_err) == NULL);
 	CHECK(cap_has(&c, ".zfs/snapshot/s9: No such file or directory"));
 
 	/* I15: the tree as it is, no snapshot: read, a link refused */
-	CHECK(write_it(SH_SHAKEN_HOUSE) == 0);
+	CHECK(write_it(RECIPE) == 0);
 	cap_reset(&c);
-	n = sh_shaken_read(tree, NULL, SH_SHAKEN_HOUSE, "live", &c.c_err);
+	n = sh_shaken_read(tree, NULL, RECIPE, "live", &c.c_err);
 	CHECK(n != NULL && strcmp(n->sn_from, "live") == 0);
 	sh_node_free(n);
-	CHECK(sh_shaken_read(scratch_path("t3"), NULL, SH_SHAKEN_HOUSE, "t3",
+	CHECK(sh_shaken_read(scratch_path("t3"), NULL, RECIPE, "t3",
 	    &c.c_err) == NULL && cap_has(&c, "var/db: a link"));
 
 	/* I16: a view's directory (m5-own-line): made, a link refused */
@@ -165,10 +167,10 @@ main(void)
 	CHECK(lstat(in("elsewhere/apache"), &st) != 0);
 
 	/* the flags off, or the scratch directory will not go */
-	(void) chflags(scratch_path("t1/" SH_SHAKEN_HOUSE), 0);
-	(void) chflags(scratch_path("t4/" SH_SHAKEN_HOUSE), 0);
+	(void) chflags(scratch_path("t1/" RECIPE), 0);
+	(void) chflags(scratch_path("t4/" RECIPE), 0);
 	(void) chflags(scratch_path("t4/var/db/shtetl/x"), 0);
-	(void) chflags(scratch_path("t5/.zfs/snapshot/s1/" SH_SHAKEN_HOUSE),
+	(void) chflags(scratch_path("t5/.zfs/snapshot/s1/" RECIPE),
 	    0);
 	cap_close(&c);
 	scratch_clean();

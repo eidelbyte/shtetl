@@ -401,7 +401,8 @@ test_stored(void)
 	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("one"));
 	cap_reset(&c);
 	CHECK(sh_rec_resolve(root, repos, "containers/a", &r, &c.c_err) == 0);
-	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", 0, &c.c_err) == 0);
+	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", NULL,
+	    0, &c.c_err) == 0);
 	sh_rec_free(&r);
 	/* CR23, CR24: the pieces joined, the scripts numbered, modes kept */
 	CHECK(sh("cd one/var/db/shtetl/house && "
@@ -418,7 +419,8 @@ test_stored(void)
 	CHECK(strcmp(sh_obj_get(r.rc_merged, "ver")->sn_str, ">=15.1") == 0);
 	CHECK(sh_obj_get(r.rc_merged, "pkg")->sn_obj.ob_n == 2);
 	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("two"));
-	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", 0, &c.c_err) == 0);
+	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", NULL,
+	    0, &c.c_err) == 0);
 	sh_rec_free(&r);
 	CHECK(sh("diff -r one two") == 0);
 	/* CR26: of a snapshot */

@@ -8,11 +8,14 @@
 #ifndef	SH_RECIPE_H
 #define	SH_RECIPE_H
 
+#include <sys/types.h>
+
 #include <stddef.h>
 #include <stdio.h>
 
 #include "core/err.h"
 #include "core/schema.h"
+#include "core/syntax.h"
 #include "core/tree.h"
 
 /* How deep imports may nest. */
@@ -68,10 +71,11 @@ void sh_rec_free(struct sh_rec *r);
  * (sh_shaken_write), those that run keeping that. A piece several
  * layers have is one file, theirs in turn; and where there are several,
  * the scripts and the patches of each are numbered by it, 001-a.sh, so
- * that the order of their names is still the layers'.
+ * that the order of their names is still the layers'. SAID, where it is
+ * not NULL, is lines of comment to begin its recipe file with.
  */
 int sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
-    unsigned long flags, struct sh_err *e);
+    const char *said, unsigned long flags, struct sh_err *e);
 
 /*
  * The recipe sh_rec_write left as REL, of KIND, for NAME, read into R
@@ -83,6 +87,45 @@ int sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
 int sh_rec_stored(const char *dir, const char *snap, const char *rel,
     enum sh_kind kind, const char *name, struct sh_rec *r,
     struct sh_err *e);
+
+/*
+ * The file F of R, allocated, a NUL after its *LEN bytes, and in *RUNS
+ * the bits of its mode that let it run. NULL said to E.
+ */
+char *sh_rec_text(const struct sh_rec *r, const struct sh_rfile *f,
+    size_t *len, mode_t *runs, struct sh_err *e);
+
+/*
+ * The pieces of R's PART, jail.options, kernel.conf or src.conf, each
+ * layer's in turn, one text, allocated: "" where there is none. NULL
+ * said to E.
+ */
+char *sh_rec_piece(const struct sh_rec *r, const char *part, size_t *len,
+    struct sh_err *e);
+
+/* The script of R that makes the file PATH from its source, or NULL. */
+const struct sh_rfile *sh_rec_derives(const struct sh_rec *r,
+    const char *path);
+
+/* Whether TARGET, containers/nginx, is at ROOT's top or in one of REPOS. */
+int sh_rec_found(const char *root, const char *const *repos,
+    const char *target);
+
+/*
+ * Every constraint of VERS, a ver's words, or NULL, allowing some
+ * version from LO to HI (major * SH_VER_MINORS + minor), those NAMED:
+ * 0; or -1 with the first that does not, "FROM: ver: NAMED is not VER".
+ */
+int sh_ver_holds(const char *vers, long lo, long hi, const char *named,
+    const char *from, struct sh_err *e);
+
+/*
+ * The same of the branch B, NAMED: a releng branch's one version, each
+ * minor of a stable one's; main names no version until its checkout
+ * does, and is held here.
+ */
+int sh_ver_branch(const char *vers, const struct sh_branch *b,
+    const char *named, const char *from, struct sh_err *e);
 
 /* R as lines, a comment naming the file each run of them comes from. */
 void sh_rec_show(FILE *out, const struct sh_rec *r);

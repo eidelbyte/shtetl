@@ -5,7 +5,7 @@
  * names (box run 1). The block holds what main's did (ruled 2026-10-14
  * on main): the path, the house's name as the hostname, rc's start and
  * stop, exec.clean, devfs with ruleset 4, the host's network
- * inherited, then the house's jailconf. The jail's name is the
+ * inherited, then the house's jail.options. The jail's name is the
  * house's, so jexec H and pkg -j H reach it.
  */
 
@@ -16,7 +16,6 @@
 
 #include "core/err.h"
 #include "core/job.h"
-#include "core/tree.h"
 
 /*
  * A nullfs view the jail's block names (m5-own-line, plan 7.3): the
@@ -31,15 +30,14 @@ struct sh_view {
 
 /*
  * The block of the jail NAME, its root at PATH, written whole to FILE,
- * replacing what is there: CONF's pieces after the fixed lines, each
- * line a tab in, blank ones left out; CONF is the shaken recipe's
- * jailconf, or NULL. Then the N VIEWS, in their order, each before any
- * below it, a `mount +=` line each, which jail -c mounts and jail -r
- * unmounts; after the jailconf, so that its `mount =` cannot drop
- * them. Refused: "FILE: why".
+ * replacing what is there: OPTIONS, the recipe's jail.options, after
+ * the fixed lines, each line a tab in, blank ones left out. Then the N
+ * VIEWS, in their order, each before any below it, a `mount +=` line
+ * each, which jail -c mounts and jail -r unmounts; after the options,
+ * so that its `mount =` cannot drop them. Refused: "FILE: why".
  */
 int sh_jail_write(const char *file, const char *name, const char *path,
-    const struct sh_node *conf, const struct sh_view *views, size_t n,
+    const char *options, const struct sh_view *views, size_t n,
     struct sh_err *e);
 
 /*

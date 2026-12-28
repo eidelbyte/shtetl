@@ -264,7 +264,7 @@ main(void)
 	struct sh_foundation *f, *g;
 	struct sh_zprop lake;
 	char want[4096], cwd[1024], oid[72], snap[512], first[256];
-	char src[1100], obj[1100], head[1100], all[3500];
+	char src[1100], obj[1100], head[1100], all[3500], why[1200];
 	struct utsname u;
 	struct stat st;
 	const char *text;
@@ -354,7 +354,6 @@ main(void)
 	CHECK(is(zfake_local(ds("r1"), "compression"), "zstd-9") &&
 	    is(zfake_local(ds("r1"), "atime"), "off"));
 	CHECK(is(zfake_local(ds("r1/usr"), "canmount"), "off"));
-	CHECK(is(zfake_local(ds("r1/var"), "atime"), "on"));
 	/* F1: unmounted by default, F and every dataset made (plan 4) */
 	CHECK(is(zfake_local(ds("r1"), "canmount"), "noauto") &&
 	    is(zfake_local(ds("r1/usr/local"), "canmount"), "noauto") &&
@@ -381,15 +380,15 @@ main(void)
 		FILE *in;
 
 		CHECK((in = fopen(scratch_path("lake/foundations/r1/"
-		    SH_SHAKEN_FOUNDATION), "r")) != NULL);
+		    SH_SHAKEN_FOUNDATION "/recipe"), "r")) != NULL);
 		CHECK(getdelim(&text, &n, '\0', in) > 0);
 		(void) fclose(in);
 		CHECK(strncmp(text, want, strlen(want)) == 0 &&
-		    strstr(text, "src_branch = \"releng/15.1\";") != NULL);
+		    strstr(text, "\nbranch: releng/15.1\n") != NULL);
 		free(text);
 	}
-	CHECK(stat(scratch_path("lake/foundations/r1/" SH_SHAKEN_FOUNDATION),
-	    &st) == 0 && (st.st_flags & UF_NODUMP) != 0);
+	CHECK(stat(scratch_path("lake/foundations/r1/" SH_SHAKEN_FOUNDATION
+	    "/recipe"), &st) == 0 && (st.st_flags & UF_NODUMP) != 0);
 	CHECK(b.b_busy == 0);
 
 	/* K9, K10, K14: the build, a first roll's install */
@@ -423,6 +422,8 @@ main(void)
 	    sh_zfs_mounted(z, OROOT "/r1", want, sizeof (want), &c.c_err) ==
 	    1 && !there("lake/foundation-builds/r1/kernel-install"));
 
+	/* F22: its recipe gone from zconfig: every roll after has its own */
+	CHECK(sh("rm -r c1/foundations/r1"));
 	/* F2, K11, K18: an update, its install, its kernel synced */
 	kept = ino("lake/foundations/r1/boot/kernel/a.ko");
 	CHECK(setenv("FAKE_KERNEL", "2", 1) == 0);
@@ -453,13 +454,16 @@ main(void)
 	    there("lake/foundations/r1/boot/kernel/c.ko") &&
 	    !there("lake/foundations/r1/usr/lib/debug/boot/kernel"));
 
-	/* F5: an update failing at a patch, after a word was written */
+	/*
+	 * F5: an update failing at a patch its source has since gained,
+	 * after a word was written
+	 */
 	told = made;
 	notify_on();
-	CHECK(sh("printf '%s\\n' 'src_branch = \"releng/15.1\";' "
-	    "'root { \"usr/local\" {} var { atime = true; } }' "
-	    "'patches { \"patches/conflict\" {} }' "
-	    "> c1/foundations/r1.conf"));
+	(void) snprintf(why, sizeof (why), "file://%s/pr: c5.patch: exited 1",
+	    scratch_dir);
+	CHECK(sh("cp p/c5.patch pr/ && git -C pr add -A && "
+	    "git -C pr commit -q -m c5"));
 	f = ask("r1");
 	pump_to(f, "src: fetch");
 	CHECK(zfake_put(ds("r1"), "junk") == 0);
@@ -467,29 +471,28 @@ main(void)
 	while (f->f_roll != NULL && f->f_stall == NULL)
 		one();
 	/* L3: syslog hears the failure, one line, and nothing else */
-	CHECK(strcmp(cap_text(&c), "foundation r1: patches/conflict: "
-	    "c5.patch: exited 1\n") == 0);
+	(void) snprintf(want, sizeof (want), "foundation r1: %s\n", why);
+	CHECK(strcmp(cap_text(&c), want) == 0);
 	CHECK(f->f_roll != NULL && f->f_state == SH_F_ROLLING &&
 	    sh_roll_ask(f, &env, config, build, 0, &c.c_err) == -1 &&
 	    has("r1: rolling"));
 	pump(f);
-	CHECK(has("foundation r1: patches/conflict: c5.patch: exited 1"));
+	CHECK(has(want));
 	/* L3: the log says why, and zbuild's reset after it */
+	(void) snprintf(want, sizeof (want), "# failed: %s\n# src: reset\n",
+	    why);
 	CHECK((text = slurp("logs/r1.log")) != NULL &&
-	    strstr(text, "# failed: patches/conflict: c5.patch: exited 1\n"
-	    "# src: reset\n") != NULL);
+	    strstr(text, want) != NULL);
 	CHECK(f->f_state == SH_F_STALLED &&
-	    is(zfake_local(ds("r1"), "shtetl:stall"),
-	    "patches/conflict: c5.patch: exited 1"));
+	    is(zfake_local(ds("r1"), "shtetl:stall"), why));
 	/* F20: a roll failing tells the beam nothing */
 	CHECK(made == told);
-	CHECK(strcmp(status(), "foundation r1 stalled patches/conflict: "
-	    "c5.patch: exited 1\n") == 0);
+	(void) snprintf(want, sizeof (want), "foundation r1 stalled %s\n", why);
+	CHECK(strcmp(status(), want) == 0);
 	/* NO5: the stall's line, as status shows it, to the notifier */
 	while ((text = slurp("heard")) == NULL || strchr(text, '\n') == NULL)
 		one();
-	CHECK(is(slurp("heard"), "foundation r1 stalled patches/conflict: "
-	    "c5.patch: exited 1\n"));
+	CHECK(is(slurp("heard"), want));
 	notify_off();
 	CHECK(sh_zfs_mount(z, ds("r1"), &c.c_err) == 0 &&
 	    zfake_has(ds("r1"), "junk") == 0 &&
@@ -499,9 +502,7 @@ main(void)
 	CHECK(b.b_busy == 0);
 
 	/* F4, F3: the stall cleared by the ask; asked again, refused */
-	CHECK(sh("printf '%s\\n' 'src_branch = \"releng/15.1\";' "
-	    "'root { \"usr/local\" {} var { atime = true; } }' "
-	    "> c1/foundations/r1.conf"));
+	CHECK(sh("git -C pr rm -q c5.patch && git -C pr commit -q -m none"));
 	f = ask("r1");
 	CHECK(zfake_local(ds("r1"), "shtetl:stall") == NULL &&
 	    f->f_stall == NULL);
@@ -532,18 +533,28 @@ main(void)
 	f = roll("r1");
 	CHECK(f->f_state == SH_F_IDLE);
 
-	/* K13: kernconf a path, a file of zconfig in the recipe's place */
+	/* K13: another config of the src's, and lines from two layers */
 	f = roll("r6");
-	(void) snprintf(want, sizeof (want), "include \"%s/site/kern/MINE\"\n",
-	    config);
+	(void) snprintf(want, sizeof (want), "/conf/MINIMAL\"\nident R6\n"
+	    "device vmm\ndevice nmdm\n");
 	CHECK(f->f_state == SH_F_IDLE &&
 	    (text = slurp("lake/foundation-builds/r6/shtetl/R6")) != NULL &&
 	    strstr(text, want) != NULL);
 
+	/* X7: a script failing as it is made: nothing left of it */
+	CHECK(setenv("FAKE_FAIL", "chroot", 1) == 0);
+	f = roll("r7");
+	CHECK(unsetenv("FAKE_FAIL") == 0);
+	CHECK(has("foundation r7: setup: 001-one.sh: exited 1") &&
+	    f->f_state == SH_F_IDLE && f->f_newest == NULL);
+	/* the fake takes back no file, as ZFS does */
+	CHECK(sh("rm -r lake/foundations/r7"));
+
 	/*
-	 * X1, X2, X3: commands-external on the host first; then devfs,
-	 * pkg with the host's resolv.conf lent, each command piece in a
-	 * chroot, devfs off; the resolv.conf taken back
+	 * X1, X2, X3: the host's script first; then devfs, pkg with the
+	 * host's resolv.conf lent, the recipe's files, each script in a
+	 * chroot, its import's before its own; devfs off; the resolv.conf
+	 * taken back
 	 */
 	f = roll("r7");
 	CHECK(f->f_state == SH_F_IDLE);
@@ -559,20 +570,21 @@ main(void)
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strlen(text) > strlen(want) &&
 	    is(text + strlen(text) - strlen(want), want));
-	CHECK(!there("lake/foundations/r7/etc/resolv.conf"));
+	CHECK(!there("lake/foundations/r7/etc/resolv.conf") &&
+	    is(slurp("lake/foundations/r7/etc/motd"), "hello"));
 
-	/* X7: a command failing: rolled back, stalled */
-	CHECK(setenv("FAKE_FAIL", "chroot", 1) == 0);
+	/* X10: an update: its packages, and no file or script again */
+	CHECK(sh("rm lake/foundations/r7/etc/motd"));
 	f = roll("r7");
-	CHECK(unsetenv("FAKE_FAIL") == 0);
-	CHECK(has("foundation r7: commands: one: exited 1") &&
-	    f->f_state == SH_F_STALLED);
-	/* the fake rolls back no file: the lent resolv.conf goes, as on ZFS */
-	CHECK(sh("rm lake/foundations/r7/etc/resolv.conf"));
-	f = roll("r7");
-	CHECK(f->f_state == SH_F_IDLE);
+	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/dev\n"
+	    "pkg -c %s install -y -- a b (resolv.conf)\numount %s/dev\n",
+	    head, head, head);
+	CHECK(f->f_state == SH_F_IDLE && (text = slurp("fake.log")) != NULL &&
+	    strstr(text, "external") == NULL && strlen(text) > strlen(want) &&
+	    is(text + strlen(text) - strlen(want), want) &&
+	    !there("lake/foundations/r7/etc/motd"));
 
-	/* X6: commands alone: devfs, the chroot, no pkg, nothing lent */
+	/* X6: a script alone: devfs, the chroot, no pkg, nothing lent */
 	f = roll("r8");
 	(void) snprintf(head, sizeof (head), "%s",
 	    scratch_path("lake/foundations/r8"));
@@ -592,7 +604,7 @@ main(void)
 	f = roll("r2");
 	CHECK(quiet() && slurp("heard") == NULL);
 	notify_off();
-	CHECK(has("foundation r2: patches/conflict: c5.patch: exited 1"));
+	CHECK(has("foundation r2: patches: c5.patch: exited 1"));
 	CHECK(f->f_state == SH_F_IDLE && f->f_newest == NULL &&
 	    f->f_stall == NULL);
 	CHECK(sh_zfs_mounted(z, ds("r2"), want, sizeof (want), &c.c_err) ==
@@ -603,11 +615,11 @@ main(void)
 	 * U1, U4: a pkg roll of r7, whose recipe has since given a dataset
 	 * and a package more: F and its version's datasets mounted, not
 	 * the new one; devfs, the resolv.conf lent, pkg upgrade of the
-	 * packages its version's foundation.conf lists, devfs off; nothing
+	 * packages its version's recipe lists, devfs off; nothing
 	 * built; a -pkg version with its version's commit
 	 */
-	CHECK(sh("printf '%s\\n' 'commands { one = \"echo 0\"; }' "
-	    "'pkg = [ \"c\" ];' 'root { new {} }' > c1/common/c7.conf"));
+	CHECK(sh("printf '%s\\n' 'pkg: c' 'datasets: new' "
+	    "> c1/common/c7/recipe"));
 	f = sh_foundation_find(&fs, &nfs, FROOT, "r7");
 	(void) snprintf(snap, sizeof (snap), "%s@%s", ds("r7"), f->f_newest);
 	(void) snprintf(oid, sizeof (oid), "%s", user(snap, "shtetl:commit"));
@@ -628,12 +640,12 @@ main(void)
 	    f->f_newest);
 	CHECK(is(user(snap, "shtetl:kind"), "pkg") &&
 	    is(user(snap, "shtetl:commit"), oid));
-	/* F21: a pkg roll's, the head's own shaken src_branch */
+	/* F21: a pkg roll's, the head's own recipe's branch */
 	CHECK(is(user(snap, "shtetl:branch"), "releng/15.1"));
 	CHECK(sh_zfs_mounted(z, ds("r7/new"), want, sizeof (want), &c.c_err) ==
 	    -1 && !there("lake/foundations/r7/etc/resolv.conf"));
 
-	/* U8: a version whose foundation.conf lists no packages: no chroot */
+	/* U8: a version whose recipe lists no packages: no chroot */
 	f = asked("r1", 1);
 	pump(f);
 	CHECK(f->f_state == SH_F_IDLE && slurp("fake.log") == NULL &&
@@ -661,20 +673,21 @@ main(void)
 
 	/* F7, F8, F9: ver before and after the checkout; no REVISION */
 	f = roll("r3");
-	CHECK(has("foundation r3: recipe: foundations/r3.conf: ver: "
+	CHECK(has("foundation r3: recipe: foundations/r3/recipe: ver: "
 	    "releng/15.1 is not >=16"));
 	CHECK(sh_zfs_mounted(z, ds("r3"), want, sizeof (want), &c.c_err) ==
 	    -1);
 	f = roll("r4");
-	CHECK(has("foundation r4: version: foundations/r4.conf: ver: 15.1 is "
-	    "not >=16"));
+	CHECK(has("foundation r4: version: "
+	    SH_SHAKEN_FOUNDATION "/recipe: ver: 15.1 is not >=16"));
 	f = roll("r5");
 	CHECK(has("foundation r5: version: sys/conf/newvers.sh: No such file "
 	    "or directory"));
 
 	/* F15: a recipe that is not there */
 	f = roll("nope");
-	CHECK(has("foundation nope: recipe: "));
+	CHECK(has("foundation nope: recipe: foundations/nope: no such "
+	    "recipe"));
 	CHECK(sh_zfs_mounted(z, ds("nope"), want, sizeof (want), &c.c_err) ==
 	    -1);
 

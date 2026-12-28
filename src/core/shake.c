@@ -1,6 +1,6 @@
 /*
- * Writing a shaken recipe into a tree, and reading one from a
- * snapshot.
+ * Writing a file into a tree a jail may have written in, and reading
+ * one from a snapshot.
  */
 
 #include <sys/types.h>

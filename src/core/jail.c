@@ -11,11 +11,10 @@
 #include "core/jail.h"
 #include "core/job.h"
 #include "core/shake.h"
-#include "core/tree.h"
 
 int
 sh_jail_write(const char *file, const char *name, const char *path,
-    const struct sh_node *conf, const struct sh_view *views, size_t n,
+    const char *options, const struct sh_view *views, size_t n,
     struct sh_err *e)
 {
 	const char *l, *nl;
@@ -27,21 +26,17 @@ sh_jail_write(const char *file, const char *name, const char *path,
 		sh_errf(e, "%s: %s", file, strerror(errno));
 		return (-1);
 	}
-	(void) fprintf(f, "# written by shtetl for the container %s; the "
-	    "recipe's jailconf\n# is where to change it\n%s {\n"
+	(void) fprintf(f, "# written by shtetl for the container %s at each "
+	    "start\n%s {\n"
 	    "\tpath = \"%s\";\n\thost.hostname = \"%s\";\n"
 	    "\texec.start = \"/bin/sh /etc/rc\";\n"
 	    "\texec.stop = \"/bin/sh /etc/rc.shutdown jail\";\n"
 	    "\texec.clean;\n\tmount.devfs;\n\tdevfs_ruleset = 4;\n"
 	    "\tip4 = inherit;\n\tip6 = inherit;\n", name, name, path, name);
-	/* a piece from each layer that gives one, in the layers' order */
-	for (i = 0; conf != NULL && i < conf->sn_obj.ob_n; i++) {
-		for (l = conf->sn_obj.ob_v[i].pr_val->sn_str; *l != '\0';
-		    l = *nl == '\0' ? nl : nl + 1) {
-			nl = l + strcspn(l, "\n");
-			if (nl > l)
-				(void) fprintf(f, "\t%.*s\n", (int)(nl - l), l);
-		}
+	for (l = options; *l != '\0'; l = *nl == '\0' ? nl : nl + 1) {
+		nl = l + strcspn(l, "\n");
+		if (nl > l)
+			(void) fprintf(f, "\t%.*s\n", (int)(nl - l), l);
 	}
 	for (i = 0; i < n; i++)
 		(void) fprintf(f, "\tmount += \"%s %s/%s nullfs %s 0 0\";\n",
