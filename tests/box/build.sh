@@ -2,12 +2,10 @@
 # tests/box/build.sh -- M3 on the box (m3-box): the daemon, started by
 # rc, rolling a real foundation, box, on a pool kept from run to run,
 # the box cells of tests/MATRIX.md family R: a create roll from the
-# FreeBSD src remote stopped in a script (devfs mounted, the head
-# written) and started again, the create roll whole, an update, a
-# patch that conflicts (a stall, the foundation at its newest version,
-# zbuild reset), the patch taken out and the roll asked again, and a
-# pkg roll. Among
-# the rolls, M4 (m4-box), cells B28 and P24 of families B and P: box
+# FreeBSD src remote stopped in the build and started again, the create
+# roll whole, an update, a patch that conflicts (a stall, the foundation
+# at its newest version, zbuild reset), the patch taken out and the roll
+# asked again, and an update with nothing new to build. Among the rolls, M4 (m4-box), cells B28 and P24 of families B and P: box
 # pulled to the run by hand and a house stand-in's versions S1 - S3
 # made on it, beamed to the lake, a stream cut and resumed, and the
 # prune at each convergence, the run keeping 1 and the lake 2. After
@@ -16,12 +14,12 @@
 # from the block the daemon wrote, saved and its own package upgraded
 # (m5-save-pkg, V10), the daemon stopped and started again around it,
 # the jail removed from its block. Then a container's roll (m5-roll,
-# cells H20 and W16): s2app, with no package of its own, made on the
+# cells H20 and W16): s2app, with a package of its own, made on the
 # same version, first with a script that fails (H20, nothing left);
-# box pkg-rolled and its next version beamed to the run; s2app rolled
+# box rolled and its next version beamed to the run; s2app rolled
 # onto it (W16, by the real zfs_rebase, what the container wrote
 # carried over); then box
-# pkg-rolled once more, and s2app rolled by itself (m5-queue, Q19).
+# rolled once more, and s2app rolled by itself (m5-queue, Q19).
 # Then M5's box run (m5-box): s2app reverted to its second version,
 # the restore's stream first cut by the daemon's stop (O19, O30, O16,
 # O22); its etc in conflict with box's next versions, update rolls:
@@ -255,12 +253,10 @@ put() {		# PATH LINES...
 # next is what the patch repository it names holds, $PR.
 recipe() {
 	_d=$CONF/foundations/$F
-	put "$_d/recipe" "branch: $BRANCH" 'kernel: GENERIC' 'pkg: tree' \
+	put "$_d/recipe" "branch: $BRANCH" 'kernel: GENERIC' \
 	    'datasets: usr/local' 'patches {' "    file://$PR" '}'
 	put "$_d/src.conf" 'WITHOUT_TESTS=yes' 'WITHOUT_LIB32=yes' \
 	    'WITHOUT_DEBUG_FILES=yes'
-	put "$_d/files/etc/motd.template" shtetl-box
-	put "$_d/setup/box.sh" 'echo box > /root/box'
 }
 
 # What is in $PR committed, for box's next roll to fetch.
@@ -377,36 +373,23 @@ inhead() {	# CMD
 
 rolls() {
 	recipe
-	# R9: a first roll stopped in a script, devfs mounted, the head
-	# written, a marker by a script of the host's; started again (X8):
-	# nothing of box left
-	put "$CONF/foundations/$F/setup-host/r9.sh" \
-	    'touch "$SHTETL_ROOT/root/R9"'
-	put "$CONF/foundations/$F/setup/slow.sh" 'sleep 600'
+	# R9: a first roll stopped in the build, the head made; started
+	# again: nothing of box left
 	x "$SH" roll $F
-	_slow="^foundation $F rolling setup: slow.sh"
-	until "$SH" status 2>&1 | grep -q "$_slow"; do
+	until "$SH" status 2>&1 | grep -q "^foundation $F rolling build"; do
 		if ! "$SH" status 2>&1 | grep -q "^foundation $F "; then
 			echo "R9: box no longer rolling: $("$SH" status 2>&1)"
 			break
 		fi
-		sleep 15
+		sleep 5
 	done
-	_head=$(dir $FD)
+	cell R9 "building: the head there" "$(has $FD)" yes
 	x service shtetl onestop
-	cell R9 "stopped: devfs left on the head" \
-	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" devfs
-	cell R9 "and the roll's marker in it" \
-	    "$(ls "$_head/root/R9" 2>/dev/null)" "$_head/root/R9"
 	x service shtetl onestart
 	sleep 5
 	cell R9 "started again: box gone, as if never asked" \
 	    "$("$SH" status 2>&1 | grep -c "^foundation $F ") $(has $FD)" \
 	    "0 no"
-	cell R9 "devfs gone" \
-	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" ""
-	x rm -r "$CONF/foundations/$F/setup-host" \
-	    "$CONF/foundations/$F/setup/slow.sh"
 
 	# R1 - R4: a create roll, by the daemon rc started
 	cell R1 "a create roll (F17, GS10)" "$(ask roll)" \
@@ -427,14 +410,6 @@ rolls() {
 	cell R3 "a world and a kernel (K19)" \
 	    "$(inhead 'ls bin/sh boot/kernel/kernel' 2>&1 | tr '\n' ' ')" \
 	    "bin/sh boot/kernel/kernel "
-	cell R3 "the package, in usr/local (X9)" \
-	    "$(inhead 'ls usr/local/bin/tree' 2>&1)" usr/local/bin/tree
-	cell R3 "the script run in the chroot" \
-	    "$(inhead 'cat root/box' 2>&1)" box
-	cell R3 "the recipe's file, over the stock one" \
-	    "$(inhead 'cat etc/motd.template' 2>&1)" shtetl-box
-	cell R3 "no resolv.conf left" \
-	    "$(inhead 'ls etc/resolv.conf' 2>/dev/null)" ""
 	cell R4 "the stored recipe schg (F18)" \
 	    "$(inhead 'ls -lo var/db/shtetl/foundation/recipe' 2>&1 |
 	    awk '{ print $1, $5 }')" "-r--r--r-- schg"
@@ -453,8 +428,6 @@ rolls() {
 	cell R5 "an update roll" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-update"
 	cell R5 "kind update" "$(prop shtetl:kind "$(newest $FD)")" update
-	echo "R5: motd.template after an update, whose distribution" \
-	    "installs etc: $(inhead 'cat etc/motd.template' 2>&1 | head -3)"
 	_v=$(newest $FD)
 	_v2=$_v
 	# B28: the update beamed onto the pulled copy; S1 to the lake, a
@@ -508,13 +481,11 @@ rolls() {
 	    "$(has "$RD@${_v1#*@}") $(has "$_v1")" "yes yes"
 	cell P24 "the lake: S1 and S2" "$(tops $LC)" "$LC/S1 $LC/S2 "
 	standin 3 "${_v3#*@}"
-	# R8: a pkg roll (U7); the version before it read first, as the
-	# prune takes it once the beam has carried the new one
-	_c=$(prop shtetl:commit "$(newest $FD)")
-	cell R8 "a pkg roll" "$(ask pkg)" "foundation $F idle $V-DATE-pkg"
-	cell R8 "kind pkg, the version's commit" \
-	    "$(prop shtetl:kind "$(newest $FD)") $(prop shtetl:commit \
-	    "$(newest $FD)")" "pkg $_c"
+	# R8: an update with nothing new to build
+	cell R8 "nothing new: an update all the same" "$(ask roll)" \
+	    "foundation $F idle $V-DATE-update"
+	cell R8 "pkg of a foundation: refused" "$("$SH" pkg $F 2>&1)" \
+	    "shtetl: $F: no such house"
 	_v=$(newest $FD)
 	# P24: S3 beamed; the run keeps S3, the lake S2 and S3; box's first
 	# version gone from both spaces, its next kept on both for S2's
@@ -527,7 +498,7 @@ rolls() {
 	cell O8 "its update: on both, for S2's copy on the lake" \
 	    "$(has "$_v2") $(has "$RD@${_v2#*@}")" "yes yes"
 	_h="$(has "$_v3") $(has "$RD@${_v3#*@}")"
-	cell P24 "S3's version and the pkg on both" \
+	cell P24 "S3's version and the last on both" \
 	    "$_h $(has "$_v") $(has "$RD@${_v#*@}")" "yes yes yes yes"
 	cell P24 "each pruned in beam.log" \
 	    "$(tail -n "+$BEAMFROM" $BEAMLOG | grep '^# prune ' | sort |
@@ -622,8 +593,8 @@ house() {
 	cell N17 "devfs at its dev" "$(devfs_at "$_p")" devfs
 	cell N17 "jexec reaches it: what the chroot's script wrote" \
 	    "$(jexec $J cat /etc/motd.template 2>&1)" $J
-	cell N17 "pkg -j reaches it: the foundation's package" \
-	    "$(pkg -j $J query %n tree 2>&1)" tree
+	cell N17 "pkg -j reaches it: its recipe's package (X9)" \
+	    "$(pkg -j $J query %n jq 2>&1)" jq
 	# V10 (m5-save-pkg): the running container saved, then its own
 	# package, jq, upgraded in it; each snapshot beamed to the lake
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
@@ -669,9 +640,8 @@ house() {
 	_rc=$?
 	cell N17 "jail -r: the jail gone, and its devfs" \
 	    "$_rc $(jls -j $J jid 2>/dev/null)/$(devfs_at "$_p")" "0 /"
-	# Q11: frozen, so that the queue never rolls it onto box's pkg
-	# rolls to come: its own jq would meet theirs in var/db/pkg, a
-	# derived file's conflict, m5-derivations'
+	# Q11: frozen, so that the queue never rolls it onto box's rolls
+	# to come, which are s2app's
 	x "$SH" freeze $J
 	cell Q11 "s2web frozen" "$(house_settled)" "house $J stalled frozen"
 }
@@ -713,12 +683,12 @@ picker_said() {	# FROM
 # wrote and every roll's clone form replays it: its motd, operator's
 # line of master.passwd (E16, W21), and 3 GiB no foundation version
 # has, which make the first stream of a version of it long enough to
-# cut (O19); pwd_mkdb's three files derived; no package. The derive
+# cut (O19); pwd_mkdb's three files derived; a package. The derive
 # script fails where the container holds /root/h20 (H20), and writes in
 # www where it holds /root/y10 (Y10). With LINE, one more script.
 app_recipe() {	# [LINE]
 	_d=$CONF/containers/$J2
-	put "$_d/recipe" 'datasets {' '    www: /www' '}' 'derive {' \
+	put "$_d/recipe" 'pkg: jq' 'datasets {' '    www: /www' '}' 'derive {' \
 	    '    etc/master.passwd: etc/pwd.db etc/spwd.db etc/passwd' '}'
 	put "$_d/setup/motd.sh" "echo $J2 > /etc/motd.template"
 	put "$_d/setup/op.sh" 'pw usermod operator -c s2app'
@@ -735,10 +705,9 @@ app_recipe() {	# [LINE]
 }
 
 # A container's roll (m5-roll), after house(): s2app made on box's
-# newest version, then box pkg-rolled, its next version beamed to the
-# run's copy, which s2app relies on; s2app has no package of its own,
-# so a replay meets nothing in var/db/pkg, which box's pkg roll writes
-# (that is m5-derivations'). H20's create, then W16.
+# newest version, then box rolled, its next version beamed to the run's
+# copy, which s2app relies on; no foundation has packages, so s2app's
+# replay meets nothing in var/db/pkg. H20's create, then W16.
 hroll() {
 	# rc's PATH and what etc/rc.d/shtetl adds to it
 	_path=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
@@ -766,14 +735,14 @@ hroll() {
 	cell W16 "s2app made on box, active" "$(house_settled $J2)" \
 	    "house $J2 active $V-DATE-$J2"
 	# frozen until W16's roll, by hand, lifts it: the queue would roll
-	# it at the pkg roll's convergence (Q19 is the queue's roll)
+	# it at that roll's convergence (Q19 is the queue's roll)
 	x "$SH" freeze $J2
 	_old=$(versions $J2 | tr -d ' ')
 	_ap=$(dir $RC)/$J2
-	cell W16 "box pkg-rolled" "$(ask pkg)" "foundation $F idle $V-DATE-pkg"
+	cell W16 "box rolled" "$(ask roll)" "foundation $F idle $V-DATE-update"
 	_n=$(newest $FD)
 	_nv=${_n#*@}
-	_nv=${_nv%-pkg}-$J2
+	_nv=${_nv%-update}-$J2
 	cell W16 "its next version beamed to the run's copy" \
 	    "$(beamed) $(has "$RD@${_n#*@}")" "beam converged yes"
 
@@ -794,6 +763,8 @@ hroll() {
 	    "$(jexec $J2 cat /root/w16 2>&1)" w16
 	cell Y2 "www no dataset of the version; what was written there kept" \
 	    "$(has $RC/$_nv/www) $(cat "$(dir $DA/$J2/www)/t" 2>&1)" "no t"
+	cell W16 "its package, carried over" \
+	    "$(pkg -j $J2 query %n jq 2>&1)" jq
 	cell W16 "what its script wrote, carried over" \
 	    "$(jexec $J2 cat /etc/motd.template 2>&1)" $J2
 	cell W16 "the jail at its path, devfs there once" \
@@ -824,11 +795,11 @@ hroll() {
 	# Q19 (m5-queue): box's next version arriving on the run, s2app
 	# rolled onto it by itself, asked at the convergence's end
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
-	cell Q19 "box pkg-rolled again" "$(ask pkg)" \
-	    "foundation $F idle $V-DATE-pkg"
+	cell Q19 "box rolled again" "$(ask roll)" \
+	    "foundation $F idle $V-DATE-update"
 	_n=$(newest $FD)
 	_nv=${_n#*@}
-	_nv=${_nv%-pkg}-$J2
+	_nv=${_nv%-update}-$J2
 	cell Q19 "s2app rolled onto it by itself" \
 	    "$(rolled_onto $J2 $RC/$_nv)" "house $J2 active $V-DATE-$J2"
 	cell Q19 "its root a clone of the run's copy at it" \
