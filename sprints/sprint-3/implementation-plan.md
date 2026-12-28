@@ -37,6 +37,7 @@ is what also needs a FreeBSD machine.
 | 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config | shtetl-dev |
 | 11 | a system | common/host and a system made from it, booted | shtetl-sys |
 | 12 | the guide | docs/configuration.md and recipes.html written again; shtetl-recipes in the new format | |
+| 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
 
 Steps 2 to 5 replace the old format, and shtetl makes nothing new
 between them, so they reach v2 together.
@@ -99,3 +100,5 @@ The author, 2026-12-27:
   way."
 - The default recipe: "let's just put shtetl.conf in the recipe repo
   as a base recipe to import."
+- Going back to a save or to a package update's snapshot: "shtetl
+  restore NAME SAVE seems fine, sure".
