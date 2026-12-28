@@ -597,7 +597,7 @@ house() {
 	sleep 5
 	cell QZ14 "both asked, the second's answer not shown" \
 	    "$(tm capture-pane -p -t quiz | grep . | tr '\n' '/')" \
-	    "Raw sockets: raw_sockets/A password: /shtetl-exit 0/"
+	    "Raw sockets: raw_sockets/A password:/shtetl-exit 0/"
 	tm kill-server
 	cell H17 "s2web made on box, active" "$(house_settled)" \
 	    "house $J active $V-DATE-$J"
