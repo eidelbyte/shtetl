@@ -17,7 +17,8 @@ format; read it first. How it is to be built is in
         src.conf        a foundation's build options
         patches/        a foundation's patches to FreeBSD
 
-Only `recipe` must exist. No script, config or patch is ever written
+Only `recipe` must exist. Anything else in the directory is refused, but
+for names that begin with README or a dot. No script, config or patch is ever written
 inside another file, so there are no heredocs.
 
 shtetl writes a container's whole jail config itself, at each start.
@@ -47,6 +48,13 @@ of its own, starting with `#`: everything after `name:` is the value.
 | `branch` | foundation | the FreeBSD branch it is built from |
 | `kernel` | foundation | the kernel config to start from |
 | `patches` | foundation | patch repositories elsewhere |
+
+Imported recipes are joined. Two that say the same thing are fine, and
+two that say different things about one name are refused.
+
+An import is found in the same repository as the recipe that names it.
+Your own recipes, outside any repository, reach into one by its name:
+`import: web/common/tls`.
 
 ## The quiz
 

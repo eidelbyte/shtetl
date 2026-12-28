@@ -27,8 +27,8 @@ is what also needs a FreeBSD machine.
 |---|---|---|---|
 | 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (built; box run owed) | shtetl-dev |
 | 2 | syntax | the three kinds of line, read and written (built) | |
-| 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; `shtetl show`; shtetl.conf in the new syntax | |
-| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository | shtetl-dev |
+| 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; the result shown (built, beside the old code) | |
+| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository; shtetl.conf in the new syntax; `shtetl show` | shtetl-dev |
 | 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made | shtetl-dev |
 | 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed | shtetl-dev |
 | 7 | order | a required container is started first; a circle is refused | shtetl-dev |

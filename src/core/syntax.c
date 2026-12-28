@@ -180,6 +180,31 @@ syn_lower(char c)
 }
 
 const char *
+sh_syn_mount(const char *s)
+{
+	if (*s != '/')
+		return ("not an absolute path");
+	/* its line in the jail's block is fstab(5)'s, blanks between words */
+	if (strpbrk(s, " \t") != NULL)
+		return ("blank");
+	return (sh_syn_relpath(s + 1));
+}
+
+const char *
+sh_syn_var(const char *s)
+{
+	if (strlen(s) > SYN_MAX)
+		return ("too long");
+	if (*s < 'a' || *s > 'z')
+		return ("must begin with a small letter");
+	for (; *s != '\0'; s++) {
+		if (!syn_lower(*s) && *s != '_')
+			return ("only small letters, digits and _ allowed");
+	}
+	return (NULL);
+}
+
+const char *
 sh_syn_prop(const char *s)
 {
 	const char *p;

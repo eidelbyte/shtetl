@@ -45,7 +45,7 @@ back(const char *text, const char *want)
 	cap_reset(&c);
 	CHECK((n = P(text)) != NULL && c.c_err.se_count == 0);
 	CHECK((f = open_memstream(&buf, &len)) != NULL);
-	sh_lines_write(f, n);
+	sh_lines_write(f, n, 0);
 	CHECK(fclose(f) == 0);
 	if (strcmp(buf, want) != 0)
 		printf("wanted:\n%sgot:\n%s", want, buf);

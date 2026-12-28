@@ -20,6 +20,9 @@
 #include "core/err.h"
 #include "core/tree.h"
 
+/* The most of one file shtetl reads. */
+#define	SH_LINES_MAX	(4 * 1024 * 1024)
+
 /* How deep blocks may nest. */
 #define	SH_LINES_DEPTH	8
 
@@ -32,7 +35,20 @@
 struct sh_node *sh_lines_parse(const char *buf, size_t len, const char *name,
     struct sh_err *e);
 
-/* The object OBJ, of what sh_lines_parse makes, as lines it reads back. */
-void sh_lines_write(FILE *out, const struct sh_node *obj);
+/* The same of the file PATH, called NAME. */
+struct sh_node *sh_lines_file(const char *path, const char *name,
+    struct sh_err *e);
+
+/*
+ * The whole of the open file FD, called NAME, allocated, a NUL after
+ * its *LEN bytes; FD is closed. NULL with the reason reported to E.
+ */
+char *sh_lines_read(int fd, const char *name, size_t *len, struct sh_err *e);
+
+/*
+ * The object OBJ, of what sh_lines_parse makes, as lines it reads back.
+ * With SAID, a comment names the layer before each run of its values.
+ */
+void sh_lines_write(FILE *out, const struct sh_node *obj, int said);
 
 #endif	/* SH_LINES_H */

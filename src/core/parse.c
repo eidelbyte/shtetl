@@ -29,18 +29,15 @@
  * Keys are unique within a file, so the path names one place.
  */
 
-#include <sys/types.h>
-#include <sys/stat.h>
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include <ucl.h>
 
 #include "core/err.h"
+#include "core/lines.h"
 #include "core/mem.h"
 #include "core/parse.h"
 #include "core/tree.h"
@@ -399,43 +396,13 @@ sh_parse_file(const char *path, const char *name, struct sh_err *e)
 struct sh_node *
 sh_parse_fd(int fd, const char *name, struct sh_err *e)
 {
-	struct sh_node *n = NULL;
-	struct stat st;
-	char *buf = NULL;
-	ssize_t r = 0;
-	size_t got, size;
+	struct sh_node *n;
+	size_t len;
+	char *buf;
 
-	if (fstat(fd, &st) == -1) {
-		sh_errf(e, "%s: %s", name, strerror(errno));
-		goto out;
-	}
-	if (!S_ISREG(st.st_mode)) {
-		sh_errf(e, "%s: not a regular file", name);
-		goto out;
-	}
-	if (st.st_size > SH_PARSE_MAX) {
-		sh_errf(e, "%s: larger than %d MiB", name,
-		    SH_PARSE_MAX / (1024 * 1024));
-		goto out;
-	}
-	size = (size_t)st.st_size;
-	buf = sh_calloc(1, size + 1);
-	for (got = 0; got < size; got += (size_t)r) {
-		r = read(fd, buf + got, size - got);
-		if (r == -1 && errno == EINTR) {
-			r = 0;
-			continue;
-		}
-		if (r <= 0)
-			break;
-	}
-	if (got < size)
-		sh_errf(e, "%s: %s", name, r == -1 ? strerror(errno) :
-		    "changed while being read");
-	else
-		n = sh_parse_buf(buf, size, name, e);
-out:
-	(void) close(fd);
+	if ((buf = sh_lines_read(fd, name, &len, e)) == NULL)
+		return (NULL);
+	n = sh_parse_buf(buf, len, name, e);
 	free(buf);
 	return (n);
 }

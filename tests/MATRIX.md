@@ -339,6 +339,42 @@ is taken is also written, and read back as the same tree.
 | CL13 | a carriage return, DEL or NUL is refused, in a comment too | covered: check_lines.c |
 | CL14 | blocks 8 deep are taken, 9 refused | covered: check_lines.c |
 
+### CR: a recipe of the new format (sprint 3; src/core/recipe.c)
+
+Dimensions: the kind {foundation, container, system}; the place {the
+top, a repository, both, neither}; imports {none, one, a chain, one
+reached twice, from the top into a repository, a cycle, missing, too
+deep}; each key's value {right, wrong form, wrong word}; what two layers
+give {alike, joined, different}; each part of the directory {there,
+wrong form, another kind's, no part of a recipe, given by two layers};
+the merged recipe {whole, lacking, at odds with itself}. Each refusal is
+held to its whole text, and one run reports every layer's.
+
+| cell | scenario | disposition |
+|------|----------|-------------|
+| CR1 | a foundation with every key and part it takes; patches in name order, README left out | covered: check_recipe.c |
+| CR2 | a container, a list as words and as a block; files walked, dot files among them; dot files and README beside the parts passed over | covered: check_recipe.c |
+| CR3 | an empty system | covered: check_recipe.c |
+| CR4 | an import merges before what imports it, once, though reached twice | covered: check_recipe.c |
+| CR5 | ver from three layers kept, all; pkg joined; a name alone joined by a block | covered: check_recipe.c |
+| CR6 | a question two layers ask: the first's words, nostore if either says it | covered: check_recipe.c |
+| CR7 | a repository's recipe imports in its repository; the top's reaches in by REPO/, and what that imports is the repository's | covered: check_recipe.c |
+| CR8 | a cycle, named; a missing import; a directory with no recipe file | covered: check_recipe.c |
+| CR9 | one recipe at the top and in a repository | covered: check_recipe.c |
+| CR10 | no such recipe | covered: check_recipe.c |
+| CR11 | a target of no kind, or of no name | covered: check_recipe.c |
+| CR12 | imports 16 deep taken, more refused | covered: check_recipe.c |
+| CR13 | a key of none, or of another kind | covered: check_recipe.c |
+| CR14 | each word key's bad word; a list's name given twice; a block for words and the reverse | covered: check_recipe.c |
+| CR15 | datasets, requires and quiz: each wrong value | covered: check_recipe.c |
+| CR16 | a foundation's branch, kernel, datasets and patches: each wrong value | covered: check_recipe.c |
+| CR17 | in the directory: a misspelt part, another kind's, a directory for a file and the reverse, a link | covered: check_recipe.c |
+| CR18 | one path in files/ from two layers | covered: check_recipe.c |
+| CR19 | one entry given differently by two layers | covered: check_recipe.c |
+| CR20 | ver that cannot all hold, across layers; a foundation with no branch or kernel | covered: check_recipe.c |
+| CR21 | two datasets at one mount point, own and borrowed; a container that requires itself, or one that is not there | covered: check_recipe.c |
+| CR22 | a derive entry with no script, a script with no entry | covered: check_recipe.c |
+
 ### CK: a recipe layer against its kind (docs/configuration.md 4; src/core/schema.c)
 
 Dimensions: key {each key of docs/configuration.md 4}; kind

@@ -45,6 +45,16 @@ const char *sh_syn_label(const char *s);
  */
 const char *sh_syn_relpath(const char *s);
 
+/* Where a container sees a dataset: /www, absolute, not / itself. */
+const char *sh_syn_mount(const char *s);
+
+/*
+ * A question's name in a quiz: small letters, digits and _, beginning
+ * with a letter, so that it is a shell variable and none the system
+ * uses, whose names are capitals.
+ */
+const char *sh_syn_var(const char *s);
+
 /*
  * A ZFS property the configuration may set: a native name
  * (userquota@x included) or a user property (it has a ':'). Not

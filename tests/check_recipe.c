@@ -1,0 +1,371 @@
+/*
+ * A recipe of the new format, read and merged: tests/MATRIX.md family
+ * CR, every cell (CR1 - CR22).
+ */
+
+#include <sys/stat.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "check.h"
+#include "core/recipe.h"
+#include "core/tree.h"
+
+static struct cap c;
+static const char *repos[] = { "web", NULL };
+
+/* An empty zconfig, and FILE of it holding TEXT. */
+static void
+fresh(void)
+{
+	char cmd[1200];
+
+	(void) scratch_write("z/x", "");
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s'", scratch_path("z"));
+	CHECK(system(cmd) == 0);
+}
+
+static void
+w(const char *file, const char *text)
+{
+	char name[1024];
+
+	(void) snprintf(name, sizeof (name), "z/%s", file);
+	(void) scratch_write(name, text);
+}
+
+/* TARGET resolved, shown as WANT. */
+static void
+shown(const char *target, const char *want)
+{
+	struct sh_rec r;
+	char root[1024], *buf;
+	size_t len;
+	FILE *f;
+	int rc;
+
+	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
+	cap_reset(&c);
+	rc = sh_rec_resolve(root, repos, target, &r, &c.c_err);
+	if (rc != 0)
+		printf("%s: %s", target, cap_text(&c));
+	CHECK(rc == 0 && c.c_err.se_count == 0);
+	CHECK((f = open_memstream(&buf, &len)) != NULL);
+	sh_rec_show(f, &r);
+	CHECK(fclose(f) == 0);
+	if (strcmp(buf, want) != 0)
+		printf("%s: wanted:\n%sgot:\n%s", target, want, buf);
+	CHECK(strcmp(buf, want) == 0);
+	free(buf);
+	sh_rec_free(&r);
+}
+
+/* TARGET refused, with exactly WANT. */
+static void
+refused(const char *target, const char *want)
+{
+	struct sh_rec r;
+	char root[1024];
+	int rc;
+
+	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
+	cap_reset(&c);
+	rc = sh_rec_resolve(root, repos, target, &r, &c.c_err);
+	if (rc != -1 || strcmp(cap_text(&c), want) != 0)
+		printf("%s: wanted:\n%sgot:\n%s", target, want, cap_text(&c));
+	CHECK(rc == -1 && strcmp(cap_text(&c), want) == 0);
+	sh_rec_free(&r);
+}
+
+/* containers/a holding TEXT refused, with exactly WANT. */
+static void
+bad(const char *text, const char *want)
+{
+	fresh();
+	w("containers/a/recipe", text);
+	refused("containers/a", want);
+}
+
+/* CR1 - CR3: one recipe of each kind, every key and part. */
+static void
+test_kinds(void)
+{
+	fresh();
+	w("foundations/base/recipe", "ver: >=15.1\nbranch: releng/15.2\n"
+	    "kernel: GENERIC\npkg: pkg\ndatasets {\nusr/local\nvar\n}\n"
+	    "patches {\nhttps://x.org/p.git {\nref: v1\ndir: a/b\n}\n"
+	    "github.com/o/r\n}\nderive {\netc/master.passwd: etc/pwd.db "
+	    "etc/spwd.db\n}\nquiz {\nport {\nask: Which port\n}\n}\n");
+	w("foundations/base/derive/etc/master.passwd", "x");
+	w("foundations/base/kernel.conf", "x");
+	w("foundations/base/src.conf", "x");
+	w("foundations/base/patches/0002-b.patch", "x");
+	w("foundations/base/patches/0001-a.patch", "x");
+	w("foundations/base/patches/README", "x");
+	w("foundations/base/setup-host/a.sh", "x");
+	shown("foundations/base",
+	    "# base: a foundation's recipe, its imports merged\n"
+	    "# foundations/base/recipe\n"
+	    "ver: >=15.1\nbranch: releng/15.2\nkernel: GENERIC\n"
+	    "pkg {\n    pkg\n}\ndatasets {\n    usr/local\n    var\n}\n"
+	    "patches {\n    https://x.org/p.git {\n        ref: v1\n"
+	    "        dir: a/b\n    }\n    github.com/o/r\n}\n"
+	    "derive {\n    etc/master.passwd: etc/pwd.db etc/spwd.db\n}\n"
+	    "quiz {\n    port {\n        ask: Which port\n    }\n}\n"
+	    "# derive/etc/master.passwd from foundations/base\n"
+	    "# kernel.conf from foundations/base\n"
+	    "# patches/0001-a.patch from foundations/base\n"
+	    "# patches/0002-b.patch from foundations/base\n"
+	    "# setup-host/a.sh from foundations/base\n"
+	    "# src.conf from foundations/base\n");
+	w("containers/db/recipe", "");
+	w("containers/nginx/recipe", "datasets {\nwww: /www\n}\n");
+	w("containers/apache/recipe", "pkg: apache24 git\ndatasets {\n"
+	    "site: /www/apache\n}\nrequires {\nnginx {\nwww: /www\n}\ndb\n"
+	    "}\n");
+	w("containers/apache/jail.options", "x");
+	w("containers/apache/files/etc/.b", "x");
+	w("containers/apache/files/etc/a/c", "x");
+	w("containers/apache/setup/2.sh", "x");
+	w("containers/apache/setup/1.sh", "x");
+	w("containers/apache/README.md", "x");
+	w("containers/apache/.gitignore", "x");
+	shown("containers/apache",
+	    "# apache: a container's recipe, its imports merged\n"
+	    "pkg {\n    # containers/apache/recipe\n    apache24\n    git\n}\n"
+	    "datasets {\n    site: /www/apache\n}\nrequires {\n    nginx {\n"
+	    "        www: /www\n    }\n    db\n}\n"
+	    "# files/etc/.b from containers/apache\n"
+	    "# files/etc/a/c from containers/apache\n"
+	    "# jail.options from containers/apache\n"
+	    "# setup/1.sh from containers/apache\n"
+	    "# setup/2.sh from containers/apache\n");
+	w("systems/s/recipe", "");
+	shown("systems/s", "# s: a system's recipe, its imports merged\n");
+}
+
+/* CR4 - CR8: imports, and what two layers give together. */
+static void
+test_imports(void)
+{
+	fresh();
+	w("common/base/recipe", "ver: >=15.1\npkg: git\nrequires: db\n");
+	w("common/base/setup/a.sh", "x");
+	w("common/web/recipe", "import: common/base\npkg: vim git\n"
+	    "quiz {\nkey {\nask: First\n}\n}\n");
+	w("containers/db/recipe", "datasets {\nd: /d\n}\n");
+	w("containers/a/recipe", "import: common/base common/web\n"
+	    "ver: >=15.2 <16\npkg: tmux\nrequires {\ndb {\nd: /db\n}\n}\n"
+	    "quiz {\nkey {\nask: Second\nnostore\n}\n}\n");
+	w("containers/a/setup/a.sh", "x");
+	/* CR4, CR5, CR6: once, before what imports it; joined; ask first */
+	shown("containers/a",
+	    "# a: a container's recipe, its imports merged\n"
+	    "# containers/a/recipe\nver: >=15.1 >=15.2 <16\n"
+	    "pkg {\n    # common/base/recipe\n    git\n"
+	    "    # common/web/recipe\n    vim\n"
+	    "    # containers/a/recipe\n    tmux\n}\n"
+	    "requires {\n    db {\n        d: /db\n    }\n}\n"
+	    "quiz {\n    key {\n        # common/web/recipe\n"
+	    "        ask: First\n        # containers/a/recipe\n"
+	    "        nostore\n    }\n}\n"
+	    "# setup/a.sh from common/base\n"
+	    "# setup/a.sh from containers/a\n");
+	/* CR7: a repository's own imports are its own; the top's reach it */
+	w("web/common/base/recipe", "pkg: curl\n");
+	w("web/common/tls/recipe", "import: common/base\n");
+	w("containers/b/recipe", "import: web/common/tls\n");
+	w("web/containers/n/recipe", "import: common/tls\n");
+	shown("containers/b", "# b: a container's recipe, its imports merged\n"
+	    "pkg {\n    # web/common/base/recipe\n    curl\n}\n");
+	shown("containers/n", "# n: a container's recipe, its imports merged\n"
+	    "pkg {\n    # web/common/base/recipe\n    curl\n}\n");
+	/* CR8: a cycle, a missing one, a directory with no recipe file */
+	w("common/x/recipe", "import: common/y\n");
+	w("common/y/recipe", "import: common/x\n");
+	w("common/z/setup/a.sh", "x");
+	w("containers/c/recipe", "import: common/x common/no common/z\n");
+	refused("containers/c",
+	    "common/y/recipe: import: import cycle: common/x, common/y, "
+	    "common/x\n"
+	    "containers/c/recipe: import: common/no: no such recipe\n"
+	    "containers/c/recipe: import: common/z: no such recipe\n");
+}
+
+/* CR9 - CR12: which recipe, and imports too deep. */
+static void
+test_target(void)
+{
+	char file[64], text[64];
+	int i;
+
+	fresh();
+	w("containers/a/recipe", "");
+	w("web/containers/a/recipe", "");
+	refused("containers/a", "web/containers/a: already in the top\n");
+	refused("containers/no", "containers/no: no such recipe\n");
+	refused("things/a", "things/a: invalid recipe: use foundations/NAME, "
+	    "containers/NAME or systems/NAME\n");
+	refused("containers/a/b", "containers/a/b: invalid recipe name: only "
+	    "letters, digits, - and _ allowed\n");
+	for (i = 0; i <= SH_REC_DEPTH; i++) {
+		(void) snprintf(file, sizeof (file), "common/i%d/recipe", i);
+		(void) snprintf(text, sizeof (text), "import: common/i%d\n",
+		    i + 1);
+		w(file, text);
+	}
+	w("containers/d/recipe", "import: common/i0\n");
+	refused("containers/d", "common/i14/recipe: import: imports nested "
+	    "deeper than 16\n");
+}
+
+/* CR13 - CR16: one layer's keys and values. */
+static void
+test_values(void)
+{
+	bad("pkgs: x\nbranch: main\n",
+	    "containers/a/recipe: pkgs: invalid key\n"
+	    "containers/a/recipe: branch: not valid in a container's "
+	    "recipe\n");
+	bad("ver: 15\npkg: -x git git\nimport: ../x\n",
+	    "containers/a/recipe: ver: invalid version constraint \"15\": "
+	    "must begin with >=, <=, >, < or =\n"
+	    "containers/a/recipe: pkg: git: given twice\n"
+	    "containers/a/recipe: pkg: invalid package name \"-x\": leading "
+	    "-\n"
+	    "containers/a/recipe: import: invalid path \"../x\": . or .. "
+	    "component\n");
+	bad("ver {\n}\npkg\npkg2\nderive: x\n",
+	    "containers/a/recipe: ver: must be words\n"
+	    "containers/a/recipe: pkg: must be a block\n"
+	    "containers/a/recipe: pkg2: invalid key\n"
+	    "containers/a/recipe: derive: must be a block\n");
+	bad("pkg {\ngit: 2\n}\ndatasets {\na\nb: www\nc: /\nd: /x # y\n}\n",
+	    "containers/a/recipe: pkg.git: must be a name alone\n"
+	    "containers/a/recipe: datasets.a: must be a mount point\n"
+	    "containers/a/recipe: datasets.b: invalid mount point \"www\": "
+	    "not an absolute path\n"
+	    "containers/a/recipe: datasets.c: invalid mount point \"/\": "
+	    "empty\n"
+	    "containers/a/recipe: datasets.d: invalid mount point \"/x # "
+	    "y\": blank\n");
+	bad("requires {\ndb: x\n12\nweb {\nd\n}\n}\n",
+	    "containers/a/recipe: requires.db: must be a name alone, or a "
+	    "block\n"
+	    "containers/a/recipe: requires: invalid container name \"12\": "
+	    "digits only\n"
+	    "containers/a/recipe: requires.web.d: must be a mount point\n");
+	bad("quiz {\na: x\nB {\nask: q\n}\nc {\nnostore: x\n}\nd {\nask: q\n"
+	    "aks\n}\n}\n",
+	    "containers/a/recipe: quiz.a: must be a block\n"
+	    "containers/a/recipe: quiz: invalid question name \"B\": must "
+	    "begin with a small letter\n"
+	    "containers/a/recipe: quiz.c: missing ask\n"
+	    "containers/a/recipe: quiz.c: nostore takes no value\n"
+	    "containers/a/recipe: quiz.d.aks: invalid key\n");
+	fresh();
+	w("foundations/f/recipe", "branch: releng/15.2 main\nkernel: a/b\n"
+	    "datasets {\nusr: /usr\n}\npatches {\nlocal\nx.org/p: v1\n"
+	    "y.org/p {\nref: a b\ndir: /x\nz\n}\nw.org/p {\nref: a b\n"
+	    "dir: /x\n}\n}\n");
+	refused("foundations/f",
+	    "foundations/f/recipe: branch: must be one word\n"
+	    "foundations/f/recipe: kernel: invalid kernel config \"a/b\": "
+	    "only letters, digits, -, _ and . allowed\n"
+	    "foundations/f/recipe: datasets.usr: must be a name alone\n"
+	    "foundations/f/recipe: patches: invalid patch location "
+	    "\"local\": a URL, or a host and a path\n"
+	    "foundations/f/recipe: patches.\"x.org/p\": must be a name "
+	    "alone, or a block\n"
+	    "foundations/f/recipe: patches.\"y.org/p\".z: invalid key\n"
+	    "foundations/f/recipe: patches.\"w.org/p\".ref: must be one "
+	    "word\n"
+	    "foundations/f/recipe: patches.\"w.org/p\".dir: invalid path "
+	    "\"/x\": absolute path\n");
+}
+
+/* CR17, CR18: what a recipe's directory holds. */
+static void
+test_parts(void)
+{
+	char to[1200];
+
+	fresh();
+	w("containers/a/recipe", "");
+	w("containers/a/setpu/a.sh", "x");
+	w("containers/a/src.conf", "x");
+	w("containers/a/setup/d/a.sh", "x");
+	w("containers/a/files", "x");
+	w("containers/a/jail.options/x", "x");
+	(void) snprintf(to, sizeof (to), "%s",
+	    scratch_path("z/containers/a/setup/l.sh"));
+	CHECK(symlink("/etc/passwd", to) == 0);
+	refused("containers/a",
+	    "containers/a/files: not a directory\n"
+	    "containers/a/jail.options: not a regular file\n"
+	    "containers/a/setpu: not part of a recipe\n"
+	    "containers/a/setup/d: not a regular file\n"
+	    "containers/a/setup/l.sh: not a regular file\n"
+	    "containers/a/src.conf: not valid in a container's recipe\n");
+	fresh();
+	w("common/b/recipe", "");
+	w("common/b/files/etc/x", "x");
+	w("containers/a/recipe", "import: common/b\n");
+	w("containers/a/files/etc/x", "y");
+	refused("containers/a",
+	    "containers/a/files/etc/x: already in common/b\n");
+}
+
+/* CR19 - CR22: what only the merged recipe can answer. */
+static void
+test_merged(void)
+{
+	fresh();
+	w("common/b/recipe", "ver: >=16\ndatasets {\nd: /d\n}\nderive {\n"
+	    "s: t\n}\n");
+	w("common/b/derive/s", "x");
+	w("containers/a/recipe", "import: common/b\ndatasets {\nd: /e\n}\n"
+	    "derive {\ns: u\n}\n");
+	refused("containers/a",
+	    "containers/a/recipe: datasets.d: already different in "
+	    "common/b/recipe\n"
+	    "containers/a/recipe: derive.s: already different in "
+	    "common/b/recipe\n");
+	w("containers/a/recipe", "import: common/b\nver: <15.2\n");
+	refused("containers/a", "a: ver: >=16 in common/b/recipe conflicts "
+	    "with <15.2 in containers/a/recipe\n");
+	w("foundations/f/recipe", "");
+	refused("foundations/f", "f: missing branch\nf: missing kernel\n");
+	w("containers/n/recipe", "");
+	bad("datasets {\na: /x\nb: /x\n}\nrequires {\na\nno\nn {\nw: /x\n}\n"
+	    "}\nderive {\ns: t\n}\n",
+	    "containers/a/recipe: datasets.b: /x is datasets.a too\n"
+	    "containers/a/recipe: requires itself\n"
+	    "containers/a/recipe: requires.no: no such container\n"
+	    "containers/a/recipe: requires.n: no such container\n"
+	    "containers/a/recipe: requires.n.w: /x is datasets.a too\n"
+	    "containers/a/recipe: derive: no derive/s\n");
+	fresh();
+	w("containers/a/recipe", "");
+	w("containers/a/derive/etc/s", "x");
+	refused("containers/a", "containers/a/derive/etc/s: not in derive\n");
+}
+
+int
+main(void)
+{
+	cap_open(&c);
+	test_kinds();
+	test_imports();
+	test_target();
+	test_values();
+	test_parts();
+	test_merged();
+	cap_close(&c);
+	scratch_clean();
+	printf("check_recipe: %d checks\n", checks);
+	return (0);
+}
