@@ -227,18 +227,14 @@ sh_commands_views(struct sh_job *j, struct sh_commands *cm, int up)
 int
 sh_commands_steps(struct sh_job *j, struct sh_commands *cm, struct sh_err *e)
 {
-	const struct sh_node *pkg, *base;
+	const struct sh_node *pkg;
 	const char **argv, *words[8];
-	size_t i, k = 8, n = 0;
+	size_t i, n;
 	char *root, *name, *kind, *dev;
 	int r = 0;
 
 	pkg = sh_obj_get(cm->cm_recipe->rc_merged, "pkg");
-	base = cm->cm_base != NULL ? sh_obj_get(cm->cm_base->rc_merged,
-	    "pkg") : NULL;
-	for (i = 0; pkg != NULL && i < pkg->sn_obj.ob_n; i++)
-		n += base == NULL ||
-		    sh_obj_get(base, pkg->sn_obj.ob_v[i].pr_key) == NULL;
+	n = pkg != NULL ? pkg->sn_obj.ob_n : 0;
 	if (cm->cm_make) {
 		root = cm_cat("SHTETL_ROOT=", cm->cm_head);
 		name = cm_cat("SHTETL_NAME=", cm->cm_name);
@@ -276,14 +272,11 @@ sh_commands_steps(struct sh_job *j, struct sh_commands *cm, struct sh_err *e)
 		argv[2] = "pkg";
 		argv[3] = "-c";
 		argv[4] = cm->cm_head;
-		argv[5] = cm->cm_upgrade ? "upgrade" : "install";
+		argv[5] = "install";
 		argv[6] = "-y";
 		argv[7] = "--";
-		for (i = 0; i < pkg->sn_obj.ob_n; i++) {
-			if (base == NULL || sh_obj_get(base,
-			    pkg->sn_obj.ob_v[i].pr_key) == NULL)
-				argv[k++] = pkg->sn_obj.ob_v[i].pr_key;
-		}
+		for (i = 0; i < n; i++)
+			argv[8 + i] = pkg->sn_obj.ob_v[i].pr_key;
 		sh_job_child(j, "pkg", argv);
 		free(argv);
 	}

@@ -173,24 +173,6 @@ own r2 c5.patch
 f r3 'ver: >=16'
 recipe c1/foundations/r4 'branch: main' 'kernel: GENERIC' 'ver: >=16'
 recipe c1/foundations/r5 'branch: stable/14' 'kernel: GENERIC'
-# r7: packages, a file, scripts of two layers, one of the host's that
-# writes to the fakes' log; r8 a script alone; r9 packages and a
-# resolv.conf of its own.
-recipe c1/common/c7
-script c1/common/c7/setup/one.sh 'echo 0'
-f r7 'import: common/c7' 'pkg: a b' 'datasets: usr/local'
-script c1/foundations/r7/setup/one.sh 'echo 1'
-script c1/foundations/r7/setup/two.sh 'echo 2'
-script c1/foundations/r7/files/etc/motd 'hello'
-script c1/foundations/r7/setup-host/ext.sh \
-    'echo "external $SHTETL_NAME $SHTETL_KIND $SHTETL_ROOT" >> "$FAKE_LOG"'
-f r8
-script c1/foundations/r8/setup/only.sh 'true'
-f r9 'pkg: a'
-script c1/foundations/r9/setup-host/resolv.sh \
-    'echo mine > "$SHTETL_ROOT/etc/resolv.conf"'
-# the host's resolv.conf, as the tests lend it
-echo 'nameserver 127.0.0.1' > resolv.conf
 
 # c2: no recipe repository; a recipe whose patches are its import's.
 mkdir c2

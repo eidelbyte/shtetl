@@ -12,7 +12,6 @@
 #include <time.h>
 
 #include "core/builder.h"
-#include "core/commands.h"
 #include "core/err.h"
 #include "core/foundation.h"
 #include "core/install.h"
@@ -44,12 +43,10 @@ struct sh_roll {
 	char			*r_srcdir;	/* the checkout */
 	char			*r_obj;		/* where F's obj cache is */
 	struct sh_install	r_install;
-	struct sh_commands	r_commands;
 	char			r_ver[48];	/* 15.1-releng */
 	char			r_commit[72];
 	char			*r_snap;	/* the version made */
-	const char		*r_kind;	/* create, update or pkg */
-	int			r_pkg;		/* a pkg roll */
+	const char		*r_kind;	/* create or update */
 	int			r_first;	/* F had no version: a create */
 	int			r_made;		/* F made by this roll */
 	int			r_reset;	/* zbuild's reset under way */
@@ -219,8 +216,7 @@ roll_inject(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * F's obj cache made where missing, with the site's lake properties,
- * and mounted; the build and the install added, the packages and the
- * commands, then the inject.
+ * and mounted; the build and the install added, then the inject.
  */
 static int
 roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
@@ -258,13 +254,6 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 	r->r_install.in_jobs = sh_site_jobs(&r->r_site);
 	r->r_install.in_update = !r->r_first;
 	if (sh_install_steps(j, &r->r_install, e) != 0)
-		return (-1);
-	r->r_commands.cm_head = r->r_head;
-	r->r_commands.cm_name = r->r_f->f_name;
-	r->r_commands.cm_recipe = &r->r_recipe;
-	r->r_commands.cm_resolv = r->r_env->re_resolv;
-	r->r_commands.cm_make = r->r_first;
-	if (sh_commands_steps(j, &r->r_commands, e) != 0)
 		return (-1);
 	sh_job_call(j, "inject", roll_inject, r);
 	return (0);
@@ -477,50 +466,6 @@ roll_head(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * A pkg roll's head: F mounted as its newest version left it, its
- * recipe the one stored there; then pkg upgrade of the packages that
- * gives, in a chroot (commands.h), and the snapshot. The version is the
- * newest's, VER of its name VER-DATE-KIND, and so is the commit.
- */
-static int
-roll_pkg(struct sh_job *j, void *arg, struct sh_err *e)
-{
-	struct sh_roll *r = arg;
-	struct sh_zfs *z = r->r_env->re_z;
-	const char *v = r->r_f->f_newest, *kind = strrchr(v, '-');
-	char snap[512];
-	size_t n = kind != NULL ? (size_t)(kind - v) : 0;
-	int rc;
-
-	/* the date is 2026-10-15T09_30_12Z: twenty, and a dash before */
-	if (n < 22) {
-		sh_errf(e, "%s: not a version's name", v);
-		return (-1);
-	}
-	(void) snprintf(r->r_ver, sizeof (r->r_ver), "%.*s", (int)(n - 21),
-	    v);
-	(void) snprintf(snap, sizeof (snap), "%s@%s", r->r_f->f_ds, v);
-	if ((rc = sh_zfs_user(z, snap, "shtetl:commit", r->r_commit,
-	    sizeof (r->r_commit), e)) != 0) {
-		if (rc == 1)
-			sh_errf(e, "%s: no shtetl:commit", snap);
-		return (-1);
-	}
-	if (roll_open(r, e) != 0)
-		return (-1);
-	r->r_commands.cm_head = r->r_head;
-	r->r_commands.cm_name = r->r_f->f_name;
-	r->r_commands.cm_recipe = &r->r_recipe;
-	r->r_commands.cm_resolv = r->r_env->re_resolv;
-	r->r_commands.cm_upgrade = 1;
-	if (sh_commands_steps(j, &r->r_commands, e) != 0)
-		return (-1);
-	sh_job_call(j, "snapshot", roll_snapshot, r);
-	return (0);
-}
-
-
-/*
  * A first roll's recipe, from zconfig, the one time it is read there
  * (sprint-3 plan): resolved, and its ver held to its branch, before
  * anything is made.
@@ -640,11 +585,6 @@ roll_end(struct sh_job *j, const char *why, void *arg)
 	sh_errf(env->re_err, "foundation %s: %s", f->f_name, why);
 	sh_errf(&r->r_lerr, "failed: %s", why);
 	roll_back(r, why);
-	/* a pkg roll never touched zbuild */
-	if (r->r_pkg) {
-		roll_done(r);
-		return;
-	}
 	/* zbuild put back too, the turn still held */
 	r->r_reset = 1;
 	sh_job_init(j, r->r_log, roll_end, r);
@@ -661,16 +601,13 @@ roll_go(void *arg)
 
 	r->r_f->f_state = SH_F_ROLLING;
 	sh_job_init(&r->r_job, r->r_log, roll_end, r);
-	if (r->r_pkg)
-		sh_job_call(&r->r_job, "head", roll_pkg, r);
-	else
-		sh_job_call(&r->r_job, "site", roll_site, r);
+	sh_job_call(&r->r_job, "site", roll_site, r);
 	sh_job_run(&r->r_job, env->re_kq);
 }
 
 int
 sh_roll_ask(struct sh_foundation *f, const struct sh_rollenv *env,
-    const char *config, const char *build, int pkg, struct sh_err *e)
+    const char *config, const char *build, struct sh_err *e)
 {
 	struct sh_roll *r;
 	char path[1024];
@@ -678,10 +615,6 @@ sh_roll_ask(struct sh_foundation *f, const struct sh_rollenv *env,
 
 	if (f->f_state == SH_F_WAITING || f->f_state == SH_F_ROLLING) {
 		sh_errf(e, "%s: rolling", f->f_name);
-		return (-1);
-	}
-	if (pkg && f->f_newest == NULL) {
-		sh_errf(e, "%s: no version", f->f_name);
 		return (-1);
 	}
 	(void) snprintf(path, sizeof (path), "%s/%s.log", env->re_logdir,
@@ -706,11 +639,10 @@ sh_roll_ask(struct sh_foundation *f, const struct sh_rollenv *env,
 	sh_err_init(&r->r_lerr, log, "# ");
 	r->r_f = f;
 	r->r_env = env;
-	r->r_config = config != NULL ? sh_strdup(config) : NULL;
-	r->r_build = build != NULL ? sh_strdup(build) : NULL;
+	r->r_config = sh_strdup(config);
+	r->r_build = sh_strdup(build);
 	r->r_first = f->f_newest == NULL;
-	r->r_pkg = pkg;
-	r->r_kind = pkg ? "pkg" : r->r_first ? "create" : "update";
+	r->r_kind = r->r_first ? "create" : "update";
 	f->f_roll = r;
 	f->f_state = SH_F_WAITING;
 	sh_builder_ask(env->re_builder, roll_go, r);

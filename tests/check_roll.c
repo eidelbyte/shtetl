@@ -32,7 +32,7 @@ static struct sh_builder b;
 static struct sh_rollenv env;
 static struct sh_foundation **fs;
 static size_t nfs;
-static char config[1100], build[1100], resolv[1100];
+static char config[1100], build[1100];
 static char logdir[1100];
 static char *statusbuf;
 static int made, told;		/* the versions the beam was told of */
@@ -74,12 +74,12 @@ pump_to(struct sh_foundation *f, const char *step)
 }
 
 /*
- * A roll of NAME asked for, as shtetl roll NAME asks, or with PKG as
- * shtetl pkg NAME: in a second of its own, since a version is named to
- * the second and the rolls here take less than one.
+ * A roll of NAME asked for, as shtetl roll NAME asks: in a second of
+ * its own, since a version is named to the second and the rolls here
+ * take less than one.
  */
 static struct sh_foundation *
-asked(const char *name, int pkg)
+ask(const char *name)
 {
 	static time_t last;
 	struct sh_foundation *f;
@@ -91,14 +91,8 @@ asked(const char *name, int pkg)
 	(void) unlink(scratch_path("fake.log"));
 	f = sh_foundation_find(&fs, &nfs, FROOT, name);
 	cap_reset(&c);
-	CHECK(sh_roll_ask(f, &env, config, build, pkg, &c.c_err) == 0);
+	CHECK(sh_roll_ask(f, &env, config, build, &c.c_err) == 0);
 	return (f);
-}
-
-static struct sh_foundation *
-ask(const char *name)
-{
-	return (asked(name, 0));
 }
 
 /* NAME rolled to its end. */
@@ -318,9 +312,6 @@ main(void)
 	env.re_z = z;
 	env.re_builder = &b;
 	env.re_obj = OROOT;
-	(void) snprintf(resolv, sizeof (resolv), "%s",
-	    scratch_path("resolv.conf"));
-	env.re_resolv = resolv;
 	CHECK((env.re_kq = kqueue()) >= 0);
 	env.re_logdir = logdir;
 	env.re_err = &c.c_err;
@@ -475,7 +466,7 @@ main(void)
 	(void) snprintf(want, sizeof (want), "foundation r1: %s\n", why);
 	CHECK(strcmp(cap_text(&c), want) == 0);
 	CHECK(f->f_roll != NULL && f->f_state == SH_F_ROLLING &&
-	    sh_roll_ask(f, &env, config, build, 0, &c.c_err) == -1 &&
+	    sh_roll_ask(f, &env, config, build, &c.c_err) == -1 &&
 	    has("r1: rolling"));
 	pump(f);
 	CHECK(has(want));
@@ -507,7 +498,7 @@ main(void)
 	f = ask("r1");
 	CHECK(zfake_local(ds("r1"), "shtetl:stall") == NULL &&
 	    f->f_stall == NULL);
-	CHECK(sh_roll_ask(f, &env, config, build, 0, &c.c_err) == -1 &&
+	CHECK(sh_roll_ask(f, &env, config, build, &c.c_err) == -1 &&
 	    has("r1: rolling"));
 	pump(f);
 	CHECK(f->f_state == SH_F_IDLE);
@@ -542,64 +533,6 @@ main(void)
 	    (text = slurp("lake/foundation-builds/r6/shtetl/R6")) != NULL &&
 	    strstr(text, want) != NULL);
 
-	/* X7: a script failing as it is made: nothing left of it */
-	CHECK(setenv("FAKE_FAIL", "chroot", 1) == 0);
-	f = roll("r7");
-	CHECK(unsetenv("FAKE_FAIL") == 0);
-	CHECK(has("foundation r7: setup: 001-one.sh: exited 1") &&
-	    f->f_state == SH_F_IDLE && f->f_newest == NULL);
-	/* the fake takes back no file, as ZFS does */
-	CHECK(sh("rm -r lake/foundations/r7"));
-
-	/*
-	 * X1, X2, X3: the host's script first; then devfs, pkg with the
-	 * host's resolv.conf lent, the recipe's files, each script in a
-	 * chroot, its import's before its own; devfs off; the resolv.conf
-	 * taken back
-	 */
-	f = roll("r7");
-	CHECK(f->f_state == SH_F_IDLE);
-	(void) snprintf(head, sizeof (head), "%s",
-	    scratch_path("lake/foundations/r7"));
-	(void) snprintf(want, sizeof (want), "external r7 foundation %s\n"
-	    "mount -t devfs devfs %s/dev\n"
-	    "pkg -c %s install -y -- a b (resolv.conf)\n"
-	    "chroot %s /bin/sh -e -c echo 0\n"
-	    "chroot %s /bin/sh -e -c echo 1\n"
-	    "chroot %s /bin/sh -e -c echo 2\n"
-	    "umount %s/dev\n", head, head, head, head, head, head, head);
-	CHECK((text = slurp("fake.log")) != NULL &&
-	    strlen(text) > strlen(want) &&
-	    is(text + strlen(text) - strlen(want), want));
-	CHECK(!there("lake/foundations/r7/etc/resolv.conf") &&
-	    is(slurp("lake/foundations/r7/etc/motd"), "hello"));
-
-	/* X10: an update: its packages, and no file or script again */
-	CHECK(sh("rm lake/foundations/r7/etc/motd"));
-	f = roll("r7");
-	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/dev\n"
-	    "pkg -c %s install -y -- a b (resolv.conf)\numount %s/dev\n",
-	    head, head, head);
-	CHECK(f->f_state == SH_F_IDLE && (text = slurp("fake.log")) != NULL &&
-	    strstr(text, "external") == NULL && strlen(text) > strlen(want) &&
-	    is(text + strlen(text) - strlen(want), want) &&
-	    !there("lake/foundations/r7/etc/motd"));
-
-	/* X6: a script alone: devfs, the chroot, no pkg, nothing lent */
-	f = roll("r8");
-	(void) snprintf(head, sizeof (head), "%s",
-	    scratch_path("lake/foundations/r8"));
-	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/dev\n"
-	    "chroot %s /bin/sh -e -c true\numount %s/dev\n", head, head, head);
-	CHECK(f->f_state == SH_F_IDLE && (text = slurp("fake.log")) != NULL &&
-	    strstr(text, "pkg ") == NULL && strlen(text) > strlen(want) &&
-	    is(text + strlen(text) - strlen(want), want));
-
-	/* X4: a head with a resolv.conf of its own: kept, not lent */
-	f = roll("r9");
-	CHECK(f->f_state == SH_F_IDLE &&
-	    is(slurp("lake/foundations/r9/etc/resolv.conf"), "mine\n"));
-
 	/* F6: a first roll failing: nothing left of it; NO6: no stall told */
 	notify_on();
 	f = roll("r2");
@@ -611,66 +544,6 @@ main(void)
 	CHECK(sh_zfs_mounted(z, ds("r2"), want, sizeof (want), &c.c_err) ==
 	    -1);
 	CHECK(strstr(status(), "r2") == NULL);
-
-	/*
-	 * U1, U4: a pkg roll of r7, whose recipe has since given a dataset
-	 * and a package more: F and its version's datasets mounted, not
-	 * the new one; devfs, the resolv.conf lent, pkg upgrade of the
-	 * packages its version's recipe lists, devfs off; nothing
-	 * built; a -pkg version with its version's commit
-	 */
-	CHECK(sh("printf '%s\\n' 'pkg: c' 'datasets: new' "
-	    "> c1/common/c7/recipe"));
-	f = sh_foundation_find(&fs, &nfs, FROOT, "r7");
-	(void) snprintf(snap, sizeof (snap), "%s@%s", ds("r7"), f->f_newest);
-	(void) snprintf(oid, sizeof (oid), "%s", user(snap, "shtetl:commit"));
-	f = asked("r7", 1);
-	pump_to(f, "pkg");
-	CHECK(sh_zfs_mounted(z, ds("r7/usr/local"), want, sizeof (want),
-	    &c.c_err) == 1);
-	pump(f);
-	(void) snprintf(head, sizeof (head), "%s",
-	    scratch_path("lake/foundations/r7"));
-	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/dev\n"
-	    "pkg -c %s upgrade -y -- a b (resolv.conf)\numount %s/dev\n", head,
-	    head, head);
-	CHECK(f->f_state == SH_F_IDLE && is(slurp("fake.log"), want));
-	CHECK(strncmp(f->f_newest, "15.1-releng-", 12) == 0 &&
-	    strcmp(f->f_newest + strlen(f->f_newest) - 4, "-pkg") == 0);
-	(void) snprintf(snap, sizeof (snap), "%s@%s", ds("r7/usr/local"),
-	    f->f_newest);
-	CHECK(is(user(snap, "shtetl:kind"), "pkg") &&
-	    is(user(snap, "shtetl:commit"), oid));
-	/* F21: a pkg roll's, the head's own recipe's branch */
-	CHECK(is(user(snap, "shtetl:branch"), "releng/15.1"));
-	CHECK(sh_zfs_mounted(z, ds("r7/new"), want, sizeof (want), &c.c_err) ==
-	    -1 && !there("lake/foundations/r7/etc/resolv.conf"));
-
-	/* U8: a version whose recipe lists no packages: no chroot */
-	f = asked("r1", 1);
-	pump(f);
-	CHECK(f->f_state == SH_F_IDLE && slurp("fake.log") == NULL &&
-	    strcmp(f->f_newest + strlen(f->f_newest) - 4, "-pkg") == 0);
-
-	/* U3: a pkg roll failing: rolled back, stalled, zbuild untouched */
-	CHECK(sh("touch build/src/untouched"));
-	CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
-	f = asked("r7", 1);
-	pump(f);
-	CHECK(unsetenv("FAKE_FAIL") == 0);
-	CHECK(has("foundation r7: pkg: exited 1") &&
-	    f->f_state == SH_F_STALLED && is(f->f_stall, "pkg: exited 1") &&
-	    there("build/src/untouched"));
-	/* U5: asked of a stalled foundation: the stall cleared */
-	f = asked("r7", 1);
-	pump(f);
-	CHECK(f->f_state == SH_F_IDLE &&
-	    zfake_local(ds("r7"), "shtetl:stall") == NULL);
-	/* U2: no version: refused */
-	g = sh_foundation_find(&fs, &nfs, FROOT, "r2");
-	cap_reset(&c);
-	CHECK(sh_roll_ask(g, &env, NULL, NULL, 1, &c.c_err) == -1 &&
-	    has("r2: no version"));
 
 	/* F7, F8, F9: ver before and after the checkout; no REVISION */
 	f = roll("r3");
@@ -742,7 +615,7 @@ main(void)
 	f = sh_foundation_find(&fs, &nfs, FROOT, "r1");
 	env.re_logdir = scratch_path("nologs");
 	cap_reset(&c);
-	CHECK(sh_roll_ask(f, &env, config, build, 0, &c.c_err) == -1 &&
+	CHECK(sh_roll_ask(f, &env, config, build, &c.c_err) == -1 &&
 	    has("nologs/r1.log: No such file or directory") &&
 	    f->f_state == SH_F_IDLE && f->f_roll == NULL);
 	env.re_logdir = logdir;

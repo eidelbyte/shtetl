@@ -314,7 +314,7 @@ held to its whole text, and one run reports every layer's.
 |------|----------|-------------|
 | CR1 | a foundation with every key and part it takes; patches in name order, README left out | covered: check_recipe.c |
 | CR2 | a container, a list as words and as a block; files walked, dot files among them; dot files and README beside the parts passed over | covered: check_recipe.c |
-| CR3 | an empty system | covered: check_recipe.c |
+| CR3 | a system with derive, its script, a quiz and a script of the host's | covered: check_recipe.c |
 | CR4 | an import merges before what imports it, once, though reached twice | covered: check_recipe.c |
 | CR5 | ver from three layers kept, all; pkg joined; a name alone joined by a block | covered: check_recipe.c |
 | CR6 | a question two layers ask: the first's words, nostore if either says it | covered: check_recipe.c |
@@ -340,6 +340,7 @@ held to its whole text, and one run reports every layer's.
 | CR26 | read from a snapshot | covered: check_recipe.c |
 | CR27 | a link on the way to it, among its files, or as its recipe file: refused; no recipe there | covered: check_recipe.c |
 | CR28 | a house made or rolled whose recipe gives ver | shtetl:ver on the version's root, which the queue reads; none where it gives none (Q3) | covered: check_house.c, check_hroll.c |
+| CR29 | a foundation given, by itself or an import, packages, files, scripts, derive or a quiz (ruled 2026-12-27) | each refused, "not valid in a foundation's recipe"; covered: check_recipe.c |
 
 ### CS: shtetl.conf (src/core/site.c)
 
@@ -599,47 +600,30 @@ kernconf's lines or buildopts left out.
 
 ## Family X: the packages, files and scripts (m3-commands)
 
-Dimensions: what the recipe gives {setup-host, pkg, files, setup, none
-of them, setup alone}; the roll {first, an update}; the head's
-resolv.conf {none, its own}; a step {ending well, failing}; devfs
-{mounted, left by a failure or a crash}. The rolls run as family F's,
-with tests/bin's fake mount, umount, pkg and chroot logging to the
-fakes' log, which r7's setup-host script writes to as well, so the log
-holds the order; a fake chroot runs nothing.
+A foundation has none (ruled 2026-12-27; CR29): a container or a system
+is made with them, once. Dimensions: what the recipe gives {setup-host,
+pkg, files, setup, none of them, setup alone}; {made, rolled}; the
+version's resolv.conf {none, its own}; a step {ending well, failing}.
+Run as family H's, with tests/bin's fake mount, umount, pkg and chroot
+logging to the fakes' log, which full's setup-host script writes to as
+well, so the log holds the order; a fake chroot runs nothing.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| X1 | a first roll, setup-host | on the host, before anything in the chroot, SHTETL_ROOT, SHTETL_NAME and SHTETL_KIND set | tests/check_roll.c |
-| X2 | a first roll, pkg, files and setup | devfs mounted on the head's dev; pkg -c HEAD install -y -- the packages; the files copied in; each script by chroot HEAD /bin/sh -e -c, an import's before its importer's, one name in both run twice; devfs unmounted | tests/check_roll.c |
-| X3 | pkg, the head with no resolv.conf | the host's lent for pkg, taken back after | tests/check_roll.c |
-| X4 | pkg, the head with its own | not lent; kept | tests/check_roll.c |
-| X5 | no pkg, files or setup | no chroot, no devfs | tests/check_roll.c (K10's exact log of r1) |
-| X6 | setup alone | devfs and the chroot; no pkg, nothing lent | tests/check_roll.c |
-| X7 | a script failing as it is made | "setup: SCRIPT: exited 1"; nothing left of the foundation | tests/check_roll.c |
-| X8 | devfs left mounted by a failure, a stop or a crash | unmounted by sh_foundation_idle before the head | box: tests/box/build.sh R9 (the mac mounts no devfs) |
-| X9 | real pkg and chroot | the packages in the head | box: tests/box/build.sh R3 |
-| X10 | an update | the packages installed; no file copied and no script run again | tests/check_roll.c |
+| X1 | a create, setup-host | on the host, before anything in the chroot, SHTETL_ROOT, SHTETL_NAME and SHTETL_KIND set | tests/check_house.c |
+| X2 | a create, pkg, files and setup | devfs mounted on the version's dev; pkg -c HEAD install -y -- the packages; the files copied in; each script by chroot HEAD /bin/sh -e -c, an import's before its importer's, one name in both run twice; devfs unmounted | tests/check_house.c |
+| X3 | pkg, the version with no resolv.conf | the host's lent for pkg, taken back after | tests/check_house.c |
+| X4 | pkg, the version with its own | not lent; kept | tests/check_house.c |
+| X5 | no pkg, files or setup; a foundation's roll | no chroot, no devfs | tests/check_roll.c (K10's exact log of r1) |
+| X6 | setup alone | devfs and the chroot; no pkg, nothing lent | tests/check_house.c |
+| X7 | a script failing as it is made | H20's | tests/check_house.c, box: tests/box/build.sh H20 |
+| X9 | real pkg and chroot | the package in the container | box: tests/box/build.sh N17 |
+| X10 | a roll | the packages installed; no script run again | tests/check_hroll.c (W1) |
 
-## Family U: a pkg roll (m3-pkg)
-
-Dimensions: the foundation {a version, none, stalled}; its recipe
-{as the version was built, changed since}; the upgrade {ending well,
-failing}. Run as family F's, the fakes logging. Mutations caught: a
-failed pkg roll resetting zbuild (U3); kind update (U1); the version's
-datasets not mounted (U1); the commit not the version's (U1); no
-refusal without a version (U2, a crash); no list given the upgrade, or its names dropped (U1); install for upgrade, and no
-resolv.conf lent for it (U1).
-
-| cell | what | expected | disposition |
-|------|------|----------|-------------|
-| U1 | a pkg roll | F and the datasets its version's recipe gives mounted; devfs, the resolv.conf lent, pkg -c HEAD upgrade -y -- the packages that file lists (ruled 2026-10-20), devfs off; nothing built; F@<ver>-<date>-pkg on every dataset, kind pkg, the version's shtetl:commit | tests/check_roll.c |
-| U2 | a foundation with no version | "F: no version" | tests/check_roll.c |
-| U3 | the upgrade failing | "pkg: exited 1"; rolled back, stalled; zbuild untouched | tests/check_roll.c |
-| U4 | the recipe given a dataset and a package since the version | neither made nor upgraded: the version's recipe is the pkg roll's | tests/check_roll.c |
-| U8 | a version whose recipe lists no packages | no chroot, no pkg; the -pkg version made | tests/check_roll.c |
-| U5 | asked of a stalled foundation | the stall cleared; it rolls | tests/check_roll.c |
-| U6 | shtetl pkg over the socket: no argument, no such foundation | the usage; "NAME: no such foundation" | tests/check_daemon.c |
-| U7 | a real pkg upgrade | the packages upgraded in a version of kind pkg | box: tests/box/build.sh R8 |
+X8, U1 - U5, U7 and U8, a foundation's devfs and its pkg roll, went
+with them. U6 stays: `shtetl pkg` with no argument, a name no house has
+or a foundation's: the usage; "NAME: no such house"
+(tests/check_daemon.c).
 
 ## Family R: real rolls on the box (m3-box)
 
@@ -653,13 +637,13 @@ to the box are these.
 |------|------|----------|-------------|
 | R1 | shtetl roll box, a first roll, the daemon rc's (F17, GS10) | idle at <ver>-<date>-create | tests/box/build.sh |
 | R2 | the version | every dataset kind create; shtetl:commit zbuild's HEAD; usr a placeholder; box and usr/local canmount=noauto, set there; its log, /var/log/shtetl/box.log, the build's step line and the version's | tests/box/build.sh |
-| R3 | the head (K19, X9) | bin/sh and boot/kernel/kernel; the package in usr/local; what the setup script wrote; the recipe's motd.template over the stock one; no resolv.conf left | tests/box/build.sh |
+| R3 | the head (K19) | bin/sh and boot/kernel/kernel | tests/box/build.sh |
 | R4 | the stored recipe on ZFS (F18) | schg, 0444; the head unmounted | tests/box/build.sh |
 | R5 | an update | idle at -update, kind update | tests/box/build.sh |
 | R6 | two patches of one line in the patch repository, a three-way conflict | stalled "URL: 2-b.patch: exited 1", shtetl:stall, the newest version unchanged, zbuild clean | tests/box/build.sh |
 | R7 | the patch taken out of its repository, rolled again | the stall cleared, idle at -update, the first patch in the checkout | tests/box/build.sh |
-| R8 | shtetl pkg box (U7) | idle at -pkg, kind pkg, the version's commit | tests/box/build.sh |
-| R9 | the daemon stopped in a first roll's script, started again (X8, K16) | devfs left on the head, a marker the roll wrote in it; then devfs, the head and box gone, and nothing said; an update's stop is F10 on the mac, devfs taken off by the same sh_foundation_idle | tests/box/build.sh |
+| R8 | an update with nothing new to build; shtetl pkg box (U6) | idle at -update; "box: no such house" | tests/box/build.sh |
+| R9 | the daemon stopped in a first roll's build, started again (K16) | the head there; then the head and box gone, and nothing said; an update's stop is F10 on the mac | tests/box/build.sh |
 | R10 | every roll of the run | syslog one line, R6's stall, and nothing else (m3-logs) | tests/box/build.sh |
 
 ## Family L: where a roll's output goes (m3-logs)
@@ -957,24 +941,19 @@ or update snapshot are its saves and pkg upgrades, linear. `shtetl
 save H` snapshots the active version -r, `<date>-save`, kind save.
 `shtetl pkg H` snapshots it the same way, kind pkg, and then upgrades
 the container's own packages in its running jail, `pkg -j H upgrade -y
---` with them (the snapshot first, ruled 2026-12-27). Its own
-packages are those its recipe lists less those its foundation's lists
-(ruled 2026-11-05): the
-foundation's are the foundation's pkg roll's, reaching the container
-when it rolls; both files are read from the version's create or
-update snapshot, through the dataset holding var/db/shtetl, as the
-jail's block is. A container with none of its own runs no pkg, since
+--` with them (the snapshot first, ruled 2026-12-27). They
+are those its recipe lists, a foundation having none, read from the
+version's create or update snapshot, through the dataset holding
+var/db/shtetl, as the jail's block is. A container with none runs no
+pkg, since
 pkg upgrade with no names upgrades everything, and is not snapshotted,
 nothing being about to change. Each
 snapshot is told to the beam, which carries it to the lake. A house
 and a foundation never share a name (ruled 2026-11-05): `shtetl
-create H` refuses a foundation's name, `shtetl roll F` a house's, and
-`shtetl pkg NAME` is the house's or the foundation's, whichever it
-names.
+create H` refuses a foundation's name, `shtetl roll F` a house's.
 
 Dimensions: the act {save, pkg}; the house {active, creating,
-starting, upgrading, failed, not there}; its own packages {some, a
-package both files list, none}; what fails {pkg, the snapshot, a
+starting, upgrading, failed, not there}; its packages {some, none}; what fails {pkg, the snapshot, a
 file not in the snapshot}; a name {a house's, a foundation's, both
 asked, neither}; what is told {the beam, status, the sink, the
 reply}.
@@ -984,10 +963,10 @@ reply}.
 | V1 | shtetl save H, H active | the active version's every dataset snapshotted at once, `<date>-save`, kind save; the reply empty; the beam told | tests/check_house.c, tests/check_daemon.c |
 | V2 | save or pkg of a house not active, or not there | "H: creating", "H: starting", "H: upgrading", "H: failed"; save "H: no such house"; nothing taken | tests/check_house.c, tests/check_daemon.c |
 | V3 | save refused by ZFS | the snapshot's words in the reply; the house active | tests/check_house.c |
-| V4 | shtetl pkg H, packages of its own, one also the foundation's | its recipe and the foundation's read from the create or update snapshot; `env ASSUME_ALWAYS_YES=yes pkg -j H upgrade -y --` its own, not the foundation's; before it the snapshot, kind pkg; "house H upgrading STEP" meanwhile; the beam told | tests/check_house.c |
+| V4 | shtetl pkg H | its recipe read from the create or update snapshot; `env ASSUME_ALWAYS_YES=yes pkg -j H upgrade -y --` its packages; before it the snapshot, kind pkg; "house H upgrading STEP" meanwhile; the beam told | tests/check_house.c |
 | V5 | shtetl pkg H, none of its own | no pkg run; no snapshot | tests/check_house.c |
 | V6 | pkg failing; a file not in the snapshot | said once, "house H: pkg: exited 1", "house H: packages: why"; the house active; the snapshot there where pkg failed, none where the file did | tests/check_house.c |
-| V7 | one namespace | create of a foundation's name "H: a foundation"; roll of a house's name "F: a house"; pkg NAME the house's where a house, the foundation's where a foundation, "NAME: no such house or foundation" where neither | tests/check_daemon.c |
+| V7 | one namespace | create of a foundation's name "H: a foundation"; roll of a house's name "F: a house"; pkg NAME the house's, "NAME: no such house" where none | tests/check_daemon.c |
 | V8 | the daemon's verbs | shtetl save H, shtetl pkg H in the usage; the reply at once, pkg the daemon's | tests/check_daemon.c |
 | V9 | a create's end | the beam told, so the new version reaches the lake without waiting for the next convergence | tests/check_house.c |
 | V10 | the box: save and pkg of a real container | kinds save and pkg on its every dataset; the save beamed to the lake; pkg -j upgraded its own package in the running jail, its log saying so | tests/box/build.sh |

@@ -465,10 +465,7 @@ lay_in(const char *dir, const char *vn)
 	(void) snprintf(rel, sizeof (rel), "%s/%s/"
 	    SH_SHAKEN_FOUNDATION "/recipe", dir, vn);
 	(void) scratch_write(rel, "branch: releng/15.1\nkernel: GENERIC\n"
-	    "pkg: tmux\ndatasets: usr/local\n");
-	(void) snprintf(rel, sizeof (rel), "%s/%s/"
-	    SH_SHAKEN_FOUNDATION "/setup/base.sh", dir, vn);
-	(void) scratch_write(rel, "echo base");
+	    "datasets: usr/local\n");
 	/* and the tree it was made in: what the chroot lends resolv.conf to */
 	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	(void) scratch_write(rel, "\n");
@@ -1122,6 +1119,22 @@ test_system(void)
 	    pull.asked == 0);
 }
 
+/* NAME made on g at V, the first house: what the fakes were asked. */
+static const char *
+ran(const char *name)
+{
+	char vn[64], want[128];
+
+	(void) snprintf(vn, sizeof (vn), "15.1-releng-T-%s", name);
+	(void) snprintf(want, sizeof (want), "house %s active %s\n", name, vn);
+	(void) unlink(scratch_path("fake.log"));
+	CHECK(create(name) == 0);
+	lay(vn);
+	deliver(NULL);
+	CHECK(is(settle(), want));
+	return (slurp("fake.log"));
+}
+
 int
 main(void)
 {
@@ -1146,8 +1159,23 @@ main(void)
 	 */
 	recipe("app", "pkg: x\ndatasets {\nvar/db/x: /var/db/x\n"
 	    "srv/x: /srv/x\nsrv: /srv\n}\n");
-	/* V5: no package of its own: tmux, its only one, the foundation's */
-	recipe("bare", "pkg: tmux\n");
+	/* V5: no package */
+	recipe("bare", "");
+	/* X1 - X4: a layer each; X4 a resolv.conf of its own; X6 a script */
+	(void) scratch_write("config/common/c/recipe", "pkg: a\n");
+	(void) scratch_write("config/common/c/setup/one.sh", "echo 0");
+	recipe("full", "import: common/c\npkg: b\n");
+	(void) scratch_write("config/containers/full/setup/one.sh", "echo 1");
+	(void) scratch_write("config/containers/full/setup/two.sh", "echo 2");
+	(void) scratch_write("config/containers/full/files/etc/mine", "hello");
+	(void) scratch_write("config/containers/full/setup-host/ext.sh",
+	    "echo \"external $SHTETL_NAME $SHTETL_KIND $SHTETL_ROOT\" "
+	    ">> \"$FAKE_LOG\"");
+	recipe("named", "pkg: a\n");
+	(void) scratch_write("config/containers/named/setup-host/r.sh",
+	    "echo mine > \"$SHTETL_ROOT/etc/resolv.conf\"");
+	recipe("one", "");
+	(void) scratch_write("config/containers/one/setup/only.sh", "true");
 	recipe("old", "ver: <15\n");
 	/* SY2: a system's recipe; SY3: a name with both */
 	(void) scratch_write("config/systems/box/recipe", "pkg: zsh\n");
@@ -1186,7 +1214,7 @@ main(void)
 	 * H2, H1, H5 - H7, H15: web made on g, the run holding none of
 	 * it: the pull asked; told, the version cloned, its datasets the
 	 * copy's and its own, the recipe's packages and pieces run in a
-	 * chroot of it, the foundation's not again, its recipe, the create
+	 * chroot of it, its recipe, the create
 	 * snapshot, placed at <containers>/web
 	 */
 	fresh();
@@ -1231,12 +1259,10 @@ main(void)
 	(void) snprintf(want, sizeof (want), "umount %s/" VWEB "/www\n"
 	    "umount %s/" VWEB "/dev\n", conts, conts);
 	CHECK(strstr(text, want) != NULL);
-	/* H6: nginx installed, resolv.conf lent, no tmux; site run, no base */
+	/* H6: nginx installed, resolv.conf lent; site run */
 	CHECK((text = slurp("fake.log")) != NULL);
 	CHECK(strstr(text, "install -y -- nginx (resolv.conf)\n") != NULL &&
-	    strstr(text, "tmux") == NULL);
-	CHECK(strstr(text, "echo web") != NULL &&
-	    strstr(text, "echo base") == NULL);
+	    strstr(text, "echo web") != NULL);
 	/* H7: its recipe in the version, flattened, 0444 */
 	CHECK(stat(scratch_path("containers/web/" SH_SHAKEN_HOUSE "/recipe"),
 	    &st) == 0 && (st.st_mode & 0777) == 0444);
@@ -1397,6 +1423,37 @@ main(void)
 	}
 
 	/*
+	 * X1 - X4: the host's script first; then devfs, pkg with the host's
+	 * resolv.conf lent, the recipe's files, each script in a chroot,
+	 * its import's before its own; devfs off; the resolv.conf taken back
+	 */
+	fresh();
+	(void) snprintf(path, sizeof (path), "%s/15.1-releng-T-full", conts);
+	text = ran("full");
+	(void) snprintf(want, sizeof (want), "external full container %s\n"
+	    "mount -t devfs devfs %s/dev\n"
+	    "pkg -c %s install -y -- a b (resolv.conf)\n"
+	    "chroot %s /bin/sh -e -c echo 0\n"
+	    "chroot %s /bin/sh -e -c echo 1\n"
+	    "chroot %s /bin/sh -e -c echo 2\n"
+	    "umount %s/dev\n", path, path, path, path, path, path, path);
+	CHECK(text != NULL && strncmp(text, want, strlen(want)) == 0);
+	CHECK(access(scratch_path("containers/full/etc/resolv.conf"),
+	    F_OK) != 0 && is(slurp("containers/full/etc/mine"), "hello"));
+	/* X4: a resolv.conf of its own: kept, not lent */
+	fresh();
+	CHECK(ran("named") != NULL &&
+	    is(slurp("containers/named/etc/resolv.conf"), "mine\n"));
+	/* X6: a script alone: devfs, the chroot, no pkg, nothing lent */
+	fresh();
+	(void) snprintf(path, sizeof (path), "%s/15.1-releng-T-one", conts);
+	text = ran("one");
+	(void) snprintf(want, sizeof (want), "mount -t devfs devfs %s/dev\n"
+	    "chroot %s /bin/sh -e -c true\numount %s/dev\n", path, path,
+	    path);
+	CHECK(text != NULL && strncmp(text, want, strlen(want)) == 0);
+
+	/*
 	 * N13, N9: two houses started again, web's recipe gone from
 	 * its create snapshot: web's start refused, said, and in its log;
 	 * web active still, and app's jail started
@@ -1527,8 +1584,7 @@ main(void)
 	/* Y8: the own data's with it */
 	CHECK(kinds_all(RUN "/data/web", "create save "));
 	/*
-	 * V4: upgraded: its recipe and the foundation's read from the
-	 * create snapshot; nginx its own, tmux the foundation's; the
+	 * V4: upgraded: its recipe read from the create snapshot; the
 	 * snapshot, kind pkg; upgrading meanwhile; the beam told.
 	 * V2: a save while it upgrades refused.
 	 */
@@ -1568,7 +1624,7 @@ main(void)
 	CHECK(sh_house_save(house("web"), &c.c_err) == -1 &&
 	    is(cap_text(&c), "zfake: snapshot failed as asked\n") &&
 	    beamed == 4);
-	/* V5: none of its own, tmux the foundation's: no pkg, no snapshot */
+	/* V5: none: no pkg, no snapshot */
 	CHECK(create("bare") == 0);
 	lay("15.1-releng-T-bare");
 	deliver(NULL);
@@ -1593,17 +1649,19 @@ main(void)
 	}
 	CHECK((text = block("bare")) != NULL &&
 	    strstr(text, "mount +=") == NULL);
-	/* V6: the foundation's not in the create snapshot: said, no pkg */
+	/* V6: its recipe not in the create snapshot: said, no pkg */
 	create_snap(RC "/" VWEB "/var", snap, sizeof (snap));
 	(void) snprintf(path, sizeof (path), "containers/web/var/.zfs/"
-	    "snapshot/%s/db/shtetl/foundation/recipe", snap);
-	CHECK(unlink(scratch_path(path)) == 0);
+	    "snapshot/%s/db/shtetl/house/recipe", snap);
+	(void) snprintf(want, sizeof (want), "%s", scratch_path(path));
+	CHECK(rename(want, scratch_path("kept")) == 0);
 	cap_reset(&sys);
 	CHECK(sh_house_pkg(house("web"), &c.c_err) == 0);
 	CHECK(is(settle(), "house bare active 15.1-releng-T-bare\n"
 	    "house web active " VWEB "\n") &&
 	    strncmp(cap_text(&sys), "house web: packages: ", 21) == 0 &&
-	    strstr(cap_text(&sys), "db/shtetl/foundation") != NULL);
+	    strstr(cap_text(&sys), "db/shtetl/house") != NULL);
+	CHECK(rename(scratch_path("kept"), want) == 0);
 	/* V2: started again, and one failed: refused as their state */
 	restart();
 	cap_reset(&c);

@@ -33,7 +33,7 @@ static const char usage[] =
 	"       shtetl create HOUSE --on FOUNDATION\n"
 	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
-	"       shtetl pkg HOUSE|FOUNDATION\n"
+	"       shtetl pkg HOUSE\n"
 	"       shtetl repo NAME REMOTE\n"
 	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
 	"       shtetl roll HOUSE|FOUNDATION\n"
@@ -793,6 +793,7 @@ main(void)
 	char *rollgen[] = { "roll", "generic" };
 	char *pkg[] = { "pkg" };
 	char *pkgnope[] = { "pkg", "nope" };
+	char *pkggen[] = { "pkg", "generic" };
 	char *create[] = { "create", "web" };
 	char *createbad[] = { "create", "bad/name", "--on", "generic" };
 	char *create123[] = { "create", "123", "--on", "generic" };
@@ -906,8 +907,7 @@ main(void)
 	(void) scratch_write("containers/web/.zfs/snapshot/c/var/db/shtetl/"
 	    "house/recipe", "pkg: nginx tree\n");
 	(void) scratch_write("containers/web/.zfs/snapshot/c/var/db/shtetl/"
-	    "foundation/recipe", "branch: releng/15.1\nkernel: GENERIC\n"
-	    "pkg: tree\n");
+	    "foundation/recipe", "branch: releng/15.1\nkernel: GENERIC\n");
 	/*
 	 * N7: a house whose version holds an update snapshot: the block
 	 * from it, not from the live tree's recipe
@@ -1403,10 +1403,12 @@ main(void)
 	    strcmp(ebuf, "shtetl: web: no such foundation\n") == 0);
 	CHECK(sht(3, rollsx) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(4, rollsmore) == 2 && strcmp(ebuf, usage) == 0);
-	/* U6: pkg with no foundation, one that is not there */
+	/* U6: pkg with no name; one no house has, a foundation's among them */
 	CHECK(sht(1, pkg) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(2, pkgnope) == 1 &&
-	    strcmp(ebuf, "shtetl: nope: no such house or foundation\n") == 0);
+	    strcmp(ebuf, "shtetl: nope: no such house\n") == 0);
+	CHECK(sht(2, pkggen) == 1 &&
+	    strcmp(ebuf, "shtetl: generic: no such house\n") == 0);
 	CHECK(status() == 0 && strcmp(obuf, want) == 0);
 	/* H16: create's words; a name, a foundation, a house there */
 	CHECK(sht(2, create) == 2 && strcmp(ebuf, usage) == 0);
@@ -1433,8 +1435,8 @@ main(void)
 	    strcmp(ebuf, "shtetl: web: up to date\n") == 0);
 	/*
 	 * V8, V2, V1, V4: save's words; web saved and upgraded, the reply
-	 * at once and empty, nginx its own, tree the foundation's; the
-	 * snapshots after its create snapshot
+	 * at once and empty, its recipe's packages named; the snapshots
+	 * after its create snapshot
 	 */
 	CHECK(sht(1, save) == 2 && strcmp(ebuf, usage) == 0);
 	CHECK(sht(2, savenope) == 1 &&
@@ -1447,7 +1449,7 @@ main(void)
 	CHECK(strcmp(kinds("fast/run/containers/v1-web"), "create save pkg ") ==
 	    0);
 	CHECK((p = slurp(scratch_path("fake.log"))) != NULL &&
-	    strstr(p, "pkg -j web upgrade -y -- nginx\n") != NULL);
+	    strstr(p, "pkg -j web upgrade -y -- nginx tree\n") != NULL);
 
 	/*
 	 * Q12, Q11: freeze's words, a foundation's name no house's; web

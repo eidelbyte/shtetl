@@ -32,6 +32,7 @@
 
 #define	F	SH_FOUNDATION
 #define	C	SH_CONTAINER
+#define	H	(SH_CONTAINER | SH_SYSTEM)
 
 /* One resolution: the directories being read, for cycles. */
 struct rs {
@@ -83,13 +84,13 @@ static const struct key {
 	{ "ver", SH_ALLKINDS, WORDS, "version constraint", sh_syn_ver, NULL },
 	{ "branch", F, WORD, "branch", syn_branch, NULL },
 	{ "kernel", F, WORD, "kernel config", sh_syn_label, NULL },
-	{ "pkg", SH_ALLKINDS, LIST, "package name", sh_syn_pkg, ck_alone },
+	{ "pkg", H, LIST, "package name", sh_syn_pkg, ck_alone },
 	{ "datasets", F | C, LIST, "dataset path", sh_syn_dataset,
 	    ck_datasets },
 	{ "requires", C, LIST, "container name", sh_syn_name, ck_requires },
 	{ "patches", F, LIST, "patch location", sh_syn_remote, ck_patches },
-	{ "derive", SH_ALLKINDS, BLOCK, "path", sh_syn_relpath, ck_derive },
-	{ "quiz", SH_ALLKINDS, BLOCK, "question name", sh_syn_var, ck_quiz }
+	{ "derive", H, BLOCK, "path", sh_syn_relpath, ck_derive },
+	{ "quiz", H, BLOCK, "question name", sh_syn_var, ck_quiz }
 };
 
 /* What a recipe's directory holds beside its recipe file. */
@@ -99,10 +100,10 @@ static const struct part {
 	enum { ONE, FLAT, TREE } pt_form;
 	int		pt_once;	/* a path given by one layer */
 } parts[] = {
-	{ "files", SH_ALLKINDS, TREE, 1 },
-	{ "setup", SH_ALLKINDS, FLAT, 0 },
-	{ "setup-host", SH_ALLKINDS, FLAT, 0 },
-	{ "derive", SH_ALLKINDS, TREE, 1 },
+	{ "files", H, TREE, 1 },
+	{ "setup", H, FLAT, 0 },
+	{ "setup-host", H, FLAT, 0 },
+	{ "derive", H, TREE, 1 },
 	{ "jail.options", C, ONE, 0 },
 	{ "kernel.conf", F, ONE, 0 },
 	{ "src.conf", F, ONE, 0 },
@@ -111,6 +112,7 @@ static const struct part {
 
 #undef	F
 #undef	C
+#undef	H
 
 const char *
 sh_kind_name(enum sh_kind kind)

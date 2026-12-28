@@ -52,7 +52,7 @@
 
 /* A foundation version's recipe, on the branch B. */
 #define	FREC(b)								\
-	"branch: " b "\nkernel: GENERIC\npkg: tmux\ndatasets: usr/local\n"
+	"branch: " b "\nkernel: GENERIC\ndatasets: usr/local\n"
 
 #define	WEB								\
 	"ver: <16\npkg: nginx\n"					\
@@ -491,9 +491,6 @@ lay_in(const char *dir, const char *vn, const char *b)
 		relay(rel, FREC("releng/15.1"));
 	else
 		relay(rel, FREC("releng/16.0"));
-	(void) snprintf(rel, sizeof (rel), "%s/%s/"
-	    SH_SHAKEN_FOUNDATION "/setup/base.sh", dir, vn);
-	relay(rel, "echo base");
 	(void) snprintf(rel, sizeof (rel), "%s/%s/etc/motd", dir, vn);
 	relay(rel, "\n");
 }
@@ -1814,8 +1811,7 @@ main(void)
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
 	CHECK(ends(text, l[5]));
 	CHECK(strstr(text, "echo web") == NULL &&
-	    strstr(text, "echo base") == NULL &&
-	    strstr(text, "tmux") == NULL && strstr(text, "--abort") == NULL);
+	    strstr(text, "--abort") == NULL);
 	/*
 	 * W2: the new version: named for V2 less its kind, then web; a
 	 * clone of the copy at V2, each dataset of it, opt new in V2 too;

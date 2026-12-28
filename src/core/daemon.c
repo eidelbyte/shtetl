@@ -101,7 +101,7 @@ static const char usage[] =
 	"       shtetl create HOUSE --on FOUNDATION\n"
 	"       shtetl facts\n"
 	"       shtetl freeze HOUSE\n"
-	"       shtetl pkg HOUSE|FOUNDATION\n"
+	"       shtetl pkg HOUSE\n"
 	"       shtetl repo NAME REMOTE\n"
 	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
 	"       shtetl roll HOUSE|FOUNDATION\n"
@@ -361,7 +361,7 @@ act_roll(struct daemon *d, int argc, char **argv, FILE *out,
 		sh_errf(e, "%s: stalled", f->f_name);
 		return (1);
 	}
-	return (sh_roll_ask(f, &d->d_env, config, build, 0, e) != 0);
+	return (sh_roll_ask(f, &d->d_env, config, build, e) != 0);
 }
 
 /*
@@ -410,15 +410,13 @@ act_create(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl pkg HOUSE|FOUNDATION: the house's own packages upgraded,
- * or the foundation's pkg roll, whichever the name is (one namespace,
- * ruled 2026-11-05); the reply at once.
+ * shtetl pkg HOUSE: the packages its recipe lists upgraded; the reply
+ * at once.
  */
 static int
 act_pkg(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
 {
-	struct sh_foundation *f;
 	struct sh_house *h;
 
 	(void) out;
@@ -426,12 +424,11 @@ act_pkg(struct daemon *d, int argc, char **argv, FILE *out,
 		(void) fputs(usage, e->se_out);
 		return (2);
 	}
-	if ((h = house_named(d, argv[1])) != NULL)
-		return (sh_house_pkg(h, e) != 0);
-	if ((f = foundation_named(d, argv[1])) != NULL)
-		return (sh_roll_ask(f, &d->d_env, NULL, NULL, 1, e) != 0);
-	sh_errf(e, "%s: no such house or foundation", argv[1]);
-	return (1);
+	if ((h = house_named(d, argv[1])) == NULL) {
+		sh_errf(e, "%s: no such house", argv[1]);
+		return (1);
+	}
+	return (sh_house_pkg(h, e) != 0);
 }
 
 /* shtetl freeze HOUSE: the house pinned where it is (plan 7.2) */
@@ -1222,7 +1219,6 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 	d.d_env.re_z = z;
 	d.d_env.re_builder = &d.d_builder;
 	d.d_env.re_obj = d.d_oroot;
-	d.d_env.re_resolv = "/etc/resolv.conf";
 	d.d_env.re_kq = d.d_kq;
 	d.d_env.re_logdir = logdir;
 	d.d_env.re_err = e;

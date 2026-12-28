@@ -196,11 +196,10 @@ int sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 int sh_house_save(struct sh_house *h, struct sh_err *e);
 
 /*
- * H's own packages upgraded in its running jail, pkg -j H upgrade,
- * then its active version snapshotted as a save is, kind pkg, and the
- * beam told. Its own are those its recipe lists less those its
- * foundation's lists (ruled 2026-11-05), both read from the
- * version's create or update snapshot; with none, no pkg runs. The
+ * H's active version snapshotted as a save is, kind pkg, and the beam
+ * told; then the packages its recipe lists, read from the version's
+ * create or update snapshot, upgraded in its running jail, pkg -j H
+ * upgrade; with none, no snapshot is taken and no pkg runs. The
  * act is H's job, "house H upgrading STEP" meanwhile, a failure said
  * to ENV's sink, "house H: why". Refused, said to E, as a save is.
  */

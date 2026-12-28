@@ -661,14 +661,14 @@ read_stored(struct sh_zfs *z, const char *root, const char *snap,
 }
 
 /*
- * A recipe stored in H's active version, its own, or its foundation's
- * where BASE, into REC, read from its create or update snapshot, which
- * nothing in the jail could have written (plan 5), as read_stored reads
- * it; where the version's root is mounted into ROOT.
+ * The recipe stored in H's active version into REC, read from its
+ * create or update snapshot, which nothing in the jail could have
+ * written (plan 5), as read_stored reads it; where the version's root
+ * is mounted into ROOT.
  */
 static int
-stored(const struct sh_house *h, int base, char *root, size_t len,
-    struct sh_rec *rec, struct sh_err *e)
+stored(const struct sh_house *h, char *root, size_t len, struct sh_rec *rec,
+    struct sh_err *e)
 {
 	struct sh_zfs *z = h->h_env->he_z;
 	char snap[256];
@@ -678,9 +678,8 @@ stored(const struct sh_house *h, int base, char *root, size_t len,
 	snap[0] = '\0';
 	if (complete(z, h->h_active, snap, sizeof (snap), &txg, e) < 0)
 		return (-1);
-	return (read_stored(z, h->h_active, snap, base ? SH_SHAKEN_FOUNDATION :
-	    SH_SHAKEN_HOUSE, base ? SH_FOUNDATION : h->h_kind, h->h_name, root,
-	    len, rec, e));
+	return (read_stored(z, h->h_active, snap, SH_SHAKEN_HOUSE, h->h_kind,
+	    h->h_name, root, len, rec, e));
 }
 
 static void
@@ -970,7 +969,7 @@ house_rec(const struct sh_house *h, struct sh_rec *rec,
 	char root[1024];
 	int r;
 
-	r = stored(h, 0, root, sizeof (root), rec, e);
+	r = stored(h, root, sizeof (root), rec, e);
 	*req = r == 0 ? sh_obj_get(rec->rc_merged, "requires") : NULL;
 	return (r);
 }
@@ -1048,7 +1047,7 @@ start_block(struct sh_job *j, void *arg, struct sh_err *e)
 
 	(void) j;
 	block_path(h, file, sizeof (file));
-	if (stored(h, 0, root, sizeof (root), &rec, e) == 0 &&
+	if (stored(h, root, sizeof (root), &rec, e) == 0 &&
 	    house_views(h->h_env->he_z, h->h_env->he_run, h->h_name,
 	    sh_obj_get(rec.rc_merged, "requires"), 0, &w, e) == 0 &&
 	    sh_views_dirs(root, w->vw_v, w->vw_n, e) == 0 &&
@@ -1247,7 +1246,7 @@ views_mount(struct sh_job *j, void *arg, struct sh_err *e)
 	size_t i, k, c = 0;
 	int r = -1;
 
-	if (stored(h, 0, root, sizeof (root), &rec, e) == 0 &&
+	if (stored(h, root, sizeof (root), &rec, e) == 0 &&
 	    (r = house_views(h->h_env->he_z, h->h_env->he_run, h->h_name,
 	    sh_obj_get(rec.rc_merged, "requires"), 0, &w, e)) == 0 &&
 	    (r = sh_views_dirs(root, w->vw_v, w->vw_n, e)) == 0 &&
@@ -1908,7 +1907,6 @@ make_datasets(struct sh_job *j, void *arg, struct sh_err *e)
 	m->hm_cm.cm_head = m->hm_head;
 	m->hm_cm.cm_name = m->hm_h->h_name;
 	m->hm_cm.cm_recipe = &m->hm_recipe;
-	m->hm_cm.cm_base = &m->hm_base;
 	m->hm_cm.cm_make = 1;
 	m->hm_cm.cm_resolv = env->he_resolv;
 	m->hm_cm.cm_views = m->hm_views->vw_v;
@@ -2354,10 +2352,9 @@ pkg_snapshot(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * The house's own packages, its recipe's less its foundation's
- * (ruled 2026-11-05), upgraded in its running jail, the snapshot taken
- * first (ruled 2026-12-27). With none, neither: pkg upgrade with no
- * names upgrades everything.
+ * The packages the house's recipe lists, upgraded in its running jail,
+ * the snapshot taken first (ruled 2026-12-27). With none, neither: pkg
+ * upgrade with no names upgrades everything.
  */
 static int
 pkg_packages(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2365,36 +2362,29 @@ pkg_packages(struct sh_job *j, void *arg, struct sh_err *e)
 	static const char *const words[] = { "env", "ASSUME_ALWAYS_YES=yes",
 	    "pkg", "-j", NULL, "upgrade", "-y", "--" };
 	struct sh_house *h = arg;
-	const struct sh_node *own, *ran;
-	struct sh_rec hr, fr;
+	const struct sh_node *own;
+	struct sh_rec hr;
 	char root[1024];
 	const char **argv;
-	size_t i, k, n;
+	size_t i, n;
 	int r = -1;
 
-	(void) memset(&fr, 0, sizeof (fr));
-	if (stored(h, 0, root, sizeof (root), &hr, e) == 0 &&
-	    stored(h, 1, root, sizeof (root), &fr, e) == 0) {
+	if (stored(h, root, sizeof (root), &hr, e) == 0) {
 		own = sh_obj_get(hr.rc_merged, "pkg");
-		ran = sh_obj_get(fr.rc_merged, "pkg");
 		n = sizeof (words) / sizeof (words[0]);
-		argv = sh_calloc(n + 1 + (own != NULL ? own->sn_obj.ob_n : 0),
-		    sizeof (*argv));
-		(void) memcpy(argv, words, sizeof (words));
-		argv[4] = h->h_name;
-		for (i = 0, k = n; own != NULL && i < own->sn_obj.ob_n; i++) {
-			if (ran == NULL ||
-			    sh_obj_get(ran, own->sn_obj.ob_v[i].pr_key) == NULL)
-				argv[k++] = own->sn_obj.ob_v[i].pr_key;
-		}
-		if (k > n) {
+		if (own != NULL && own->sn_obj.ob_n > 0) {
+			argv = sh_calloc(n + own->sn_obj.ob_n + 1,
+			    sizeof (*argv));
+			(void) memcpy(argv, words, sizeof (words));
+			argv[4] = h->h_name;
+			for (i = 0; i < own->sn_obj.ob_n; i++)
+				argv[n + i] = own->sn_obj.ob_v[i].pr_key;
 			sh_job_call(j, "snapshot", pkg_snapshot, h);
 			sh_job_child(j, "pkg", argv);
+			free(argv);
 		}
-		free(argv);
 		r = 0;
 	}
-	sh_rec_free(&fr);
 	sh_rec_free(&hr);
 	return (r);
 }
@@ -2740,8 +2730,7 @@ roll_gate(struct sh_job *j, void *arg, struct sh_err *e)
 	for (i = 0; rc == 0 && i < res.rs_n; i++) {
 		at = join(id->i_d->d_rel, res.rs_v[i].rl_path, "");
 		if (res.rs_v[i].rl_conflict &&
-		    ((f = sh_rec_derives(&r->hr_recipe, at + 1)) != NULL ||
-		    (f = sh_rec_derives(&r->hr_base, at + 1)) != NULL)) {
+		    (f = sh_rec_derives(&r->hr_recipe, at + 1)) != NULL) {
 			owe(r, f);
 			if (strcmp(res.rs_v[i].rl_choice, "-") == 0)
 				sh_res_keep(&res, i);
@@ -2934,7 +2923,7 @@ roll_recipe(struct sh_job *j, void *arg, struct sh_err *e)
 	if (read_stored(h->h_env->he_z, r->hr_copy, r->hr_next,
 	    SH_SHAKEN_FOUNDATION, SH_FOUNDATION, h->h_name, mnt, sizeof (mnt),
 	    &r->hr_base, e) != 0 ||
-	    stored(h, 0, mnt, sizeof (mnt), &r->hr_recipe, e) != 0)
+	    stored(h, mnt, sizeof (mnt), &r->hr_recipe, e) != 0)
 		return (-1);
 	return (fits(&r->hr_recipe, &r->hr_base, e));
 }
@@ -2956,7 +2945,6 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_hroll *r = arg;
 	struct sh_house *h = r->hr_h;
 	const struct sh_houseenv *env = h->h_env;
-	const struct sh_rec *of;
 	const char *argv[6];
 	char *dev;
 	size_t i;
@@ -2984,12 +2972,8 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 		argv[3] = "-e";
 		argv[4] = "-c";
 		for (i = 0; i < r->hr_nowed; i++) {
-			of = r->hr_owed[i] >= r->hr_recipe.rc_files &&
-			    r->hr_owed[i] < r->hr_recipe.rc_files +
-			    r->hr_recipe.rc_nfiles ? &r->hr_recipe :
-			    &r->hr_base;
-			if (sh_commands_script(j, of, r->hr_owed[i], argv, 5,
-			    e) != 0) {
+			if (sh_commands_script(j, &r->hr_recipe,
+			    r->hr_owed[i], argv, 5, e) != 0) {
 				free(dev);
 				return (-1);
 			}
@@ -3003,7 +2987,6 @@ roll_derive(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	r->hr_cm.cm_name = h->h_name;
 	r->hr_cm.cm_recipe = &r->hr_recipe;
-	r->hr_cm.cm_base = &r->hr_base;
 	r->hr_cm.cm_resolv = env->he_resolv;
 	if (sh_commands_steps(j, &r->hr_cm, e) != 0)
 		return (-1);

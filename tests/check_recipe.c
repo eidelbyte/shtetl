@@ -95,31 +95,24 @@ test_kinds(void)
 {
 	fresh();
 	w("foundations/base/recipe", "ver: >=15.1\nbranch: releng/15.2\n"
-	    "kernel: GENERIC\npkg: pkg\ndatasets {\nusr/local\nvar\n}\n"
+	    "kernel: GENERIC\ndatasets {\nusr/local\nvar\n}\n"
 	    "patches {\nhttps://x.org/p.git {\nref: v1\ndir: a/b\n}\n"
-	    "github.com/o/r\n}\nderive {\netc/master.passwd: etc/pwd.db "
-	    "etc/spwd.db\n}\nquiz {\nport {\nask: Which port\n}\n}\n");
-	w("foundations/base/derive/etc/master.passwd", "x");
+	    "github.com/o/r\n}\n");
 	w("foundations/base/kernel.conf", "x");
 	w("foundations/base/src.conf", "x");
 	w("foundations/base/patches/0002-b.patch", "x");
 	w("foundations/base/patches/0001-a.patch", "x");
 	w("foundations/base/patches/README", "x");
-	w("foundations/base/setup-host/a.sh", "x");
 	shown("foundations/base",
 	    "# base: a foundation's recipe, its imports merged\n"
 	    "# foundations/base/recipe\n"
 	    "ver: >=15.1\nbranch: releng/15.2\nkernel: GENERIC\n"
-	    "pkg {\n    pkg\n}\ndatasets {\n    usr/local\n    var\n}\n"
+	    "datasets {\n    usr/local\n    var\n}\n"
 	    "patches {\n    https://x.org/p.git {\n        ref: v1\n"
 	    "        dir: a/b\n    }\n    github.com/o/r\n}\n"
-	    "derive {\n    etc/master.passwd: etc/pwd.db etc/spwd.db\n}\n"
-	    "quiz {\n    port {\n        ask: Which port\n    }\n}\n"
-	    "# derive/etc/master.passwd from foundations/base\n"
 	    "# kernel.conf from foundations/base\n"
 	    "# patches/0001-a.patch from foundations/base\n"
 	    "# patches/0002-b.patch from foundations/base\n"
-	    "# setup-host/a.sh from foundations/base\n"
 	    "# src.conf from foundations/base\n");
 	w("containers/db/recipe", "");
 	w("containers/nginx/recipe", "datasets {\nwww: /www\n}\n");
@@ -143,8 +136,17 @@ test_kinds(void)
 	    "# jail.options from containers/apache\n"
 	    "# setup/1.sh from containers/apache\n"
 	    "# setup/2.sh from containers/apache\n");
-	w("systems/s/recipe", "");
-	shown("systems/s", "# s: a system's recipe, its imports merged\n");
+	/* CR2: and a system's, with what makes its files again */
+	w("systems/s/recipe", "derive {\netc/master.passwd: etc/pwd.db "
+	    "etc/spwd.db\n}\nquiz {\nport {\nask: Which port\n}\n}\n");
+	w("systems/s/derive/etc/master.passwd", "x");
+	w("systems/s/setup-host/a.sh", "x");
+	shown("systems/s", "# s: a system's recipe, its imports merged\n"
+	    "derive {\n    # systems/s/recipe\n"
+	    "    etc/master.passwd: etc/pwd.db etc/spwd.db\n}\n"
+	    "quiz {\n    port {\n        ask: Which port\n    }\n}\n"
+	    "# derive/etc/master.passwd from systems/s\n"
+	    "# setup-host/a.sh from systems/s\n");
 }
 
 /* CR4 - CR8: imports, and what two layers give together. */
@@ -338,6 +340,32 @@ test_merged(void)
 	w("containers/a/recipe", "import: common/b\nver: <15.2\n");
 	refused("containers/a", "a: ver: >=16 in common/b/recipe conflicts "
 	    "with <15.2 in containers/a/recipe\n");
+	/* CR29: a foundation is a build, and takes nothing else */
+	w("common/tools/recipe", "pkg: git\n");
+	w("foundations/f/recipe", "import: common/tools\npkg: vim\n"
+	    "derive {\na: b\n}\nquiz {\nq {\nask: Q\n}\n}\n");
+	w("foundations/f/derive/a", "x");
+	w("foundations/f/files/a", "x");
+	w("foundations/f/setup/a.sh", "x");
+	w("foundations/f/setup-host/a.sh", "x");
+	refused("foundations/f",
+	    "foundations/f/recipe: pkg: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/recipe: derive: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/recipe: quiz: not valid in a "
+	    "foundation's recipe\n"
+	    "common/tools/recipe: pkg: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/derive: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/files: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/setup: not valid in a "
+	    "foundation's recipe\n"
+	    "foundations/f/setup-host: not valid in a "
+	    "foundation's recipe\n");
+	fresh();
 	w("foundations/f/recipe", "");
 	refused("foundations/f", "f: missing branch\nf: missing kernel\n");
 	w("containers/n/recipe", "");
