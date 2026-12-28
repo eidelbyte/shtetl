@@ -216,15 +216,20 @@ main(void)
 		    strcmp(cap_text(&c), "l: a link\n") == 0);
 	}
 
-	/* N5: the start's and the stop's children, both named jail */
+	/*
+	 * N5, N14: the start's and the stop's children, both named jail;
+	 * the start of one that runs, jls asked alone
+	 */
 	CHECK((logf = open_memstream(&logbuf, &loglen)) != NULL);
 	sh_job_init(&job, logf, end, NULL);
 	sh_jail_start(&job, file, "web");
+	sh_jail_start(&job, file, "web");
 	sh_jail_stop(&job, file, "web");
 	CHECK(strcmp(run(), "(well)") == 0);
-	CHECK(strcmp(logbuf, "# jail\n# jail\n") == 0);
-	(void) snprintf(want, sizeof (want), "jail -f %s -cm web\n"
-	    "jls -j web\njail -f %s -r web\n", file, file);
+	CHECK(strcmp(logbuf, "# jail\n# jail\n# jail\n") == 0);
+	(void) snprintf(want, sizeof (want), "jls -j web\n"
+	    "jail -f %s -c web\njls -j web\njls -j web\n"
+	    "jail -f %s -r web\n", file, file);
 	CHECK(strcmp(slurp(scratch_path("fake.log")), want) == 0);
 
 	/* N19: stopped again, not running: jls asked, nothing refused */

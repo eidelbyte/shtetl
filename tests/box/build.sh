@@ -653,7 +653,7 @@ house() {
 	x service shtetl onestop
 	cell N15 "the daemon stopped: the jail runs on" \
 	    "$(jls -j $J name jid 2>&1)" "$J $_jid"
-	# N14: started again, jail -cm leaves the running jail as it is
+	# N14: started again, the running jail left as it is
 	x service shtetl onestart
 	sleep 5
 	cell N14 "started again: active" "$(house_settled)" \

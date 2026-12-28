@@ -43,9 +43,9 @@ int sh_jail_write(const char *file, const char *name, const char *path,
     size_t n, struct sh_err *e);
 
 /*
- * A step of J, a child named jail: jail -f FILE -cm NAME, which makes
- * the jail, and leaves one that runs already as it is, so a start
- * after a crash is a first start; or, where jls -j NAME finds it
+ * A step of J, a child named jail: jail -f FILE -c NAME where jls -j
+ * NAME does not find it running, one that runs already left as it is, so
+ * that a start after a crash is a first start; or, where it is found
  * running, jail -f FILE -r NAME, so that stopping one that is not, its
  * start having failed or a hand having removed it, is done already
  * rather than refused (m5-roll).

@@ -29,3 +29,13 @@ addresses go on. A container with an address says so in its
 
 - ip6 stays inherited unless jail.options says otherwise: a container
   with `ip4 = new` still has the machine's IPv6 addresses.
+
+## A running jail is left alone (found by the box run at f303b00)
+
+A daemon started while its containers run on, as after its own stop,
+ran `jail -cm` for each. jail(8) refuses that for a running jail with
+`ip4 = new`: "ip4 cannot be changed after creation". The container ran
+on unharmed, but its start was said to have failed, at every start of
+the daemon. The start now asks jls(8) first, as the stop did already,
+and runs `jail -c` only where the jail does not run. Nothing is lost
+by it: a block that changes is always followed by a stop and a start.

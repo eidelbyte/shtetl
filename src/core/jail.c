@@ -56,7 +56,10 @@ sh_jail_write(const char *file, const char *name, const char *path,
 void
 sh_jail_start(struct sh_job *j, const char *file, const char *name)
 {
-	const char *argv[] = { "jail", "-f", file, "-cm", name, NULL };
+	/* one that runs is left: jail -m refuses to set its ip4 = new */
+	static const char script[] = "jls -j \"$1\" >/dev/null 2>&1 && "
+	    "exit 0; exec jail -f \"$2\" -c \"$1\"";
+	const char *argv[] = { "sh", "-c", script, "sh", name, file, NULL };
 
 	sh_job_child(j, "jail", argv);
 }

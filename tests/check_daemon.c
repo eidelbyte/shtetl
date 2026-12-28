@@ -1249,13 +1249,14 @@ main(void)
 	 * N15, N7: both jails started, their blocks in the daemon's place;
 	 * the two children run at once, so in either order
 	 */
-	(void) snprintf(path, sizeof (path), "jail -f %s/db.conf -cm db\n",
+	(void) snprintf(path, sizeof (path), "jail -f %s/db.conf -c db\n",
 	    jailp);
-	(void) snprintf(other, sizeof (other), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(other, sizeof (other), "jail -f %s/web.conf -c web\n",
 	    jailp);
 	CHECK((p = slurp(scratch_path("fake.log"))) != NULL &&
 	    strstr(p, path) != NULL && strstr(p, other) != NULL &&
-	    strlen(p) == strlen(path) + strlen(other));
+	    strlen(p) == strlen(path) + strlen(other) +
+	    strlen("jls -j db\njls -j web\n"));
 	(void) snprintf(path, sizeof (path), "\tpath = \"%s\";\n",
 	    scratch_path("containers/web"));
 	CHECK((p = slurp(scratch_path("jails/web.conf"))) != NULL &&

@@ -12,7 +12,7 @@
  * <containers>/<house>, and the start. A start is the own data trimmed
  * back to the active version's line (plan 7.1), then the jail's block
  * written from the recipe stored in the active version's create or
- * update snapshot, the own data its views, then jail -cm; the actor's
+ * update snapshot, the own data its views, then jail -c; the actor's
  * start runs one for each house. A restore (m5-restore) is the beam's
  * bringing a version the lake keeps back to the run, then a job: its
  * placeholders, the jail stopped, the final save, the house frozen on
@@ -1125,7 +1125,7 @@ start_system(struct sh_job *j, void *arg, struct sh_err *e)
 
 /*
  * A start's steps added to H's job: the trim, then the block and
- * jail -cm; a system's, start_system (plan 7.3, m6-boot-envs). In
+ * jail -c; a system's, start_system (plan 7.3, m6-boot-envs). In
  * outer space no jail runs (m6-outer-space).
  */
 static void

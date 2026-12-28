@@ -351,6 +351,18 @@ restart(void)
 	CHECK(sh_houses_start(&env, &hs, &nh, &c.c_err) == 0);
 }
 
+/* The host started again: no jail runs until the houses' starts. */
+static void
+reboot_host(void)
+{
+	char cmd[1200];
+
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s'",
+	    scratch_path("fake.log.jails"));
+	CHECK(system(cmd) == 0);
+	restart();
+}
+
 /* The jail's block of the house H, whole; NULL if none. */
 static const char *
 block(const char *h)
@@ -490,13 +502,14 @@ fresh(void)
 	static const struct sh_zprop run = { "shtetl:space", "run" };
 	static const struct sh_zprop off = { "canmount", "off" };
 	struct sh_spaces sp;
-	char cmd[5500];
+	char cmd[6600];
 
 	sh_houses_free(hs, nh);
 	hs = NULL;
 	nh = 0;
-	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s'",
-	    conts, jails, store, owns, syss);
+	(void) snprintf(cmd, sizeof (cmd), "rm -rf '%s' '%s' '%s' '%s' '%s' "
+	    "'%s'", conts, jails, store, owns, syss,
+	    scratch_path("fake.log.jails"));
 	CHECK(system(cmd) == 0 && mkdir(jails, 0755) == 0);
 	zfake_reset();
 	zfake_pool("tank");
@@ -716,7 +729,7 @@ test_nest(void)
 	 * where jls finds the jail, then its block written again with
 	 * them inside its own www; its jail neither stopped nor started
 	 */
-	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/apache.conf -cm "
+	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/apache.conf -c "
 	    "apache\n", jails);
 	(void) snprintf(l[1], sizeof (l[1]), "mount -t nullfs -o ro "
 	    "%s/apache/apache %s/nginx/www/apache\n", owns, conts);
@@ -730,7 +743,7 @@ test_nest(void)
 	v[5] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v) &&
 	    strstr(text, " nginx.conf -r ") == NULL &&
-	    strstr(text, "-cm nginx\n") == NULL);
+	    strstr(text, "-c nginx\n") == NULL);
 	CHECK(times(slurp("logs/nginx.log"), "# views\n") == 1);
 	(void) snprintf(want, sizeof (want), "\tmount += \"%s/nginx/www "
 	    "%s/nginx/www nullfs rw 0 0\";\n\tmount += \"%s/apache/apache "
@@ -773,7 +786,7 @@ test_nest(void)
 	    sh_zfs_unmount(z, RUN "/data/apache/apache", &c.c_err) == 0);
 	cap_reset(&sys);
 	(void) unlink(scratch_path("fake.log"));
-	restart();
+	reboot_host();
 	/*
 	 * OR2, OR3: each held until the ones it requires have started:
 	 * nginx's jail, then apache's, then php's, which requires both,
@@ -786,14 +799,14 @@ test_nest(void)
 	CHECK(is(settle(), "house apache active 15.1-releng-T-apache\n"
 	    "house nginx active 15.1-releng-T-nginx\n"
 	    "house php active 15.1-releng-T-php\n") && is(cap_text(&sys), ""));
-	v[0] = "nginx.conf -cm nginx\n";
-	v[1] = "apache.conf -cm apache\n";
-	v[2] = "php.conf -cm php\n";
+	v[0] = "nginx.conf -c nginx\n";
+	v[1] = "apache.conf -c apache\n";
+	v[2] = "php.conf -c php\n";
 	v[3] = NULL;
 	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
 	/* OR4: a start that fails: said, and the ones it held started */
 	CHECK(setenv("FAKE_FAIL", "jail", 1) == 0);
-	restart();
+	reboot_host();
 	while (strstr(status(), " held ") != NULL)
 		CHECK(one(20000));
 	(void) settle();
@@ -1370,7 +1383,7 @@ main(void)
 	 * N10, N1, N8: the block written after the place, its path the
 	 * version's mount, the recipe's jail.options in it, read through the
 	 * create snapshot of var, which holds var/db/shtetl, the root's
-	 * holding none of it; jail -cm the last step
+	 * holding none of it; jail -c the last step
 	 */
 	(void) snprintf(want, sizeof (want), "\tpath = \"%s/web\";\n", conts);
 	CHECK((text = block("web")) != NULL && strstr(text, want) != NULL);
@@ -1381,7 +1394,7 @@ main(void)
 	CHECK(strstr(text, want) != NULL);
 	CHECK(stat(scratch_path("containers/web/www"), &st) == 0 &&
 	    S_ISDIR(st.st_mode));
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -c web\n",
 	    jails);
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strlen(text) > strlen(want) &&
@@ -1418,9 +1431,8 @@ main(void)
 	CHECK((text = block("web")) != NULL &&
 	    strstr(text, "\tallow.raw_sockets;\n") != NULL &&
 	    strstr(text, "allow.mount") == NULL);
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
-	    jails);
-	CHECK(is(slurp("fake.log"), want));
+	/* N14: its jail runs, and is left */
+	CHECK(is(slurp("fake.log"), "jls -j web\n"));
 	/*
 	 * N21: started again with jail.interface in shtetl.conf: in the
 	 * block; with a shtetl.conf refused: its start refused, said
@@ -1609,9 +1621,7 @@ main(void)
 	    "house web active " VWEB "\n"));
 	CHECK(strncmp(cap_text(&sys), "house web: block: ", 18) == 0 &&
 	    strstr(cap_text(&sys), "db/shtetl/house") != NULL);
-	(void) snprintf(want, sizeof (want), "jail -f %s/app.conf -cm app\n",
-	    jails);
-	CHECK(is(slurp("fake.log"), want));
+	CHECK(is(slurp("fake.log"), "jls -j app\n"));
 	CHECK((text = slurp("logs/web.log")) != NULL &&
 	    strstr(text, "# failed: block: ") != NULL);
 	/*
@@ -1651,9 +1661,7 @@ main(void)
 	    fact(text, "houses.0.jail") == NULL &&
 	    fact(text, "houses.0.sees") == NULL &&
 	    is(fact(text, "houses.1.jail"), "true"));
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
-	    jails);
-	CHECK(is(slurp("fake.log"), want));
+	CHECK(is(slurp("fake.log"), "jls -j web\n"));
 	CHECK(create("app") == -1 && is(cap_text(&c), "app: exists\n"));
 	/*
 	 * H19: an incomplete version ZFS will not destroy: cleaned by the
@@ -1674,7 +1682,7 @@ main(void)
 	CHECK(is(cap_text(&sys), "house web: clean: zfake: destroy failed as "
 	    "asked\n"));
 	CHECK((text = slurp("fake.log")) != NULL &&
-	    strstr(text, "-cm app\n") != NULL && strstr(text, "-cm web\n") !=
+	    strstr(text, "-j app\n") != NULL && strstr(text, "-j web\n") !=
 	    NULL);
 	cap_reset(&sys);
 	restart();

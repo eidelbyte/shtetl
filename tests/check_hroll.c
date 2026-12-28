@@ -1030,9 +1030,9 @@ held_order(void)
 	    jails);
 	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/web.conf -r web\n",
 	    jails);
-	(void) snprintf(l[2], sizeof (l[2]), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(l[2], sizeof (l[2]), "jail -f %s/web.conf -c web\n",
 	    jails);
-	(void) snprintf(l[3], sizeof (l[3]), "jail -f %s/app.conf -cm app\n",
+	(void) snprintf(l[3], sizeof (l[3]), "jail -f %s/app.conf -c app\n",
 	    jails);
 	v[0] = l[0];
 	v[1] = l[1];
@@ -1257,7 +1257,7 @@ test_hold(void)
 	    is(cap_text(&sys), "house web: trim: zfake: rollback failed as "
 	    "asked\n"));
 	CHECK((text = slurp("fake.log")) != NULL &&
-	    strstr(text, " -r app\n") != NULL && ends(text, "-cm app\n") &&
+	    strstr(text, " -r app\n") != NULL && ends(text, "-c app\n") &&
 	    times(slurp("logs/app.log"), "# restart\n") == 1);
 
 	/*
@@ -1803,7 +1803,7 @@ main(void)
 	    "/usr/local\n", cr);
 	(void) snprintf(l[4], sizeof (l[4]), "pkg -c %s/15.1-releng-U-web "
 	    "install -y -- nginx (resolv.conf)\n", conts);
-	(void) snprintf(l[5], sizeof (l[5]), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(l[5], sizeof (l[5]), "jail -f %s/web.conf -c web\n",
 	    jails);
 	v[0] = "jls -j web\n";
 	v[1] = l[0];
@@ -2013,7 +2013,7 @@ main(void)
 	CHECK(is(user(OLD, "shtetl:stall"), "replay: var: not in " RF "/g@"
 	    V2) && !there(NEW) && marker(OLD) == NULL);
 	CHECK(is(where(RF "/g"), "") && is(where(OLD), "/web"));
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -c web\n",
 	    jails);
 	CHECK((text = slurp("fake.log")) != NULL && ends(text, want) &&
 	    strstr(text, "zfs_rebase") == NULL);
@@ -2071,7 +2071,7 @@ main(void)
 	CHECK(is(settle(), "house web stalled replay: exited 3\n"));
 	CHECK(is(cap_text(&sys), "house web: replay: exited 3\n") &&
 	    !there(NEW));
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -c web\n",
 	    jails);
 	v[0] = want;
 	v[1] = "zfs_rebase --abort " NEW "\n";
@@ -2146,7 +2146,7 @@ main(void)
 		CHECK(!there(NEW) && is(where(RF "/g"), "") &&
 		    is(where(OLD), "/web"));
 		(void) snprintf(want, sizeof (want),
-		    "jail -f %s/web.conf -cm web\n", jails);
+		    "jail -f %s/web.conf -c web\n", jails);
 		CHECK((text = slurp("fake.log")) != NULL && ends(text, want) &&
 		    strstr(text, "--abort") == NULL);
 		(void) unsetenv("FAKE_FAIL");
@@ -2210,7 +2210,7 @@ main(void)
 	CHECK(!there(NEW) && is(user(OLD, "shtetl:stall"), "(unset)") &&
 	    is(where(OLD), "/web") && is(where(RF "/g"), "") &&
 	    marker(OLD) == NULL);
-	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(want, sizeof (want), "jail -f %s/web.conf -c web\n",
 	    jails);
 	v[0] = want;
 	v[1] = "zfs_rebase --abort " NEW "/usr/local\n";
@@ -2262,7 +2262,7 @@ main(void)
 		    marker(OLD) == NULL &&
 		    is(user(OLD, "shtetl:stall"), "(unset)"));
 		(void) snprintf(want, sizeof (want),
-		    "jail -f %s/web.conf -cm web\n", jails);
+		    "jail -f %s/web.conf -c web\n", jails);
 		v[0] = want;
 		v[1] = "zfs_rebase --abort " NEW "\n";
 		v[2] = NULL;
@@ -2842,7 +2842,7 @@ main(void)
 	    strstr(text, "allow.mlock;") == NULL);
 	(void) snprintf(l[0], sizeof (l[0]), "jail -f %s/web.conf -r web\n",
 	    jails);
-	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/web.conf -cm web\n",
+	(void) snprintf(l[1], sizeof (l[1]), "jail -f %s/web.conf -c web\n",
 	    jails);
 	v[0] = l[0];
 	v[1] = l[1];
@@ -3067,7 +3067,7 @@ main(void)
 	CHECK(is(snaps(RUN "/data/web"), want) &&
 	    !is(snaps(RUN "/data/web/www"), want));
 	CHECK((text = slurp("fake.log")) != NULL &&
-	    strstr(text, " -cm web") == NULL);
+	    strstr(text, " -c web") == NULL);
 	cap_reset(&sys);
 	restart();
 	CHECK(is(settle(), "house web stalled frozen\n") &&

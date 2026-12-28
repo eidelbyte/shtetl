@@ -2,8 +2,8 @@
 # jail, faked for the tests (tests/bin/make says how the fakes log and
 # fail): logged, and no jail made or removed, on the host least of all.
 # What runs is kept as a file of the jail's name in $FAKE_LOG.jails,
-# which tests/bin/jls reads: -cm makes it, -r takes it away, and -r of
-# a jail not there is refused as jail(8) refuses it.
+# which tests/bin/jls reads: -c makes it, -r takes it away, and -c of a
+# jail there or -r of one not there is refused as jail(8) refuses it.
 echo "jail $*" >> "${FAKE_LOG:-/dev/null}"
 [ "${FAKE_FAIL:-}" = jail ] && { echo "jail: failed" >&2; exit 1; }
 # a test holding an act under way: a while, as long as $FAKE_LOG.hold is
@@ -11,7 +11,9 @@ echo "jail $*" >> "${FAKE_LOG:-/dev/null}"
 d=${FAKE_LOG:-/dev/null}.jails
 for name; do :; done
 case " $* " in
-*" -cm "*)
+*" -c "*)
+	[ -f "$d/$name" ] &&
+	    { echo "jail: jail \"$name\" already exists" >&2; exit 1; }
 	mkdir -p "$d" 2>/dev/null && : >"$d/$name"
 	;;
 *" -r "*)

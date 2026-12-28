@@ -1350,7 +1350,7 @@ out:
 		sh_roll_stop(d.d_found[f]);
 	/*
 	 * and a stopped create: its version, not complete, destroyed; a
-	 * stopped start's jail made or left by -cm; no jail stopped (Q-J1)
+	 * stopped start's jail made or left; no jail stopped (Q-J1)
 	 */
 	sh_houses_free(d.d_houses, d.d_nhouses);
 	if (d.d_beam != NULL)

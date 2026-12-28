@@ -170,7 +170,7 @@ void sh_houses_free(struct sh_house **h, size_t n);
  * creating, and its log, NAME.log, made anew; the version is pulled,
  * cloned, made and placed as the steps go, and its jail started last
  * (family N): the jail's block written from the recipe stored in the
- * version's create snapshot, then jail -cm. Its own data is made at
+ * version's create snapshot, then jail -c. Its own data is made at
  * <run>/data/NAME (m5-own-line), each dataset with its place: shtetl:in
  * the dataset its mount point is inside of, HOUSE:NAME, or none, and
  * shtetl:at the path there (m5-nest, plan 7.5); once it is made, every
@@ -469,7 +469,7 @@ void sh_hver_free(struct sh_hver *v, size_t n);
  * killed, the houses a revert of it holds let go, and their jails left
  * as they are. A create's version, not complete, is destroyed by the
  * next start, and a pull or a restore it waits for is the beam's to
- * drop; a start's jail, by -cm, is made or left at the next; an
+ * drop; a start's jail is made or left at the next; an
  * upgrade's packages stay as far as pkg took them, with no snapshot of
  * them.
  */
