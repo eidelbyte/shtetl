@@ -1,5 +1,6 @@
 # A place to work: a user, a shell and tools, away from the machine.
 
+import: common/base
 pkg: git tmux vim zsh doas
 
 datasets {

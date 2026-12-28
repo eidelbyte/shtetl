@@ -5,6 +5,7 @@
 #     zfs set recordsize=16k <the dataset db>
 # It holds for files written from then on, and updates leave it alone.
 
+import: common/base
 pkg: postgresql18-server
 
 datasets {

@@ -1,5 +1,6 @@
 # The FreeBSD that every container and system here starts from.
 
+import: common/base
 branch: releng/15.2
 kernel: GENERIC
 

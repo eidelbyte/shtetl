@@ -40,7 +40,7 @@ name to a line. There is no quoting and no include.
 | `ver` | all | the FreeBSD versions it fits; all must hold |
 | `pkg` | all | packages |
 | `derive` | all | a source file, and the files made from it |
-| `quiz` | container, system | what to ask when it is made |
+| `quiz` | all | what to ask when it is made |
 | `datasets` | foundation, container | what it owns, and where |
 | `requires` | container | what it borrows, and where |
 | `branch` | foundation | the FreeBSD branch it is built from |
@@ -99,7 +99,7 @@ one's own whose mount point is inside a borrowed one is nested in it:
 the owner and everyone else who borrows that dataset see it too,
 read-only. This replaces `in = "nginx:www"`.
 
-## Making a container or a system
+## Making something
 
 1. The quiz.
 2. `setup-host/`
@@ -111,6 +111,12 @@ Each step does the imported recipes' part first, and scripts run in
 the order of their names. A script that fails ends the making, and
 nothing is left of it. All of this happens once.
 
+## shtetl.conf
+
+It holds this machine's settings only: pools, repositories, the
+network card. What it held as a default recipe is an ordinary recipe
+in the repository, `common/base`, and those that want it import it.
+
 ## The flattened recipe
 
 What was made holds its flattened recipe: every import merged, every
@@ -118,6 +124,10 @@ stored answer kept and filled in, scripts and files included. From
 then on shtetl reads that and never the repository, which may change
 at any time. So an update to a new foundation asks nothing, runs no
 setup, and updates the packages the flattened recipe lists.
+
+A foundation is the same: every build is from the flattened recipe it
+was first made with. New FreeBSD commits on its branch arrive with
+each build; a new patch, or another branch, does not.
 
 Bringing a changed recipe to something already made is an act of its
 own, the recipe update, which is not designed yet.

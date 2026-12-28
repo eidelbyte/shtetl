@@ -1,5 +1,6 @@
 # apache: a site of its own on port 8080, whose files nginx serves too.
 
+import: common/base
 pkg: apache24
 
 # Mine, and where I see it. /www/apache is inside nginx's /www, below,

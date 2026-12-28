@@ -1,5 +1,6 @@
 # nginx: serves what is in /www. Other containers put sites in it.
 
+import: common/base
 pkg: nginx
 
 datasets {

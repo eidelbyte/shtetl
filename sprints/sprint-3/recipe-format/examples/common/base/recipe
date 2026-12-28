@@ -1,0 +1,4 @@
+# What every recipe here starts from.
+
+# FreeBSD 15.1 is shtetl's floor.
+ver: >=15.1

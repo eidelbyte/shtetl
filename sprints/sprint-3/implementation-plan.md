@@ -25,7 +25,7 @@ is what also needs a FreeBSD machine.
 
 | | step | what it does | box |
 |---|---|---|---|
-| 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after | shtetl-dev |
+| 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (built; box run owed) | shtetl-dev |
 | 2 | syntax | the three kinds of line, read and written; shtetl.conf in it too | |
 | 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; `shtetl show` | |
 | 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository | shtetl-dev |
@@ -45,14 +45,17 @@ between them, so they reach v2 together.
 
 - A roll no longer compares old and new scripts to find those that
   have not run.
-- The default recipe goes, with its rules (open question).
+- The default recipe goes, with its rules: it is a recipe to import.
 - `root`, `data`, `in`, and properties on datasets go.
 
 ## Not in this sprint
 
 - The recipe update. Until it is there, a change to a recipe reaches
   nothing already made, and an address given in the quiz is changed
-  only by making the container again.
+  only by making the container again. A foundation takes no new patch
+  and no new branch either. For a foundation the recipe update is the
+  simple half, since nobody edits one by hand: read the repository
+  again, then build.
 - Uninstalling a package that left the recipe.
 - An editor plugin for the syntax.
 - A system's own datasets.
@@ -91,3 +94,8 @@ The author, 2026-12-27:
   during a recipe update reconciliation (which we haven't mapped out
   and won't be worrying about yet)."
 - Empty answers: "let's just not allow empty answers."
+- Foundations: "a foundation should not read the repo every build. it
+  should use the stored recipe. This way everything behaves the same
+  way."
+- The default recipe: "let's just put shtetl.conf in the recipe repo
+  as a base recipe to import."
