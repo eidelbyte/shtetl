@@ -124,14 +124,10 @@ snaps() {	# NAME
 	    '$2 == j { print $1 }')" | wc -l | tr -d ' '
 }
 
-# box's recipe with operator's line changed to box-WORD, the lines
-# conflicts gave it besides; rolled, its status line.
+# box's patch with operator's line changed to box-WORD, and www's as
+# conflicts left it; rolled, its status line.
 oprolled() {	# WORD
-	recipe 'commands {' \
-	    'motd = "echo shtetl-box > /etc/motd.template";' \
-	    'www = "pw usermod www -c box-www; rm /var/log/userlog";' \
-	    "op = \"pw usermod operator -c box-$1; rm /var/log/userlog\";" \
-	    '}'
+	passwd "$1" >&2
 	ask roll
 }
 
@@ -461,8 +457,9 @@ tui() {
 
 	# TA22: page 2's show; s2tui created from its recipe on box; a
 	# repository added and one refused, the refusal the command's
-	printf '%s\n' "commands { motd = \"echo $J4 > /etc/motd.template\"; }" \
-	    >"$CONF/containers/$J4.conf"
+	put "$CONF/containers/$J4/recipe" ''
+	put "$CONF/containers/$J4/setup/motd.sh" \
+	    "echo $J4 > /etc/motd.template"
 	tui_up 100 30
 	seen '^| host .*daemon up' >/dev/null
 	keys 2

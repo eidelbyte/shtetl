@@ -2,10 +2,11 @@
 # tests/box/build.sh -- M3 on the box (m3-box): the daemon, started by
 # rc, rolling a real foundation, box, on a pool kept from run to run,
 # the box cells of tests/MATRIX.md family R: a create roll from the
-# FreeBSD src remote, an update, a patch that conflicts (a stall, the
-# foundation at its newest version, zbuild reset), the patch taken
-# out and the roll asked again, a pkg roll, and the daemon stopped in
-# a command (devfs mounted, the head written) and started again. Among
+# FreeBSD src remote stopped in a script (devfs mounted, the head
+# written) and started again, the create roll whole, an update, a
+# patch that conflicts (a stall, the foundation at its newest version,
+# zbuild reset), the patch taken out and the roll asked again, and a
+# pkg roll. Among
 # the rolls, M4 (m4-box), cells B28 and P24 of families B and P: box
 # pulled to the run by hand and a house stand-in's versions S1 - S3
 # made on it, beamed to the lake, a stream cut and resumed, and the
@@ -16,19 +17,20 @@
 # (m5-save-pkg, V10), the daemon stopped and started again around it,
 # the jail removed from its block. Then a container's roll (m5-roll,
 # cells H20 and W16): s2app, with no package of its own, made on the
-# same version; box pkg-rolled and its next version beamed to the run;
-# s2app rolled onto it with a command piece that fails in the chroot,
-# devfs mounted there (H20, stalled), then without it (W16, rolled by
-# the real zfs_rebase, what the container wrote carried over); then box
+# same version, first with a script that fails (H20, nothing left);
+# box pkg-rolled and its next version beamed to the run; s2app rolled
+# onto it (W16, by the real zfs_rebase, what the container wrote
+# carried over); then box
 # pkg-rolled once more, and s2app rolled by itself (m5-queue, Q19).
 # Then M5's box run (m5-box): s2app reverted to its second version,
 # the restore's stream first cut by the daemon's stop (O19, O30, O16,
 # O22); its etc in conflict with box's next versions, update rolls:
-# rolled by the queue, its derived files remade (E16), frozen through
+# rolled by the queue, its derive script failing (H20, stalled), then
+# its derived files remade (E16), frozen through
 # an arrival (Q11), rolled from a terminal, a tmux pane, the daemon
 # stopped at the picker (W21), and rolled from it again, the picker
 # answered there (E10, W19). s2app's www is its own data (m5-own-line),
-# outside every version: a roll's piece that writes into it is refused
+# outside every version: a derive script that writes into it is refused
 # by the read-only view (Y10), the views go when a roll fails part way
 # (Y23), and the revert rolls www back along its one line, the lake's
 # copy trimmed after (Y24). s2php (m5-nest), made before the revert,
@@ -232,28 +234,50 @@ pool_up() {
 	done
 	CONF=$(dir $P/config)
 	SRCD=$(dir $P/build)/src
+	PR=$CONF/box-patches
 	x rm -rf "$CONF/foundations" "$CONF/containers" "$CONF/patches" \
-	    "$CONF/shtetl.conf" &&
-	    x mkdir -p "$CONF/foundations" "$CONF/containers" \
-	    "$CONF/patches/local" &&
-	    printf '%s\n' 'remotes {' "    src = \"$GITURL\";" '}' \
-	    'run { keep = 1; }' 'lake { keep = 2; }' >"$CONF/shtetl.conf"
+	    "$CONF/shtetl.conf" "$PR" &&
+	    x mkdir -p "$CONF/foundations" "$CONF/containers" &&
+	    x git init -q "$PR" && patches &&
+	    put "$CONF/shtetl.conf" 'remotes {' "    src: $GITURL" '}' \
+	    'run {' '    keep: 1' '}' 'lake {' '    keep: 2' '}'
 }
 
-# foundations/box.conf: what every run builds, and the lines LINES.
-recipe() {	# LINES...
-	{
-		printf '%s\n' "src_branch = \"$BRANCH\";" \
-		    'buildopts = <<EOD' 'WITHOUT_TESTS=yes' \
-		    'WITHOUT_LIB32=yes' 'WITHOUT_DEBUG_FILES=yes' 'EOD' \
-		    'root { "usr/local" {} }' 'pkg = [ "tree" ];'
-		for _l; do
-			echo "$_l"
-		done
-	} >"$CONF/foundations/$F.conf"
+# The file PATH, its directory made, holding LINES.
+put() {		# PATH LINES...
+	_f=$1
+	shift
+	mkdir -p "$(dirname "$_f")" && printf '%s\n' "$@" >"$_f"
 }
 
-MOTD='commands { motd = "echo shtetl-box > /etc/motd.template"; }'
+# box's recipe: read once, by its first roll; what box holds of it is
+# what every roll after is built from. What changes from one to the
+# next is what the patch repository it names holds, $PR.
+recipe() {
+	_d=$CONF/foundations/$F
+	put "$_d/recipe" "branch: $BRANCH" 'kernel: GENERIC' 'pkg: tree' \
+	    'datasets: usr/local' 'patches {' "    file://$PR" '}'
+	put "$_d/src.conf" 'WITHOUT_TESTS=yes' 'WITHOUT_LIB32=yes' \
+	    'WITHOUT_DEBUG_FILES=yes'
+	put "$_d/files/etc/motd.template" shtetl-box
+	put "$_d/setup/box.sh" 'echo box > /root/box'
+}
+
+# What is in $PR committed, for box's next roll to fetch.
+patches() {
+	git -C "$PR" add -A &&
+	    git -C "$PR" -c user.name=box -c user.email=box@localhost \
+	    commit -q --allow-empty -m box
+}
+
+# The patch NAME of $PR: FILE of the checkout changed by sed's EDITs.
+patch() {	# NAME FILE EDITS
+	x git -C "$SRCD" checkout -q HEAD -- "$2"
+	x sed -i '' "$3" "$SRCD/$2"
+	git -C "$SRCD" diff HEAD -- "$2" >"$PR/$1"
+	x git -C "$SRCD" checkout -q HEAD -- "$2"
+	patches
+}
 
 # box's status line, once it neither waits nor rolls.
 settled() {
@@ -352,7 +376,38 @@ inhead() {	# CMD
 }
 
 rolls() {
-	recipe "$MOTD"
+	recipe
+	# R9: a first roll stopped in a script, devfs mounted, the head
+	# written, a marker by a script of the host's; started again (X8):
+	# nothing of box left
+	put "$CONF/foundations/$F/setup-host/r9.sh" \
+	    'touch "$SHTETL_ROOT/root/R9"'
+	put "$CONF/foundations/$F/setup/slow.sh" 'sleep 600'
+	x "$SH" roll $F
+	_slow="^foundation $F rolling setup: slow.sh"
+	until "$SH" status 2>&1 | grep -q "$_slow"; do
+		if ! "$SH" status 2>&1 | grep -q "^foundation $F "; then
+			echo "R9: box no longer rolling: $("$SH" status 2>&1)"
+			break
+		fi
+		sleep 15
+	done
+	_head=$(dir $FD)
+	x service shtetl onestop
+	cell R9 "stopped: devfs left on the head" \
+	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" devfs
+	cell R9 "and the roll's marker in it" \
+	    "$(ls "$_head/root/R9" 2>/dev/null)" "$_head/root/R9"
+	x service shtetl onestart
+	sleep 5
+	cell R9 "started again: box gone, as if never asked" \
+	    "$("$SH" status 2>&1 | grep -c "^foundation $F ") $(has $FD)" \
+	    "0 no"
+	cell R9 "devfs gone" \
+	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" ""
+	x rm -r "$CONF/foundations/$F/setup-host" \
+	    "$CONF/foundations/$F/setup/slow.sh"
+
 	# R1 - R4: a create roll, by the daemon rc started
 	cell R1 "a create roll (F17, GS10)" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-create"
@@ -374,12 +429,14 @@ rolls() {
 	    "bin/sh boot/kernel/kernel "
 	cell R3 "the package, in usr/local (X9)" \
 	    "$(inhead 'ls usr/local/bin/tree' 2>&1)" usr/local/bin/tree
-	cell R3 "the command run in the chroot" \
+	cell R3 "the script run in the chroot" \
+	    "$(inhead 'cat root/box' 2>&1)" box
+	cell R3 "the recipe's file, over the stock one" \
 	    "$(inhead 'cat etc/motd.template' 2>&1)" shtetl-box
 	cell R3 "no resolv.conf left" \
 	    "$(inhead 'ls etc/resolv.conf' 2>/dev/null)" ""
-	cell R4 "foundation.conf schg (F18)" \
-	    "$(inhead 'ls -lo var/db/shtetl/foundation.conf' 2>&1 |
+	cell R4 "the stored recipe schg (F18)" \
+	    "$(inhead 'ls -lo var/db/shtetl/foundation/recipe' 2>&1 |
 	    awk '{ print $1, $5 }')" "-r--r--r-- schg"
 	cell R4 "the head unmounted" "$(prop mounted $FD)" no
 
@@ -396,6 +453,8 @@ rolls() {
 	cell R5 "an update roll" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-update"
 	cell R5 "kind update" "$(prop shtetl:kind "$(newest $FD)")" update
+	echo "R5: motd.template after an update, whose distribution" \
+	    "installs etc: $(inhead 'cat etc/motd.template' 2>&1 | head -3)"
 	_v=$(newest $FD)
 	_v2=$_v
 	# B28: the update beamed onto the pulled copy; S1 to the lake, a
@@ -417,22 +476,17 @@ rolls() {
 	    "$(prop receive_resume_token $LC/S2 | cut -c1-2)" 1-
 
 	# R6: two patches of one line, the second a conflict
-	x sed -i '' '1s/.*/shtetl box a/' "$SRCD/README.md"
-	git -C "$SRCD" diff >"$CONF/patches/local/1-a.patch"
-	x git -C "$SRCD" checkout -q README.md
-	x sed -i '' '1s/.*/shtetl box b/' "$SRCD/README.md"
-	git -C "$SRCD" diff >"$CONF/patches/local/2-b.patch"
-	x git -C "$SRCD" checkout -q README.md
-	recipe "$MOTD" 'patches { "patches/local" {} }'
+	patch 1-a.patch README.md '1s/.*/shtetl box a/'
+	patch 2-b.patch README.md '1s/.*/shtetl box b/'
+	_why="file://$PR: 2-b.patch: exited 1"
 	cell R6 "a conflict: stalled" "$(ask roll)" \
-	    "foundation $F stalled patches/local: 2-b.patch: exited 1"
-	cell R6 "shtetl:stall" "$(prop shtetl:stall $FD)" \
-	    "patches/local: 2-b.patch: exited 1"
+	    "foundation $F stalled $_why"
+	cell R6 "shtetl:stall" "$(prop shtetl:stall $FD)" "$_why"
 	cell R6 "at its newest version still" "$(newest $FD)" "$_v"
 	cell R6 "zbuild reset" "$(git -C "$SRCD" status --porcelain)" ""
 
 	# R7: the patch taken out, the roll asked again
-	x rm "$CONF/patches/local/2-b.patch"
+	x rm "$PR/2-b.patch" && patches
 	cell R7 "asked again: the stall cleared, rolled" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-update"
 	cell R7 "the patch in the checkout" \
@@ -481,54 +535,26 @@ rolls() {
 	    "$RC/S2" "$RD@${_v1#*@}" "$_v1" | sort |
 	    tr '\n' ' ')"
 	# The stand-ins done with. S3 goes before the daemon is started
-	# again (R9): its start would start every house's jail, and a
-	# stand-in holds no house.conf. Their copies on the lake, S2's and
+	# again: its start would start every house's jail, and a
+	# stand-in holds no recipe. Their copies on the lake, S2's and
 	# S3's, go with it: the run's copy of box keeps every version a
 	# house version in either space is a clone of (O8, ruled
 	# 2026-11-29, Q-R2), and the stand-ins are no house. Nothing in
-	# either space relies on box then, so the prune takes its copy on
-	# the run, and s2web pulls it (H17).
+	# either space relies on box then, so the prune of the convergence
+	# that the daemon's start begins takes its copy on the run, and
+	# s2web pulls it (H17).
 	x zfs destroy -r $RC/S3
 	x zfs destroy -r $LC/S2
 	x zfs destroy -r $LC/S3
-
-	# R9: stopped in a command, devfs mounted, the head written (a
-	# marker by commands-external); started again (X8)
-	recipe 'commands-external { mark = "touch $SHTETL_ROOT/root/R9"; }' \
-	    'commands { slow = "sleep 600"; }'
-	x "$SH" roll $F
-	_slow="^foundation $F rolling commands: slow"
-	until "$SH" status 2>&1 | grep -q "$_slow"; do
-		if ! "$SH" status 2>&1 | grep -q "^foundation $F rolling"; then
-			echo "R9: box no longer rolling: $("$SH" status 2>&1)"
-			break
-		fi
-		sleep 30
-	done
-	_head=$(dir $FD)
 	x service shtetl onestop
-	cell R9 "stopped: devfs left on the head" \
-	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" devfs
-	cell R9 "and the roll's marker in it" \
-	    "$(ls "$_head/root/R9" 2>/dev/null)" "$_head/root/R9"
 	x service shtetl onestart
 	sleep 5
-	cell R9 "started again: idle at the newest, no stall" \
-	    "$("$SH" status 2>&1 | grep "^foundation $F ")" \
-	    "foundation $F idle ${_v#*@}"
-	cell R9 "devfs gone" \
-	    "$(mount -p | awk -v d="$_head/dev" '$2 == d { print $3 }')" ""
-	cell R9 "the head unmounted" "$(prop mounted $FD)" no
-	# written, read after a rollback, is 1K, not 0 (build run 1): the
-	# marker says what the roll wrote is gone
-	cell R9 "what the roll wrote gone" \
-	    "$(inhead 'ls root/R9' 2>/dev/null)" ""
 
 	# R10: of all the rolls, syslog heard R6's stall and nothing else
 	cell R10 "syslog: one line, the stall" \
 	    "$(tail -n "+$LOGFROM" /var/log/daemon.log | grep 'shtetl\[' |
 	    sed 's/.*shtetl\[[0-9]*\]: //')" \
-	    "foundation $F: patches/local: 2-b.patch: exited 1"
+	    "foundation $F: file://$PR: 2-b.patch: exited 1"
 }
 
 # A house's status line, s2web's or NAME's, once it is neither being
@@ -567,12 +593,12 @@ kinds_of() {	# ROOT KIND
 # Its own package, jq, and the host's resolv.conf, so that pkg -j can
 # reach the repository from inside the running jail (m5-save-pkg).
 house() {
-	printf '%s\n' \
-	    'commands { motd = "echo s2web > /etc/motd.template"; }' \
-	    'commands-external { resolv = <<EOD' \
-	    'cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"' 'EOD' '}' \
-	    'pkg = [ "jq" ];' \
-	    'jailconf = "allow.raw_sockets;";' >"$CONF/containers/$J.conf"
+	_d=$CONF/containers/$J
+	put "$_d/recipe" 'pkg: jq'
+	put "$_d/jail.options" 'allow.raw_sockets;'
+	put "$_d/setup/motd.sh" "echo $J > /etc/motd.template"
+	put "$_d/setup-host/resolv.sh" \
+	    'cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"'
 	_f=$(newest $FD)
 	# H17: made on box's newest version, its copy on the run pulled
 	# whole, the stand-ins gone from both spaces and the copy pruned
@@ -589,12 +615,12 @@ house() {
 	_p=$(dir "$_h")
 	cell H17 "placed at the run's containers/s2web" "$_p" "$(dir $RC)/$J"
 	# N17: the jail made from the block the daemon wrote
-	cell N17 "the block: the version's path, the recipe's jailconf" \
+	cell N17 "the block: the version's path, the recipe's jail.options" \
 	    "$(grep -c -x -e "$(printf '\tpath = "%s";' "$_p")" \
 	    -e "$(printf '\tallow.raw_sockets;')" "$JC" 2>&1)" 2
 	cell N17 "the jail runs at that path" "$(jls -j $J path 2>&1)" "$_p"
 	cell N17 "devfs at its dev" "$(devfs_at "$_p")" devfs
-	cell N17 "jexec reaches it: what the chroot's command wrote" \
+	cell N17 "jexec reaches it: what the chroot's script wrote" \
 	    "$(jexec $J cat /etc/motd.template 2>&1)" $J
 	cell N17 "pkg -j reaches it: the foundation's package" \
 	    "$(pkg -j $J query %n tree 2>&1)" tree
@@ -682,41 +708,64 @@ picker_said() {	# FROM
 }
 
 # s2app's recipe: www, its own data (m5-own-line), outside every version
-# at /data/s2app/www and seen at /www through a view; command pieces of its
+# at /data/s2app/www and seen at /www through a view; scripts of its
 # own, run once, at its create, so that its first save holds what they
 # wrote and every roll's clone form replays it: its motd, operator's
 # line of master.passwd (E16, W21), and 3 GiB no foundation version
 # has, which make the first stream of a version of it long enough to
-# cut (O19); pwd_mkdb's three files derived; no package. With LINE, one
-# more piece (H20's).
+# cut (O19); pwd_mkdb's three files derived; no package. The derive
+# script fails where the container holds /root/h20 (H20), and writes in
+# www where it holds /root/y10 (Y10). With LINE, one more script.
 app_recipe() {	# [LINE]
-	_pw='{ source = "etc/master.passwd";
-	    command = "pwd_mkdb -p -d /etc /etc/master.passwd"; }'
-	printf '%s\n' 'data { www {} }' \
-	    "commands { motd = \"echo $J2 > /etc/motd.template\";" \
-	    '    op = "pw usermod operator -c s2app";' \
-	    '    big = "dd if=/dev/random of=/root/o19 bs=1m count=3072";' \
-	    "${1:-}" '}' 'derivations {' "\"etc/pwd.db\" $_pw" \
-	    "\"etc/spwd.db\" $_pw" "\"etc/passwd\" $_pw" '}' \
-	    >"$CONF/containers/$J2.conf"
+	_d=$CONF/containers/$J2
+	put "$_d/recipe" 'datasets {' '    www: /www' '}' 'derive {' \
+	    '    etc/master.passwd: etc/pwd.db etc/spwd.db etc/passwd' '}'
+	put "$_d/setup/motd.sh" "echo $J2 > /etc/motd.template"
+	put "$_d/setup/op.sh" 'pw usermod operator -c s2app'
+	put "$_d/setup/big.sh" \
+	    'dd if=/dev/random of=/root/o19 bs=1m count=3072'
+	put "$_d/derive/etc/master.passwd" \
+	    'if [ -e /root/h20 ]; then exit 1; fi' \
+	    'if [ -e /root/y10 ]; then echo y10 > /www/y10; fi' \
+	    'pwd_mkdb -p -d /etc /etc/master.passwd'
+	rm -f "$_d/setup/z.sh"
+	if [ $# -gt 0 ]; then
+		put "$_d/setup/z.sh" "$1"
+	fi
 }
 
 # A container's roll (m5-roll), after house(): s2app made on box's
 # newest version, then box pkg-rolled, its next version beamed to the
 # run's copy, which s2app relies on; s2app has no package of its own,
 # so a replay meets nothing in var/db/pkg, which box's pkg roll writes
-# (that is m5-derivations'). H20 then W16.
+# (that is m5-derivations'). H20's create, then W16.
 hroll() {
 	# rc's PATH and what etc/rc.d/shtetl adds to it
 	_path=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
 	cell W16 "zfs_rebase where the daemon's PATH finds it" \
 	    "$(env PATH=$_path sh -c 'command -v zfs_rebase >/dev/null' &&
 	    echo yes || echo no)" yes
+	# H20: a create whose last script fails, devfs and www's view (Y23)
+	# mounted on the version: all of it released, and nothing left
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	app_recipe 'exit 1'
+	x "$SH" create $J2 --on $F
+	cell H20 "a create failing at a script: no house, said once" \
+	    "$(house_settled $J2)/$(said $_from)" \
+	    "/house $J2: setup: z.sh: exited 1"
+	cell H20 "nothing of it left, nor mounted" \
+	    "$(versions $J2)/$(has $DA/$J2) $(mount -p | awk \
+	    -v d="$(dir $RC)/" -v j=$J2 'index($2, d) == 1 &&
+	    index($2, j) > 0' | wc -l | tr -d ' ')" "/no 0"
+	cell Y23 "www's view was mounted for the scripts" \
+	    "$(grep -q '^# view$' "/var/log/shtetl/$J2.log" && echo yes ||
+	    echo no)" yes
+
 	app_recipe
 	x "$SH" create $J2 --on $F
 	cell W16 "s2app made on box, active" "$(house_settled $J2)" \
 	    "house $J2 active $V-DATE-$J2"
-	# frozen until H20's roll, by hand, lifts it: the queue would roll
+	# frozen until W16's roll, by hand, lifts it: the queue would roll
 	# it at the pkg roll's convergence (Q19 is the queue's roll)
 	x "$SH" freeze $J2
 	_old=$(versions $J2 | tr -d ' ')
@@ -728,51 +777,8 @@ hroll() {
 	cell W16 "its next version beamed to the run's copy" \
 	    "$(beamed) $(has "$RD@${_n#*@}")" "beam converged yes"
 
-	# H20: a piece that fails in the chroot, devfs mounted on the new
-	# version's dev: the version destroyed all the same, devfs
-	# released, the old version's jail started again, stalled
-	_from=$(($(wc -l </var/log/daemon.log) + 1))
-	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
-	app_recipe 'h20 = "exit 1";'
-	x "$SH" roll $J2 </dev/null
-	cell H20 "stalled at the piece" "$(house_settled $J2)" \
-	    "house $J2 stalled commands: h20: exited 1"
-	cell H20 "the stall on the old version, said once" \
-	    "$(prop shtetl:stall "$_old") / $(said $_from)" \
-	    "commands: h20: exited 1 / house $J2: commands: h20: exited 1"
-	cell H20 "the new version destroyed, nothing mounted at its path" \
-	    "$(has $RC/$_nv) $(mount -p | awk -v d="$(dir $RC)/$_nv" \
-	    '$2 == d || index($2, d "/") == 1' | wc -l | tr -d ' ')" "no 0"
-	cell H20 "the old version's jail started again" \
-	    "$(jls -j $J2 path 2>&1) $(devfs_at "$_ap")" "$_ap devfs"
-	cell H20 "the run's copy unmounted" "$(prop mounted $RD)" no
-	# Y23: www's view was mounted for the piece, read-only, and went
-	# with the version, released before ZFS unmounted it
-	cell Y23 "www's view mounted for the piece, then released" \
-	    "$(tail -n "+$_lfrom" "/var/log/shtetl/$J2.log" |
-	    grep -q '^# view$' && echo yes || echo no) $(mount -p |
-	    awk -v d="$(dir $RC)/$_nv/" '$3 == "nullfs" && index($2, d) == 1' |
-	    wc -l | tr -d ' ')" "yes 0"
-
-	# Y10: a piece that writes into www, which a roll's commands see
-	# read-only: refused there, the roll stalled as H20's, nothing
-	# written in www
-	_lfrom=$(($(wc -l <"/var/log/shtetl/$J2.log") + 1))
-	app_recipe 'y10 = "echo y10 > /www/y10";'
-	x "$SH" roll $J2 </dev/null
-	cell Y10 "stalled at the piece that writes into www" \
-	    "$(house_settled $J2 | sed -E 's/exited [0-9]+/exited N/')" \
-	    "house $J2 stalled commands: y10: exited N"
-	cell Y10 "the view refused it: a read-only file system" \
-	    "$(tail -n "+$_lfrom" "/var/log/shtetl/$J2.log" |
-	    grep -q 'Read-only file system' && echo yes || echo no)" yes
-	cell Y10 "nothing in www, the old version's jail started again" \
-	    "$(ls "$(dir $DA/$J2/www)" | tr '\n' ' ')/$(jls -j $J2 path 2>&1)" \
-	    "/$_ap"
-
-	# W16: the piece taken out; what the container writes, in its root
-	# and in www; rolled by shtetl roll, which clears the stall
-	app_recipe
+	# W16: what the container writes, in its root and in www; rolled by
+	# shtetl roll, which lifts the freeze
 	x jexec $J2 sh -c 'echo w16 > /root/w16; echo t > /www/t'
 	_ns=$(zfs list -H -t snapshot -d 1 -o name "$_old" | wc -l | tr -d ' ')
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
@@ -788,7 +794,7 @@ hroll() {
 	    "$(jexec $J2 cat /root/w16 2>&1)" w16
 	cell Y2 "www no dataset of the version; what was written there kept" \
 	    "$(has $RC/$_nv/www) $(cat "$(dir $DA/$J2/www)/t" 2>&1)" "no t"
-	cell W16 "what its command wrote, carried over" \
+	cell W16 "what its script wrote, carried over" \
 	    "$(jexec $J2 cat /etc/motd.template 2>&1)" $J2
 	cell W16 "the jail at its path, devfs there once" \
 	    "$(jls -j $J2 path 2>&1) $(mount -p | awk -v d="$_ap/dev" \
@@ -955,13 +961,12 @@ held() {
 	    [ -e $f ] && printf "%s " $f; done'
 }
 
-# s2php's recipe (m5-nest, m5-syntax): s2app's www required, which its
-# jail sees read-only, and its own php placed in it, at www/php; no
-# command, no package.
+# s2php's recipe (m5-nest): s2app's www required, which its jail sees
+# read-only, and its own php placed in it, at /www/php; no script, no
+# package.
 php_recipe() {
-	printf '%s\n' "requires { $J2 = [ \"www\" ]; }" \
-	    "data { php { in = \"$J2:www\"; } }" \
-	    >"$CONF/containers/$J3.conf"
+	put "$CONF/containers/$J3/recipe" 'requires {' "    $J2 {" \
+	    '        www: /www' '    }' '}' 'datasets {' '    php: /www/php' '}'
 }
 
 # Whether DIR is a directory: yes or no.
@@ -1024,7 +1029,7 @@ revert() {
 	x "$SH" create $J3 --on $F
 	cell NS17 "s2php made on box, its php placed in s2app's www" \
 	    "$(house_settled $J3) $(prop shtetl:in $DA/$J3/php) $(prop \
-	    shtetl:at $DA/$J3/php)" "house $J3 active $V-DATE-$J3 $J2 www"
+	    shtetl:at $DA/$J3/php)" "house $J3 active $V-DATE-$J3 $J2:www php"
 	cell NS26 "s2app given the view by a job of its own, not restarted" \
 	    "$(house_settled $J2) $(grep -c '^# views$' \
 	    "/var/log/shtetl/$J2.log") $([ "$(jls -j $J2 jid 2>&1)" = \
@@ -1193,44 +1198,94 @@ users() {
 USERS='operator:s2app www:box-www e16:e16 '
 USERS="$USERS/ $USERS"
 
+# box's patch of etc/master.passwd: www's line changed, and with WORD
+# operator's to box-WORD.
+passwd() {	# [WORD]
+	patch 3-passwd.patch etc/master.passwd \
+	    "s/World Wide Web Owner/box-www/${1:+;s/System &/box-$1/}"
+}
+
 # Conflicts in etc on real ZFS (m5-derivations, m5-owned, m5-quiet),
-# after revert. box rolled twice more by update rolls: make
-# distribution puts the stock master.passwd back, and a command piece
-# new to the recipe then changes one line of it. E16: s2app, whose
-# create changed operator's line and which adds a user after, rolled by
-# the queue onto www's line changed: master.passwd merged by -m, its
-# derived files kept and remade. Then s2app frozen through box's next
-# version, which changes operator's line too (Q11), that version shown
-# queued for it in status (ST6), and rolled from a terminal: the picker
-# at the root's conflicts gate, the daemon stopped there and started
-# again (W21); the queue's roll stalls on the same
-# conflict; rolled from the terminal again, the person answering
-# master.passwd from (E10), and what reached the terminal (W19). pw
-# logs each change to /var/log/userlog, which s2app's create and box's
-# pieces would each add, a conflict nothing derives (m5-box's first
-# run): box's pieces take theirs away.
+# after revert. box rolled twice more by update rolls, its patch of
+# master.passwd changing a line at each. The first changes www's line.
+# s2app, whose create changed operator's line and which adds a user
+# after, meets it in the files pwd_mkdb makes, so its derive script is
+# run: it fails first, in the queue's roll (H20), then writes in www,
+# which it sees read-only (Y10), then does its work, rolled by hand
+# (E16): master.passwd merged by -m, its derived files kept and remade.
+# Then s2app frozen through box's next version, which changes operator's
+# line too (Q11), that version shown queued for it in status (ST6), and
+# rolled from a terminal: the picker at the root's conflicts gate, the
+# daemon stopped there and started again (W21); the queue's roll stalls
+# on the same conflict; rolled from the terminal again, the person
+# answering master.passwd from (E10), and what reached the terminal
+# (W19).
 conflicts() {
 	_ap=$(dir $RC)/$J2
 	_hl=/var/log/shtetl/$J2.log
-	_box='motd = "echo shtetl-box > /etc/motd.template";'
-	_www='www = "pw usermod www -c box-www; rm /var/log/userlog";'
-	_op='op = "pw usermod operator -c box-op; rm /var/log/userlog";'
 	x jexec $J2 pw useradd e16 -c e16 -s /usr/sbin/nologin
+	x jexec $J2 touch /root/h20
 
 	# E16
 	_from=$(($(wc -l </var/log/daemon.log) + 1))
 	_lfrom=$(($(wc -l <"$_hl") + 1))
-	recipe 'commands {' "$_box" "$_www" '}'
+	passwd
 	cell E16 "box rolled, www's line changed" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-update"
 	_n=$(newest $FD)
 	_nv=${_n#*@}
 	_nv=${_nv%-update}-$J2
-	cell E16 "s2app rolled onto it by the queue" \
-	    "$(rolled_onto $J2 $RC/$_nv)" "house $J2 active $V-DATE-$J2"
+	_old=$(active)
+
+	# H20: the script failing in the chroot, devfs mounted on the new
+	# version's dev: the version destroyed all the same, devfs
+	# released, the old version's jail started again, stalled
+	_why='derive: etc/master.passwd: exited'
+	cell H20 "the queue's roll stalled at the derive script" \
+	    "$(stalled $J2)" "house $J2 stalled $_why 1"
+	cell H20 "the stall on the old version, said once" \
+	    "$(prop shtetl:stall "$_old") / $(said $_from)" \
+	    "$_why 1 / house $J2: $_why 1"
+	cell H20 "the new version destroyed, nothing mounted at its path" \
+	    "$(has $RC/$_nv) $(mount -p | awk -v d="$(dir $RC)/$_nv" \
+	    '$2 == d || index($2, d "/") == 1' | wc -l | tr -d ' ')" "no 0"
+	cell H20 "the old version's jail started again" \
+	    "$(jls -j $J2 path 2>&1) $(devfs_at "$_ap")" "$_ap devfs"
+	cell H20 "the run's copy unmounted" "$(prop mounted $RD)" no
+	# www's view was mounted for the script, read-only, and went with
+	# the version, released before ZFS unmounted it
+	cell Y23 "www's view mounted for the script, then released" \
+	    "$(tail -n "+$_lfrom" "$_hl" | grep -q '^# view$' && echo yes ||
+	    echo no) $(mount -p | awk -v d="$(dir $RC)/$_nv/" \
+	    '$3 == "nullfs" && index($2, d) == 1' | wc -l | tr -d ' ')" \
+	    "yes 0"
+
+	# Y10: the script writes into www, which a roll sees read-only:
+	# refused there, the roll stalled as H20's, nothing written in www
+	x jexec $J2 sh -c 'rm /root/h20; touch /root/y10'
+	_lfrom=$(($(wc -l <"$_hl") + 1))
+	x "$SH" roll $J2 </dev/null
+	cell Y10 "stalled at the script that writes into www" \
+	    "$(house_settled $J2 | sed -E 's/exited [0-9]+/exited N/')" \
+	    "house $J2 stalled $_why N"
+	cell Y10 "the view refused it: a read-only file system" \
+	    "$(tail -n "+$_lfrom" "$_hl" |
+	    grep -q 'Read-only file system' && echo yes || echo no)" yes
+	cell Y10 "nothing in www, the old version's jail started again" \
+	    "$([ -e "$(dir $DA/$J2/www)/y10" ] && echo y10)/$(jls -j $J2 \
+	    path 2>&1)" "/$_ap"
+
+	# E16: the script left to its work
+	x jexec $J2 rm /root/y10
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	_lfrom=$(($(wc -l <"$_hl") + 1))
+	x "$SH" roll $J2 </dev/null
+	cell E16 "s2app rolled onto it, the stall cleared" \
+	    "$(house_settled $J2) $(active)" \
+	    "house $J2 active $V-DATE-$J2 $RC/$_nv"
 	cell E16 "pwd_mkdb run once in its chroot" \
-	    "$(tail -n "+$_lfrom" "$_hl" | grep '^# derivations: ')" \
-	    "# derivations: etc/pwd.db"
+	    "$(tail -n "+$_lfrom" "$_hl" | grep '^# derive: ')" \
+	    "# derive: etc/master.passwd"
 	cell E16 "pwd.db what pwd_mkdb made of the merged master.passwd" \
 	    "$(users)" "$USERS"
 	cell E16 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
@@ -1238,7 +1293,7 @@ conflicts() {
 	# Q11: frozen, held through box's next version
 	x "$SH" freeze $J2
 	_old=$(active)
-	recipe 'commands {' "$_box" "$_www" "$_op" '}'
+	passwd op
 	cell Q11 "box rolled, operator's line changed" "$(ask roll)" \
 	    "foundation $F idle $V-DATE-update"
 	_n=$(newest $FD)
@@ -1322,8 +1377,8 @@ conflicts() {
 	    "$(users)" "$USERS"
 	cell E10 "pwd_mkdb run once, after the picker" \
 	    "$(tail -n "+$_lfrom" "$_hl" | grep -e '^# picker$' \
-	    -e '^# derivations: ' | tr '\n' ' ')" \
-	    "# picker # derivations: etc/pwd.db "
+	    -e '^# derive: ' | tr '\n' ' ')" \
+	    "# picker # derive: etc/master.passwd "
 	cell E10 "on box's newest version" "$(active) $(prop origin \
 	    $RC/$_nv)" "$RC/$_nv $RD@${_n#*@}"
 	cell E10 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0

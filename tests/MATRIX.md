@@ -653,13 +653,13 @@ to the box are these.
 |------|------|----------|-------------|
 | R1 | shtetl roll box, a first roll, the daemon rc's (F17, GS10) | idle at <ver>-<date>-create | tests/box/build.sh |
 | R2 | the version | every dataset kind create; shtetl:commit zbuild's HEAD; usr a placeholder; box and usr/local canmount=noauto, set there; its log, /var/log/shtetl/box.log, the build's step line and the version's | tests/box/build.sh |
-| R3 | the head (K19, X9) | bin/sh and boot/kernel/kernel; the package in usr/local; the command's motd; no resolv.conf left | tests/box/build.sh |
+| R3 | the head (K19, X9) | bin/sh and boot/kernel/kernel; the package in usr/local; what the setup script wrote; the recipe's motd.template over the stock one; no resolv.conf left | tests/box/build.sh |
 | R4 | the stored recipe on ZFS (F18) | schg, 0444; the head unmounted | tests/box/build.sh |
 | R5 | an update | idle at -update, kind update | tests/box/build.sh |
-| R6 | two patches of one line, a three-way conflict | stalled "patches/local: 2-b.patch: exited 1", shtetl:stall, the newest version unchanged, zbuild clean | tests/box/build.sh |
-| R7 | the patch taken out, rolled again | the stall cleared, idle at -update, the first patch in the checkout | tests/box/build.sh |
+| R6 | two patches of one line in the patch repository, a three-way conflict | stalled "URL: 2-b.patch: exited 1", shtetl:stall, the newest version unchanged, zbuild clean | tests/box/build.sh |
+| R7 | the patch taken out of its repository, rolled again | the stall cleared, idle at -update, the first patch in the checkout | tests/box/build.sh |
 | R8 | shtetl pkg box (U7) | idle at -pkg, kind pkg, the version's commit | tests/box/build.sh |
-| R9 | the daemon stopped in a command, started again (X8, K16, F10) | devfs left on the head, a marker the roll wrote in it, then devfs and the marker gone; idle at the newest, no stall; unmounted | tests/box/build.sh |
+| R9 | the daemon stopped in a first roll's script, started again (X8, K16) | devfs left on the head, a marker the roll wrote in it; then devfs, the head and box gone, and nothing said; an update's stop is F10 on the mac, devfs taken off by the same sh_foundation_idle | tests/box/build.sh |
 | R10 | every roll of the run | syslog one line, R6's stall, and nothing else (m3-logs) | tests/box/build.sh |
 
 ## Family L: where a roll's output goes (m3-logs)
@@ -891,7 +891,7 @@ incomplete one, two complete}; what it says {status, the reply}.
 | H17 | the box: a container made on the M3 foundation, pulled | made by shtetl create on box's newest version, active, its root a clone of the run's copy, placed at containers/H; the copy pulled whole where nothing in either space relied on box (O8) | tests/box/build.sh (m5-jail) |
 | H18 | the actor's start, ZFS refusing a step of putting one house in place (a mount) | said once, "house H: why"; that house "house H failed", left out, not mounted or started; the others active and started; a create of it "H: exists" (ruled 2026-11-05, Q-H1) | tests/check_house.c |
 | H19 | the actor's start, ZFS refusing to destroy a house's incomplete version | the house active and its jail started all the same, the refusal said once, "house H: clean: why"; the next start destroys it | tests/check_house.c |
-| H20 | a create or a roll failing after the commands' devfs is mounted on the version's dev | the devfs released before the version unmounts, so it is destroyed, and a roll's old version started again and stalled | tests/box/build.sh (m5-roll): s2app rolled with a piece that fails; the fake mount mounts nothing |
+| H20 | a create or a roll failing after the scripts' devfs is mounted on the version's dev | the devfs released before the version unmounts, so it is destroyed; a create leaves nothing, and a roll's old version is started again and stalled | tests/box/build.sh (m5-roll): s2app made with a script that fails, and rolled with a derive script that fails; the fake mount mounts nothing |
 
 ## Family N: a container's jail (m5-jail)
 
@@ -1338,7 +1338,7 @@ directory}.
 | Y7 | a create that fails, or one cut short and found at the start with no complete version | data/H is destroyed with the version | tests/check_house.c |
 | Y8 | a save and a pkg upgrade | one lzc_snapshot over the active version's tree and data/H's tree, kind save or pkg, shtetl:on the active version's origin's guid | tests/check_house.c |
 | Y9 | a roll | the final save takes data/H with the active version; the update snapshot takes the new version alone; nothing of the own data is cloned (step 6 is gone); the packages' scripts and the derive scripts see each own dataset read-only through a view in the new version's tree | tests/check_hroll.c |
-| Y10 | a gained command that writes into the own data | the read-only view refuses the write, the command fails, and the roll stalls as any failure does | tests/box/build.sh (m5-box); the fake chroot runs no real command |
+| Y10 | a derive script that writes into the own data | the read-only view refuses the write, the script fails, and the roll stalls as any failure does | tests/box/build.sh (m5-box); the fake chroot runs no real command |
 | Y11 | the start's block | each own dataset mounted on the host where it is not; its directory made in the active version's tree beneath the root, never through a link; a line `mount += "SRC ROOT/PATH nullfs rw 0 0";` for each, after the options' lines, in path order; none for a house with no own data | tests/check_jail.c, tests/check_house.c |
 | Y12 | a link in the jail's root on the way to a view's directory | the start refuses, "PATH: a link", and the jail is not started | tests/check_house.c |
 | Y13 | the start's trim: snapshots of data/H's tree whose shtetl:on names a foundation version later than the active version's origin, by the createtxg of the run's copy's snapshot of that guid | shtetl:trim set on each such dataset to the guid of its newest snapshot on the line; the later ones destroyed, newest first; the dataset rolled back to that snapshot; shtetl:trim let go; then the block and jail -cm | tests/check_hroll.c |
