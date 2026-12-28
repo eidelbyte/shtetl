@@ -52,9 +52,8 @@ W, E, Y, NS, ST and FA, and CR28. leaks(1) on the foundation, container
 and daemon tests finds 96 bytes, libucl's own, from the reader of
 shtetl.conf that the next commit takes away.
 
-On FreeBSD: owed. The box scripts, tests/box/build.sh, tui.sh and
-tests/vm/run.sh, still write the old format, and are changed with the
-next commit.
+On FreeBSD: tests/box/build.sh at 47e6a2b, 249 ok, 0 failed
+(issue-docs/box-runs.md). Systems are step 11's.
 
 ## For the next issues
 

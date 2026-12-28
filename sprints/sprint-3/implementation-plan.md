@@ -28,9 +28,9 @@ is what also needs a FreeBSD machine.
 | 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (tested) | shtetl-dev |
 | 2 | syntax | the three kinds of line, read and written (built) | |
 | 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; the result shown (built) | |
-| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository; shtetl.conf in the new syntax; `shtetl show` (built) | shtetl-dev |
-| 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made (built) | shtetl-dev |
-| 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed (built) | shtetl-dev |
+| 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository; shtetl.conf in the new syntax; `shtetl show` (tested) | shtetl-dev |
+| 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made (tested) | shtetl-dev |
+| 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed (tested) | shtetl-dev |
 | 7 | order | a required container is started first; a circle is refused | shtetl-dev |
 | 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command | shtetl-dev |
 | 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |

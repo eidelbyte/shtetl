@@ -41,5 +41,5 @@ notify tests finds nothing: libucl's 96 bytes went with parse.c. In
 tests/MATRIX.md family CS is written again; CP, CK, CC and CW are
 retired, and I5 - I8 and I15 are CR26 and CR27.
 
-On FreeBSD: owed, with the changeover's. The box scripts are changed
-next.
+On FreeBSD: tests/box/build.sh at 47e6a2b, 249 ok, 0 failed
+(issue-docs/box-runs.md). Systems are step 11's.
