@@ -294,8 +294,9 @@ EOF
 }
 
 # The spaces in zroot, made the first time; after, what the last run
-# made gone, the systems, their data and box in both spaces, zbuild kept for its
-# checkout and obj cache, as tests/box/build.sh keeps its own.
+# made gone, the systems, their data and box in both spaces, zbuild
+# kept for its checkout and obj cache, as tests/box/build.sh keeps its
+# own.
 spaces() {
 	if ! zfs list -H -o name $T >/dev/null 2>&1; then
 		x zfs create -o mountpoint=/s2vm -o canmount=off $T &&
@@ -343,10 +344,11 @@ conf() {
 	    put "$_d/src.conf" WITHOUT_TESTS=yes WITHOUT_LIB32=yes \
 	    WITHOUT_DEBUG_FILES=yes || return 1
 	# the packages this machine needs: pkg itself; libucl, which
-	# shtetl links; the user's sudo. Then what it needs to boot as
+	# shtetl links; git, which fetches src; the user's sudo. Then
+	# what it needs to boot as
 	# itself and to run shtetl, taken from the root it runs (Q-Y4)
 	_d=$_c/systems/$S
-	put "$_d/recipe" 'pkg: pkg libucl sudo' 'quiz {' '    mark {' \
+	put "$_d/recipe" 'pkg: pkg libucl git sudo' 'quiz {' '    mark {' \
 	    "        ask: A word for s2sys's $QUIZ" '    }' '}' &&
 	    put "$_d/files$QUIZ" '@mark@' &&
 	    put "$_d/setup-host/machine.sh" \

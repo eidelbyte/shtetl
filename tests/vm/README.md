@@ -63,7 +63,7 @@ needs to boot as itself and run shtetl, as ruled on 2026-12-24 (Q-Y4).
 Its setup-host scripts copy the machine's rc.conf, loader.conf, fstab,
 hostid, resolv.conf, users, ssh keys and sudoers from the root it runs,
 and install shtetl, zfs_rebase and s2vmouter. Its packages are pkg,
-libucl and sudo, and its quiz has one question, answered with the
+libucl, git and sudo, and its quiz has one question, answered with the
 create. Its packages are brought up to date in outer space, so outer
 space needs the network.
 
