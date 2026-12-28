@@ -294,7 +294,7 @@ EOF
 }
 
 # The spaces in zroot, made the first time; after, what the last run
-# made gone, the systems and box in both spaces, zbuild kept for its
+# made gone, the systems, their data and box in both spaces, zbuild kept for its
 # checkout and obj cache, as tests/box/build.sh keeps its own.
 spaces() {
 	if ! zfs list -H -o name $T >/dev/null 2>&1; then
@@ -311,8 +311,8 @@ spaces() {
 		x zfs_rebase --abort "$_d"
 	done
 	for _d in $(zfs list -H -o name -d 1 -t filesystem $SYS $LSYS \
-	    2>/dev/null | grep -vx -e $SYS -e $LSYS) $RF \
-	    $LAKE/foundations/$F; do
+	    2>/dev/null | grep -vx -e $SYS -e $LSYS) $RUN/data/$S \
+	    $LAKE/data/$S $RF $LAKE/foundations/$F; do
 		if zfs list -H -o name "$_d" >/dev/null 2>&1; then
 			x zfs destroy -R "$_d" || return 1
 		fi
