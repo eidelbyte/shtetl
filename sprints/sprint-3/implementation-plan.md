@@ -26,8 +26,8 @@ is what also needs a FreeBSD machine.
 | | step | what it does | box |
 |---|---|---|---|
 | 1 | pkg save | `shtetl pkg NAME` takes its one snapshot before it updates, not after (built; box run owed) | shtetl-dev |
-| 2 | syntax | the three kinds of line, read and written; shtetl.conf in it too | |
-| 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; `shtetl show` | |
+| 2 | syntax | the three kinds of line, read and written (built) | |
+| 3 | recipes | a recipe read as a directory; imports merged; the keys of the table; `shtetl show`; shtetl.conf in the new syntax | |
 | 4 | flattened | the flattened recipe is a directory in what was made; rolls read it and not the repository | shtetl-dev |
 | 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made | shtetl-dev |
 | 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed | shtetl-dev |
@@ -40,7 +40,7 @@ is what also needs a FreeBSD machine.
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
 
 Steps 2 to 5 replace the old format, and shtetl makes nothing new
-between them, so they reach v2 together.
+between them, so they reach v2 together, from branch recipe-format.
 
 ## What gets simpler
 

@@ -25,14 +25,15 @@ shtetl writes a container's whole jail config itself, at each start.
 
 ## The recipe file
 
-Three kinds of line, and `#` comments:
+Three kinds of line:
 
     name: words to the end of the line
     name {                  a block, closed by a } on its own line
     word                    in a block, a word alone
 
 A list is written either way: `pkg: nginx git`, or a block with one
-name to a line. There is no quoting and no include.
+name to a line. There is no quoting and no include. A comment has a line
+of its own, starting with `#`: everything after `name:` is the value.
 
 | key | in | says |
 |---|---|---|
@@ -88,10 +89,12 @@ There are no properties. shtetl.conf's still hold for the machine.
 ## What a container requires
 
     requires {
+        # its dataset www, seen here, read-only
         nginx {
-            www: /www       # its dataset www, seen here, read-only
+            www: /www
         }
-        postgres            # no data of its, only that it runs
+        # no data of its, only that it runs
+        postgres
     }
 
 A required container must exist and is started first. A dataset of

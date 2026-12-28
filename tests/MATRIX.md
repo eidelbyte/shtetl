@@ -313,6 +313,32 @@ check}.
 | CP25 | a value nested more than 64 deep is refused, naming its key path | covered: check_parse.c |
 | CP26 | a heredoc is marked as lines, one line or many; a quoted string is not, though its text be the same; a copy keeps the mark | covered: check_parse.c |
 
+### CL: one file of the new syntax (sprint 3; src/core/lines.c)
+
+Dimensions: the line {empty, a comment, name: value, name {, a word, },
+none of them}; the value {one word, many, with the syntax's own
+characters, none}; the key {plain, a colon inside, a brace, empty,
+twice}; blocks {empty, nested, not closed, closed twice, too deep};
+bytes {text, a control character, NUL}; the end {a newline, none}. What
+is taken is also written, and read back as the same tree.
+
+| cell | scenario | disposition |
+|------|----------|-------------|
+| CL1 | an empty file, blank lines and comments are no keys | covered: check_lines.c |
+| CL2 | name: words is a string, the blanks around it dropped | covered: check_lines.c |
+| CL3 | name { ... } is an object, nested, indented or not | covered: check_lines.c |
+| CL4 | a word alone is true; every node names its file as its layer | covered: check_lines.c |
+| CL5 | a value holds # " $ \ : { and } as written | covered: check_lines.c |
+| CL6 | a key with a colon inside, with a value and alone; no newline at the end | covered: check_lines.c |
+| CL7 | an empty block; the keys' order; one name in two blocks | covered: check_lines.c |
+| CL8 | a name with no value is refused | covered: check_lines.c |
+| CL9 | two words, a block on one line, a brace in a key, no key, words after } refused | covered: check_lines.c |
+| CL10 | a name given twice in one block, in any two forms, is refused | covered: check_lines.c |
+| CL11 | a } with no block is refused | covered: check_lines.c |
+| CL12 | a block not closed is refused at the line that opened it | covered: check_lines.c |
+| CL13 | a carriage return, DEL or NUL is refused, in a comment too | covered: check_lines.c |
+| CL14 | blocks 8 deep are taken, 9 refused | covered: check_lines.c |
+
 ### CK: a recipe layer against its kind (docs/configuration.md 4; src/core/schema.c)
 
 Dimensions: key {each key of docs/configuration.md 4}; kind

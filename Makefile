@@ -64,7 +64,7 @@ BUILD = build
 # The language alone needs no ZFS, which is what lets docshow run the
 # documentation's examples.
 LANG_OBJS = $(BUILD)/err.o $(BUILD)/mem.o $(BUILD)/tree.o \
-	$(BUILD)/parse.o $(BUILD)/root.o $(BUILD)/syntax.o \
+	$(BUILD)/parse.o $(BUILD)/lines.o $(BUILD)/root.o $(BUILD)/syntax.o \
 	$(BUILD)/schema.o $(BUILD)/site.o $(BUILD)/cascade.o $(BUILD)/show.o \
 	$(BUILD)/shake.o
 CORE_OBJS = $(LANG_OBJS) $(BUILD)/spaces.o $(BUILD)/wire.o \
@@ -96,7 +96,7 @@ CURSES_LIBS_portable = -lncurses
 CURSES_LIBS_freebsd = -lncursesw
 CURSES_LIBS = $(CURSES_LIBS_$(FLAVOR))
 TESTS = check_mem check_zfs check_spaces check_daemon check_foundation \
-	check_parse check_schema check_site check_cascade check_show \
+	check_parse check_lines check_schema check_site check_cascade check_show \
 	check_shake check_job check_src check_roll check_install check_beam \
 	check_prune check_house check_jail check_hroll check_resolution \
 	check_notify check_outer check_tui check_crontab check_loader
@@ -272,6 +272,9 @@ $(BUILD)/zcells.o: tests/zcells.c tests/zcells.h src/core/zfs.h \
 	$(CC) $(CFLAGS) -c -o $@ tests/zcells.c
 $(BUILD)/tree.o: src/core/tree.c src/core/tree.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/tree.c
+$(BUILD)/lines.o: src/core/lines.c src/core/lines.h src/core/err.h \
+	src/core/tree.h
+	$(CC) $(CFLAGS) -c -o $@ src/core/lines.c
 $(BUILD)/parse.o: src/core/parse.c src/core/parse.h src/core/err.h \
 	src/core/mem.h src/core/tree.h
 	$(CC) $(CFLAGS) $(UCL_INC) -c -o $@ src/core/parse.c
