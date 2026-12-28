@@ -565,8 +565,11 @@ kinds_of() {	# ROOT KIND
 # reach the repository from inside the running jail (m5-save-pkg).
 house() {
 	_d=$CONF/containers/$J
-	put "$_d/recipe" 'pkg: jq'
-	put "$_d/jail.options" 'allow.raw_sockets;'
+	put "$_d/recipe" 'pkg: jq' 'quiz {' '    raw {' \
+	    '        ask: Raw sockets' '    }' '    pw {' \
+	    '        ask: A password' '        nostore' '    }' '}'
+	put "$_d/jail.options" 'allow.@raw@;'
+	put "$_d/setup/quiz.sh" 'echo "$raw $pw" > /root/quiz'
 	put "$_d/setup/motd.sh" "echo $J > /etc/motd.template"
 	put "$_d/setup-host/resolv.sh" \
 	    'cp /etc/resolv.conf "$SHTETL_ROOT/etc/resolv.conf"'
@@ -576,7 +579,23 @@ house() {
 	# with them
 	cell H17 "nothing on the run relies on box: no copy of it there" \
 	    "$(beamed) $(has $RD)" "beam converged no"
-	x "$SH" create $J --on $F
+	cell QZ15 "a pipe one answer short: refused, nothing made" \
+	    "$(echo raw_sockets | "$SH" create $J --on $F 2>&1; echo $?) $(
+	    "$SH" status | grep -c "^house $J ")" \
+	    "shtetl: quiz.pw: no answer
+1 0"
+	# QZ14: its quiz answered at a terminal, a tmux pane
+	tm new-session -d -s quiz -x 100 -y 20 \
+	    "$SH create $J --on $F; echo shtetl-exit \$?; sleep 3600"
+	sleep 2
+	tm send-keys -t quiz raw_sockets Enter
+	sleep 1
+	tm send-keys -t quiz s2-hidden Enter
+	sleep 5
+	cell QZ14 "both asked, the second's answer not shown" \
+	    "$(tm capture-pane -p -t quiz | grep . | tr '\n' '/')" \
+	    "Raw sockets: raw_sockets/A password: /shtetl-exit 0/"
+	tm kill-server
 	cell H17 "s2web made on box, active" "$(house_settled)" \
 	    "house $J active $V-DATE-$J"
 	_h=$(zfs get -H -o name,value -d 1 -t filesystem shtetl:house $RC |
@@ -585,6 +604,13 @@ house() {
 	    "$(prop origin "$_h" 2>&1)" "$RD@${_f#*@}"
 	_p=$(dir "$_h")
 	cell H17 "placed at the run's containers/s2web" "$_p" "$(dir $RC)/$J"
+	cell QZ14 "both given to its script" \
+	    "$(cat "$_p/root/quiz" 2>&1)" "raw_sockets s2-hidden"
+	cell QZ14 "the first stored, the second nowhere" \
+	    "$(grep -c 'answer: raw_sockets$' \
+	    "$_p/var/db/shtetl/house/recipe") $(grep -rl s2-hidden \
+	    "$_p/var/db/shtetl" /var/log/shtetl /var/log/daemon.log "$JC" |
+	    wc -l | tr -d ' ')" "1 0"
 	# N17: the jail made from the block the daemon wrote
 	cell N17 "the block: the version's path, the recipe's jail.options" \
 	    "$(grep -c -x -e "$(printf '\tpath = "%s";' "$_p")" \
