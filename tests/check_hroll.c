@@ -1885,7 +1885,6 @@ test_save(void)
 	CHECK(zfake_put(DATA "/www", "later") == 0);
 	CHECK(restore(s1) == 0 &&
 	    is(status(), "house web restoring jail\n"));
-	sh_house_stop(house("web"));
 	restart();
 	CHECK(is(settle(), "house web active 15.1-releng-T-web\n") &&
 	    is(cap_text(&sys), "") && is(snaps(DATA "/www"), want) &&
