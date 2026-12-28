@@ -41,7 +41,7 @@ write_cells(const char *dir, struct sh_err *e)
 
 	(void) snprintf(path, sizeof (path), "%s/%s", dir, SH_SHAKEN_HOUSE);
 	cell("I9", "written schg", sh_shaken_write(dir, SH_SHAKEN_HOUSE, text,
-	    sizeof (text) - 1, SF_IMMUTABLE, e) == 0 &&
+	    sizeof (text) - 1, 0444, SF_IMMUTABLE, e) == 0 &&
 	    lstat(path, &st) == 0 && (st.st_flags & SF_IMMUTABLE) != 0 &&
 	    (st.st_mode & 07777) == 0444);
 	fd = open(path, O_WRONLY);
@@ -50,7 +50,7 @@ write_cells(const char *dir, struct sh_err *e)
 		(void) close(fd);
 	cell("I10", "nor unlink it", unlink(path) != 0 && errno == EPERM);
 	cell("I11", "written again: replaced, schg again",
-	    sh_shaken_write(dir, SH_SHAKEN_HOUSE, text, sizeof (text) - 1,
+	    sh_shaken_write(dir, SH_SHAKEN_HOUSE, text, sizeof (text) - 1, 0444,
 	    SF_IMMUTABLE, e) == 0 && lstat(path, &st) == 0 &&
 	    (st.st_flags & SF_IMMUTABLE) != 0);
 	/* for the read: a link in the tree the snapshot will hold */
@@ -82,7 +82,8 @@ read_cells(const char *dir, const char *snap, struct sh_err *e)
 	(void) fclose(f);
 	/* I14: what the live tree says after the snapshot changes nothing */
 	n = NULL;
-	if (sh_shaken_write(dir, SH_SHAKEN_HOUSE, later, sizeof (later) - 1,
+	if (sh_shaken_write(dir, SH_SHAKEN_HOUSE, later,
+	    sizeof (later) - 1, 0444,
 	    SF_IMMUTABLE, e) == 0)
 		n = sh_shaken_read(dir, snap, SH_SHAKEN_HOUSE, "web@s1", e);
 	cell("I14", "the live file rewritten: the snapshot's read the same",

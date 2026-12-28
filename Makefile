@@ -275,7 +275,7 @@ $(BUILD)/tree.o: src/core/tree.c src/core/tree.h src/core/mem.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/tree.c
 $(BUILD)/recipe.o: src/core/recipe.c src/core/recipe.h src/core/err.h \
 	src/core/lines.h src/core/mem.h src/core/root.h src/core/schema.h \
-	src/core/syntax.h src/core/tree.h
+	src/core/shake.h src/core/syntax.h src/core/tree.h
 	$(CC) $(CFLAGS) -c -o $@ src/core/recipe.c
 $(BUILD)/lines.o: src/core/lines.c src/core/lines.h src/core/err.h \
 	src/core/mem.h src/core/tree.h

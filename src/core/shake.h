@@ -13,6 +13,8 @@
 #ifndef	SH_SHAKE_H
 #define	SH_SHAKE_H
 
+#include <sys/types.h>
+
 #include <stddef.h>
 
 #include "core/err.h"
@@ -24,13 +26,13 @@
 
 /*
  * TEXT, LEN bytes, written whole as REL in the tree at DIR, replacing
- * what is there (its flags cleared first), mode 0444 and FLAGS set:
+ * what is there (its flags cleared first), mode MODE and FLAGS set:
  * SF_IMMUTABLE, schg, as shtetl writes it; in a test, a flag its user
  * may set. A directory missing on the way is made, 0755. Refused: a
  * link on the way, "PATH: a link"; what the system says.
  */
 int sh_shaken_write(const char *dir, const char *rel, const char *text,
-    size_t len, unsigned long flags, struct sh_err *e);
+    size_t len, mode_t mode, unsigned long flags, struct sh_err *e);
 
 /*
  * REL of the snapshot SNAP of the filesystem mounted at DIR, read
@@ -49,5 +51,11 @@ struct sh_node *sh_shaken_read(const char *dir, const char *snap,
  * says.
  */
 int sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e);
+
+/*
+ * Whether REL is a directory of the tree at DIR, reached through no
+ * link: 0, or -1 with the reason in E.
+ */
+int sh_shaken_isdir(const char *dir, const char *rel, struct sh_err *e);
 
 #endif	/* SH_SHAKE_H */

@@ -374,6 +374,11 @@ held to its whole text, and one run reports every layer's.
 | CR20 | ver that cannot all hold, across layers; a foundation with no branch or kernel | covered: check_recipe.c |
 | CR21 | two datasets at one mount point, own and borrowed; a container that requires itself, or one that is not there | covered: check_recipe.c |
 | CR22 | a derive entry with no script, a script with no entry | covered: check_recipe.c |
+| CR23 | flattened from two layers: jail.options joined, a missing last newline made; the scripts numbered by layer | covered: check_recipe.c |
+| CR24 | flattened files read-only, a script that runs still runs, an empty file | covered: check_recipe.c |
+| CR25 | the flattened recipe read back with no repository, and written again: byte for byte the same | covered: check_recipe.c |
+| CR26 | read from a snapshot | covered: check_recipe.c |
+| CR27 | a link on the way to it, among its files, or as its recipe file: refused; no recipe there | covered: check_recipe.c |
 
 ### CK: a recipe layer against its kind (docs/configuration.md 4; src/core/schema.c)
 

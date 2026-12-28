@@ -55,7 +55,8 @@ static int
 write_it(const char *rel)
 {
 	cap_reset(&c);
-	return (sh_shaken_write(tree, rel, text, sizeof (text) - 1, UF_NODUMP,
+	return (sh_shaken_write(tree, rel, text, sizeof (text) - 1, 0444,
+	    UF_NODUMP,
 	    &c.c_err));
 }
 
@@ -77,7 +78,7 @@ main(void)
 	    (st.st_mode & 07777) == 0755);
 
 	/* I2: written again: the file replaced, its flags put back on */
-	CHECK(sh_shaken_write(tree, SH_SHAKEN_HOUSE, "x = 1;\n", 7,
+	CHECK(sh_shaken_write(tree, SH_SHAKEN_HOUSE, "x = 1;\n", 7, 0444,
 	    UF_NODUMP, &c.c_err) == 0);
 	CHECK(holds(in(SH_SHAKEN_HOUSE), "x = 1;\n"));
 	CHECK(lstat(in(SH_SHAKEN_HOUSE), &st) == 0 &&

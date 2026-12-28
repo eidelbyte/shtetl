@@ -15,9 +15,11 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "core/err.h"
 #include "core/lines.h"
@@ -25,6 +27,7 @@
 #include "core/recipe.h"
 #include "core/root.h"
 #include "core/schema.h"
+#include "core/shake.h"
 #include "core/syntax.h"
 #include "core/tree.h"
 
@@ -858,29 +861,20 @@ target_place(const struct rs *x, const char *target)
 	return (at);
 }
 
-int
-sh_rec_resolve(const char *root, const char *const *repos,
-    const char *target, struct sh_rec *r, struct sh_err *e)
+/* The layer REL of PLACE and all it imports, read and merged into R. */
+static int
+resolve(struct rs *x, const char *place, const char *rel)
 {
-	const unsigned before = e->se_count;
+	const unsigned before = x->rs_err->se_count;
+	struct sh_rec *r = x->rs_r;
 	const struct sh_node *tree;
 	const struct sh_pair *pr;
 	struct sh_path path;
 	struct sh_node *one;
-	const char *place;
-	struct rs x;
 	size_t i, k;
 
-	(void) memset(r, 0, sizeof (*r));
-	(void) memset(&x, 0, sizeof (x));
-	x.rs_root = root;
-	x.rs_repos = repos;
-	x.rs_r = r;
-	x.rs_err = e;
-	if ((place = target_place(&x, target)) == NULL)
-		return (-1);
-	load(&x, place, target);
-	if (e->se_count != before)
+	load(x, place, rel);
+	if (x->rs_err->se_count != before)
 		return (-1);
 	r->rc_merged = sh_node_new(SH_OBJECT, r->rc_name);
 	for (i = 0; i < r->rc_nlayers; i++) {
@@ -897,13 +891,158 @@ sh_rec_resolve(const char *root, const char *const *repos,
 			sh_obj_set(one, pr->pr_key, sh_node_copy(pr->pr_val),
 			    pr->pr_from);
 			sh_path_init(&path);
-			merge(r->rc_merged, one, &path, e);
+			merge(r->rc_merged, one, &path, x->rs_err);
 			sh_node_free(one);
 		}
 	}
-	if (e->se_count == before)
-		ck_merged(&x);
+	return (x->rs_err->se_count == before ? 0 : -1);
+}
+
+int
+sh_rec_resolve(const char *root, const char *const *repos,
+    const char *target, struct sh_rec *r, struct sh_err *e)
+{
+	const unsigned before = e->se_count;
+	const char *place;
+	struct rs x;
+
+	(void) memset(r, 0, sizeof (*r));
+	(void) memset(&x, 0, sizeof (x));
+	r->rc_root = sh_strdup(root);
+	x.rs_root = root;
+	x.rs_repos = repos;
+	x.rs_r = r;
+	x.rs_err = e;
+	if ((place = target_place(&x, target)) == NULL ||
+	    resolve(&x, place, target) != 0)
+		return (-1);
+	ck_merged(&x);
 	return (e->se_count == before ? 0 : -1);
+}
+
+int
+sh_rec_stored(const char *dir, const char *snap, const char *rel,
+    enum sh_kind kind, const char *name, struct sh_rec *r,
+    struct sh_err *e)
+{
+	static const char *const none[] = { NULL };
+	char at[1024];
+	struct rs x;
+
+	(void) memset(r, 0, sizeof (*r));
+	(void) memset(&x, 0, sizeof (x));
+	(void) snprintf(at, sizeof (at), "%s%s%s", dir,
+	    snap != NULL ? "/.zfs/snapshot/" : "", snap != NULL ? snap : "");
+	r->rc_kind = kind;
+	r->rc_name = sh_strdup(name);
+	r->rc_root = sh_strdup(at);
+	x.rs_root = r->rc_root;
+	x.rs_repos = none;
+	x.rs_r = r;
+	x.rs_err = e;
+	if (sh_shaken_isdir(at, rel, e) != 0)
+		return (-1);
+	return (resolve(&x, "", rel));
+}
+
+/*
+ * The file F of R, allocated, its length *LEN, and whether it runs,
+ * *RUNS, a mode's bits.
+ */
+static char *
+file_text(const struct sh_rec *r, const struct sh_rfile *f, size_t *len,
+    mode_t *runs, struct sh_err *e)
+{
+	struct stat st;
+	char name[1024];
+	char *path, *text = NULL;
+	int fd;
+
+	(void) snprintf(name, sizeof (name), "%s/%s%s%s", f->rf_dir,
+	    f->rf_part, f->rf_rel[0] != '\0' ? "/" : "", f->rf_rel);
+	path = sh_root_path(r->rc_root, name);
+	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0 ||
+	    fstat(fd, &st) != 0) {
+		sh_errf(e, "%s: %s", name, strerror(errno));
+		if (fd >= 0)
+			(void) close(fd);
+	} else {
+		*runs = st.st_mode & 0111;
+		text = sh_lines_read(fd, name, len, e);
+	}
+	free(path);
+	return (text);
+}
+
+/* R's file I into REL of the tree at DIR, with the later pieces of it. */
+static int
+part_write(const struct sh_rec *r, size_t i, const char *dir,
+    const char *rel, unsigned long flags, struct sh_err *e)
+{
+	const struct sh_rfile *f = &r->rc_files[i];
+	const struct part *p = parts;
+	char to[1024], num[8] = "";
+	char *text, *all = NULL;
+	size_t k, len, n = 0;
+	mode_t runs = 0;
+	int rc;
+
+	while (strcmp(p->pt_name, f->rf_part) != 0)
+		p++;
+	if (p->pt_form == FLAT && r->rc_nlayers > 1) {
+		for (k = 0; r->rc_layers[k].rl_dir != f->rf_dir; k++)
+			;
+		(void) snprintf(num, sizeof (num), "%03u-", (unsigned)k + 1);
+	}
+	(void) snprintf(to, sizeof (to), "%s/%s%s%s%s", rel, p->pt_name,
+	    f->rf_rel[0] != '\0' ? "/" : "", num, f->rf_rel);
+	/* the file, or a piece from each layer that has one */
+	for (k = i; k < r->rc_nfiles; k++) {
+		if (k != i && (p->pt_form != ONE ||
+		    strcmp(r->rc_files[k].rf_part, p->pt_name) != 0))
+			continue;
+		if ((text = file_text(r, &r->rc_files[k], &len, &runs,
+		    e)) == NULL) {
+			free(all);
+			return (-1);
+		}
+		all = sh_realloc(all, n + len + 2);
+		(void) memcpy(all + n, text, len);
+		n += len;
+		if (p->pt_form == ONE && len > 0 && all[n - 1] != '\n')
+			all[n++] = '\n';
+		free(text);
+	}
+	rc = sh_shaken_write(dir, to, all, n, 0444 | runs, flags, e);
+	free(all);
+	return (rc);
+}
+
+int
+sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
+    unsigned long flags, struct sh_err *e)
+{
+	char to[1024], *buf = NULL;
+	size_t i, k, len = 0;
+	FILE *f;
+	int rc;
+
+	f = sh_memstream(&buf, &len);
+	sh_lines_write(f, r->rc_merged, 0);
+	(void) fclose(f);
+	(void) snprintf(to, sizeof (to), "%s/recipe", rel);
+	rc = sh_shaken_write(dir, to, buf, len, 0444, flags, e);
+	free(buf);
+	for (i = 0; rc == 0 && i < r->rc_nfiles; i++) {
+		/* a piece was written with the first of its part */
+		for (k = 0; k < i && (r->rc_files[i].rf_rel[0] != '\0' ||
+		    strcmp(r->rc_files[k].rf_part,
+		    r->rc_files[i].rf_part) != 0); k++)
+			;
+		if (k == i)
+			rc = part_write(r, i, dir, rel, flags, e);
+	}
+	return (rc);
 }
 
 void
@@ -922,6 +1061,7 @@ sh_rec_free(struct sh_rec *r)
 		free(r->rc_files[i].rf_rel);
 	free(r->rc_files);
 	free(r->rc_name);
+	free(r->rc_root);
 	(void) memset(r, 0, sizeof (*r));
 }
 

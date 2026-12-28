@@ -41,6 +41,7 @@ struct sh_rfile {
  */
 struct sh_rec {
 	enum sh_kind		rc_kind;
+	char			*rc_root;	/* the layers are in it */
 	char			*rc_name;	/* nginx */
 	struct sh_rlayer	*rc_layers;
 	size_t			rc_nlayers;
@@ -60,6 +61,28 @@ struct sh_rec {
 int sh_rec_resolve(const char *root, const char *const *repos,
     const char *target, struct sh_rec *r, struct sh_err *e);
 void sh_rec_free(struct sh_rec *r);
+
+/*
+ * R flattened, as the directory REL in the tree at DIR, a recipe of its
+ * own that imports nothing: its files read-only with FLAGS set
+ * (sh_shaken_write), those that run keeping that. A piece several
+ * layers have is one file, theirs in turn; and where there are several,
+ * the scripts and the patches of each are numbered by it, 001-a.sh, so
+ * that the order of their names is still the layers'.
+ */
+int sh_rec_write(const struct sh_rec *r, const char *dir, const char *rel,
+    unsigned long flags, struct sh_err *e);
+
+/*
+ * The recipe sh_rec_write left as REL, of KIND, for NAME, read into R
+ * from the snapshot SNAP of the filesystem mounted at DIR, or with SNAP
+ * NULL from the tree at DIR. A link on the way or in it is refused. It
+ * was checked whole when it was made, so what other recipes there are
+ * is not looked at.
+ */
+int sh_rec_stored(const char *dir, const char *snap, const char *rel,
+    enum sh_kind kind, const char *name, struct sh_rec *r,
+    struct sh_err *e);
 
 /* R as lines, a comment naming the file each run of them comes from. */
 void sh_rec_show(FILE *out, const struct sh_rec *r);

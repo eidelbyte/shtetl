@@ -71,7 +71,7 @@ beneath(int dfd, const char *rel, int make, const char **last,
 
 int
 sh_shaken_write(const char *dir, const char *rel, const char *text,
-    size_t len, unsigned long flags, struct sh_err *e)
+    size_t len, mode_t mode, unsigned long flags, struct sh_err *e)
 {
 	const char *last;
 	ssize_t n;
@@ -93,13 +93,13 @@ sh_shaken_write(const char *dir, const char *rel, const char *text,
 	if (unlinkat(dfd, last, 0) != 0 && errno != ENOENT)
 		goto fail;
 	if ((fd = openat(dfd, last, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW |
-	    O_CLOEXEC, 0444)) < 0)
+	    O_CLOEXEC, mode)) < 0)
 		goto fail;
 	for (off = 0; off < len; off += (size_t)n) {
 		if ((n = write(fd, text + off, len - off)) <= 0)
 			goto fail;
 	}
-	if (fchmod(fd, 0444) != 0 || (flags != 0 && fchflags(fd, flags) != 0))
+	if (fchmod(fd, mode) != 0 || (flags != 0 && fchflags(fd, flags) != 0))
 		goto fail;
 	r = 0;
 	goto out;
@@ -112,8 +112,9 @@ out:
 	return (r);
 }
 
-int
-sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e)
+/* REL of the tree at DIR a directory, no link on the way, made if MAKE. */
+static int
+isdir(const char *dir, const char *rel, int make, struct sh_err *e)
 {
 	const char *last;
 	int dfd, fd;
@@ -122,9 +123,9 @@ sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e)
 		sh_errf(e, "%s: %s", dir, strerror(errno));
 		return (-1);
 	}
-	if ((dfd = beneath(dfd, rel, 1, &last, e)) < 0)
+	if ((dfd = beneath(dfd, rel, make, &last, e)) < 0)
 		return (-1);
-	if (mkdirat(dfd, last, 0755) != 0 && errno != EEXIST)
+	if (make && mkdirat(dfd, last, 0755) != 0 && errno != EEXIST)
 		fd = -1;
 	else
 		fd = openat(dfd, last, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
@@ -136,6 +137,18 @@ sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e)
 		return (-1);
 	(void) close(fd);
 	return (0);
+}
+
+int
+sh_shaken_mkdir(const char *dir, const char *rel, struct sh_err *e)
+{
+	return (isdir(dir, rel, 1, e));
+}
+
+int
+sh_shaken_isdir(const char *dir, const char *rel, struct sh_err *e)
+{
+	return (isdir(dir, rel, 0, e));
 }
 
 struct sh_node *

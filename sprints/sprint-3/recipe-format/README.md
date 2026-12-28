@@ -17,9 +17,9 @@ format; read it first. How it is to be built is in
         src.conf        a foundation's build options
         patches/        a foundation's patches to FreeBSD
 
-Only `recipe` must exist. Anything else in the directory is refused, but
-for names that begin with README or a dot. No script, config or patch is ever written
-inside another file, so there are no heredocs.
+Only `recipe` must exist. Anything else in the directory is refused,
+but for names that begin with README or a dot. No script, config or
+patch is ever written inside another file, so there are no heredocs.
 
 shtetl writes a container's whole jail config itself, at each start.
 `jail.options` only adds lines to it, and most recipes have none.

@@ -1,6 +1,6 @@
 /*
  * A recipe of the new format, read and merged: tests/MATRIX.md family
- * CR, every cell (CR1 - CR22).
+ * CR, every cell (CR1 - CR27).
  */
 
 #include <sys/stat.h>
@@ -354,6 +354,99 @@ test_merged(void)
 	refused("containers/a", "containers/a/derive/etc/s: not in derive\n");
 }
 
+/* A shell command, its paths under the scratch directory. */
+static int
+sh(const char *cmd)
+{
+	char buf[2048];
+
+	(void) snprintf(buf, sizeof (buf), "cd '%s' && %s", scratch_path("."),
+	    cmd);
+	return (system(buf));
+}
+
+/* The recipe stored in the tree T, of a snapshot S1 with SNAP. */
+static int
+stored(const char *t, int snap, struct sh_rec *r)
+{
+	char dir[1024];
+
+	(void) snprintf(dir, sizeof (dir), "%s", scratch_path(t));
+	cap_reset(&c);
+	return (sh_rec_stored(dir, snap ? "s1" : NULL, "var/db/shtetl/house",
+	    SH_CONTAINER, "a", r, &c.c_err));
+}
+
+/* CR23 - CR27: flattened into what was made, and read back. */
+static void
+test_stored(void)
+{
+	struct sh_rec r;
+	char root[1024], dir[1024];
+
+	fresh();
+	(void) sh("rm -rf one two && mkdir -p one two");
+	w("common/b/recipe", "ver: >=15.1\npkg: git\n");
+	w("common/b/setup/z.sh", "first\n");
+	w("common/b/jail.options", "one;");
+	w("containers/n/recipe", "");
+	w("containers/a/recipe", "import: common/b\npkg: vim\n"
+	    "requires: n\nderive {\netc/s: etc/t\n}\n");
+	w("containers/a/setup/a.sh", "second\n");
+	w("containers/a/jail.options", "two;\n");
+	w("containers/a/files/etc/x", "");
+	w("containers/a/derive/etc/s", "x");
+	CHECK(sh("chmod 755 z/containers/a/derive/etc/s") == 0);
+	(void) snprintf(root, sizeof (root), "%s", scratch_path("z"));
+	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("one"));
+	cap_reset(&c);
+	CHECK(sh_rec_resolve(root, repos, "containers/a", &r, &c.c_err) == 0);
+	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", 0, &c.c_err) == 0);
+	sh_rec_free(&r);
+	/* CR23, CR24: the pieces joined, the scripts numbered, modes kept */
+	CHECK(sh("cd one/var/db/shtetl/house && "
+	    "test \"`find . -type f | sort | tr '\\n' ' '`\" = "
+	    "'./derive/etc/s ./files/etc/x ./jail.options ./recipe "
+	    "./setup/001-z.sh ./setup/002-a.sh ' && "
+	    "test \"`tr '\\n' ' ' < jail.options`\" = 'one; two; ' && "
+	    "test \"`cat setup/001-z.sh`\" = first && "
+	    "test -x derive/etc/s && ! test -x setup/001-z.sh && "
+	    "! test -w files/etc/x && ! grep -q import recipe") == 0);
+	/* CR25: read with no zconfig there, and written again: the same */
+	fresh();
+	CHECK(stored("one", 0, &r) == 0);
+	CHECK(strcmp(sh_obj_get(r.rc_merged, "ver")->sn_str, ">=15.1") == 0);
+	CHECK(sh_obj_get(r.rc_merged, "pkg")->sn_obj.ob_n == 2);
+	(void) snprintf(dir, sizeof (dir), "%s", scratch_path("two"));
+	CHECK(sh_rec_write(&r, dir, "var/db/shtetl/house", 0, &c.c_err) == 0);
+	sh_rec_free(&r);
+	CHECK(sh("diff -r one two") == 0);
+	/* CR26: of a snapshot */
+	CHECK(sh("mkdir -p three/.zfs/snapshot && "
+	    "mv two three/.zfs/snapshot/s1") == 0);
+	CHECK(stored("three", 1, &r) == 0);
+	sh_rec_free(&r);
+	/* CR27: a link on the way, in it, or for its recipe; none there */
+	CHECK(sh("cp -R one four && cd four/var/db && mv shtetl real && "
+	    "ln -s real shtetl") == 0);
+	CHECK(stored("four", 0, &r) == -1);
+	CHECK(strcmp(cap_text(&c), "var/db/shtetl: a link\n") == 0);
+	sh_rec_free(&r);
+	CHECK(sh("cp -R one five && cd five/var/db/shtetl/house && "
+	    "rm -f setup/001-z.sh && ln -s /etc/passwd setup/001-z.sh") == 0);
+	CHECK(stored("five", 0, &r) == -1);
+	CHECK(strcmp(cap_text(&c), "var/db/shtetl/house/setup/001-z.sh: not a "
+	    "regular file\n") == 0);
+	sh_rec_free(&r);
+	CHECK(sh("cp -R one six && cd six/var/db/shtetl/house && "
+	    "rm -f recipe && ln -s jail.options recipe") == 0);
+	CHECK(stored("six", 0, &r) == -1);
+	CHECK(cap_has(&c, "var/db/shtetl/house/recipe: "));
+	sh_rec_free(&r);
+	CHECK(stored("z", 0, &r) == -1);
+	sh_rec_free(&r);
+}
+
 int
 main(void)
 {
@@ -364,6 +457,7 @@ main(void)
 	test_values();
 	test_parts();
 	test_merged();
+	test_stored();
 	cap_close(&c);
 	scratch_clean();
 	printf("check_recipe: %d checks\n", checks);

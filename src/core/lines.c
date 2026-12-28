@@ -174,7 +174,7 @@ sh_lines_file(const char *path, const char *name, struct sh_err *e)
 	char *buf;
 	int fd;
 
-	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) == -1) {
+	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) == -1) {
 		sh_errf(e, "%s: %s", name, strerror(errno));
 		return (NULL);
 	}

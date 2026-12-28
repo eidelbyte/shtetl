@@ -222,7 +222,7 @@ roll_inject(struct sh_job *j, void *arg, struct sh_err *e)
 	(void) fclose(f);
 	if (rc == 0)
 		rc = sh_shaken_write(r->r_head, SH_SHAKEN_FOUNDATION, buf, len,
-		    r->r_env->re_flags, e);
+		    0444, r->r_env->re_flags, e);
 	free(buf);
 	if (rc == 0)
 		sh_job_call(j, "snapshot", roll_snapshot, r);

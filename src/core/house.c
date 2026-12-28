@@ -1965,7 +1965,8 @@ inject(const char *head, struct sh_recipe *rec, unsigned long flags,
 	f = sh_memstream(&buf, &len);
 	sh_show_recipe(f, rec);
 	(void) fclose(f);
-	r = sh_shaken_write(head, SH_SHAKEN_HOUSE, buf, len, flags, e);
+	r = sh_shaken_write(head, SH_SHAKEN_HOUSE, buf, len, 0444,
+	    flags, e);
 	free(buf);
 	return (r);
 }
