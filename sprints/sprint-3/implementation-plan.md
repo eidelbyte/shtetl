@@ -32,10 +32,10 @@ is what also needs a FreeBSD machine.
 | 5 | making | `files/`, `setup/`, `setup-host/` and `derive/`, once, when it is made (tested) | shtetl-dev |
 | 6 | datasets | own mount points; borrowed datasets at a path of the borrower's; nesting found by path; `in` removed (tested) | shtetl-dev |
 | 6a | foundations | a foundation takes build configuration and nothing else; `shtetl pkg` is for containers alone (tested) | shtetl-dev |
-| 7 | order | a required container is started first; a circle is refused | shtetl-dev |
-| 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command | shtetl-dev |
+| 7 | order | a required container is started first (built) | shtetl-dev |
+| 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command (built) | shtetl-dev |
 | 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |
-| 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config | shtetl-dev |
+| 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config (built) | shtetl-dev |
 | 11 | a system | common/host and a system made from it, booted | shtetl-sys |
 | 12 | the guide | docs/configuration.md and recipes.html written again; shtetl-recipes in the new format | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |

@@ -554,6 +554,8 @@ house_free(struct sh_house *h)
 	while (h->h_nowed > 0)
 		free(h->h_owed[--h->h_nowed]);
 	free(h->h_owed);
+	free(h->h_after);
+	free(h->h_next);
 	free(h->h_name);
 	free(h->h_active);
 	free(h->h_stall);
@@ -1158,9 +1160,37 @@ stop_steps(struct sh_job *j, struct sh_house *h)
 	sh_jail_stop(j, file, h->h_name);
 }
 
+static void house_start(struct sh_house *h);
+
+/*
+ * H started, or held by one it requires whose own start is not over,
+ * which starts it then (start_next). None requires one made after it,
+ * so none waits for itself.
+ */
+static void
+start_after(struct sh_house *h)
+{
+	struct sh_house *o;
+
+	while (h->h_nafter > 0) {
+		o = h->h_after[--h->h_nafter];
+		if (o->h_state != SH_H_STARTING && o->h_state != SH_H_HELD)
+			continue;
+		h->h_state = SH_H_HELD;
+		h->h_hold = o;
+		o->h_next = sh_realloc(o->h_next, (o->h_nnext + 1) *
+		    sizeof (*o->h_next));
+		o->h_next[o->h_nnext++] = h;
+		return;
+	}
+	h->h_hold = NULL;
+	house_start(h);
+}
+
 /*
  * A start or an upgrade over: the house active, WHY said where it
- * failed; an upgrade's snapshot told to the beam.
+ * failed; an upgrade's snapshot told to the beam; the houses its start
+ * held let on.
  */
 static void
 act_end(struct sh_job *j, const char *why, void *arg)
@@ -1174,6 +1204,8 @@ act_end(struct sh_job *j, const char *why, void *arg)
 	}
 	h->h_state = SH_H_ACTIVE;
 	act_over(h);
+	while (h->h_nnext > 0)
+		start_after(h->h_next[--h->h_nnext]);
 	idle(h);
 }
 
@@ -1495,6 +1527,37 @@ house_fail(struct sh_house ***hp, size_t *np, const char *name,
 	h->h_state = SH_H_FAILED;
 }
 
+/*
+ * The houses of HS whose starts H's waits for, those its active version's
+ * recipe requires, into H's after. A recipe not read is its start's to
+ * say.
+ */
+static void
+after(struct sh_house *h, struct sh_house **hs, size_t n)
+{
+	const struct sh_node *req;
+	struct sh_house *o;
+	struct sh_rec rec;
+	struct sh_err q;
+	char *buf = NULL;
+	size_t i, len = 0;
+	FILE *f;
+
+	f = sh_memstream(&buf, &len);
+	sh_err_init(&q, f, "");
+	(void) house_rec(h, &rec, &req, &q);
+	(void) fclose(f);
+	free(buf);
+	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
+		if ((o = house_of(hs, n, req->sn_obj.ob_v[i].pr_key)) == NULL)
+			continue;
+		h->h_after = sh_realloc(h->h_after, (h->h_nafter + 1) *
+		    sizeof (*h->h_after));
+		h->h_after[h->h_nafter++] = o;
+	}
+	sh_rec_free(&rec);
+}
+
 int
 sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
     size_t *np, struct sh_err *e)
@@ -1670,10 +1733,14 @@ sh_houses_start(const struct sh_houseenv *env, struct sh_house ***hp,
 					(void) sh_zfs_inherit(z, tops.n_v[k],
 					    "shtetl:making", &he);
 			}
-			house_start(h);
+			after(h, *hp, *np);
 		} else {
 			h->h_state = SH_H_FAILED;
 		}
+	}
+	for (i = 0; r == 0 && i < *np; i++) {
+		if ((*hp)[i]->h_state == SH_H_STARTING)
+			start_after((*hp)[i]);
 	}
 	names_free(&own);
 	names_free(&mk);
@@ -2230,12 +2297,25 @@ make_pulled(void *arg, const char *copy, const char *why)
 	sh_job_run(&h->h_job, h->h_env->he_kq);
 }
 
+/* A house's state, as status and a refusal say it. */
+static const char *const states[] = {
+	[SH_H_ACTIVE] = "active",
+	[SH_H_CREATING] = "creating",
+	[SH_H_STARTING] = "starting",
+	[SH_H_FAILED] = "failed",
+	[SH_H_UPGRADING] = "upgrading",
+	[SH_H_ROLLING] = "rolling",
+	[SH_H_RESTORING] = "restoring",
+	[SH_H_HELD] = "held"
+};
+
 /*
- * A house of HS whose datasets REC requires being restored, said to E,
- * "requires.O: O is restoring": -1; or 0 (m5-nest, Q-N2).
+ * Each container REC requires is one of HS, neither being made nor being
+ * restored (m5-nest, Q-N2): 0; or -1 said to E, "requires.O: no such
+ * container", "requires.O: O is restoring".
  */
 static int
-restoring(struct sh_house **hs, size_t n, const struct sh_rec *rec,
+required(struct sh_house **hs, size_t n, const struct sh_rec *rec,
     struct sh_err *e)
 {
 	const struct sh_node *req = sh_obj_get(rec->rc_merged, "requires");
@@ -2245,10 +2325,15 @@ restoring(struct sh_house **hs, size_t n, const struct sh_rec *rec,
 
 	for (i = 0; req != NULL && i < req->sn_obj.ob_n; i++) {
 		key = req->sn_obj.ob_v[i].pr_key;
-		if (wants(req, key) != NULL &&
-		    (o = house_of(hs, n, key)) != NULL &&
-		    o->h_state == SH_H_RESTORING) {
-			sh_errf(e, "requires.%s: %s is restoring", key, key);
+		if ((o = house_of(hs, n, key)) == NULL ||
+		    o->h_kind != SH_CONTAINER) {
+			sh_errf(e, "requires.%s: no such container", key);
+			return (-1);
+		}
+		if (o->h_state == SH_H_RESTORING ||
+		    o->h_state == SH_H_CREATING) {
+			sh_errf(e, "requires.%s: %s is %s", key, key,
+			    states[o->h_state]);
 			return (-1);
 		}
 	}
@@ -2338,7 +2423,7 @@ sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 			    &m->hm_recipe, e);
 		}
 		if (r == 0)
-			r = restoring(*hp, *np, &m->hm_recipe, e);
+			r = required(*hp, *np, &m->hm_recipe, e);
 	}
 	free(repos);
 	sh_site_free(&site);
@@ -2365,18 +2450,6 @@ sh_house_create(struct sh_house ***hp, size_t *np, const char *name,
 	free(snap);
 	return (0);
 }
-
-/* A house's state, as status and a refusal say it. */
-static const char *const states[] = {
-	[SH_H_ACTIVE] = "active",
-	[SH_H_CREATING] = "creating",
-	[SH_H_STARTING] = "starting",
-	[SH_H_FAILED] = "failed",
-	[SH_H_UPGRADING] = "upgrading",
-	[SH_H_ROLLING] = "rolling",
-	[SH_H_RESTORING] = "restoring",
-	[SH_H_HELD] = "held"
-};
 
 /* H not active, said to E, "H: upgrading": -1; or 0. */
 static int
@@ -2539,7 +2612,8 @@ roll_job(struct sh_hroll *r, void (*end)(struct sh_job *, const char *,
 
 /*
  * A house besides R's on R's copy of the foundation: rolling from it,
- * or starting, a crash's clean-up aborting zfs_rebase runs; or NULL.
+ * or starting, or yet to start, a crash's clean-up aborting zfs_rebase
+ * runs; or NULL.
  * Each release of a hold makes FreeBSD unmount the held snapshot's
  * .zfs view by force under every other reader (dsl_userhold.c's
  * zfs_unmount_snap, zfsctl_snapshot_unmount), and every run releases
@@ -2556,7 +2630,8 @@ copy_busy(const struct sh_hroll *r)
 		o = (*r->hr_list)[i];
 		if (o != r->hr_h && ((o->h_roll != NULL &&
 		    strcmp(o->h_roll->hr_copy, r->hr_copy) == 0) ||
-		    (o->h_state == SH_H_STARTING && o->h_nclean > 0)))
+		    ((o->h_state == SH_H_STARTING ||
+		    o->h_state == SH_H_HELD) && o->h_nclean > 0)))
 			return (o);
 	}
 	return (NULL);

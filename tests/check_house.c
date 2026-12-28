@@ -577,7 +577,7 @@ test_nest(void)
 	    "apache/cache: /www/apache/cache\n}\n");
 	(void) scratch_write("config/containers/apache/setup/site.sh",
 	    "echo apache");
-	recipe("php", "requires {\nnginx {\nwww: /www\n}\n}\n");
+	recipe("php", "requires {\nnginx {\nwww: /www\n}\napache\n}\n");
 	recipe("lost", "requires {\nnginx {\nlogs: /logs\n}\n}\n");
 	recipe("ghost", "");
 	recipe("haunt", "requires {\nghost {\nwww: /www\n}\n}\n");
@@ -604,10 +604,13 @@ test_nest(void)
 	zfake_fail_nth("", 0);
 	CHECK((text = slurp("fake.log")) != NULL &&
 	    strstr(text, "15.1-releng-T-lost") == NULL);
-	cap_reset(&sys);
-	CHECK(is(make("haunt"), "house nginx active 15.1-releng-T-nginx\n") &&
-	    is(cap_text(&sys), "house haunt: datasets: requires.ghost: www: "
-	    "no such dataset\n") && !there(RUN "/data/haunt"));
+	/* OR1: no such container; one being made: refused at the ask */
+	CHECK(create("haunt") == -1 && nh == 1 && is(cap_text(&c),
+	    "requires.ghost: no such container\n"));
+	house("nginx")->h_state = SH_H_CREATING;
+	CHECK(create("lost") == -1 && is(cap_text(&c),
+	    "requires.nginx: nginx is creating\n"));
+	house("nginx")->h_state = SH_H_ACTIVE;
 	/*
 	 * NS20: a dataset mounted where the version has one of its own:
 	 * refused before data/H is made
@@ -769,10 +772,40 @@ test_nest(void)
 	    sh_zfs_unmount(z, RUN "/data/apache/apache/cache", &c.c_err) == 0 &&
 	    sh_zfs_unmount(z, RUN "/data/apache/apache", &c.c_err) == 0);
 	cap_reset(&sys);
+	(void) unlink(scratch_path("fake.log"));
 	restart();
+	/*
+	 * OR2, OR3: each held until the ones it requires have started:
+	 * nginx's jail, then apache's, then php's, which requires both,
+	 * apache for no data of its
+	 */
+	CHECK(strncmp(status(), "house apache held nginx\nhouse nginx starting",
+	    44) == 0 && ends(status(), "house php held apache\n"));
+	while (strstr(status(), " held ") != NULL)
+		CHECK(one(20000));
 	CHECK(is(settle(), "house apache active 15.1-releng-T-apache\n"
 	    "house nginx active 15.1-releng-T-nginx\n"
 	    "house php active 15.1-releng-T-php\n") && is(cap_text(&sys), ""));
+	v[0] = "nginx.conf -cm nginx\n";
+	v[1] = "apache.conf -cm apache\n";
+	v[2] = "php.conf -cm php\n";
+	v[3] = NULL;
+	CHECK((text = slurp("fake.log")) != NULL && in_order(text, v));
+	/* OR4: a start that fails: said, and the ones it held started */
+	CHECK(setenv("FAKE_FAIL", "jail", 1) == 0);
+	restart();
+	while (strstr(status(), " held ") != NULL)
+		CHECK(one(20000));
+	(void) settle();
+	CHECK(unsetenv("FAKE_FAIL") == 0 && is(cap_text(&sys),
+	    "house nginx: jail: exited 1\nhouse apache: jail: exited 1\n"
+	    "house php: jail: exited 1\n"));
+	cap_reset(&sys);
+	restart();
+	while (strstr(status(), " held ") != NULL)
+		CHECK(one(20000));
+	(void) settle();
+	CHECK(is(cap_text(&sys), ""));
 	(void) snprintf(want, sizeof (want), "%s/nginx/www", owns);
 	CHECK(sh_zfs_mounted(z, RUN "/data/nginx/www", path, sizeof (path),
 	    &c.c_err) == 1 && is(path, want));

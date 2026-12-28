@@ -45,7 +45,7 @@ enum sh_hstate {
 	SH_H_UPGRADING,
 	SH_H_ROLLING,
 	SH_H_RESTORING,
-	SH_H_HELD		/* its jail stopped for a revert (m5-nest) */
+	SH_H_HELD		/* until another's revert or start is over */
 };
 
 struct sh_hmake;
@@ -89,6 +89,10 @@ struct sh_house {
 	struct sh_house			*h_hold;	/* held, by */
 	char				**h_owed;	/* views owed, */
 	size_t				h_nowed;	/* by house */
+	struct sh_house			**h_after;	/* to start first */
+	size_t				h_nafter;
+	struct sh_house			**h_next;	/* to start then */
+	size_t				h_nnext;
 };
 
 /* What every house is given: the daemon's, in a test the test's. */

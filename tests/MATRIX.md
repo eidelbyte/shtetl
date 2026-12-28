@@ -1360,7 +1360,7 @@ taken by another dataset}; the other houses {idle, busy}.
 
 | cell | what | expected | disposition |
 |------|------|----------|-------------|
-| NS1 | a create that requires a dataset its owner does not give: no such house, no such dataset, or a placeholder | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails; checked before any dataset of its own is made (ruled 2026-12-23) | tests/check_house.c |
+| NS1 | a create that requires a dataset its owner does not give: no such dataset, or a placeholder; no such container is OR1 | refused before its commands run, "requires.O: D: no such dataset"; the version and data/H destroyed, as any create that fails; checked before any dataset of its own is made (ruled 2026-12-23) | tests/check_house.c |
 | NS2 | retired 2026-12-23 (the nested dataset is named without the outer path now, data/apache/apache; NS17) | | retired |
 | NS3 | a create whose own dataset is where one nested in a required one is seen | refused, "PATH: seen from two datasets", nothing left; two mount points alike in one recipe: CR21 | tests/check_house.c |
 | NS4 | the nested house's jail | views in path order: nginx's www read-only at www, its own www/apache read-write at www/apache; the nested view's directory made in the outer dataset on the host, /data/nginx/www/apache, never through a link | tests/check_house.c; on the box, s2php: tests/box/build.sh (m5-box) |
@@ -2008,3 +2008,22 @@ file or pipe, a command given the answers, the TUI}.
 | QZ13 | the person stopping; nobody to ask, the TUI until step 9 | 1, nothing made; "NAME: quiz not answered", 1 | tests/check_daemon.c |
 | QZ14 | a real terminal | a nostore answer not shown as it is typed; both reach the script; only the other is stored | box: tests/box/build.sh |
 | QZ15 | answers from a pipe, too few lines | a line each; "quiz.Q: no answer", 1 | box: tests/box/build.sh |
+
+## Family OR: the order of starts (sprint 3, step 7)
+
+A container is made after every one it requires, and what it holds of
+its recipe never changes, so none can require itself through others: a
+circle has no row, and the code no check.
+
+Dimensions: what is required {a container, none of that name, a system,
+one being made, restored, starting, failed}; for {data, its running
+alone}; how many {one, several, a chain}; the start of the required one
+{ends well, fails}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| OR1 | a create that requires a container that is not there, or a system; one being made | refused at the ask, "requires.O: no such container", "requires.O: O is creating"; being restored is NS16 | tests/check_house.c |
+| OR2 | the daemon's start, a container that requires another | "house H held O" until O's start is over; O's jail made first | tests/check_house.c; the box: tests/box/build.sh |
+| OR3 | several required, one for no data of its; a chain | held by one after another, each started when none of its own is still to start | tests/check_house.c |
+| OR4 | a required one whose start fails, or left out as failed | said as O's; the ones it held started all the same, so that one container down takes no other with it | tests/check_house.c; left out: by the state alone, no test of its own |
+| OR5 | a crash's leftovers in a house held | cleaned at its start; until then no roll takes its copy (copy_busy) | deferred: needs two cut rolls on one copy in the fake; the condition is that of a starting house |
