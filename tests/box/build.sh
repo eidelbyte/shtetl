@@ -973,16 +973,18 @@ php_recipe() {
 }
 
 # A restore to a save (sprint 3, step 13, RS19), on s2app as the revert
-# leaves it, rolled: a file in its root and one in its www, saved, both
-# written over, two saves more, then back to the first.
+# leaves it, rolled: a file in its root, in its usr/local and in its www,
+# saved, each written over, two saves more, then back to the first.
 resave() {
-	_from=$(($(wc -l </var/log/daemon.log) + 1))
-	x jexec $J2 sh -c 'echo a > /root/rs; echo a > /www/rs'
+	_from=$(($(wc -l </usr/local/log/daemon.log) + 1))
+	x jexec $J2 sh -c 'for d in /root /usr/local /www; do
+	    echo a > $d/rs; done'
 	x "$SH" save $J2
 	_s=$(newest $RC/$AV3)
 	_s=${_s#*@}
 	sleep 2
-	x jexec $J2 sh -c 'echo b > /root/rs; echo b > /www/rs'
+	x jexec $J2 sh -c 'for d in /root /usr/local /www; do
+	    echo b > $d/rs; done'
 	x "$SH" save $J2
 	sleep 2
 	x "$SH" save $J2
@@ -992,16 +994,17 @@ resave() {
 	x "$SH" restore $J2 "$_s"
 	cell RS19 "back to the first: active, not frozen" \
 	    "$(house_settled $J2)" "house $J2 active $V-DATE-$J2"
-	cell RS19 "the jail up, both files as they were" \
-	    "$(jexec $J2 cat /root/rs /www/rs 2>&1 | tr '\n' ' ')" "a a "
+	cell RS19 "the jail up, the files as they were" \
+	    "$(jexec $J2 cat /root/rs /usr/local/rs /www/rs 2>&1 |
+	    tr '\n' ' ')" "a a a "
 	cell RS19 "what came after gone from the run, no mark left" \
-	    "$(newest $RC/$AV3) $(newest $RC/$AV3/var) $(newest \
+	    "$(newest $RC/$AV3) $(newest $RC/$AV3/usr/local) $(newest \
 	    $DA/$J2/www) $(prop shtetl:back $RC/$AV3)" \
-	    "$RC/$AV3@$_s $RC/$AV3/var@$_s $DA/$J2/www@$_s -"
+	    "$RC/$AV3@$_s $RC/$AV3/usr/local@$_s $DA/$J2/www@$_s -"
 	cell RS19 "converged: the lake's copies followed" \
-	    "$(beamed) $(newest $LC/$AV3) $(newest $LC/$AV3/var) $(newest \
+	    "$(beamed) $(newest $LC/$AV3) $(newest $LC/$AV3/usr/local) $(newest \
 	    $LDA/$J2/www) $(prop shtetl:lakeback $RC/$AV3)" \
-	    "beam converged $LC/$AV3@$_s $LC/$AV3/var@$_s $LDA/$J2/www@$_s -"
+	    "beam converged $LC/$AV3@$_s $LC/$AV3/usr/local@$_s $LDA/$J2/www@$_s -"
 	x "$SH" save $J2
 	cell RS19 "the next save sent onto them" \
 	    "$(beamed) $(prop guid "$(newest $LC/$AV3)") $(prop guid \
