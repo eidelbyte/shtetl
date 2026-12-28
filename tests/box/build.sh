@@ -1056,6 +1056,16 @@ revert() {
 	x jail -f "$_blk" -cm $J2
 	cell NS26 "started again by hand: the view there" \
 	    "$(jexec $J2 cat /www/php/a 2>&1)" a
+	x service shtetl onestop
+	x jail -f /etc/jail.conf.d/$J3.conf -r $J3
+	x jail -f "$_blk" -r $J2
+	x service shtetl onestart
+	until "$SH" status 2>/dev/null | grep -q "^house $J3 active "; do
+		sleep 2
+	done
+	cell OR2 "started again: s2app's jail, then s2php's, which needs it" \
+	    "$([ "$(jls -j $J2 jid)" -lt "$(jls -j $J3 jid)" ] && echo yes)" \
+	    yes
 	_w=$(dir $DA/$J2/www)
 	cell NS34 "the php directory in s2app's www, not in Q19's save" \
 	    "$(isdir "$_w/php") $(isdir "$_w/.zfs/snapshot/${_q19#*@}/php")" \
