@@ -1522,7 +1522,7 @@ main(void)
 	/*
 	 * V4: upgraded: house.conf and foundation.conf read from the
 	 * create snapshot; nginx its own, tmux the foundation's; the
-	 * snapshot after, kind pkg; upgrading meanwhile; the beam told.
+	 * snapshot, kind pkg; upgrading meanwhile; the beam told.
 	 * V2: a save while it upgrades refused.
 	 */
 	(void) unlink(scratch_path("fake.log"));
@@ -1536,20 +1536,32 @@ main(void)
 	CHECK(is(slurp("fake.log"), "pkg -j web upgrade -y -- nginx\n") &&
 	    kinds_all(RC "/" VWEB, "create save pkg ") &&
 	    kinds_all(RUN "/data/web", "create save pkg "));
-	/* V6: pkg failing: said once, no snapshot, active; nothing told */
+	/*
+	 * V6: pkg failing: said once, active; its snapshot there, told;
+	 * a second on, a snapshot's name being its second
+	 */
+	(void) sleep(1);
 	CHECK(setenv("FAKE_FAIL", "pkg", 1) == 0);
 	CHECK(sh_house_pkg(house("web"), &c.c_err) == 0);
 	CHECK(is(settle(), "house web active " VWEB "\n") &&
-	    is(cap_text(&sys), "house web: pkg: exited 1\n") && beamed == 3 &&
-	    kinds_all(RC "/" VWEB, "create save pkg "));
+	    is(cap_text(&sys), "house web: pkg: exited 1\n") && beamed == 4 &&
+	    kinds_all(RC "/" VWEB, "create save pkg pkg "));
 	CHECK(unsetenv("FAKE_FAIL") == 0);
+	/* V11: the snapshot refused: its words, no pkg run, nothing told */
+	(void) unlink(scratch_path("fake.log"));
+	zfake_fail("snapshot");
+	cap_reset(&sys);
+	CHECK(sh_house_pkg(house("web"), &c.c_err) == 0);
+	CHECK(is(settle(), "house web active " VWEB "\n") &&
+	    is(cap_text(&sys), "house web: snapshot: zfake: snapshot failed "
+	    "as asked\n") && slurp("fake.log") == NULL && beamed == 4);
 	/* V3: a save ZFS refuses: its words, nothing told */
 	zfake_fail("snapshot");
 	cap_reset(&c);
 	CHECK(sh_house_save(house("web"), &c.c_err) == -1 &&
 	    is(cap_text(&c), "zfake: snapshot failed as asked\n") &&
-	    beamed == 3);
-	/* V5: none of its own, tmux the foundation's: no pkg, the snapshot */
+	    beamed == 4);
+	/* V5: none of its own, tmux the foundation's: no pkg, no snapshot */
 	CHECK(create("bare") == 0);
 	lay("15.1-releng-T-bare");
 	deliver(NULL);
@@ -1559,7 +1571,7 @@ main(void)
 	CHECK(sh_house_pkg(house("bare"), &c.c_err) == 0);
 	CHECK(is(settle(), "house bare active 15.1-releng-T-bare\n"
 	    "house web active " VWEB "\n") && slurp("fake.log") == NULL &&
-	    kinds_all(RC "/15.1-releng-T-bare", "create pkg "));
+	    kinds_all(RC "/15.1-releng-T-bare", "create "));
 	/*
 	 * Y3: no own dataset: data/bare a placeholder all the same, taken
 	 * with every snapshot; no view in its block
@@ -1569,7 +1581,7 @@ main(void)
 
 		tree(RUN "/data/bare", &t);
 		CHECK(t.n == 1 && is(native(RUN "/data/bare", "canmount"),
-		    "off") && kinds_all(RUN "/data/bare", "create pkg "));
+		    "off") && kinds_all(RUN "/data/bare", "create "));
 		names_free(&t);
 	}
 	CHECK((text = block("bare")) != NULL &&

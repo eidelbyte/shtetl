@@ -1117,14 +1117,11 @@ static void
 act_end(struct sh_job *j, const char *why, void *arg)
 {
 	struct sh_house *h = arg;
-	const struct sh_houseenv *env = h->h_env;
 
 	(void) j;
 	if (why != NULL) {
-		sh_errf(env->he_err, "house %s: %s", h->h_name, why);
+		sh_errf(h->h_env->he_err, "house %s: %s", h->h_name, why);
 		sh_errf(&h->h_lerr, "failed: %s", why);
-	} else if (h->h_state == SH_H_UPGRADING) {
-		env->he_beam(env->he_parg);
 	}
 	h->h_state = SH_H_ACTIVE;
 	act_over(h);
@@ -2404,18 +2401,24 @@ sh_house_save(struct sh_house *h, struct sh_err *e)
 	return (0);
 }
 
-/* The pkg upgrade's snapshot, as a save's, kind pkg. */
+/* The snapshot a pkg upgrade starts from, a save's, kind pkg. */
 static int
 pkg_snapshot(struct sh_job *j, void *arg, struct sh_err *e)
 {
+	struct sh_house *h = arg;
+
 	(void) j;
-	return (take_active(arg, "pkg", e));
+	if (take_active(h, "pkg", e) != 0)
+		return (-1);
+	h->h_env->he_beam(h->h_env->he_parg);
+	return (0);
 }
 
 /*
  * The house's own packages, its house.conf's less its foundation.conf's
- * (ruled 2026-11-05), upgraded in its running jail, then the snapshot.
- * With none, no pkg: pkg upgrade with no names upgrades everything.
+ * (ruled 2026-11-05), upgraded in its running jail, the snapshot taken
+ * first (ruled 2026-12-27). With none, neither: pkg upgrade with no
+ * names upgrades everything.
  */
 static int
 pkg_packages(struct sh_job *j, void *arg, struct sh_err *e)
@@ -2445,10 +2448,11 @@ pkg_packages(struct sh_job *j, void *arg, struct sh_err *e)
 			    sh_obj_get(ran, own->sn_obj.ob_v[i].pr_key) == NULL)
 				argv[k++] = own->sn_obj.ob_v[i].pr_key;
 		}
-		if (k > n)
+		if (k > n) {
+			sh_job_call(j, "snapshot", pkg_snapshot, h);
 			sh_job_child(j, "pkg", argv);
+		}
 		free(argv);
-		sh_job_call(j, "snapshot", pkg_snapshot, h);
 		r = 0;
 	}
 	sh_node_free(fn);
