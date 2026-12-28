@@ -1,0 +1,3 @@
+# A machine that runs shtetl and little else. Root is its only user.
+
+pkg: pkg

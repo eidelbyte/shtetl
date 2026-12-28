@@ -1,0 +1,16 @@
+# The FreeBSD that every container and system here starts from.
+
+branch: releng/15.2
+kernel: GENERIC
+
+# Packages get a dataset of their own.
+datasets {
+    usr/local
+}
+
+# Accounts live in master.passwd; the other three are made from it.
+# When an update conflicts on one of them, derive/etc/master.passwd
+# makes all three again.
+derive {
+    etc/master.passwd: etc/passwd etc/pwd.db etc/spwd.db
+}

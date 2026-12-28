@@ -1,0 +1,4 @@
+# golem: the machine itself.
+
+import: common/host
+ver: >=15.2

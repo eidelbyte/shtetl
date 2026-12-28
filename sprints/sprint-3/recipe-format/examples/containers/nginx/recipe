@@ -1,0 +1,7 @@
+# nginx: serves what is in /www. Other containers put sites in it.
+
+pkg: nginx
+
+datasets {
+    www: /www
+}

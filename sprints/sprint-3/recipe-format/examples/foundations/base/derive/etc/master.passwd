@@ -1,0 +1,2 @@
+#!/bin/sh
+pwd_mkdb -p -d /etc /etc/master.passwd

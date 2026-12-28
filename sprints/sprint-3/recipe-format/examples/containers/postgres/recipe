@@ -1,0 +1,12 @@
+# postgres: the database. Here to test living without properties.
+#
+# A database wants recordsize=16k or so. It is set by hand, once, after
+# the container is made and before it holds anything:
+#     zfs set recordsize=16k <the dataset db>
+# It holds for files written from then on, and updates leave it alone.
+
+pkg: postgresql18-server
+
+datasets {
+    db: /var/db/postgres
+}

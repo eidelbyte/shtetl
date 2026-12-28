@@ -1,0 +1,7 @@
+# A place to work: a user, a shell and tools, away from the machine.
+
+pkg: git tmux vim zsh doas
+
+datasets {
+    home: /home
+}

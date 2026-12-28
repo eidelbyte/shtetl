@@ -1,0 +1,18 @@
+# apache: a site of its own on port 8080, whose files nginx serves too.
+
+pkg: apache24
+
+# Mine, and where I see it. /www/apache is inside nginx's /www, below,
+# so nginx sees it as well, read-only.
+datasets {
+    logs: /var/log/apache
+    site: /www/apache
+}
+
+# Not mine: nginx's dataset www, seen at /www, read-only. nginx is
+# started before me.
+requires {
+    nginx {
+        www: /www
+    }
+}
