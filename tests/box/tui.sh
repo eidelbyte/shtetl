@@ -457,9 +457,17 @@ tui() {
 
 	# TA22: page 2's show; s2tui created from its recipe on box; a
 	# repository added and one refused, the refusal the command's
-	put "$CONF/containers/$J4/recipe" ''
+	put "$CONF/containers/$J4/recipe" 'quiz {
+    greeting {
+        ask: Its greeting
+    }
+    secret {
+        ask: A password
+        nostore
+    }
+}'
 	put "$CONF/containers/$J4/setup/motd.sh" \
-	    "echo $J4 > /etc/motd.template"
+	    'echo "$greeting $secret" > /etc/motd.template'
 	tui_up 100 30
 	seen '^| host .*daemon up' >/dev/null
 	keys 2
@@ -475,6 +483,16 @@ tui() {
 	cell TA22 "c on containers/s2tui: the create box" "$(bar)" \
 	    " up/dn  enter create  esc cancel"
 	keys Enter
+	cell TA25 "its quiz: the first question" \
+	    "$(seen 'Its greeting') $(bar)" "yes  enter answer  esc cancel"
+	typed s2-hello
+	keys Enter
+	seen 'A password' >/dev/null
+	typed s2-hidden
+	cell TA25 "the second, its answer not shown" \
+	    "$(seen '[*][*][*][*][*][*][*][*][*]') $(win | grep -c s2-hidden)" \
+	    "yes 0"
+	keys Enter
 	_i=0
 	while [ $_i -lt 120 ] && ! "$SH" status 2>&1 | grep -q "^house $J4 "
 	do
@@ -484,6 +502,8 @@ tui() {
 	cell TA22 "enter: s2tui made on box, active, its jail up" \
 	    "$(house_settled $J4) $(jls -j $J4 name 2>&1)" \
 	    "house $J4 active $V-DATE-$J4 $J4"
+	cell TA25 "both answers reached its setup script" \
+	    "$(jexec $J4 cat /etc/motd.template 2>&1)" "s2-hello s2-hidden"
 	sleep 3
 	echo "TA22: the bar: $(bar)"
 	keys a

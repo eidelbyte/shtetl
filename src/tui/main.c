@@ -72,6 +72,29 @@ stepped(void *arg, const char *step, int term)
 }
 
 /*
+ * A question of the quiz of V's create, asked in its box: the answer,
+ * allocated; or NULL, the box closed with none, or no room to draw it.
+ */
+static char *
+quiz(void *arg, const char *q, const char *words, int nostore)
+{
+	struct tv *v = arg;
+	char err[256], *a;
+
+	(void) q;
+	tv_quiz(v, words, nostore);
+	while (v->v_box == TV_B_QUIZ) {
+		if (frame(v, err, sizeof (err)) != 0)
+			(void) tv_key(v, TV_K_ESC);
+		else
+			(void) tv_key(v, tv_screen_key(ASK_MS));
+	}
+	a = v->v_nreq > 0 ? sh_strdup(v->v_ans) : NULL;
+	(void) memset(v->v_ans, 0, sizeof (v->v_ans));
+	return (a);
+}
+
+/*
  * The request of ARGC words ARGV sent to the daemon from the person's
  * terminal, as the shtetl command sends it, V's roll drawn as it goes,
  * and its reply in *OUT and *ERR, the caller's to free: its exit
@@ -81,7 +104,7 @@ stepped(void *arg, const char *step, int term)
 static int
 request(struct tv *v, int argc, char *const *argv, char **out, char **err)
 {
-	struct sh_person pe = { { 0, 1 }, stepped, v, 0, NULL };
+	struct sh_person pe = { { 0, 1 }, stepped, v, 0, quiz };
 	size_t olen = 0, elen = 0;
 	FILE *o, *e;
 	int rc;

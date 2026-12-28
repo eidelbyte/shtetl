@@ -226,9 +226,9 @@ enum { TV_K_UP = 0x100, TV_K_DOWN, TV_K_ENTER, TV_K_ESC, TV_K_BACK,
 
 /*
  * Page 2's boxes: none, the repository's to add, the house's to create,
- * the recipe builder's.
+ * a question of its quiz, the recipe builder's.
  */
-enum tv_box { TV_B_NONE, TV_B_ADD, TV_B_CREATE, TV_B_BUILD };
+enum tv_box { TV_B_NONE, TV_B_ADD, TV_B_CREATE, TV_B_QUIZ, TV_B_BUILD };
 
 /* The TUI's state. */
 struct tv {
@@ -246,6 +246,9 @@ struct tv {
 	enum tv_box	v_box;		/* page 2's box open */
 	int		v_field;	/* the add box's: v_req's 2 or 1 */
 	size_t		v_fsel;		/* the create box's foundation */
+	const char	*v_words;	/* the quiz box's question */
+	int		v_hide;		/* its answer not to be shown */
+	char		v_ans[1024];	/* its answer, as typed */
 	char		*v_text;	/* show's reply shown, or NULL */
 	size_t		v_ttop;		/* its first line shown */
 	size_t		v_dtop;		/* page 3's first dataset shown */
@@ -277,14 +280,20 @@ void tv_draw(struct tv *v, struct tv_grid *g);
  * graphs, and again as lists (t-graph).
  */
 int tv_key(struct tv *v, int key);
+/*
+ * A question of the quiz of the create V sent opened in its box, WORDS,
+ * the caller's until the box is closed: by enter, the answer in V_ANS,
+ * or by esc, V_NREQ then 0.
+ */
+void tv_quiz(struct tv *v, const char *words, int hide);
 /* STEP of V's roll under way begun, said in the key bar (t-handoff). */
 void tv_step(struct tv *v, const char *step);
 /*
  * The reply to V's request taken: its exit status RC, and what it sent
  * on standard output and on standard error; said in the key bar until
- * the next key: the first line it sent, or that it was done or
- * refused where it sent none. shtetl show's text, where it sent one,
- * is shown on page 2 instead, until esc.
+ * the next key: the first line it sent, or, where it sent none, that it
+ * was done, refused or, its quiz closed, cancelled. shtetl show's text,
+ * where it sent one, is shown on page 2 instead, until esc.
  */
 void tv_done(struct tv *v, int rc, const char *out, const char *err);
 

@@ -1442,6 +1442,58 @@ test_shelf(void)
 	(void) tv_key(&v, TV_K_ESC);
 
 	/*
+	 * TA24, TV68: a question of the quiz of a create sent: its box, the
+	 * answer typed on the band, q and a digit typed too; enter nothing
+	 * until there is an answer, then the box closed, the request kept
+	 */
+	fresh(shelf);
+	(void) tv_key(&v, '2');
+	v.v_rsel = 6;
+	(void) tv_key(&v, 'c');
+	(void) tv_key(&v, TV_K_ENTER);
+	tv_quiz(&v, "Its address on the home network", 0);
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_box == TV_B_QUIZ);
+	typed("q2/24x");
+	(void) tv_key(&v, TV_K_BACK);
+	(void) tv_key(&v, '\t');
+	(void) tv_key(&v, TV_K_NONE);
+	draw(80, 24);
+	CHECK(is(row(3), "") && is(row(4), "  +-- create redis ----------"
+	    "------------------------------------------------+"));
+	CHECK(is(row(5), "  | Its address on the home network"
+	    "                                          |"));
+	CHECK(is(row(6), "  | q2/24                          "
+	    "                                          |"));
+	CHECK(is(row(7), "  +--------------------------------"
+	    "------------------------------------------+") &&
+	    is(row(8), "") && is(row(23), " enter answer  esc cancel"));
+	CHECK(at(5, 4) == TV_A_TEXT && at(6, 4) == TV_A_BAND);
+	CHECK(tv_key(&v, TV_K_ENTER) == 0 && v.v_box == TV_B_NONE &&
+	    is(v.v_ans, "q2/24") && v.v_nreq == 4 && v.v_go);
+
+	/*
+	 * TA24, TV68: one not to be shown: a * for each character, the
+	 * answer before it gone; longer than its field, the field full; esc:
+	 * the request let go, and its reply cancelled
+	 */
+	tv_quiz(&v, "Your password", 1);
+	CHECK(v.v_ans[0] == '\0');
+	typed("s2 pw");
+	draw(80, 24);
+	CHECK(is(row(6), "  | *****                          "
+	    "                                          |"));
+	for (i = 0; i < 100; i++)
+		(void) tv_key(&v, 'x');
+	draw(80, 24);
+	CHECK(is(row(6), "  | ********************************"
+	    "**************************************** |"));
+	CHECK(tv_key(&v, TV_K_ESC) == 0 && v.v_box == TV_B_NONE &&
+	    v.v_nreq == 0);
+	tv_done(&v, 1, "", "");
+	draw(80, 24);
+	CHECK(is(row(23), "create redis: cancelled") && !v.v_go);
+
+	/*
 	 * TV50: b: the recipe builder's box, saying it is not plumbed, its
 	 * bar; any key takes the list back, q and a page's digit doing
 	 * nothing else

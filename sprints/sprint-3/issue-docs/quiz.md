@@ -44,8 +44,6 @@ anything is made. The format is recipe-format/README.md's.
 
 ## Gotchas
 
-- The TUI does not ask yet (step 9): its create of a recipe with a quiz
-  shows "quiz not answered".
 - A question's record ends with a NUL. The first version left it off and
   two questions ran together, which check_daemon found.
 - readpassphrase(3) with RPP_STDIN prints no prompt and leaves the echo

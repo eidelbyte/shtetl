@@ -215,8 +215,8 @@ typed, reaches the setup scripts, and is not kept. A recipe that uses
 one anywhere else is refused. Do not give one with the command: other
 users of the machine can see a command's words.
 
-From a file or a pipe, each line is an answer. shtetl-tui cannot ask
-yet, and refuses to make what has a quiz.
+From a file or a pipe, each line is an answer. shtetl-tui asks the same
+questions, one at a time.
 
 ## 7. Imports
 

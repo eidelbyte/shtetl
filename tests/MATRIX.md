@@ -1858,6 +1858,7 @@ and destroyed.
 | TV65 | the graphs of no facts; a document from a daemon older than t-graph, a recipe with no layers, layers that are no list | the heads alone on each page; no layers, page 2's graph empty | tests/check_tui.c |
 | TV66 | on the box: a container that requires another's data, s2php of s2app's www | page 1's graph an edge on the owner's row to the dataset, read-only, at where it is mounted, to the house that sees it; page 3's graph the dataset under its space, its owner, and both houses that mount it, the other read-only; page 3's list the other in SEEN BY, read-only | tests/box/tui.sh |
 | TV67 | on the box: each page against the machine | page 1's names the foundation, then the houses as shtetl status lists them; page 2's recipes those shtetl facts lists, in its order; page 3's spaces on the run's pool those ZFS holds, each at its root | tests/box/tui.sh |
+| TV68 | the quiz's box: a question, its answer typed, one longer than its field, one not to be shown | the question, the answer's end on the band, a * for each character hidden; its keys in the bar | tests/check_tui.c |
 
 ## Family TA: the TUI's acts (sprint 2, t-houses, t-handoff, t-recipes)
 
@@ -1911,6 +1912,8 @@ roll, which the TUI does not send (TA14).
 | TA21 | the facts changing under the create box: fewer foundations, none | the band on the last there is, the request keeping its house; the box empty, enter nothing | tests/check_tui.c |
 | TA22 | on the box: show, a repository added and one refused, a house created | the request sent as the shtetl command sends it, its reply taken, the facts asked right after: the text shown; shtetl.conf written and the repository listed not cloned; the refusal in the bar; the create, which builds a house | tests/box/tui.sh; show and the repositories by hand in t-recipes' worklog |
 | TA23 | a on the system the host runs, then y | the question boot S from now on? nothing restarts, then the request activate S (t-loader) | tests/check_tui.c |
+| TA24 | in the quiz's box: letters, a digit, q, backspace, tab; enter with no answer, with one; esc; the reply to a create let go | typed, or nothing; the box open; closed, the request kept; closed, nothing sent again; create H: cancelled | tests/check_tui.c |
+| TA25 | on the box: a create whose recipe has a quiz, one answer hidden | each asked in turn, the hidden one never on the screen; both reach the setup script | tests/box/tui.sh |
 
 ## Family HO: an attended roll's steps (sprint 2, t-handoff)
 
@@ -2005,7 +2008,7 @@ file or pipe, a command given the answers, the TUI}.
 | QZ10 | a create with all | setup-host's and setup's scripts have every answer; a nostore one in no program's words, log or file of the version | tests/check_house.c |
 | QZ11 | shtetl create | the questions asked, the refusal not shown, the request sent again; what the answers make refused is said | tests/check_daemon.c |
 | QZ12 | an answer given with the command; a word that is none | not asked; the usage | tests/check_daemon.c; tests/vm/run.sh |
-| QZ13 | the person stopping; nobody to ask, the TUI until step 9 | 1, nothing made; "NAME: quiz not answered", 1 | tests/check_daemon.c |
+| QZ13 | the person stopping; nobody to ask | 1, nothing made; "NAME: quiz not answered", 1 | tests/check_daemon.c |
 | QZ14 | a real terminal | a nostore answer not shown as it is typed; both reach the script; only the other is stored | box: tests/box/build.sh |
 | QZ15 | answers from a pipe, too few lines | a line each; "quiz.Q: no answer", 1 | box: tests/box/build.sh |
 

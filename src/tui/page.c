@@ -28,6 +28,7 @@ static const char rkeys[] =
 static const char tkeys[] = " up/dn  esc back  1-3 pages  q quit";
 static const char akeys[] = " enter add  tab next field  esc cancel";
 static const char ckeys[] = " up/dn  enter create  esc cancel";
+static const char qkeys[] = " enter answer  esc cancel";
 static const char bkeys[] = " any key back";
 static const char pkeys[] = " up/dn  g graph  1-3 pages  q quit";
 static const char gkeys[] = " up/dn  g list  1-3 pages  q quit";
@@ -743,6 +744,29 @@ creating(struct tv *v, struct tv_grid *g)
 }
 
 /*
+ * The quiz's box: the question, then the answer as typed, its end where
+ * it is longer, a * for each character of one not to be shown. Its keys.
+ */
+static const char *
+asking(const struct tv *v, struct tv_grid *g)
+{
+	int l = 2, r = g->g_w - 3, fw = r - l - 3, i;
+	size_t n = strlen(v->v_ans);
+	char b[1024];
+
+	(void) snprintf(b, sizeof (b), "create %s", v->v_req[1]);
+	ruled(g, 4, 7, l, r, b);
+	(void) snprintf(b, sizeof (b), "%.*s", fw, v->v_words);
+	(void) tv_put(g, 5, l + 2, TV_A_TEXT, b);
+	(void) snprintf(b, sizeof (b), "%-*s", fw,
+	    v->v_ans + (n > (size_t)fw ? n - (size_t)fw : 0));
+	for (i = 0; v->v_hide && b[i] != '\0' && (size_t)i < n; i++)
+		b[i] = '*';
+	(void) tv_put(g, 6, l + 2, TV_A_BAND, b);
+	return (qkeys);
+}
+
+/*
  * The recipe builder's box (t-builder; plan 1): not plumbed, saying so.
  * Its keys.
  */
@@ -786,6 +810,8 @@ recipes(struct tv *v, struct tv_grid *g)
 		return (adding(v, g));
 	if (v->v_box == TV_B_CREATE)
 		return (creating(v, g));
+	if (v->v_box == TV_B_QUIZ)
+		return (asking(v, g));
 	if (v->v_box == TV_B_BUILD)
 		return (building(g));
 	(void) tv_put(g, 3, C_NAME, TV_A_TEXT, "REPOSITORY");
@@ -1518,27 +1544,45 @@ pick(struct tv *v, int key)
 }
 
 /*
- * The add box's keys: a key typed, printable ASCII, goes to the end of
- * the field, backspace takes the last from it, tab moves to the other
- * field, and enter sends repo NAME REMOTE as typed, the daemon refusing
- * what it refuses.
+ * KEY typed into the field S, of LEN: printable ASCII goes to its end,
+ * and backspace takes the last from it.
  */
 static void
-typed(struct tv *v, int key)
+typed(char *s, size_t len, int key)
 {
-	char *s = v->v_req[v->v_field];
 	size_t n = strlen(s);
 
+	if (key == TV_K_BACK && n > 0)
+		s[n - 1] = '\0';
+	else if (key >= ' ' && key <= '~' && n + 1 < len) {
+		s[n] = (char)key;
+		s[n + 1] = '\0';
+	}
+}
+
+/*
+ * The add box's keys: tab moves to the other field, and enter sends
+ * repo NAME REMOTE as typed, the daemon refusing what it refuses.
+ */
+static void
+add(struct tv *v, int key)
+{
 	if (key == TV_K_ENTER)
 		send(v);
 	else if (key == '\t')
 		v->v_field = 3 - v->v_field;
-	else if (key == TV_K_BACK && n > 0)
-		s[n - 1] = '\0';
-	else if (key >= ' ' && key <= '~' && n + 1 < sizeof (v->v_req[0])) {
-		s[n] = (char)key;
-		s[n + 1] = '\0';
-	}
+	else
+		typed(v->v_req[v->v_field], sizeof (v->v_req[0]), key);
+}
+
+/* The quiz's box's keys: enter closes it, once there is an answer. */
+static void
+answer(struct tv *v, int key)
+{
+	if (key != TV_K_ENTER)
+		typed(v->v_ans, sizeof (v->v_ans), key);
+	else if (v->v_ans[0] != '\0')
+		v->v_box = TV_B_NONE;
 }
 
 /*
@@ -1570,7 +1614,9 @@ tv_key(struct tv *v, int key)
 	} else if (b == TV_B_CREATE)
 		pick(v, key);
 	else if (b == TV_B_ADD)
-		typed(v, key);
+		add(v, key);
+	else if (b == TV_B_QUIZ)
+		answer(v, key);
 	if (b != TV_B_NONE)
 		return (0);
 	if (key >= '1' && key <= '3') {
@@ -1590,6 +1636,16 @@ tv_key(struct tv *v, int key)
 	else
 		scroll(&v->v_dtop, key);
 	return (0);
+}
+
+void
+tv_quiz(struct tv *v, const char *words, int hide)
+{
+	v->v_box = TV_B_QUIZ;
+	v->v_words = words;
+	v->v_hide = hide;
+	v->v_ans[0] = '\0';
+	v->v_said[0] = '\0';
 }
 
 void
@@ -1613,7 +1669,8 @@ tv_done(struct tv *v, int rc, const char *out, const char *err)
 		    (int)strcspn(s, "\n"), s);
 	else
 		(void) snprintf(v->v_said, sizeof (v->v_said), "%s %s: %s",
-		    v->v_req[0], v->v_req[1], rc == 0 ? "done" : "refused");
+		    v->v_req[0], v->v_req[1], rc == 0 ? "done" :
+		    v->v_nreq == 0 ? "cancelled" : "refused");
 	v->v_go = 0;
 	v->v_nreq = 0;
 }

@@ -34,7 +34,7 @@ is what also needs a FreeBSD machine.
 | 6a | foundations | a foundation takes build configuration and nothing else; `shtetl pkg` is for containers alone (tested) | shtetl-dev |
 | 7 | order | a required container is started first (built) | shtetl-dev |
 | 8 | quiz | the questions, the answers filled in, `nostore`; asked by the command (built) | shtetl-dev |
-| 9 | the form | the quiz in the TUI, when something is made there | shtetl-dev |
+| 9 | the form | the quiz in the TUI, when something is made there (built) | shtetl-dev |
 | 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config (built) | shtetl-dev |
 | 11 | a system | common/host and a system made from it, booted | shtetl-sys |
 | 12 | the guide | docs/configuration.md written again (done) and recipes.html (not yet); shtetl-recipes in the new format (done) | |
