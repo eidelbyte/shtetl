@@ -2030,3 +2030,39 @@ alone}; how many {one, several, a chain}; the start of the required one
 | OR3 | several required, one for no data of its; a chain | held by one after another, each started when none of its own is still to start | tests/check_house.c |
 | OR4 | a required one whose start fails, or left out as failed | said as O's; the ones it held started all the same, so that one container down takes no other with it | tests/check_house.c; left out: by the state alone, no test of its own |
 | OR5 | a crash's leftovers in a house held | cleaned at its start; until then no roll takes its copy (copy_busy) | deferred: needs two cut rolls on one copy in the fake; the condition is that of a starting house |
+
+## Family RS: a restore to a save (sprint 3, step 13)
+
+`shtetl restore H SAVE` (sprints/sprint-3/restore-save.md). The
+dimensions. The save: {the newest, one in the middle, the create
+snapshot, the update snapshot of a roll or a restore, one from before
+it, outer space's, none of the name}. What came after it: {nothing but
+what was written, saves, outer space's snapshot, which the data does not
+hold}. The house: {active, stalled or frozen, busy; a container, a
+system the host does not run, one it runs}. Another container's data
+nested in H's: {none, there in the save, not there in it}. The lake:
+{holds what came after, does not yet, holds no copy, is not there}. A
+refusal: {at a destroy, at a rollback, on the lake}. A cut: {after the
+destroys, between the rollbacks, before the lake follows}.
+
+| cell | what | expected | disposition |
+|------|------|----------|-------------|
+| RS1 | the saves offered | the active version's snapshots from the one that completed it on, that data/H holds too, oldest first: the create snapshot and each save; after a roll not its update snapshot, which the data does not hold, nor any before it; not outer space's | tests/check_hroll.c |
+| RS2 | a save in the middle, two after it | those after it destroyed on the version and the own data, whole trees; then the jail stopped; each dataset at the save, what was written since gone; the jail started; no snapshot taken; H active, not frozen; shtetl:back gone, shtetl:lakeback set; the beam told once | tests/check_hroll.c |
+| RS3 | the newest save | nothing destroyed; what was written since gone all the same | tests/check_hroll.c |
+| RS4 | the create snapshot; outer space's snapshot after the save | gone back to; the outer space's one, which the data does not hold, destroyed with the rest | tests/check_hroll.c |
+| RS5 | refusals | a snapshot of the version not among those offered: "SAVE: no save to go back to"; H busy: "H: STATE"; a name that is no snapshot of the version: a version's (O10), or "no lake space" with no lake. Nothing is done | tests/check_hroll.c, tests/check_daemon.c |
+| RS6 | H stalled or frozen | the stall stays as it was | tests/check_hroll.c |
+| RS7 | a destroy refused, as of a snapshot the beam is sending | said once, "house H: newer: why"; the jail never stopped; asked again, done | tests/check_hroll.c |
+| RS8 | a rollback refused, or a stop of the machine between two | the jail not started, said once; shtetl:back stays on the version, and the next start rolls every dataset back, lets it go and starts the jail | tests/check_hroll.c |
+| RS9 | the daemon stopped after the destroys and before the mark | the next start finds H as it was, less the saves destroyed; what was written is kept | tests/check_hroll.c |
+| RS10 | another container's data nested in H's, its directory not in the save | refused at the check, "nested: K sees P, which the save predates: restore with --stop-nested", nothing destroyed; with the flag K held and started again | tests/check_hroll.c |
+| RS11 | a system the host does not run; one it runs | done with no jail; outer space's entry with the save as its version, as SY11's | tests/check_hroll.c; on the machine deferred, to the next run of tests/vm: the entry and the ask there are a version's (OS cells) |
+| RS12 | the convergence after, the lake holding what came after | the copy of the version trimmed back to the save on every dataset, the mark let go; the own data's as Y19; a save taken since goes onto it as an incremental | tests/check_prune.c |
+| RS13 | a copy newer than its owner with no shtetl:lakeback | left as it is, the stall a person's (Q-B1) | tests/check_prune.c |
+| RS14 | a refusal on the lake; no copy there; a copy that never had what came after | said, the mark kept for the next convergence; the mark let go; nothing done to the copy and the mark let go | tests/check_prune.c |
+| RS15 | H restored to an older version before the lake followed | the marked version goes from both spaces with its line, its mark with it | tests/check_prune.c |
+| RS16 | with no lake | a save is gone back to all the same | tests/check_hroll.c |
+| RS17 | shtetl facts | saves, by name, oldest first; left out where there are none | tests/check_hroll.c |
+| RS18 | the TUI's details pane | the saves below the versions, the band moving over both; r on a save asks before it sends "restore H SAVE" | tests/check_tui.c |
+| RS19 | the box: a file in the system and one in the own data written after a save, then two saves more | the save gone back to on real ZFS: both files gone, the jail up, the lake's copies without what came after, the next save sent | tests/box/build.sh |

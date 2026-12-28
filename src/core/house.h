@@ -297,9 +297,32 @@ void sh_house_next(struct sh_house ***hp, size_t *np, struct sh_house *h,
 int sh_house_freeze(struct sh_house *h, struct sh_err *e);
 
 /*
- * H made to run again on a version the lake keeps, TOP, the lake's copy
- * of it (m5-restore, plan 8.1, tests/MATRIX.md family O), as shtetl
- * restore H VERSION [--stop-nested] asks, STOP the flag: the run's root
+ * The saves H can go back to, by their names, oldest first, into *VP
+ * and *NP, each and the array the caller's: the snapshots of its active
+ * version, from the one that completed it on, that its own data holds
+ * too, those one transaction took. -1 said to E.
+ */
+int sh_house_saves(const struct sh_house *h, char ***vp, size_t *np,
+    struct sh_err *e);
+
+/*
+ * H taken back to TO, as shtetl restore H TO [--stop-nested] asks, STOP
+ * the flag: a save of its active version where that version holds a
+ * snapshot of the name, else a version the lake keeps.
+ *
+ * To a save (restore-save, tests/MATRIX.md family RS), by a job: the
+ * check below, against the save; the snapshots newer than it destroyed
+ * on H's own data and its active version, newest first, shtetl:lakeback
+ * set on the version first for the lake's copy to follow (prune.h), the
+ * jail running on, so that a refusal stops nothing; the jails stopped;
+ * shtetl:back set on the version, the save its value; and the start,
+ * whose trim rolls every dataset back and lets the mark go, as the next
+ * start does after a crash. No last save is taken, and H's stall stays
+ * as it was. Refused: "SAVE: no save to go back to", one sh_house_saves
+ * does not give.
+ *
+ * To a version, VERSION, TOP the lake's copy of it (m5-restore, plan
+ * 8.1, tests/MATRIX.md family O): the run's root
  * of it named on the active version's root, shtetl:making (m5-owned);
  * and the beam asked to bring it back to the run, "house H restoring
  * beam" meanwhile; then a job of the steps: the check (m5-nest, Q-N2
@@ -328,13 +351,14 @@ int sh_house_freeze(struct sh_house *h, struct sh_err *e);
  * started again by a job of its own, its jail stopped first where it
  * runs. Refused, said to E: as a save is; "VERSION: not H's", the
  * lake's copy no version of H; "VERSION: active", H's active version;
+ * "no lake space";
  * what ZFS says of TOP or of the marker. Of the system the host runs,
  * the restore is outer space's entry, "house H restoring outer space",
  * as a roll's, its failure said to ENV's sink and nothing else; the
  * daemon there asks the restore. *HP and *NP outlive the job.
  */
 int sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
-    const char *top, int stop, struct sh_err *e);
+    const char *to, int stop, struct sh_err *e);
 
 /*
  * The system H activated (ruled 2026-12-23, Q-Y2): outer space's entry

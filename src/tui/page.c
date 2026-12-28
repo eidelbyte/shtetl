@@ -112,7 +112,8 @@ on(size_t *sel, size_t n)
 /*
  * Page 1's actors, into *AP: each foundation, then the houses on it,
  * a tree's line before each; then the houses on none of them. The band
- * kept on one of them, and the version chosen on one of its house's.
+ * kept on one of them, and the version or save chosen on one of its
+ * house's.
  * Their count.
  */
 static size_t
@@ -144,10 +145,9 @@ actors(struct tv *v, struct actor **ap)
 	}
 	if (v->v_sel >= n)
 		v->v_sel = n > 0 ? n - 1 : 0;
-	if (n > 0 && a[v->v_sel].a_h != NULL && v->v_vsel >=
-	    a[v->v_sel].a_h->h_nver)
-		v->v_vsel = a[v->v_sel].a_h->h_nver > 0 ?
-		    a[v->v_sel].a_h->h_nver - 1 : 0;
+	if (n > 0 && a[v->v_sel].a_h != NULL)
+		(void) on(&v->v_vsel, a[v->v_sel].a_h->h_nver +
+		    a[v->v_sel].a_h->h_nsaves);
 	*ap = a;
 	return (n);
 }
@@ -503,7 +503,7 @@ details(const struct tv *v, const struct actor *a, struct dlines *l,
 		return (l->d_n);
 	}
 	hdetails(v, a->a_h, l, t, tlen);
-	return (l->d_n + (int)a->a_h->h_nver);
+	return (l->d_n + (int)(a->a_h->h_nver + a->a_h->h_nsaves));
 }
 
 /* A ruled box from row TOP to BOT and column L to R, T in its top rule. */
@@ -531,9 +531,10 @@ ruled(struct tv_grid *g, int top, int bot, int l, int r, const char *t)
 /*
  * A's details pane from row TOP to the key bar: a ruled box with A's
  * title, its lines, and a house's versions, * before the active one,
- * the band on the one chosen, which the versions shown scroll to keep
- * in sight; what else does not fit is cut. A version says where it is
- * and its snapshots before its age, which a long name pushes out.
+ * then the saves it can go back to, the band on the one chosen, which
+ * those shown scroll to keep in sight; what else does not fit is cut. A
+ * version says where it is and its snapshots before its age, which a
+ * long name pushes out.
  */
 static void
 pane(const struct tv *v, struct tv_grid *g, const struct actor *a, int top)
@@ -542,6 +543,7 @@ pane(const struct tv *v, struct tv_grid *g, const struct actor *a, int top)
 	struct dlines l;
 	char t[512], w[1024], m[32];
 	int row, i, room, k, first;
+	int nver = a->a_h != NULL ? (int)a->a_h->h_nver : 0;
 
 	(void) details(v, a, &l, t, sizeof (t));
 	room = g->g_h - 3 - top - l.d_n;
@@ -552,18 +554,24 @@ pane(const struct tv *v, struct tv_grid *g, const struct actor *a, int top)
 			field(g, row, 2, g->g_w - 2, l.d_l[i]);
 			continue;
 		}
-		if (a->a_h == NULL || (k = first + i - l.d_n) >=
-		    (int)a->a_h->h_nver)
+		if (a->a_h == NULL || (k = first + i - l.d_n - nver) >=
+		    (int)a->a_h->h_nsaves)
 			continue;
-		r = &a->a_h->h_ver[k];
-		(void) snprintf(w, sizeof (w), "%-10s%c %s, %s, %lld "
-		    "snapshot%s, made %s", i == l.d_n ? "versions" : "",
-		    is(r->vr_name, a->a_h->h_version) ? '*' : ' ', r->vr_name,
-		    r->vr_run && r->vr_lake ? "run and lake" : r->vr_run ?
-		    "run" : "lake", (long long)r->vr_snaps, r->vr_snaps == 1 ?
-		    "" : "s", age(m, sizeof (m), v->v_now, r->vr_made));
+		if (k >= 0) {
+			(void) snprintf(w, sizeof (w), "%-10s  %s", k == 0 ||
+			    i == l.d_n ? "saves" : "", a->a_h->h_saves[k]);
+		} else {
+			r = &a->a_h->h_ver[k + nver];
+			(void) snprintf(w, sizeof (w), "%-10s%c %s, %s, %lld "
+			    "snapshot%s, made %s", i == l.d_n ? "versions" :
+			    "", is(r->vr_name, a->a_h->h_version) ? '*' : ' ',
+			    r->vr_name, r->vr_run && r->vr_lake ?
+			    "run and lake" : r->vr_run ? "run" : "lake",
+			    (long long)r->vr_snaps, r->vr_snaps == 1 ? "" :
+			    "s", age(m, sizeof (m), v->v_now, r->vr_made));
+		}
 		field(g, row, 2, g->g_w - 2, w);
-		if ((size_t)k == v->v_vsel)
+		if ((size_t)(k + nver) == v->v_vsel)
 			tv_row_at(g, row, TV_A_BAND);
 	}
 }
@@ -1385,7 +1393,7 @@ words(struct tv *v, int n, const char *const *w)
 /*
  * The request VERB NAME, and ARG where it is not NULL, kept, and asked
  * in the key bar: the question Q, which names NAME alone; a restore's
- * ARG, its version, is the pane's band, a name too long for the bar.
+ * ARG, its version or save, is the pane's band, a name too long for the bar.
  */
 static void
 ask(struct tv *v, const char *q, const char *verb, const char *name,
@@ -1416,7 +1424,7 @@ send(struct tv *v)
 }
 
 /*
- * Page 1's keys: the band, and in the details the version chosen, move
+ * Page 1's keys: the band, and in the details the line chosen, move
  * here, and the draw keeps each on one there is. The acts are asked of
  * whatever is on the band, the daemon refusing what it refuses; the
  * update, a house's roll, of a house, a foundation's roll another act.
@@ -1467,6 +1475,11 @@ hkey(struct tv *v, int key)
 		    "boot %s from now on? nothing restarts" :
 		    "activate %s through outer space? this session ends",
 		    "activate", name, NULL);
+	else if (key == 'r' && v->v_detail && h != NULL &&
+	    v->v_vsel >= h->h_nver && h->h_nsaves > 0)
+		ask(v, "take %s back to this save? what came after it is "
+		    "destroyed", "restore", name,
+		    h->h_saves[v->v_vsel - h->h_nver]);
 	else if (key == 'r' && v->v_detail && h != NULL && h->h_nver > 0)
 		ask(v, "restore %s? its newer versions are destroyed, and it "
 		    "is frozen", "restore", name, h->h_ver[v->v_vsel].vr_name);

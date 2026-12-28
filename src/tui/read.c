@@ -231,6 +231,8 @@ tv_read(const char *doc, struct tv_facts *f, char *err, size_t errlen)
 		f->t_house[i].h_jail = flag(o, "jail");
 		f->t_house[i].h_made = num(o, "made");
 		f->t_house[i].h_left = num(o, "left");
+		f->t_house[i].h_saves = strs(o, "saves",
+		    &f->t_house[i].h_nsaves);
 		f->t_house[i].h_layers = strs(o, "layers",
 		    &f->t_house[i].h_nlayers);
 		kept(o, &f->t_house[i]);
@@ -299,6 +301,7 @@ tv_facts_free(struct tv_facts *f)
 		free(h->h_booted);
 		strs_free(h->h_queued, h->h_nqueued);
 		strs_free(h->h_layers, h->h_nlayers);
+		strs_free(h->h_saves, h->h_nsaves);
 		for (k = 0; k < h->h_nver; k++)
 			free(h->h_ver[k].vr_name);
 		free(h->h_ver);

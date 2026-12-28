@@ -65,6 +65,8 @@ struct tv_house {
 	int64_t		h_left;		/* snapshots the lake lacks */
 	struct tv_ver	*h_ver;
 	size_t		h_nver;
+	char		**h_saves;	/* it can go back to */
+	size_t		h_nsaves;
 	struct tv_seen	*h_sees;
 	size_t		h_nsees;
 	char		**h_layers;
@@ -240,7 +242,7 @@ struct tv {
 	size_t		v_sel;		/* the band's foundation or house */
 	size_t		v_top;		/* page 1's first line shown */
 	int		v_detail;	/* the details pane open */
-	size_t		v_vsel;		/* the version chosen in it */
+	size_t		v_vsel;		/* the version or save chosen */
 	size_t		v_rsel;		/* page 2's band: its recipe */
 	size_t		v_rtop;		/* page 2's first recipe shown */
 	enum tv_box	v_box;		/* page 2's box open */

@@ -610,6 +610,67 @@ main(void)
 	    zfake_local(LAKE "/data/h", "shtetl:trim") == NULL);
 
 	/*
+	 * RS13: V1 on the run gone back from its saves a and b to s1, no
+	 * mark: the lake's copy left as it is (Q-B1). RS12: marked, by
+	 * shtetl:lakeback: a refusal said, the mark kept; then the copy
+	 * trimmed to s1 on every dataset and the mark let go, and the save
+	 * the run took since goes onto it
+	 */
+	chain(1);
+	take(RC "/V1", "a", "save");
+	take(RC "/V1", "b", "save");
+	send(RC "/V1", 1);
+	{
+		static const char *const ds[] = { RC "/V1", RC "/V1/var" };
+		char s[2][64];
+		size_t i;
+
+		for (i = 0; i < 2; i++) {
+			(void) snprintf(s[0], sizeof (s[0]), "%s@b", ds[i]);
+			(void) snprintf(s[1], sizeof (s[1]), "%s@a", ds[i]);
+			CHECK(sh_zfs_destroy(z, s[0], &c.c_err) == 0 &&
+			    sh_zfs_destroy(z, s[1], &c.c_err) == 0 &&
+			    sh_zfs_rollback(z, ds[i], "s1", &c.c_err) == 0);
+		}
+	}
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") &&
+	    is(snaps(LC "/V1"), "u1 s1 a b "));
+	take(RC "/V1", "since", "save");
+	CHECK(sh_zfs_set(z, RC "/V1", "shtetl:lakeback", "s1",
+	    &c.c_err) == 0);
+	zfake_fail_nth("destroy", 2);
+	CHECK(prune(3, 5) == -1 &&
+	    is(cap_text(&c), "zfake: destroy failed as asked\n") &&
+	    zfake_local(RC "/V1", "shtetl:lakeback") != NULL);
+	cap_reset(&c);
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") &&
+	    is(snaps(LC "/V1"), "u1 s1 ") &&
+	    is(snaps(LC "/V1/var"), "u1 s1 ") &&
+	    zfake_local(RC "/V1", "shtetl:lakeback") == NULL &&
+	    zfake_local(LC "/V1", "shtetl:trim") == NULL);
+	send(RC "/V1", 1);
+	CHECK(is(snaps(LC "/V1/var"), "u1 s1 since "));
+	/* RS14: nothing after it on the copy; then no copy at all */
+	CHECK(sh_zfs_set(z, RC "/V1", "shtetl:lakeback", "s1",
+	    &c.c_err) == 0);
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") &&
+	    is(snaps(LC "/V1"), "u1 s1 since ") &&
+	    zfake_local(RC "/V1", "shtetl:lakeback") == NULL);
+	gone(LC "/V1");
+	CHECK(sh_zfs_set(z, RC "/V1", "shtetl:lakeback", "s1",
+	    &c.c_err) == 0);
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") &&
+	    zfake_local(RC "/V1", "shtetl:lakeback") == NULL);
+	/* RS15: V2 marked, then V1 restored: V2 gone from both, nothing said */
+	chain(2);
+	CHECK(sh_zfs_destroy(z, RC "/V2@s2", &c.c_err) == 0 &&
+	    sh_zfs_destroy(z, RC "/V2/var@s2", &c.c_err) == 0 &&
+	    sh_zfs_set(z, RC "/V2", "shtetl:lakeback", "u2", &c.c_err) == 0);
+	take(RC "/V1", "r", "update");
+	CHECK(prune(3, 5) == 0 && is(cap_text(&c), "") && !there(RC "/V2") &&
+	    !there(LC "/V2") && there(LC "/V1"));
+
+	/*
 	 * O23: the lake's createtxgs are not the run's: g's v1, v2 and v3
 	 * made on the lake before the run's copy holds any, so that every
 	 * one of the lake's is older than the run's v1. V1 restored: V3's

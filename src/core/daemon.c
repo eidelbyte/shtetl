@@ -103,7 +103,7 @@ static const char usage[] =
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE\n"
 	"       shtetl repo NAME REMOTE\n"
-	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
+	"       shtetl restore HOUSE VERSION|SAVE [--stop-nested]\n"
 	"       shtetl roll HOUSE|FOUNDATION\n"
 	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save HOUSE\n"
@@ -479,21 +479,21 @@ act_freeze(struct daemon *d, int argc, char **argv, FILE *out,
 }
 
 /*
- * shtetl restore HOUSE VERSION [--stop-nested]: a version of the
- * house the lake keeps, <lake>/containers/VERSION or, a system's,
- * <lake>/systems/VERSION, as status and beam.log name it, brought back
- * to the run and made active (m5-restore); with --stop-nested, the
- * jails it would strand a nested view of stopped around it (m5-nest,
- * Q-N2 (c1)); the reply at once, and status shows it. VERSION is one
- * dataset's name, of the characters ZFS takes: a child's would read
- * its parent's shtetl:house, inherited, as its own.
+ * shtetl restore HOUSE VERSION|SAVE [--stop-nested]: the house taken
+ * back to a save of its active version, a snapshot that version holds
+ * (restore-save); or a version of the house the lake keeps,
+ * <lake>/containers/VERSION or, a system's, <lake>/systems/VERSION, as
+ * status and beam.log name it, brought back to the run and made active
+ * (m5-restore); with --stop-nested, the jails it would strand a nested
+ * view of stopped around it (m5-nest, Q-N2 (c1)); the reply at once,
+ * and status shows it. Either is one name, of the characters ZFS takes:
+ * a child's would read its parent's shtetl:house, inherited, as its own.
  */
 static int
 act_restore(struct daemon *d, int argc, char **argv, FILE *out,
     struct sh_err *e)
 {
 	struct sh_house *h;
-	char top[1024];
 	const char *why;
 
 	(void) out;
@@ -511,13 +511,7 @@ act_restore(struct daemon *d, int argc, char **argv, FILE *out,
 		sh_errf(e, "%s: no such house", argv[1]);
 		return (1);
 	}
-	if (d->d_beam == NULL) {
-		sh_errf(e, "no lake space");
-		return (1);
-	}
-	(void) snprintf(top, sizeof (top), "%s/%ss/%s", d->d_benv.be_lake,
-	    sh_kind_name(h->h_kind), argv[2]);
-	return (sh_house_restore(&d->d_houses, &d->d_nhouses, h, top,
+	return (sh_house_restore(&d->d_houses, &d->d_nhouses, h, argv[2],
 	    argc == 4, e) != 0);
 }
 
@@ -707,7 +701,8 @@ houses_busy(const struct daemon *d)
 
 /*
  * The record's act asked of its house as the person's command asks it,
- * unattended (OS7): roll S; restore S V, of the lake's; for activate,
+ * unattended (OS7): roll S; restore S V, V a version or a save; for
+ * activate,
  * a save of the house the host ran, whose active version was copied,
  * at rest here (Q-O3), where one is. A refusal is said, "outer space:
  * why".
@@ -737,13 +732,9 @@ outer_ask(struct daemon *d)
 		if (mounted(d, SH_SP_CONFIG, path, sizeof (path), &q) == 0)
 			(void) sh_house_roll(&d->d_houses, &d->d_nhouses, h,
 			    path, NULL, &q);
-	} else if (d->d_beam == NULL) {
-		sh_errf(&q, "no lake space");
 	} else {
-		(void) snprintf(path, sizeof (path), "%s/%ss/%s",
-		    d->d_benv.be_lake, sh_kind_name(h->h_kind), o->so_version);
-		(void) sh_house_restore(&d->d_houses, &d->d_nhouses, h, path,
-		    0, &q);
+		(void) sh_house_restore(&d->d_houses, &d->d_nhouses, h,
+		    o->so_version, 0, &q);
 	}
 }
 

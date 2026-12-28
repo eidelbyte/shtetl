@@ -972,6 +972,45 @@ php_recipe() {
 	    'ip4.addr = "10.99.0.2/32";'
 }
 
+# A restore to a save (sprint 3, step 13, RS19), on s2app as the revert
+# leaves it, rolled: a file in its root and one in its www, saved, both
+# written over, two saves more, then back to the first.
+resave() {
+	_from=$(($(wc -l </var/log/daemon.log) + 1))
+	x jexec $J2 sh -c 'echo a > /root/rs; echo a > /www/rs'
+	x "$SH" save $J2
+	_s=$(newest $RC/$AV3)
+	_s=${_s#*@}
+	sleep 2
+	x jexec $J2 sh -c 'echo b > /root/rs; echo b > /www/rs'
+	x "$SH" save $J2
+	sleep 2
+	x "$SH" save $J2
+	cell RS19 "three saves, the newest on the lake" \
+	    "$(beamed) $(prop guid "$(newest $LC/$AV3)")" \
+	    "beam converged $(prop guid "$(newest $RC/$AV3)")"
+	x "$SH" restore $J2 "$_s"
+	cell RS19 "back to the first: active, not frozen" \
+	    "$(house_settled $J2)" "house $J2 active $V-DATE-$J2"
+	cell RS19 "the jail up, both files as they were" \
+	    "$(jexec $J2 cat /root/rs /www/rs 2>&1 | tr '\n' ' ')" "a a "
+	cell RS19 "what came after gone from the run, no mark left" \
+	    "$(newest $RC/$AV3) $(newest $RC/$AV3/var) $(newest \
+	    $DA/$J2/www) $(prop shtetl:back $RC/$AV3)" \
+	    "$RC/$AV3@$_s $RC/$AV3/var@$_s $DA/$J2/www@$_s -"
+	cell RS19 "converged: the lake's copies followed" \
+	    "$(beamed) $(newest $LC/$AV3) $(newest $LC/$AV3/var) $(newest \
+	    $LDA/$J2/www) $(prop shtetl:lakeback $RC/$AV3)" \
+	    "beam converged $LC/$AV3@$_s $LC/$AV3/var@$_s $LDA/$J2/www@$_s -"
+	x "$SH" save $J2
+	cell RS19 "the next save sent onto them" \
+	    "$(beamed) $(prop guid "$(newest $LC/$AV3)") $(prop guid \
+	    "$(newest $LDA/$J2/www)")" \
+	    "beam converged $(prop guid "$(newest $RC/$AV3)") $(prop guid \
+	    "$(newest $DA/$J2/www)")"
+	cell RS19 "syslog: nothing" "$(said $_from | wc -l | tr -d ' ')" 0
+}
+
 # Whether DIR is a directory: yes or no.
 isdir() {	# DIR
 	[ -d "$1" ] && echo yes || echo no
@@ -1420,6 +1459,7 @@ trap 'pool_down; exit 130' INT TERM
 		house
 		hroll
 		revert
+		resave
 		conflicts
 		tui
 	else

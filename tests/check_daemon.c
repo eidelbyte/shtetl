@@ -35,7 +35,7 @@ static const char usage[] =
 	"       shtetl freeze HOUSE\n"
 	"       shtetl pkg HOUSE\n"
 	"       shtetl repo NAME REMOTE\n"
-	"       shtetl restore HOUSE VERSION [--stop-nested]\n"
+	"       shtetl restore HOUSE VERSION|SAVE [--stop-nested]\n"
 	"       shtetl roll HOUSE|FOUNDATION\n"
 	"       shtetl roll FOUNDATION --scheduled\n"
 	"       shtetl save HOUSE\n"

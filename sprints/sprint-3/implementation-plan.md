@@ -38,7 +38,7 @@ is what also needs a FreeBSD machine.
 | 10 | network card | `jail.interface` in shtetl.conf, written into each jail's config (tested) | shtetl-dev |
 | 11 | a system | common/host and a system made from it, booted (tested) | shtetl-sys |
 | 12 | the guide | docs/configuration.md written again and recipes.html; shtetl-recipes in the new format (done) | |
-| 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen | shtetl-dev |
+| 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen (built) | shtetl-dev |
 
 After step 6a the order is 8, 11, then shtetl-recipes in the new format
 (of 12), then golem itself; 10, 7, 9, 13 and the rest of 12 come after

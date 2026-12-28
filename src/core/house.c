@@ -117,12 +117,16 @@ struct names {
 	size_t	n_n;
 };
 
-/* A restore under way (m5-restore). */
+/*
+ * A restore under way (m5-restore); or one to a save of the active
+ * version (restore-save), RS_NEW that version, complete from the start.
+ */
 struct sh_hrestore {
 	struct sh_house	*rs_h;
 	struct sh_house	***rs_list;	/* every house, for the check */
 	size_t		*rs_n;
 	char		*rs_new;	/* the version's root on the run */
+	char		*rs_save;	/* the save, or NULL */
 	int		rs_beaming;	/* the beam bringing it back */
 	int		rs_complete;	/* its update snapshot taken */
 	int		rs_stop;	/* --stop-nested */
@@ -1087,6 +1091,35 @@ start_block(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
+ * A going back to a save, shtetl:back on H's version naming it, done or
+ * gone on with (restore-save): each dataset of its own data, DATA, then
+ * of the version, rolled back to it, and the mark let go. The save is
+ * the newest there is, and the jail is not running.
+ */
+static int
+start_back(struct sh_house *h, const char *data, struct sh_err *e)
+{
+	struct sh_zfs *z = h->h_env->he_z;
+	const char *root[2] = { data, h->h_active };
+	struct names t;
+	char save[256];
+	size_t i, w;
+	int r;
+
+	if ((r = sh_zfs_user(z, h->h_active, "shtetl:back", save,
+	    sizeof (save), e)) != 0)
+		return (r < 0 ? -1 : 0);
+	for (w = 0; r == 0 && w < 2; w++) {
+		r = tree(z, root[w], &t, e);
+		for (i = 0; r == 0 && i < t.n_n; i++)
+			r = sh_zfs_rollback(z, t.n_v[i], save, e);
+		names_free(&t);
+	}
+	return (r == 0 ? sh_zfs_inherit(z, h->h_active, "shtetl:back", e) :
+	    -1);
+}
+
+/*
  * The trim (plan 7.1, PROPOSAL): each dataset of the house's own data
  * trimmed back to its active version's line, before its jail starts.
  * Only a revert leaves anything past it.
@@ -1103,7 +1136,9 @@ start_trim(struct sh_job *j, void *arg, struct sh_err *e)
 	int r;
 
 	(void) j;
-	if ((r = sh_line_read(z, h->h_active, &l, e)) >= 0)
+	(void) memset(&l, 0, sizeof (l));
+	if ((r = start_back(h, data, e)) == 0 &&
+	    (r = sh_line_read(z, h->h_active, &l, e)) >= 0)
 		r = tree(z, data, &t, e);
 	for (i = 0; r == 0 && i < t.n_n; i++)
 		r = sh_trim(z, t.n_v[i], sh_line_later, &l, e);
@@ -3541,6 +3576,7 @@ restore_free(struct sh_hrestore *s)
 {
 	free(s->rs_held);
 	free(s->rs_new);
+	free(s->rs_save);
 	free(s);
 }
 
@@ -3738,9 +3774,66 @@ restore_end(struct sh_job *j, const char *why, void *arg)
 }
 
 /*
+ * What came after S's save destroyed, a save at a time, the newest
+ * first, of the own data and the version: the container runs on, and a
+ * refusal, as of one the beam is sending, stops nothing. The version is
+ * marked first, shtetl:lakeback, for the lake's copy to follow it
+ * (prune.h).
+ */
+static int
+back_newer(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_hrestore *s = arg;
+	struct sh_house *h = s->rs_h;
+	struct sh_zfs *z = h->h_env->he_z;
+	struct names t[2] = { { NULL, 0 }, { NULL, 0 } }, n = { NULL, 0 };
+	char *data = data_of(h->h_env, h->h_name), *snap;
+	size_t i, k, w;
+	int r;
+
+	(void) j;
+	if ((r = sh_zfs_set(z, h->h_active, "shtetl:lakeback", s->rs_save,
+	    e)) == 0 && (r = tree(z, data, &t[0], e)) == 0 &&
+	    (r = tree(z, h->h_active, &t[1], e)) == 0)
+		r = sh_zfs_snapshots(z, h->h_active, name_add, &n, e);
+	for (k = n.n_n; r == 0 && k > 0 &&
+	    strcmp(n.n_v[k - 1], s->rs_save) != 0; k--) {
+		for (w = 0; w < 2; w++) {
+			for (i = 0; r == 0 && i < t[w].n_n; i++) {
+				snap = join(t[w].n_v[i], "@", n.n_v[k - 1]);
+				if (exists(z, snap))
+					r = sh_zfs_destroy(z, snap, e);
+				free(snap);
+			}
+		}
+	}
+	names_free(&t[0]);
+	names_free(&t[1]);
+	names_free(&n);
+	free(data);
+	return (r);
+}
+
+/*
+ * The jail stopped, the going back begun: shtetl:back on the version
+ * names the save, and every start until it is done goes on with it
+ * (start_back).
+ */
+static int
+back_mark(struct sh_job *j, void *arg, struct sh_err *e)
+{
+	struct sh_hrestore *s = arg;
+
+	(void) j;
+	return (sh_zfs_set(s->rs_h->h_env->he_z, s->rs_new, "shtetl:back",
+	    s->rs_save, e));
+}
+
+/*
  * The revert's steps after its check: the placeholders, the mount, each
  * held house's jail stopped, then H's, the final save, the update
- * snapshot, the swap and the start.
+ * snapshot, the swap and the start; to a save, what is newer destroyed,
+ * the jails stopped, the mark and the start.
  */
 static void
 restore_steps(struct sh_job *j, struct sh_hrestore *s)
@@ -3749,16 +3842,24 @@ restore_steps(struct sh_job *j, struct sh_hrestore *s)
 	char file[1024];
 	size_t i;
 
-	sh_job_call(j, "placeholders", restore_place, s);
-	sh_job_call(j, "mount", restore_mount, s);
+	if (s->rs_save != NULL) {
+		sh_job_call(j, "newer", back_newer, s);
+	} else {
+		sh_job_call(j, "placeholders", restore_place, s);
+		sh_job_call(j, "mount", restore_mount, s);
+	}
 	for (i = 0; i < s->rs_nheld; i++) {
 		block_path(s->rs_held[i], file, sizeof (file));
 		sh_jail_stop(j, file, s->rs_held[i]->h_name);
 	}
 	stop_steps(j, h);
-	sh_job_call(j, "save", restore_save, s);
-	sh_job_call(j, "update", restore_update, s);
-	sh_job_call(j, "swap", restore_swap, s);
+	if (s->rs_save != NULL) {
+		sh_job_call(j, "back", back_mark, s);
+	} else {
+		sh_job_call(j, "save", restore_save, s);
+		sh_job_call(j, "update", restore_update, s);
+		sh_job_call(j, "swap", restore_swap, s);
+	}
 	start_steps(h);
 }
 
@@ -3801,9 +3902,9 @@ strands(struct sh_zfs *z, const struct cand *c, size_t n, size_t d,
  * The revert's check (m5-nest, Q-N2 (c1), plan 7.5), its first step:
  * each dataset of another house nested in one, D, of H's own data is
  * stranded where the snapshot that D's trim goes to, by the restored
- * version's line, lacks its directory (strands). Every other house
- * whose jail sees a stranded one (seen), a house being made by the
- * recipe its ask resolved, any other by the one it holds, a
+ * version's line, or the save, lacks its directory (strands). Every
+ * other house whose jail sees a stranded one (seen), a house being made
+ * by the recipe its ask resolved, any other by the one it holds, a
  * failed one having no jail, is held where S was asked to stop them.
  * Refused: "K is rolling", one of them not active; "K sees P, which
  * the version predates: restore with --stop-nested", each such house
@@ -3820,6 +3921,7 @@ restore_nested(struct sh_job *j, void *arg, struct sh_err *e)
 	struct sh_rec rec;
 	struct sh_line l;
 	struct cand *c = NULL;
+	const char *at;
 	char to[256], *buf = NULL;
 	size_t i, k, n = 0, len = 0, listed = 0;
 	int r, t, *lost;
@@ -3831,9 +3933,12 @@ restore_nested(struct sh_job *j, void *arg, struct sh_err *e)
 	for (i = 0; r == 0 && i < n; i++) {
 		if (strcmp(c[i].c_house, h->h_name) != 0)
 			continue;
-		if ((t = sh_trim_to(z, c[i].c_name, sh_line_later, &l, to,
-		    sizeof (to), e)) != 0)
-			r = t < 0 ? -1 : strands(z, c, n, i, to, lost, e);
+		at = s->rs_save != NULL ? s->rs_save : to;
+		if (at != to || (t = sh_trim_to(z, c[i].c_name, sh_line_later,
+		    &l, to, sizeof (to), e)) == 1)
+			r = strands(z, c, n, i, at, lost, e);
+		else
+			r = t;
 	}
 	f = sh_memstream(&buf, &len);
 	for (i = 0; r == 0 && i < *s->rs_n; i++) {
@@ -3870,8 +3975,9 @@ restore_nested(struct sh_job *j, void *arg, struct sh_err *e)
 	}
 	(void) fclose(f);
 	if (r == 0 && listed > 0) {
-		sh_errf(e, "%s, which the version predates: restore with "
-		    "--stop-nested", buf);
+		sh_errf(e, "%s, which the %s predates: restore with "
+		    "--stop-nested", buf, s->rs_save != NULL ? "save" :
+		    "version");
 		r = -1;
 	}
 	if (r != 0)
@@ -3911,21 +4017,103 @@ restored(void *arg, const char *copy, const char *why)
 }
 
 int
-sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
-    const char *top, int stop, struct sh_err *e)
+sh_house_saves(const struct sh_house *h, char ***vp, size_t *np,
+    struct sh_err *e)
 {
-	const struct sh_houseenv *env = h->h_env;
-	const char *vn = strrchr(top, '/') + 1;
+	struct sh_zfs *z = h->h_env->he_z;
+	struct names all = { NULL, 0 }, n = { NULL, 0 };
+	char first[256], *data, *own;
+	uint64_t txg;
+	size_t i = 0;
+	int r = 0;
+
+	if (h->h_active != NULL && (r = complete(z, h->h_active, first,
+	    sizeof (first), &txg, e)) == 1)
+		r = sh_zfs_snapshots(z, h->h_active, name_add, &all, e);
+	data = data_of(h->h_env, h->h_name);
+	while (i < all.n_n && strcmp(all.n_v[i], first) != 0)
+		i++;
+	for (; r == 0 && i < all.n_n; i++) {
+		own = join(data, "@", all.n_v[i]);
+		if (exists(z, own))
+			(void) name_add(&n, all.n_v[i]);
+		free(own);
+	}
+	free(data);
+	names_free(&all);
+	*vp = n.n_v;
+	*np = n.n_n;
+	return (r);
+}
+
+/* H begun going back to SAVE, of its active version (restore-save). */
+static int
+restore_back(struct sh_house ***hp, size_t *np, struct sh_house *h,
+    const char *save, int stop, struct sh_err *e)
+{
+	struct names n;
 	struct sh_hrestore *s;
-	char house[256], *new;
 	int r;
 
-	if (busy(h, e) != 0 ||
-	    (r = sh_zfs_user(env->he_z, top, "shtetl:house", house,
+	if (sh_house_saves(h, &n.n_v, &n.n_n, e) != 0)
+		return (-1);
+	r = names_have(&n, save);
+	names_free(&n);
+	if (!r) {
+		sh_errf(e, "%s: no save to go back to", save);
+		return (-1);
+	}
+	if (h->h_kind == SH_SYSTEM &&
+	    (r = booted(h->h_env->he_z, h->h_active, e)) != 0)
+		return (r < 0 ? -1 : enter(h, SH_H_RESTORING, "restore", save,
+		    e));
+	if ((h->h_kind == SH_SYSTEM && other_booted(h, e) != 0) ||
+	    house_log(h, "a", e) != 0)
+		return (-1);
+	s = sh_calloc(1, sizeof (*s));
+	s->rs_h = h;
+	s->rs_list = hp;
+	s->rs_n = np;
+	s->rs_new = sh_strdup(h->h_active);
+	s->rs_save = sh_strdup(save);
+	s->rs_complete = 1;
+	s->rs_stop = stop;
+	h->h_restore = s;
+	h->h_state = SH_H_RESTORING;
+	sh_errf(&h->h_lerr, "restore %s@%s", h->h_active, save);
+	sh_job_init(&h->h_job, h->h_log, restore_end, s);
+	sh_job_call(&h->h_job, "nested", restore_nested, s);
+	sh_job_run(&h->h_job, h->h_env->he_kq);
+	return (0);
+}
+
+int
+sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
+    const char *to, int stop, struct sh_err *e)
+{
+	const struct sh_houseenv *env = h->h_env;
+	struct sh_hrestore *s;
+	char house[256], top[1024], *new;
+	int r;
+
+	if (busy(h, e) != 0)
+		return (-1);
+	new = join(h->h_active, "@", to);
+	r = exists(env->he_z, new);
+	free(new);
+	if (r)
+		return (restore_back(hp, np, h, to, stop, e));
+	if (env->he_lake == NULL) {
+		sh_errf(e, "no lake space");
+		return (-1);
+	}
+	(void) snprintf(top, sizeof (top), "%s/%ss/%s", env->he_lake,
+	    sh_kind_name(h->h_kind), to);
+	if ((r = sh_zfs_user(env->he_z, top, "shtetl:house", house,
 	    sizeof (house), e)) < 0)
 		return (-1);
 	if (r == 1 || strcmp(house, h->h_name) != 0) {
-		sh_errf(e, "%s: not %s's", vn, h->h_name);
+		sh_errf(e, "%s: not %s's", to, h->h_name);
 		return (-1);
 	}
 	/*
@@ -3934,13 +4122,13 @@ sh_house_restore(struct sh_house ***hp, size_t *np, struct sh_house *h,
 	 */
 	new = join(env->he_run, top + strlen(env->he_lake), "");
 	if (strcmp(new, h->h_active) == 0) {
-		sh_errf(e, "%s: active", vn);
+		sh_errf(e, "%s: active", to);
 		r = -1;
 	} else if (h->h_kind == SH_SYSTEM &&
 	    (r = booted(env->he_z, h->h_active, e)) != 0) {
 		/* the system the host runs: restored from outer space */
 		free(new);
-		return (r < 0 ? -1 : enter(h, SH_H_RESTORING, "restore", vn,
+		return (r < 0 ? -1 : enter(h, SH_H_RESTORING, "restore", to,
 		    e));
 	} else if (h->h_kind == SH_SYSTEM && other_booted(h, e) != 0) {
 		r = -1;

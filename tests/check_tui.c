@@ -739,6 +739,39 @@ test_pane(void)
 	    starts(row(5), "+-- last, a container --") &&
 	    starts(row(21), "|           * v19, ") &&
 	    at(21, 2) == TV_A_BAND && starts(row(7), "| versions    v05, "));
+
+	/*
+	 * RS18: the saves below the versions, the band moving over both and
+	 * no further; r on a save asks, whole at 80 columns, then sends it;
+	 * on the version above them, as ever
+	 */
+	fresh("houses [ { name = web; kind = container; state = active;\n"
+	    "version = v1; versions = [ { name = v1; run = true;\n"
+	    "snapshots = 3; } ]; saves = [ s1, s2 ]; } ]\n");
+	(void) tv_key(&v, TV_K_ENTER);
+	for (i = 0; i < 3; i++)
+		(void) tv_key(&v, TV_K_DOWN);
+	draw(80, 24);
+	CHECK(v.v_vsel == 2 && starts(row(19), "| versions  * v1, run, ") &&
+	    starts(row(20), "| saves       s1 ") &&
+	    starts(row(21), "|             s2 ") && at(21, 2) == TV_A_BAND);
+	(void) tv_key(&v, 'r');
+	draw(80, 24);
+	CHECK(is(row(23), "take web back to this save? what came after it is "
+	    "destroyed  y/n"));
+	(void) tv_key(&v, 'n');
+	CHECK(!v.v_go);
+	(void) tv_key(&v, 'r');
+	(void) tv_key(&v, 'y');
+	CHECK(v.v_go && v.v_nreq == 3 && is(v.v_req[0], "restore") &&
+	    is(v.v_req[1], "web") && is(v.v_req[2], "s2"));
+	tv_done(&v, 0, "", "");
+	(void) tv_key(&v, TV_K_UP);
+	(void) tv_key(&v, TV_K_UP);
+	(void) tv_key(&v, 'r');
+	draw(80, 24);
+	CHECK(starts(row(23), "restore web? its newer versions "));
+	(void) tv_key(&v, 'n');
 }
 
 /*

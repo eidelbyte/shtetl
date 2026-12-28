@@ -476,19 +476,36 @@ gone_from_run(struct sh_zfs *z, void *arg, const char *snap,
 }
 
 /*
+ * F, a copy on the lake, trimmed back to the newest snapshot its owner
+ * on the run holds (trim.h); one whose owner the run no longer holds is
+ * left as it is. 0, or -1 said.
+ */
+static int
+follow(struct prune *p, const struct pfs *f)
+{
+	char *name = join(p->p_root[RUN], f->pf_name +
+	    strlen(p->p_root[LAKE]), "");
+	struct owner o = { p, fs_of(&p->p_sp[RUN], name) };
+
+	free(name);
+	if (o.o_own == NULL || sh_trim(p->p_z, f->pf_name, gone_from_run, &o,
+	    p->p_e) == 0)
+		return (0);
+	p->p_rc = -1;
+	return (-1);
+}
+
+/*
  * The lake's copies of the houses' own data, below <lake>/data, each
- * dataset trimmed back to the newest snapshot its owner on the run
- * holds (trim.h), so that the run's next save goes onto it as an
- * incremental (m5-own-line, plan 8.2). A copy whose owner the run no
- * longer holds is left as it is. A refusal stops the trim there, for
- * the next convergence.
+ * dataset following its owner on the run, so that the run's next save
+ * goes onto it as an incremental (m5-own-line, plan 8.2). A refusal
+ * stops the trim there, for the next convergence.
  */
 static void
 lake_data(struct prune *p)
 {
 	struct pspace *sp = &p->p_sp[LAKE];
-	char *root = join(p->p_root[LAKE], "/data", ""), *name;
-	struct owner o = { p, NULL };
+	char *root = join(p->p_root[LAKE], "/data", "");
 	const struct pfs *f;
 	size_t i;
 
@@ -497,17 +514,48 @@ lake_data(struct prune *p)
 		if (f->pf_gone || strcmp(f->pf_name, root) == 0 ||
 		    !in(f->pf_name, root))
 			continue;
-		name = join(p->p_root[RUN], f->pf_name +
-		    strlen(p->p_root[LAKE]), "");
-		o.o_own = fs_of(&p->p_sp[RUN], name);
-		free(name);
-		if (o.o_own != NULL && sh_trim(p->p_z, f->pf_name,
-		    gone_from_run, &o, p->p_e) != 0) {
-			p->p_rc = -1;
+		if (follow(p, f) != 0)
 			break;
-		}
 	}
 	free(root);
+}
+
+/*
+ * The lake's copies of the run's N versions V that went back to a save
+ * (restore-save), each its owner's shtetl:lakeback to say so, following
+ * the run's, and the mark let go. Without one a copy newer than its
+ * owner is a person's doing, and theirs to clear (Q-B1).
+ */
+static void
+lake_back(struct prune *p, const struct pver *v, size_t n)
+{
+	struct pspace *sp = &p->p_sp[LAKE];
+	const struct pfs *t;
+	char save[256], *copy;
+	size_t i, k;
+	int r;
+
+	for (i = 0; i < n; i++) {
+		t = v[i].pv_top;
+		if (t->pf_gone)
+			continue;
+		if ((r = sh_zfs_user(p->p_z, t->pf_name, "shtetl:lakeback",
+		    save, sizeof (save), p->p_e)) != 0) {
+			if (r < 0)
+				p->p_rc = -1;
+			continue;
+		}
+		copy = join(p->p_root[LAKE], t->pf_name +
+		    strlen(p->p_root[RUN]), "");
+		for (k = 0; r == 0 && k < sp->pp_n; k++) {
+			if (in(sp->pp_fs[k].pf_name, copy))
+				r = follow(p, &sp->pp_fs[k]);
+		}
+		free(copy);
+		if (r == 0 && sh_zfs_inherit(p->p_z, t->pf_name,
+		    "shtetl:lakeback", p->p_e) != 0)
+			p->p_rc = -1;
+	}
 }
 
 /*
@@ -548,7 +596,8 @@ line(struct prune *p, const struct pver *v, size_t n, const struct pver *c,
 
 /*
  * The houses' lines: first the lake's copies of their own data, then
- * each house's line of versions, of each pair's root.
+ * each house's line of versions, of each pair's root, then the copies
+ * of those that went back to a save.
  */
 static void
 lines(struct prune *p)
@@ -564,6 +613,7 @@ lines(struct prune *p)
 		n = versions(p, &p->p_sp[RUN], root[RUN], &v);
 		nc = versions(p, &p->p_sp[LAKE], root[LAKE], &c);
 		line(p, v, n, c, nc, root);
+		lake_back(p, v, n);
 		versions_free(v, n);
 		versions_free(c, nc);
 		free(root[LAKE]);

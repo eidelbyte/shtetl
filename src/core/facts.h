@@ -40,6 +40,7 @@
  *			where a jail of its name runs; made, its active
  *			version's; versions, each with its name, made,
  *			snapshots, and run and lake, true where it is;
+ *			saves, those it can go back to (sh_house_saves);
  *			left, the snapshots the lake lacks, none with no
  *			lake (house.h, sh_house_kept); sees, what its jail
  *			sees, each with dataset, its name, house, data,

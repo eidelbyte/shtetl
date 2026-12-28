@@ -119,14 +119,15 @@ foundation(struct sh_zfs *z, const struct sh_foundation *f,
 }
 
 /*
- * H's versions, made, the active one's, and left (sh_house_kept),
- * into O; a refusal said to E: -1.
+ * H's versions, made, the active one's, and left (sh_house_kept), and
+ * its saves (sh_house_saves), into O; a refusal said to E: -1.
  */
 static int
 kept(ucl_object_t *o, const struct sh_house *h, struct sh_err *e)
 {
 	ucl_object_t *a, *x;
 	struct sh_hver *v;
+	char **s;
 	size_t i, n, left;
 
 	if (sh_house_kept(h, &v, &n, &left, e) != 0)
@@ -150,6 +151,18 @@ kept(ucl_object_t *o, const struct sh_house *h, struct sh_err *e)
 		ucl_object_unref(a);
 	num(o, "left", (int64_t)left);
 	sh_hver_free(v, n);
+	if (sh_house_saves(h, &s, &n, e) != 0)
+		return (-1);
+	a = ucl_object_typed_new(UCL_ARRAY);
+	for (i = 0; i < n; i++) {
+		(void) ucl_array_append(a, ucl_object_fromstring(s[i]));
+		free(s[i]);
+	}
+	free(s);
+	if (n > 0)
+		add(o, "saves", a);
+	else
+		ucl_object_unref(a);
 	return (0);
 }
 

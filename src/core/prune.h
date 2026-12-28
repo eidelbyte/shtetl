@@ -64,7 +64,10 @@ int sh_prune(struct sh_zfs *z, const char *lake, const char *run,
  * holds, every version past its line, on a later foundation version,
  * from both spaces whatever the keeps, the latest first, the run's
  * complete ones first, then the lake's copies whose name the run holds
- * no version of. Said and refused as sh_prune is.
+ * no version of. Last, the lake's copy of each version whose
+ * shtetl:lakeback is set, which a restore to a save sets (house.h),
+ * trimmed as the own data is, and the mark let go. Said and refused as
+ * sh_prune is.
  */
 int sh_prune_line(struct sh_zfs *z, const char *lake, const char *run,
     FILE *log, struct sh_err *e);
