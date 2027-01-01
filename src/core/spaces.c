@@ -34,7 +34,6 @@ static const struct {
 	size_t		sk_n;
 } sp_skeleton[] = {
 	{ SH_SP_LAKE, "foundations", { { "canmount", "off" } }, 1 },
-	{ SH_SP_LAKE, "foundation-builds", { { "canmount", "off" } }, 1 },
 	{ SH_SP_LAKE, "containers",
 	    { { "mountpoint", "none" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_LAKE, "systems",
@@ -42,6 +41,7 @@ static const struct {
 	/* the houses' own data (m5-own-line, plan 4) */
 	{ SH_SP_LAKE, "data",
 	    { { "mountpoint", "none" }, { "readonly", "on" } }, 2 },
+	{ SH_SP_BUILD, "foundation-builds", { { "canmount", "off" } }, 1 },
 	{ SH_SP_RUN, "foundations",
 	    { { "canmount", "off" }, { "readonly", "on" } }, 2 },
 	{ SH_SP_RUN, "containers", { { "mountpoint", "/containers" } }, 1 },

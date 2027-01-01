@@ -111,12 +111,15 @@ main(void)
 	fresh();
 	mk("tank/lake", "lake");
 	mk("fast/run", "run");
+	mk("fast/build", "build");
 	CHECK(find(&sp) == 0);
 	CHECK(sh_spaces_skeleton(z, &sp, &c.c_err) == 0);
 	CHECK(strcmp(zfake_local("tank/lake/foundations", "canmount"),
 	    "off") == 0);
-	CHECK(strcmp(zfake_local("tank/lake/foundation-builds", "canmount"),
-	    "off") == 0);
+
+	/* S14: the obj caches' row is the build space's, not the lake's */
+	CHECK(is("fast/build/foundation-builds", "canmount", "off") &&
+	    zfake_local("tank/lake/foundation-builds", "canmount") == NULL);
 
 	/* S12: the beam's rows, where it receives readonly */
 	CHECK(is("tank/lake/containers", "mountpoint", "none") &&

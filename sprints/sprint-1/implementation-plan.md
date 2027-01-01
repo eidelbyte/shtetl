@@ -113,8 +113,9 @@ it (built, m1-spaces).
   source from a remote as the roll under way fetched it (m3-src): a
   patch repository is the roll's, fetched again at its ref each time,
   and kept out of the checkout. Each is made by git init when missing.
-- zlake: where foundations are built and owned, their obj caches, and
-  the copy of every house version beamed from zrun, kept deeper than
+  And foundation-builds/F, F's obj cache (ruled 2027-01-01; the
+  lake's before).
+- zlake: where foundations are installed and owned, and the copy of every house version beamed from zrun, kept deeper than
   zrun keeps it.
 - zrun: where houses run and are owned, and the copies of the
   foundation versions their houses are on.
@@ -131,12 +132,14 @@ as, and every running container's active version and own data.
         foundations/
             generic/                    built here; @15.1-releng-<date>-create,
                                         @15.1-releng-<date>-update, ...
-        foundation-builds/
-            generic/                    obj cache
         containers/<version>/           as many as lake.keep
         systems/<version>/
         data/<house>/                   the copies of each house's own
                                         data; never mounted
+
+    <build root>/
+        foundation-builds/
+            generic/                    obj cache
 
     <run root>/
         foundations/

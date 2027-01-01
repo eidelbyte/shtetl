@@ -24,7 +24,7 @@
 #include "zfake.h"
 
 #define	FROOT	"lake/l/foundations"
-#define	OROOT	"lake/l/foundation-builds"
+#define	OROOT	"lake/b/foundation-builds"
 
 static struct cap c;
 static struct sh_zfs *z;
@@ -293,7 +293,7 @@ main(void)
 	CHECK(setenv("NOTIFY_HEARD", scratch_path("heard"), 1) == 0);
 	(void) snprintf(src, sizeof (src), "%s", scratch_path("build/src"));
 	(void) snprintf(obj, sizeof (obj), "%s",
-	    scratch_path("lake/foundation-builds/r1"));
+	    scratch_path("obj/foundation-builds/r1"));
 	(void) snprintf(head, sizeof (head), "%s",
 	    scratch_path("lake/foundations/r1"));
 
@@ -305,6 +305,8 @@ main(void)
 	lake.zp_value = scratch_path("lake");
 	CHECK(sh_zfs_create(z, "lake/l", &lake, 1, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, FROOT, &off, 1, &c.c_err) == 0);
+	lake.zp_value = scratch_path("obj");
+	CHECK(sh_zfs_create(z, "lake/b", &lake, 1, &c.c_err) == 0);
 	CHECK(sh_zfs_create(z, OROOT, &off, 1, &c.c_err) == 0);
 	(void) snprintf(logdir, sizeof (logdir), "%s", scratch_path("logs"));
 	CHECK(mkdir(logdir, 0755) == 0);
@@ -393,7 +395,7 @@ main(void)
 	    "make -C %s distribution DESTDIR=%s%s",
 	    src, all, src, head, all, src, obj, all, src, head, all);
 	CHECK(is(slurp("fake.log"), want));
-	CHECK(is(slurp("lake/foundation-builds/r1/buildworld"),
+	CHECK(is(slurp("obj/foundation-builds/r1/buildworld"),
 	    "buildworld\n"));
 	CHECK(is(slurp("lake/foundations/r1/boot/kernel/kernel"),
 	    "kernel 1\n") && is(slurp("lake/foundations/r1/etc/rc.conf"),
@@ -405,14 +407,18 @@ main(void)
 	(void) snprintf(want, sizeof (want), "# written by shtetl for "
 	    "foundation r1\ninclude \"%s/sys/%s/conf/GENERIC\"\nident R1\n"
 	    "device vmm\n", src, u.machine);
-	CHECK(is(slurp("lake/foundation-builds/r1/shtetl/R1"), want));
-	CHECK(is(slurp("lake/foundation-builds/r1/shtetl/src.conf"),
+	CHECK(is(slurp("obj/foundation-builds/r1/shtetl/R1"), want));
+	CHECK(is(slurp("obj/foundation-builds/r1/shtetl/src.conf"),
 	    "WITHOUT_LIB32=yes\n"));
-	/* K17: the obj cache made, mounted; the scratch directory gone */
-	CHECK(is(zfake_local(OROOT "/r1", "compression"), "zstd-9") &&
+	/*
+	 * K17: the obj cache made, the lake's properties not its own, and
+	 * mounted; the scratch directory gone
+	 */
+	CHECK(!is(zfake_local(OROOT "/r1", "compression"), "zstd-9") &&
+	    is(zfake_local(OROOT "/r1", "atime"), "off") &&
 	    is(zfake_local(OROOT "/r1", "canmount"), "noauto") &&
 	    sh_zfs_mounted(z, OROOT "/r1", want, sizeof (want), &c.c_err) ==
-	    1 && !there("lake/foundation-builds/r1/kernel-install"));
+	    1 && !there("obj/foundation-builds/r1/kernel-install"));
 
 	/* F22: its recipe gone from zconfig: every roll after has its own */
 	CHECK(sh("rm -r c1/foundations/r1"));
@@ -530,7 +536,7 @@ main(void)
 	(void) snprintf(want, sizeof (want), "/conf/MINIMAL\"\nident R6\n"
 	    "device vmm\ndevice nmdm\n");
 	CHECK(f->f_state == SH_F_IDLE &&
-	    (text = slurp("lake/foundation-builds/r6/shtetl/R6")) != NULL &&
+	    (text = slurp("obj/foundation-builds/r6/shtetl/R6")) != NULL &&
 	    strstr(text, want) != NULL);
 
 	/* F6: a first roll failing: nothing left of it; NO6: no stall told */

@@ -1042,27 +1042,27 @@ main(void)
 	    is(fact(obuf, "pools.1.vdevs.1.type"), "disk") &&
 	    is(fact(obuf, "pools.1.vdevs.1.disks"), "[1]") &&
 	    is(fact(obuf, "pools.1.vdevs.1.disks.0"), "/dev/da0"));
-	CHECK(is(fact(obuf, "datasets"), "[22]") &&
+	CHECK(is(fact(obuf, "datasets"), "[21]") &&
 	    is(fact(obuf, "datasets.0.name"), "tank/lake") &&
 	    is(fact(obuf, "datasets.0.space"), "lake") &&
-	    is(fact(obuf, "datasets.0.used"), "983040") &&
+	    is(fact(obuf, "datasets.0.used"), "884736") &&
 	    is(fact(obuf, "datasets.0.available"), "1073741824") &&
 	    is(fact(obuf, "datasets.0.referenced"), "98304") &&
 	    fact(obuf, "datasets.0.house") == NULL &&
 	    is(fact(obuf, "datasets.1.name"), "tank/lake/foundations") &&
 	    is(fact(obuf, "datasets.2.name"),
 	    "tank/lake/foundations/generic") &&
-	    is(fact(obuf, "datasets.5.name"), "tank/lake/containers/v1-web") &&
-	    is(fact(obuf, "datasets.5.house"), "web") &&
-	    is(fact(obuf, "datasets.10.name"), "tank/config") &&
-	    is(fact(obuf, "datasets.10.space"), "config") &&
-	    is(fact(obuf, "datasets.11.name"), "fast/run") &&
-	    is(fact(obuf, "datasets.11.space"), "run") &&
-	    is(fact(obuf, "datasets.11.available"), "20971520") &&
-	    is(fact(obuf, "datasets.19.name"), "fast/run/data/db") &&
-	    is(fact(obuf, "datasets.19.used"), "98304") &&
-	    is(fact(obuf, "datasets.19.house"), "db") &&
-	    is(fact(obuf, "datasets.21.name"), "fast/run/foundations"));
+	    is(fact(obuf, "datasets.4.name"), "tank/lake/containers/v1-web") &&
+	    is(fact(obuf, "datasets.4.house"), "web") &&
+	    is(fact(obuf, "datasets.9.name"), "tank/config") &&
+	    is(fact(obuf, "datasets.9.space"), "config") &&
+	    is(fact(obuf, "datasets.10.name"), "fast/run") &&
+	    is(fact(obuf, "datasets.10.space"), "run") &&
+	    is(fact(obuf, "datasets.10.available"), "20971520") &&
+	    is(fact(obuf, "datasets.18.name"), "fast/run/data/db") &&
+	    is(fact(obuf, "datasets.18.used"), "98304") &&
+	    is(fact(obuf, "datasets.18.house"), "db") &&
+	    is(fact(obuf, "datasets.20.name"), "fast/run/foundations"));
 	/*
 	 * FA36: the run's pool that cannot be read: said, the other
 	 * written, and the datasets; FA38: a dataset of the lake that
@@ -1074,7 +1074,7 @@ main(void)
 	    "failed as asked\n") == 0 &&
 	    is(fact(obuf, "pools"), "[1]") &&
 	    is(fact(obuf, "pools.0.spaces"), "[2]") &&
-	    is(fact(obuf, "datasets"), "[22]"));
+	    is(fact(obuf, "datasets"), "[21]"));
 	zfake_fail_nth("sizes", 2);
 	CHECK(sht(1, facts) == 1 && strcmp(ebuf, "shtetl: zfake: sizes "
 	    "failed as asked\n") == 0 &&
@@ -1609,11 +1609,11 @@ main(void)
 	    "            ]\n        }\n    ],\n    \"datasets\": [\n"
 	    "        {\n            \"name\": \"tank/lake\",\n"
 	    "            \"space\": \"lake\",\n"
-	    "            \"used\": 589824,\n");
+	    "            \"used\": 491520,\n");
 	CHECK(sht(1, facts) == 0 && strcmp(ebuf, "") == 0 &&
 	    strncmp(obuf, other, strlen(other)) == 0 &&
-	    is(fact(obuf, "datasets"), "[6]") &&
-	    is(fact(obuf, "datasets.5.name"), "tank/lake/data") &&
+	    is(fact(obuf, "datasets"), "[5]") &&
+	    is(fact(obuf, "datasets.4.name"), "tank/lake/data") &&
 	    fact(obuf, "beam") == NULL);
 	(void) scratch_write("crontab", "");
 	CHECK(down() == 0);

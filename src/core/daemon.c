@@ -80,7 +80,7 @@ struct daemon {
 	struct sh_spaces	d_sp;
 	const char		*d_crontab;	/* the schedules */
 	char			*d_froot;	/* <lake>/foundations */
-	char			*d_oroot;	/* <lake>/foundation-builds */
+	char			*d_oroot;	/* <build>/foundation-builds */
 	struct sh_foundation	**d_found;
 	size_t			d_nfound;
 	struct sh_builder	d_builder;
@@ -1210,16 +1210,20 @@ sh_daemon_run(int sk, const char *sock, struct sh_zfs *z,
 		goto out;
 	if (d.d_sp.ss_root[SH_SP_LAKE] != NULL) {
 		n = strlen(d.d_sp.ss_root[SH_SP_LAKE]) +
-		    sizeof ("/foundation-builds");
+		    sizeof ("/foundations");
 		d.d_froot = sh_calloc(1, n);
-		d.d_oroot = sh_calloc(1, n);
 		(void) snprintf(d.d_froot, n, "%s/foundations",
-		    d.d_sp.ss_root[SH_SP_LAKE]);
-		(void) snprintf(d.d_oroot, n, "%s/foundation-builds",
 		    d.d_sp.ss_root[SH_SP_LAKE]);
 		if (sh_foundations_start(z, d.d_froot, &d.d_found,
 		    &d.d_nfound, e) != 0)
 			goto out;
+	}
+	if (d.d_sp.ss_root[SH_SP_BUILD] != NULL) {
+		n = strlen(d.d_sp.ss_root[SH_SP_BUILD]) +
+		    sizeof ("/foundation-builds");
+		d.d_oroot = sh_calloc(1, n);
+		(void) snprintf(d.d_oroot, n, "%s/foundation-builds",
+		    d.d_sp.ss_root[SH_SP_BUILD]);
 	}
 	if (mkdir(logdir, 0755) != 0 && errno != EEXIST) {
 		sh_errf(e, "%s: %s", logdir, strerror(errno));

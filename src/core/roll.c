@@ -215,7 +215,7 @@ roll_inject(struct sh_job *j, void *arg, struct sh_err *e)
 }
 
 /*
- * F's obj cache made where missing, with the site's lake properties,
+ * F's obj cache made where missing, with the site's default properties,
  * and mounted; the build and the install added, then the inject.
  */
 static int
@@ -235,8 +235,7 @@ roll_obj(struct sh_job *j, void *arg, struct sh_err *e)
 	if ((rc = sh_zfs_children(z, r->r_env->re_obj, roll_name, &have,
 	    e)) == 0 && !names_have(&have, ds)) {
 		props = sh_obj_get(r->r_site.ss_merged, "properties");
-		p = roll_props(sh_obj_get(props, "default"),
-		    sh_obj_get(props, "lake"), &n);
+		p = roll_props(sh_obj_get(props, "default"), NULL, &n);
 		rc = sh_zfs_create(z, ds, p, n, e);
 		free(p);
 	}

@@ -41,7 +41,7 @@ struct sh_rollenv {
 	struct sh_zfs		*re_z;
 	struct sh_builder	*re_builder;
 	int			re_kq;
-	const char		*re_obj;	/* <lake>/foundation-builds */
+	const char		*re_obj;	/* <build>/foundation-builds */
 	const char		*re_logdir;	/* each foundation's log */
 	struct sh_err		*re_err;	/* a roll's failure, said */
 	unsigned long		re_flags;	/* the stored recipe's: schg */

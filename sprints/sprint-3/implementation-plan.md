@@ -39,6 +39,7 @@ is what also needs a FreeBSD machine.
 | 11 | a system | common/host and a system made from it, booted (tested) | shtetl-sys |
 | 12 | the guide | docs/configuration.md written again and recipes.html; shtetl-recipes in the new format (done) | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen (tested) | shtetl-dev |
+| 14 | the obj caches | a foundation's obj cache in the build space, not the lake | shtetl-dev |
 
 After step 6a the order is 8, 11, then shtetl-recipes in the new format
 (of 12), then golem itself; 10, 7, 9, 13 and the rest of 12 come after
@@ -116,3 +117,6 @@ The author, 2026-12-27:
   working in a way that works as the base for the system." It replaces
   the ruling before it, of a rebase layer in each foundation. And,
   2026-12-28: "Datasets in foundations makes sense".
+- The obj caches, 2027-01-01, told that compiling writes to the lake:
+  "we have a build space right? let's move this and the build
+  artifaces into it so we can put all this on the ssd, yes".

@@ -180,6 +180,7 @@ there or not, its making refused or not.
 | S11 | making it refused | its words | tests/check_spaces.c |
 | S12 | the beam's rows (m4-beam), lake and run found | lake/containers and lake/systems, mountpoint none and readonly; run/foundations canmount off and readonly; run/containers mountpoint /containers; run/systems canmount off | tests/check_spaces.c |
 | S13 | the own data's rows (m5-own-line), lake and run found | lake/data mountpoint none and readonly on; run/data mountpoint /data and canmount off (Y1) | tests/check_spaces.c |
+| S14 | the obj caches' row, lake and build found in two pools | build/foundation-builds canmount off; none in the lake | tests/check_spaces.c |
 
 On the box, discovery and the skeleton run inside the daemon's start,
 which m1-foundation-start's box cells exercise; the ZFS calls under
@@ -594,7 +595,7 @@ kernconf's lines or buildopts left out.
 | K14 | make_jobs | -jN from the site | tests/check_roll.c |
 | K15 | a make failing | "installworld: exited 2"; make's words in the foundation's log; rolled back and stalled | tests/check_roll.c |
 | K16 | stopped in the build; started again | the head at its newest version | tests/check_roll.c |
-| K17 | the obj cache | made on a first roll with the site's properties and canmount=noauto, mounted; the scratch directory gone after | tests/check_roll.c |
+| K17 | the obj cache | made in the build space on a first roll with the site's default properties, not the lake's, and canmount=noauto, mounted; the scratch directory gone after | tests/check_roll.c |
 | K18 | an update's kernel | synced into the head: the kernel replaced, a.ko kept, b.ko and the debug files gone, c.ko new | tests/check_roll.c |
 | K19 | a real build and install | a FreeBSD world and kernel in the head | box: tests/box/build.sh R3 |
 
