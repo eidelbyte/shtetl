@@ -40,6 +40,7 @@ is what also needs a FreeBSD machine.
 | 12 | the guide | docs/configuration.md written again and recipes.html; shtetl-recipes in the new format (done) | |
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen (tested) | shtetl-dev |
 | 14 | the obj caches | a foundation's obj cache in the build space, not the lake | shtetl-dev |
+| 15 | what a dataset hides | a warning at a create whose recipe mounts a dataset where the version has files; next, once golem is up | |
 
 After step 6a the order is 8, 11, then shtetl-recipes in the new format
 (of 12), then golem itself; 10, 7, 9, 13 and the rest of 12 come after
@@ -120,3 +121,10 @@ The author, 2026-12-27:
 - The obj caches, 2027-01-01, told that compiling writes to the lake:
   "we have a build space right? let's move this and the build
   artifaces into it so we can put all this on the ssd, yes".
+- What a dataset hides, 2027-01-01: "we should write that warning, but
+  we will get golem up on the known good code first. but that's a do
+  next level priority, yes. Let's also remove /usr/local from the
+  foundation dataset set". A dataset where the version has a dataset
+  is refused at the create already (NS20); where it has only a
+  directory, with files in it or not, nothing is said, and with
+  /usr/local a directory again that is so for it too.
