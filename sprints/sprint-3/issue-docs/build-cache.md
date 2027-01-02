@@ -36,6 +36,11 @@ On the Mac, 2027-01-01: make check, the gate and the FreeBSD
 cross-check; S14 and K17 as changed; the row put back in the lake is
 caught by check_spaces.
 
-Owed: a build on FreeBSD. shtetl-dev and shtetl-sys went with KIDON's
-old disks that day, so the first foundation made on KIDON, with the
-build space and the lake on two pools, is the first run of it.
+On FreeBSD, KIDON, 2027-01-01, by the author, at 4483139: the first
+roll of base, releng/15.2, with the lake, the build space and the run
+on three pools. The world was built in 1992 seconds and the kernel in
+127, 12 jobs. foundation-builds/base is in the build space, 2.20G, and
+the lake has no foundation-builds; the foundation is in the lake, 495M,
+and the beam converged. Its snapshot mounted: world and kernel say
+15.2-RELEASE, no program lacks a library. A second roll, over the
+cache as it is then, was not run there.
