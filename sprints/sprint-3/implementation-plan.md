@@ -128,3 +128,10 @@ The author, 2026-12-27:
   is refused at the create already (NS20); where it has only a
   directory, with files in it or not, nothing is said, and with
   /usr/local a directory again that is so for it too.
+  The refusal is narrow, as the author pointed out the same day: it
+  compares a path with the version's datasets, for the same path only,
+  and at the create only. So /usr/local/www inside a dataset
+  /usr/local is not seen, nor files that a later version of the
+  foundation brings to a path that is mounted over. The warning looks
+  at what the version has at the path instead, and both at the create
+  and at each roll.
