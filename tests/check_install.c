@@ -10,6 +10,8 @@
 
 #include <sys/stat.h>
 
+#include <fcntl.h>
+
 #include "check.h"
 #include "core/install.h"
 
@@ -37,6 +39,17 @@ mode(const char *name)
 	struct stat st;
 
 	return (lstat(scratch_path(name), &st) == 0 ? st.st_mode & 07777 : 0);
+}
+
+/* Whether the scratch file A was last written before B. */
+static int
+older(const char *a, const char *b)
+{
+	struct stat sa, sb;
+
+	if (stat(scratch_path(a), &sa) != 0 || stat(scratch_path(b), &sb) != 0)
+		return (-1);
+	return (sa.st_mtime < sb.st_mtime);
 }
 
 /* The scratch file NAME holds TEXT. */
@@ -68,6 +81,7 @@ kernel(void)
 int
 main(void)
 {
+	struct timespec then[2] = { { 1, 0 }, { 1, 0 } };
 	ino_t alike, changed, link;
 
 	cap_open(&c);
@@ -92,6 +106,10 @@ main(void)
 	CHECK(chmod(scratch_path("new/boot/kernel/a.ko"), 0444) == 0);
 	CHECK(symlink("a.ko", scratch_path("new/boot/kernel/same")) == 0);
 	CHECK(symlink("c.ko", scratch_path("new/boot/kernel/moved")) == 0);
+	(void) scratch_write("head/boot/kernel/linker.hints", "hints\n");
+	(void) scratch_write("new/boot/kernel/linker.hints", "hints\n");
+	CHECK(utimensat(AT_FDCWD, scratch_path("head/boot/kernel/linker.hints"),
+	    then, 0) == 0);
 	alike = ino("head/boot/kernel/a.ko");
 	changed = ino("head/boot/kernel/kernel");
 	link = ino("head/boot/kernel/same");
@@ -122,6 +140,9 @@ main(void)
 	}
 	/* K6: a directory where a file was */
 	CHECK(holds("head/boot/kernel/x/y", "now a directory\n"));
+	/* K20: the hints alike, an earlier roll's, and a module new */
+	CHECK(older("head/boot/kernel/linker.hints",
+	    "head/boot/kernel/c.ko") == 0);
 
 	/* K7: installworld's backups, and what is none */
 	(void) scratch_write("b/boot/kernel.old/kernel", "old\n");

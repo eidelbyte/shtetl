@@ -45,10 +45,11 @@ int sh_install_steps(struct sh_job *j, struct sh_install *in,
 /*
  * The kernel installed into the tree FROM put into the head HEAD as
  * install -C would leave it: a file alike left as it is, its mode and
- * owner set; another copied, with its mode, owner and times; in the
+ * owner set; another copied, with its mode and owner; in the
  * kernel's directories, boot/kernel and its debug files', what FROM
- * has not removed, and such a directory FROM has none of. 0, or -1
- * said to E.
+ * has not removed, and such a directory FROM has none of. kldxref(8)'s
+ * linker.hints, alike or not, is made the newest file. 0, or -1 said
+ * to E.
  */
 int sh_install_kernel(const char *from, const char *head,
     struct sh_err *e);

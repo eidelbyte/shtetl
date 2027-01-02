@@ -284,8 +284,13 @@ sh_install_kernel(const char *from, const char *head, struct sh_err *e)
 
 	if (inst_sync(from, head, "", e) != 0)
 		return (-1);
+	/* never older than a module copied: the kernel would warn of it */
+	path = sh_root_path(head, "boot/kernel/linker.hints");
+	r = utimensat(AT_FDCWD, path, NULL, 0) == 0 || errno == ENOENT ? 0 :
+	    inst_err(e, path);
+	free(path);
 	/* a kernel directory the new kernel has none of: gone */
-	for (i = 0, r = 0; r == 0 && inst_kdirs[i] != NULL; i++) {
+	for (i = 0; r == 0 && inst_kdirs[i] != NULL; i++) {
 		path = sh_root_path(from, inst_kdirs[i]);
 		if (lstat(path, &st) != 0) {
 			free(path);

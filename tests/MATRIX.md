@@ -598,6 +598,7 @@ kernconf's lines or buildopts left out.
 | K17 | the obj cache | made in the build space on a first roll with the site's default properties, not the lake's, and canmount=noauto, mounted; the scratch directory gone after | tests/check_roll.c |
 | K18 | an update's kernel | synced into the head: the kernel replaced, a.ko kept, b.ko and the debug files gone, c.ko new | tests/check_roll.c |
 | K19 | a real build and install | a FreeBSD world and kernel in the head | box: tests/box/build.sh R3 |
+| K20 | linker.hints alike, a module new | the hints the newest, else the kernel warns at each such module | tests/check_install.c |
 
 ## Family X: the packages, files and scripts (m3-commands)
 
