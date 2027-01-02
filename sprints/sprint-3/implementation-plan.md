@@ -41,6 +41,7 @@ is what also needs a FreeBSD machine.
 | 13 | restore a save | `shtetl restore NAME SAVE`: the container stopped, its active version and its data taken back to that snapshot, on the lake too, and started; not frozen (tested) | shtetl-dev |
 | 14 | the obj caches | a foundation's obj cache in the build space, not the lake (tested) | KIDON |
 | 15 | what a dataset hides | a warning at a create whose recipe mounts a dataset where the version has files; next, once golem is up | |
+| 16 | no empty data | data/H made only for what has datasets of its own; later | |
 
 After step 6a the order is 8, 11, then shtetl-recipes in the new format
 (of 12), then golem itself; 10, 7, 9, 13 and the rest of 12 come after
@@ -135,3 +136,11 @@ The author, 2026-12-27:
   foundation brings to a path that is mounted over. The warning looks
   at what the version has at the path instead, and both at the create
   and at each roll.
+- No empty data, 2027-01-01, of golem's data/golem: "let's make a
+  future issue to not make this if it'll go empty and unused. and make
+  it when needed". It is made for every house on purpose now (Y3), so
+  that no stage asks whether it is there: a save, a pkg upgrade, a
+  restore, the trim, the saves offered (RS1) and the beam all take it
+  as given. To settle first: how those stages take its absence without
+  a branch in each. Only a create makes own datasets, so "when needed"
+  is at the create, until a roll can add one.
